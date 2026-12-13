@@ -1,0 +1,167 @@
+import { getCoveragePresetConfig } from '../arabicInventory';
+import { createDefaultFontMetrics } from '../fontUnits';
+import type {
+  BoundingBox,
+  CoverageConfig,
+  FontMetadata,
+  FontMetrics,
+  GlyphCategory,
+  GlyphForm,
+  KerningPair,
+  UnitsPerEm,
+} from '../types';
+
+export const MAX_FONT_FILE_BYTES = 25 * 1024 * 1024; // 25 MB
+
+export interface OpenTypeSubstitutionReadApi {
+  getSingle: (
+    feature: string,
+    script?: string,
+    language?: string,
+  ) => Array<{ sub: number; by: number }>;
+  getLigatures: (
+    feature: string,
+    script?: string,
+    language?: string,
+  ) => Array<{ sub: number[]; by: number }>;
+  getAlternates: (
+    feature: string,
+    script?: string,
+    language?: string,
+  ) => Array<{ sub: number; by: number[] }>;
+}
+
+export interface GsubScriptRecord {
+  tag: string;
+  script?: {
+    defaultLangSys?: unknown;
+    langSysRecords?: Array<{ tag: string }>;
+  };
+}
+
+export type FontGlyphMatchMethod =
+  | 'cmap'
+  | 'gsub_single'
+  | 'gsub_ligature'
+  | 'gsub_alternate'
+  | 'presentation_form'
+  | 'glyph_name';
+
+export interface MatchedFontGlyph {
+  productionName: string;
+  baseChar: string;
+  category: GlyphCategory;
+  form: GlyphForm;
+  unicode: string | null;
+  sourceGlyphIndex: number;
+  sourceGlyphName: string;
+  matchMethod: FontGlyphMatchMethod;
+  advanceWidth: number;
+  leftSideBearing: number;
+  rightSideBearing: number;
+  normalizedPathData: string[];
+  boundsInFontUnits: BoundingBox;
+  contourCount: number;
+  isSpace: boolean;
+  hasOpenContours: boolean;
+  hasWindingIssues: boolean;
+  windingFixedFromTrueType: boolean;
+  warnings: string[];
+}
+
+export interface FontBinaryInspection {
+  ok: boolean;
+  errors: string[];
+  warnings: string[];
+  filename: string;
+  fileSizeBytes: number;
+  outlineFormat: 'cff' | 'truetype';
+  rawUnitsPerEm: number;
+  targetUnitsPerEm: UnitsPerEm;
+  coordScale: number;
+  totalSourceGlyphs: number;
+  detectedFeatures: string[];
+  metadata: FontMetadata;
+  metrics: FontMetrics;
+  detectedCoverage: CoverageConfig;
+  matchedGlyphs: MatchedFontGlyph[];
+  kerningPairs: KerningPair[];
+  counts: {
+    totalMatched: number;
+    nominal: number;
+    positional: number;
+    ligatures: number;
+    diacritics: number;
+    numerals: number;
+    punctuation: number;
+    alternates: number;
+    withOutlines: number;
+    withWarnings: number;
+    truetypeWindingNormalized: number;
+  };
+  unmappedSourceGlyphsCount: number;
+  sampleUnmappedNames: string[];
+}
+
+export interface FontImportProjectOptions {
+  familyName?: string;
+  styleName?: string;
+  designer?: string;
+  foundry?: string;
+  version?: string;
+  coverageMode?: 'detected' | 'arabic_extended' | 'full_arabic_editorial';
+  markCleanAsReady?: boolean;
+  autoGenerateAnchors?: boolean;
+  importKerningPairs?: boolean;
+}
+
+export function createFailedFontInspection(
+  filename: string,
+  fileSizeBytes: number,
+  errors: string[],
+  warnings: string[] = [],
+): FontBinaryInspection {
+  const fallbackMetrics = createDefaultFontMetrics(1000);
+  return {
+    ok: false,
+    errors,
+    warnings,
+    filename,
+    fileSizeBytes,
+    outlineFormat: 'cff',
+    rawUnitsPerEm: 1000,
+    targetUnitsPerEm: 1000,
+    coordScale: 1,
+    totalSourceGlyphs: 0,
+    detectedFeatures: [],
+    metadata: {
+      familyName: '',
+      styleName: 'Regular',
+      designer: '',
+      foundry: '',
+      version: '1.000',
+      copyright: '',
+      license: '',
+      description: '',
+    },
+    metrics: fallbackMetrics,
+    detectedCoverage: getCoveragePresetConfig('standard_arabic'),
+    matchedGlyphs: [],
+    kerningPairs: [],
+    counts: {
+      totalMatched: 0,
+      nominal: 0,
+      positional: 0,
+      ligatures: 0,
+      diacritics: 0,
+      numerals: 0,
+      punctuation: 0,
+      alternates: 0,
+      withOutlines: 0,
+      withWarnings: 0,
+      truetypeWindingNormalized: 0,
+    },
+    unmappedSourceGlyphsCount: 0,
+    sampleUnmappedNames: [],
+  };
+}

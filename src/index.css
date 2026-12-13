@@ -1,0 +1,242 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Cairo", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-arabic: "Noto Naskh Arabic", "Geeza Pro", "Arial", serif;
+  --font-logo: "Reem Kufi Fun", "Cairo", sans-serif;
+}
+
+:root {
+  --studio-void: #14171C;
+  --studio-stage: #1B1E24;
+  --studio-app: #22252A;
+  --studio-sidebar: #242830;
+  --studio-header: #2A2E37;
+  --studio-popover: #202328;
+  --studio-input: #16181D;
+  --studio-border-subtle: #3A3E47;
+  --studio-border: #434853;
+  --studio-border-strong: #494F5C;
+  --studio-text: #DCE0E8;
+  --studio-text-secondary: #B8BEC9;
+  --studio-text-muted: #8E95A2;
+  --studio-green: #8CC63F;
+  --studio-green-hover: #9BD34F;
+  --studio-green-ink: #0E1706;
+  --studio-green-soft: #1D2817;
+  --studio-green-border: #4A6B29;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    color-scheme: dark;
+    background-color: var(--studio-app);
+    color: var(--studio-text);
+    font-family: var(--font-sans);
+    letter-spacing: 0.005em;
+  }
+
+  /* Enforce sharp 0px corners across controls */
+  button,
+  input,
+  select,
+  textarea {
+    border-radius: 0px;
+  }
+
+  input[type="range"] {
+    accent-color: #8CC63F;
+  }
+
+  /* Suppress harsh white native browser spinners and search cancel buttons */
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+
+  input[type="search"]::-webkit-search-decoration,
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-results-button,
+  input[type="search"]::-webkit-search-results-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #1C1F24;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #454A54;
+    border-radius: 0px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #5A606D;
+  }
+}
+
+@layer components {
+  .studio-btn {
+    background-color: #2C3038;
+    border: 1px solid #434853;
+    color: #DCE0E8;
+    border-radius: 0px;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+
+  .studio-btn:not(:disabled):hover {
+    background-color: #3A404B;
+    border-color: #59606F;
+    color: #FFFFFF;
+  }
+
+  .studio-btn-elevated {
+    background-color: #353A45;
+    border: 1px solid #4F5665;
+    color: #ECEFF4;
+    border-radius: 0px;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+
+  .studio-btn-elevated:not(:disabled):hover {
+    background-color: #C8CDD8;
+    border-color: #E2E6EE;
+    color: #1C1E22;
+  }
+
+  .studio-btn-primary {
+    background-color: #8CC63F;
+    border: 1px solid #B5E472;
+    color: #0E1706;
+    font-weight: 700;
+    border-radius: 0px;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+
+  .studio-btn-primary:not(:disabled):hover {
+    background-color: #9BD34F;
+    border-color: #D2F49E;
+    color: #091003;
+  }
+
+  .studio-btn-active {
+    background-color: #8CC63F;
+    border: 1px solid #B5E472;
+    color: #0E1706;
+    font-weight: 600;
+    border-radius: 0px;
+  }
+
+  .studio-btn-danger {
+    background-color: #522026;
+    border: 1px solid #7F2D36;
+    color: #FECACA;
+    border-radius: 0px;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+
+  .studio-btn-danger:not(:disabled):hover {
+    background-color: #B91C1C;
+    border-color: #EF4444;
+    color: #FFFFFF;
+  }
+}
+
+.studio-bevel {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.studio-titlebar-drag {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+.studio-titlebar-nodrag {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+/* Sharp square studio range slider */
+input[type="range"].studio-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  background: #353A45;
+  border-radius: 0px;
+  cursor: pointer;
+}
+
+input[type="range"].studio-range:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(140, 198, 63, 0.35);
+}
+
+input[type="range"].studio-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 0px;
+  background: #8CC63F;
+  border: 1.5px solid #ECFCCB;
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
+}
+
+input[type="range"].studio-range::-webkit-slider-thumb:hover {
+  background: #9BD34F;
+  transform: scale(1.1);
+}
+
+input[type="range"].studio-range::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border-radius: 0px;
+  background: #8CC63F;
+  border: 1.5px solid #ECFCCB;
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-logo-kufi {
+  font-family: var(--font-logo);
+}
+
+.font-arabic-specimen {
+  font-family: var(--font-arabic);
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+}
+
+/* Preserve cursive Arabic glyph joining by preventing CSS letter-spacing in RTL text */
+[dir="rtl"] {
+  letter-spacing: 0;
+}
+
+[dir="rtl"] .font-mono:not([dir="ltr"]) {
+  font-family: var(--font-sans);
+}
+
+[dir="rtl"] .tracking-tight:not([dir="ltr"]),
+[dir="rtl"] .tracking-wide:not([dir="ltr"]),
+[dir="rtl"] .tracking-wider:not([dir="ltr"]),
+[dir="rtl"] .tracking-widest:not([dir="ltr"]),
+[dir="rtl"] [class*="tracking-["]:not([dir="ltr"]) {
+  letter-spacing: 0;
+}
+

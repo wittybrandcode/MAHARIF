@@ -1,0 +1,468 @@
+export const PROJECT_SCHEMA_VERSION = 2;
+
+export type UnitsPerEm = 1000 | 2048;
+
+export type NavigationSection =
+  | 'projects'
+  | 'inventory'
+  | 'workspace'
+  | 'metrics'
+  | 'kerning'
+  | 'shaping'
+  | 'preview'
+  | 'validation'
+  | 'build'
+  | 'settings';
+
+export type CoveragePreset =
+  | 'standard_arabic'
+  | 'arabic_extended'
+  | 'full_arabic_editorial'
+  | 'custom';
+
+export interface CoverageConfig {
+  preset: CoveragePreset;
+  arabicLetters: true;
+  hamzaForms: boolean;
+  diacritics: boolean;
+  numerals: boolean;
+  punctuation: boolean;
+  ligatures: boolean;
+  alternates: boolean;
+}
+
+export type GlyphCategory =
+  | 'arabic_letters'
+  | 'hamza_forms'
+  | 'diacritics'
+  | 'numerals'
+  | 'punctuation'
+  | 'ligatures'
+  | 'alternates';
+
+export type JoiningType =
+  | 'dual'
+  | 'right'
+  | 'non_joining'
+  | 'transparent'
+  | 'join_causing'
+  | 'ligature';
+
+export type GlyphForm =
+  | 'isolated'
+  | 'initial'
+  | 'medial'
+  | 'final'
+  | 'mark'
+  | 'ligature'
+  | 'symbol';
+
+export type StylisticSetTag = 'ss01' | 'ss02' | 'ss03' | 'ss04' | 'ss05';
+
+export type OpenTypeFeatureTag =
+  | 'isol'
+  | 'init'
+  | 'medi'
+  | 'fina'
+  | 'calt'
+  | 'rlig'
+  | 'liga'
+  | 'dlig'
+  | 'mark'
+  | 'mkmk'
+  | 'salt'
+  | StylisticSetTag;
+
+export type GlyphStatus =
+  | 'empty'
+  | 'imported'
+  | 'needs_review'
+  | 'invalid'
+  | 'ready';
+
+export interface FontMetadata {
+  familyName: string;
+  styleName: string;
+  designer: string;
+  foundry: string;
+  version: string;
+  copyright: string;
+  license: string;
+  description: string;
+}
+
+export interface FontMetrics {
+  unitsPerEm: UnitsPerEm;
+  baseline: number;
+  ascender: number;
+  descender: number;
+  arabicBodyHeight: number;
+  topMarkZoneBottom: number;
+  topMarkZoneTop: number;
+  bottomMarkZoneTop: number;
+  bottomMarkZoneBottom: number;
+  capHeight: number;
+  xHeight: number;
+  defaultAdvanceWidth: number;
+  defaultSideBearing: number;
+}
+
+export interface BoundingBox {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+  width: number;
+  height: number;
+}
+
+export interface ContourLayerMeta {
+  id: string;
+  name: string;
+  visible: boolean;
+  locked: boolean;
+  /** When false, treated as a non-exportable construction/helper shape (never compiled into font binaries). */
+  exportable: boolean;
+  /** Optional flat grouping identifier for organizing contours in Layers without forcing nested folders. */
+  groupId?: string;
+  /** Optional display name for the contour group. */
+  groupName?: string;
+}
+
+export interface TracingImageConfig {
+  dataUrl: string;
+  filename: string;
+  naturalWidth: number;
+  naturalHeight: number;
+  /** Bottom-left X coordinate in Y-up font units. */
+  x: number;
+  /** Bottom-left Y coordinate in Y-up font units. */
+  y: number;
+  /** Uniform scale multiplier relative to baseWidthUnits (1.0 = initial fit). */
+  scale: number;
+  /** Base width in font units when scale === 1. */
+  baseWidthUnits: number;
+  /** Opacity in [0.05, 1]. */
+  opacity: number;
+  visible: boolean;
+  locked: boolean;
+  /** Invert image luminance to trace dark ink on paper cleanly in dark UI. */
+  invert: boolean;
+  /** Contrast multiplier in [0.5, 2.5]. */
+  contrast: number;
+}
+
+export interface GlyphBackgroundLayer {
+  pathData: string[];
+  visible: boolean;
+  opacity: number;
+  tracingImage?: TracingImageConfig;
+}
+
+export interface GlyphAsset {
+  id: string;
+  originalFilename: string;
+  importedAt: string;
+  rawSvg: string;
+  normalizedPathData: string[];
+  fillRule: 'nonzero' | 'evenodd';
+  viewBox: { x: number; y: number; width: number; height: number };
+  boundsInFontUnits: BoundingBox;
+  warnings: string[];
+  cornerNodeKeys?: string[];
+  contourMetadata?: ContourLayerMeta[];
+}
+
+export interface MetricSideLink {
+  sourceGlyphId: string;
+  offset: number;
+}
+
+export interface GlyphMetrics {
+  advanceWidth: number;
+  leftSideBearing: number;
+  rightSideBearing: number;
+  offsetX: number;
+  offsetY: number;
+  scaleX: number;
+  scaleY: number;
+  lockAspectRatio: boolean;
+  lsbLink?: MetricSideLink | null;
+  rsbLink?: MetricSideLink | null;
+}
+
+export interface GlyphComponentRef {
+  id: string;
+  sourceGlyphId: string;
+  offsetX: number;
+  offsetY: number;
+  scaleX: number;
+  scaleY: number;
+  rotationDeg: number;
+  order: number;
+  locked?: boolean;
+  visible?: boolean;
+}
+
+export type AnchorClass =
+  | 'top'
+  | 'bottom'
+  | 'mark_top'
+  | 'mark_bottom'
+  | 'entry'
+  | 'exit'
+  | 'custom';
+
+export interface Anchor {
+  id: string;
+  name: string;
+  anchorClass: AnchorClass;
+  x: number;
+  y: number;
+  visible?: boolean;
+  locked?: boolean;
+}
+
+export interface Guide {
+  id: string;
+  orientation: 'horizontal' | 'vertical' | 'angled';
+  /** Y coordinate for horizontal guides; X coordinate for vertical and angled guides. */
+  position: number;
+  /** Optional Y anchor coordinate for angled guides (defaults to 0 / baseline). */
+  originY?: number;
+  /** Angle in degrees counter-clockwise from +X axis in Y-up font coordinates (0 = horizontal, 90 = vertical, 78 = classic Arabic slant). */
+  angleDeg?: number;
+  label: string;
+  locked: boolean;
+  visible: boolean;
+  scope: 'project' | 'glyph';
+}
+
+export interface PinnedRuler {
+  id: string;
+  p1: { x: number; y: number };
+  p2: { x: number; y: number };
+  label?: string;
+  visible: boolean;
+}
+
+export type SnapTarget =
+  | 'grid'
+  | 'guides'
+  | 'metrics'
+  | 'advance_width'
+  | 'side_bearings'
+  | 'glyph_bounds'
+  | 'anchors'
+  | 'nodes'
+  | 'smart_alignment';
+
+export interface SnapPreferences {
+  enabled: boolean;
+  tolerancePx: number;
+  targets: Record<SnapTarget, boolean>;
+  priorityOrder: SnapTarget[];
+  gridSpacing: number;
+  gridSubdivisions: number;
+  showGrid: boolean;
+}
+
+export interface CustomLigatureRule {
+  id: string;
+  featureTag: 'rlig' | 'liga' | 'dlig';
+  /** Ordered logical sequence of 2 to 4 component glyph production names (matched longest-first). */
+  components: string[];
+  /** Target ligature glyph productionName in the project. */
+  replacementGlyphName: string;
+  enabled: boolean;
+  label?: string;
+}
+
+export interface ContextualShapingRule {
+  id: string;
+  featureTag: 'calt' | StylisticSetTag;
+  /** Preceding glyphs in logical stream order (empty = any). */
+  backtrack: string[];
+  /** Target glyph productionName to substitute. */
+  targetGlyphName: string;
+  /** Following glyphs in logical stream order (empty = any). */
+  lookahead: string[];
+  /** Replacement glyph productionName. */
+  replacementGlyphName: string;
+  enabled: boolean;
+  label?: string;
+}
+
+export interface ShapingConfig {
+  preset: 'standard_arabic' | 'editorial_arabic' | 'minimal_joining';
+  enablePositionalForms: boolean;
+  enableMandatoryLamAlef: boolean;
+  enableMarkToBase: boolean;
+  enableMarkToMark: boolean;
+  enableCursiveAttachment: boolean;
+  enableStylisticAlternates: boolean;
+  enableContextualAlternates?: boolean;
+  enableDiscretionaryLigatures?: boolean;
+  customLigatures?: CustomLigatureRule[];
+  contextualRules?: ContextualShapingRule[];
+  stylisticSetLabels?: Partial<Record<StylisticSetTag, string>>;
+}
+
+export interface ProjectExportConfig {
+  removeOverlapsOnExport: boolean;
+}
+
+export interface KerningPair {
+  id: string;
+  /** Logical first glyph productionName (or @className) visually positioned on the RIGHT in RTL. */
+  rightGlyph: string;
+  /** Logical second glyph productionName (or @className) visually positioned on the LEFT in RTL. */
+  leftGlyph: string;
+  /** Kerning adjustment in font units (negative tightens space, positive opens space). */
+  value: number;
+}
+
+export interface KerningClass {
+  id: string;
+  name: string;
+  members: string[];
+}
+
+export type ValidationSeverity = 'error' | 'warning' | 'info';
+
+export interface ValidationIssue {
+  id: string;
+  severity: ValidationSeverity;
+  code: string;
+  category: 'metadata' | 'metrics' | 'inventory' | 'outline' | 'shaping' | 'anchors';
+  message: string;
+  remediation: string;
+  glyphId?: string;
+  productionName?: string;
+}
+
+export interface GlyphDefinition {
+  id: string;
+  productionName: string;
+  category: GlyphCategory;
+  /** Nominal base Unicode character string for display (e.g. "ب" or "لا"). */
+  baseChar: string;
+  /** Reference visual preview string with ZWJ cues for positional forms (reference only, never proof of shaping). */
+  referenceDisplay: string;
+  /** Nominal cmap Unicode code point (e.g. "U+0628"). Null for contextual/ligature glyphs generated via OpenType GSUB. */
+  unicode: string | null;
+  /** Base nominal character Unicode code point for contextual forms (e.g. "U+0628" for beh.medi). */
+  baseUnicode: string | null;
+  /** Sequence of base code points for ligatures (e.g. ["U+0644", "U+0627"]). */
+  ligatureComponents?: string[];
+  arabicName: string;
+  transliteration: string;
+  joiningType: JoiningType;
+  form: GlyphForm;
+  openTypeFeature: OpenTypeFeatureTag | null;
+  required: boolean;
+  status: GlyphStatus;
+  asset: GlyphAsset | null;
+  backgroundLayer?: GlyphBackgroundLayer;
+  components?: GlyphComponentRef[];
+  metrics: GlyphMetrics;
+  anchors: Anchor[];
+  guides: Guide[];
+  pinnedRulers?: PinnedRuler[];
+  validationIssues: ValidationIssue[];
+  notes: string;
+  updatedAt: string;
+}
+
+export type BuildJobStatus =
+  | 'queued'
+  | 'validating'
+  | 'compiling'
+  | 'shaping_test'
+  | 'completed'
+  | 'failed'
+  | 'unavailable';
+
+export interface BuildArtifact {
+  id: string;
+  format: 'otf' | 'ttf' | 'woff2';
+  filename: string;
+  sizeBytes: number;
+  sha256: string;
+  createdAt: string;
+  downloadUrl: string;
+}
+
+export interface BuildJob {
+  id: string;
+  projectId: string;
+  status: BuildJobStatus;
+  requestedFormats: Array<'otf' | 'ttf'>;
+  createdAt: string;
+  updatedAt: string;
+  progressPercent: number;
+  message: string;
+  errors: string[];
+  artifacts: BuildArtifact[];
+  isMock?: boolean;
+  logs?: string[];
+  validationSummary?: {
+    errorCount: number;
+    warningCount: number;
+  };
+}
+
+export interface FontProject {
+  id: string;
+  schemaVersion: number;
+  createdAt: string;
+  updatedAt: string;
+  archived: boolean;
+  metadata: FontMetadata;
+  metrics: FontMetrics;
+  coverage: CoverageConfig;
+  glyphs: GlyphDefinition[];
+  userGuides: Guide[];
+  snapPreferences: SnapPreferences;
+  shapingConfig: ShapingConfig;
+  exportConfig?: ProjectExportConfig;
+  kerningPairs: KerningPair[];
+  kerningClasses?: KerningClass[];
+  buildJobs: BuildJob[];
+}
+
+export interface ProjectArchive {
+  format: 'arabic-font-studio-archive';
+  schemaVersion: number;
+  exportedAt: string;
+  project: FontProject;
+}
+
+export type ProjectTemplateId =
+  | 'naskh_editorial'
+  | 'kufi_geometric'
+  | 'display_modern'
+  | 'custom';
+
+export type ProjectSnapshotReason =
+  | 'manual'
+  | 'auto_before_batch'
+  | 'auto_before_restore';
+
+export interface ProjectSnapshot {
+  id: string;
+  projectId: string;
+  createdAt: string;
+  label: string;
+  reason: ProjectSnapshotReason;
+  glyphCount: number;
+  outlinedCount: number;
+  kerningPairCount: number;
+  project: FontProject;
+}
+
+export type SaveState =
+  | { status: 'idle'; lastSavedAt: string | null }
+  | { status: 'saving'; lastSavedAt: string | null }
+  | { status: 'saved'; lastSavedAt: string }
+  | { status: 'error'; message: string; lastSavedAt: string | null };

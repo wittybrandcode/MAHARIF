@@ -1,0 +1,622 @@
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type MouseEvent as ReactMouseEvent,
+  type WheelEvent as ReactWheelEvent,
+} from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CaretDown,
+  CaretLeft,
+  CaretRight,
+  GitBranch,
+  MagnifyingGlass,
+  PenNib,
+  Plus,
+  X,
+} from '@phosphor-icons/react';
+import { glyphHasResolvedArtwork } from '../domain/componentResolver';
+import { getRelatedArabicFormGlyphs } from '../domain/glyphTabs';
+import type { FontProject, GlyphDefinition, NavigationSection } from '../domain/types';
+import {
+  localizeGlyphForm,
+  localizeGlyphStatus,
+  useUiLocale,
+} from '../i18n/uiLocale';
+import { GlyphOutlineThumb } from './GlyphOutlineThumb';
+import { StudioContextMenu, type ContextMenuEntry } from './StudioContextMenu';
+import { StudioTooltip } from './StudioTooltip';
+
+const GlyphPickerModal = lazy(() =>
+  import('./GlyphPickerModal').then((m) => ({ default: m.GlyphPickerModal })),
+);
+
+interface GlyphTabBarProps {
+  project: FontProject;
+  openGlyphIds: string[];
+  modifiedGlyphIds?: ReadonlySet<string>;
+  activeGlyphId: string | null;
+  activeSection: NavigationSection;
+  pickerOpen?: boolean;
+  onPickerOpenChange?: (open: boolean) => void;
+  onActivateTab: (glyphId: string) => void;
+  onOpenGlyphTab: (glyphId: string) => void;
+  onCloseTab: (glyphId: string) => void;
+  onCloseOtherTabs: (glyphId: string) => void;
+  onCloseTabsToRight: (glyphId: string) => void;
+  onCloseAllTabs: () => void;
+  onReorderTabs: (sourceId: string, targetId: string) => void;
+  onMoveTab: (glyphId: string, offset: -1 | 1) => void;
+  onStepGlyph?: (delta: -1 | 1) => void;
+}
+
+export function GlyphTabBar({
+  project,
+  openGlyphIds,
+  modifiedGlyphIds,
+  activeGlyphId,
+  activeSection,
+  pickerOpen: controlledPickerOpen,
+  onPickerOpenChange,
+  onActivateTab,
+  onOpenGlyphTab,
+  onCloseTab,
+  onCloseOtherTabs,
+  onCloseTabsToRight,
+  onCloseAllTabs,
+  onReorderTabs,
+  onMoveTab,
+  onStepGlyph,
+}: GlyphTabBarProps) {
+  const { locale, tr } = useUiLocale();
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const listPopoverRef = useRef<HTMLDivElement | null>(null);
+
+  const [uncontrolledPickerOpen, setUncontrolledPickerOpen] = useState(false);
+  const pickerOpen = controlledPickerOpen ?? uncontrolledPickerOpen;
+  const setPickerOpen = (next: boolean) => {
+    setUncontrolledPickerOpen(next);
+    onPickerOpenChange?.(next);
+  };
+  const [listOpen, setListOpen] = useState(false);
+  const [dragSourceId, setDragSourceId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const [tabMenu, setTabMenu] = useState<{
+    clientX: number;
+    clientY: number;
+    glyphId: string;
+  } | null>(null);
+
+  const glyphMap = useMemo(
+    () => new Map(project.glyphs.map((g) => [g.id, g])),
+    [project.glyphs],
+  );
+
+  const openTabs = useMemo(
+    () =>
+      openGlyphIds
+        .map((id) => glyphMap.get(id))
+        .filter((g): g is GlyphDefinition => Boolean(g)),
+    [glyphMap, openGlyphIds],
+  );
+
+  useEffect(() => {
+    if (!activeGlyphId || !scrollRef.current) return;
+    const el = scrollRef.current.querySelector<HTMLElement>(
+      `[data-tab-glyph-id="${CSS.escape(activeGlyphId)}"]`,
+    );
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [activeGlyphId, openTabs.length]);
+
+  useEffect(() => {
+    if (!listOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      const target = e.target;
+      if (!(target instanceof Node)) return;
+      if (listPopoverRef.current && !listPopoverRef.current.contains(target)) {
+        setListOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setListOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [listOpen]);
+
+  const tabMenuGlyph = tabMenu ? glyphMap.get(tabMenu.glyphId) ?? null : null;
+
+  const tabContextMenuEntries: ContextMenuEntry[] = useMemo(() => {
+    if (!tabMenuGlyph) return [];
+    const idx = openGlyphIds.indexOf(tabMenuGlyph.id);
+    const siblings = getRelatedArabicFormGlyphs(tabMenuGlyph, project.glyphs);
+    const entries: ContextMenuEntry[] = [
+      {
+        type: 'header',
+        label: tabMenuGlyph.productionName,
+        badge: tabMenuGlyph.unicode ?? localizeGlyphForm(tabMenuGlyph.form, locale),
+      },
+      {
+        type: 'item',
+        id: 'tab-open-ws',
+        label: tr('Focus in Workspace', 'فتح في مساحة الرسم'),
+        icon: <PenNib weight="fill" className="w-3.5 h-3.5" />,
+        onSelect: () => onActivateTab(tabMenuGlyph.id),
+      },
+    ];
+
+    if (siblings.length > 0) {
+      entries.push({
+        type: 'submenu',
+        id: 'tab-related-forms',
+        label: tr('Open Related Forms', 'فتح الأشكال المرتبطة'),
+        icon: <GitBranch weight="fill" className="w-3.5 h-3.5" />,
+        items: siblings.map((sib) => ({
+          type: 'item',
+          id: `tab-sib-${sib.id}`,
+          label: `${sib.productionName} (${localizeGlyphForm(sib.form, locale)})`,
+          checked: openGlyphIds.includes(sib.id),
+          onSelect: () => onOpenGlyphTab(sib.id),
+        })),
+      });
+    }
+
+    const isRtl = locale === 'ar';
+    entries.push(
+      { type: 'separator' },
+      {
+        type: 'item',
+        id: 'tab-move-left',
+        label: isRtl ? 'نقل اللسان لليمين' : 'Move Tab Left',
+        icon: isRtl ? (
+          <ArrowRight weight="bold" className="w-3.5 h-3.5" />
+        ) : (
+          <ArrowLeft weight="bold" className="w-3.5 h-3.5" />
+        ),
+        disabled: idx <= 0,
+        onSelect: () => onMoveTab(tabMenuGlyph.id, -1),
+      },
+      {
+        type: 'item',
+        id: 'tab-move-right',
+        label: isRtl ? 'نقل اللسان لليسار' : 'Move Tab Right',
+        icon: isRtl ? (
+          <ArrowLeft weight="bold" className="w-3.5 h-3.5" />
+        ) : (
+          <ArrowRight weight="bold" className="w-3.5 h-3.5" />
+        ),
+        disabled: idx === -1 || idx >= openGlyphIds.length - 1,
+        onSelect: () => onMoveTab(tabMenuGlyph.id, 1),
+      },
+      { type: 'separator' },
+      {
+        type: 'item',
+        id: 'tab-close',
+        label: tr('Close Tab', 'إغلاق اللسان'),
+        icon: <X weight="bold" className="w-3.5 h-3.5" />,
+        onSelect: () => onCloseTab(tabMenuGlyph.id),
+      },
+      {
+        type: 'item',
+        id: 'tab-close-others',
+        label: tr('Close Other Tabs', 'إغلاق الألسنة الأخرى'),
+        disabled: openGlyphIds.length <= 1,
+        onSelect: () => onCloseOtherTabs(tabMenuGlyph.id),
+      },
+      {
+        type: 'item',
+        id: 'tab-close-right',
+        label: isRtl ? 'إغلاق الألسنة على اليسار' : 'Close Tabs to the Right',
+        disabled: idx === -1 || idx >= openGlyphIds.length - 1,
+        onSelect: () => onCloseTabsToRight(tabMenuGlyph.id),
+      },
+      { type: 'separator' },
+      {
+        type: 'item',
+        id: 'tab-close-all',
+        label: tr('Close All Tabs', 'إغلاق كل الألسنة'),
+        danger: true,
+        onSelect: onCloseAllTabs,
+      },
+    );
+
+    return entries;
+  }, [
+    locale,
+    onActivateTab,
+    onCloseAllTabs,
+    onCloseOtherTabs,
+    onCloseTab,
+    onCloseTabsToRight,
+    onMoveTab,
+    onOpenGlyphTab,
+    openGlyphIds,
+    project.glyphs,
+    tabMenuGlyph,
+    tr,
+  ]);
+
+  const handleHorizontalWheel = (e: ReactWheelEvent<HTMLDivElement>) => {
+    if (!scrollRef.current) return;
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      scrollRef.current.scrollLeft += e.deltaY;
+    }
+  };
+
+  const activeGlyph = activeGlyphId ? glyphMap.get(activeGlyphId) ?? null : null;
+
+  return (
+    <div
+      dir={locale === 'ar' ? 'rtl' : 'ltr'}
+      data-testid="glyph-tab-bar"
+      className="h-[30px] shrink-0 bg-[#202328] border-b border-[#434853] flex items-stretch select-none relative z-20"
+    >
+      {/* Active Glyph Stepper, Picker Badge & Unicode Identity */}
+      {activeGlyph && (
+        <div className="shrink-0 flex items-center gap-1.5 ps-2 pe-2 border-e border-[#434853] bg-[#242830]">
+          <div
+            dir="ltr"
+            className="h-[22px] flex items-center bg-[#2C3038] border border-[#434853] rounded-none overflow-hidden shrink-0"
+          >
+            <StudioTooltip label={tr('Previous Glyph', 'الحرف السابق')} shortcut="[" side="bottom">
+              <button
+                type="button"
+                data-testid="workspace-prev-glyph"
+                disabled={!onStepGlyph}
+                onClick={() => onStepGlyph?.(-1)}
+                aria-label={tr('Previous glyph', 'الحرف السابق')}
+                className="h-full px-1.5 bg-[#2C3038] text-[#DCE0E8] hover:text-[#1C1E22] hover:bg-[#C8CDD8] disabled:opacity-40 cursor-pointer"
+              >
+                <CaretLeft weight="fill" className="w-3.5 h-3.5" />
+              </button>
+            </StudioTooltip>
+
+            <StudioTooltip
+              label={tr('Switch or Open Glyph Tab (Ctrl+K)', 'تبديل أو فتح تبويب حرف (Ctrl+K)')}
+              side="bottom"
+            >
+              <button
+                type="button"
+                data-testid="workspace-glyph-badge"
+                onClick={() => {
+                  setListOpen(false);
+                  setPickerOpen(true);
+                }}
+                className="h-full px-2 border-x border-[#434853] flex items-center gap-1.5 text-[11px] bg-[#181B20] hover:bg-[#2A2E37] cursor-pointer min-w-0"
+              >
+                <span dir="ltr" className="font-mono font-bold text-[#8CC63F] whitespace-nowrap">
+                  {activeGlyph.productionName}
+                </span>
+                <span
+                  dir={locale === 'ar' ? 'rtl' : 'ltr'}
+                  className="hidden xl:inline text-[10px] text-[#B8BEC9] whitespace-nowrap truncate max-w-[140px]"
+                >
+                  {locale === 'ar' ? activeGlyph.arabicName : activeGlyph.transliteration} ·{' '}
+                  {localizeGlyphForm(activeGlyph.form, locale)}
+                </span>
+                <MagnifyingGlass weight="fill" className="w-3 h-3 text-[#8CC63F] shrink-0" aria-hidden="true" />
+              </button>
+            </StudioTooltip>
+
+            <StudioTooltip label={tr('Next Glyph', 'الحرف التالي')} shortcut="]" side="bottom">
+              <button
+                type="button"
+                data-testid="workspace-next-glyph"
+                disabled={!onStepGlyph}
+                onClick={() => onStepGlyph?.(1)}
+                aria-label={tr('Next glyph', 'الحرف التالي')}
+                className="h-full px-1.5 bg-[#2C3038] text-[#DCE0E8] hover:text-[#1C1E22] hover:bg-[#C8CDD8] disabled:opacity-40 cursor-pointer"
+              >
+                <CaretRight weight="fill" className="w-3.5 h-3.5" />
+              </button>
+            </StudioTooltip>
+          </div>
+
+          <span className="hidden lg:inline-flex items-center gap-1.5 text-[11px] font-mono text-[#B8BEC9] whitespace-nowrap">
+            <span dir="ltr">
+              {activeGlyph.unicode ?? `GSUB:${activeGlyph.openTypeFeature ?? 'sub'}`}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="font-arabic-specimen text-sm text-[#DCE0E8]" dir="rtl">
+              {activeGlyph.referenceDisplay}
+            </span>
+          </span>
+        </div>
+      )}
+
+      {/* Scrollable Document Tabs Strip */}
+      <div
+        ref={scrollRef}
+        role="tablist"
+        aria-label={tr('Open glyph document tabs', 'ألسنة الحروف المفتوحة')}
+        onWheel={handleHorizontalWheel}
+        className="flex-1 min-w-0 flex items-stretch overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {openTabs.map((glyph) => {
+          const isCurrent = glyph.id === activeGlyphId;
+          const isWorkspaceFocused = isCurrent && activeSection === 'workspace';
+          const isDropTarget = dragOverId === glyph.id && dragSourceId !== glyph.id;
+
+          return (
+            <StudioTooltip
+              key={glyph.id}
+              label={`${glyph.productionName} — ${
+                locale === 'ar' ? glyph.arabicName : glyph.transliteration
+              } (${localizeGlyphForm(glyph.form, locale)}) · ${localizeGlyphStatus(glyph.status, locale)}`}
+              side="bottom"
+            >
+              <div
+                role="tab"
+                tabIndex={0}
+                aria-selected={isWorkspaceFocused}
+                data-tab-glyph-id={glyph.id}
+                data-testid={`glyph-tab-${glyph.productionName}`}
+                draggable
+                onClick={() => onActivateTab(glyph.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onActivateTab(glyph.id);
+                  }
+                }}
+                onMouseDown={(e: ReactMouseEvent<HTMLDivElement>) => {
+                  if (e.button === 1) {
+                    e.preventDefault();
+                    onCloseTab(glyph.id);
+                  }
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setTabMenu({ clientX: e.clientX, clientY: e.clientY, glyphId: glyph.id });
+                }}
+                onDragStart={(e: DragEvent<HTMLDivElement>) => {
+                  setDragSourceId(glyph.id);
+                  e.dataTransfer.setData('application/x-afstudio-tab', glyph.id);
+                  e.dataTransfer.effectAllowed = 'move';
+                }}
+                onDragOver={(e: DragEvent<HTMLDivElement>) => {
+                  if (dragSourceId && dragSourceId !== glyph.id) {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    if (dragOverId !== glyph.id) setDragOverId(glyph.id);
+                  }
+                }}
+                onDragLeave={() => {
+                  if (dragOverId === glyph.id) setDragOverId(null);
+                }}
+                onDrop={(e: DragEvent<HTMLDivElement>) => {
+                  e.preventDefault();
+                  const sourceId =
+                    dragSourceId || e.dataTransfer.getData('application/x-afstudio-tab');
+                  setDragSourceId(null);
+                  setDragOverId(null);
+                  if (sourceId && sourceId !== glyph.id) {
+                    onReorderTabs(sourceId, glyph.id);
+                  }
+                }}
+                onDragEnd={() => {
+                  setDragSourceId(null);
+                  setDragOverId(null);
+                }}
+                className={`group relative h-full min-w-[116px] max-w-[172px] shrink-0 px-2.5 border-e border-[#3A3E47] flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                  isWorkspaceFocused
+                    ? 'bg-[#2C313B] text-white'
+                    : isCurrent
+                      ? 'bg-[#262A32] text-[#DCE0E8]'
+                      : 'bg-[#202328] text-[#B8BEC9] hover:bg-[#282C35] hover:text-white'
+                } ${isDropTarget ? 'ring-1 ring-inset ring-[#8CC63F]' : ''}`}
+              >
+                {isWorkspaceFocused && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 top-0 h-[2px] bg-[#8CC63F]"
+                  />
+                )}
+                {!isWorkspaceFocused && isCurrent && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 top-0 h-[2px] bg-[#8E95A2]"
+                  />
+                )}
+
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <span className="w-[18px] h-[18px] shrink-0 rounded-none bg-[#16181D] border border-[#3A3E47] flex items-center justify-center overflow-hidden">
+                    {glyphHasResolvedArtwork(glyph, glyphMap) ? (
+                      <GlyphOutlineThumb
+                        glyph={glyph}
+                        fontMetrics={project.metrics}
+                        glyphsById={glyphMap}
+                        className="w-full h-full"
+                      />
+                    ) : (
+                      <span
+                        dir="rtl"
+                        className="font-arabic-specimen text-[11px] leading-none text-[#B8BEC9]"
+                      >
+                        {glyph.referenceDisplay}
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-[11px] font-mono truncate">
+                    {glyph.productionName}
+                    {modifiedGlyphIds?.has(glyph.id) && (
+                      <span
+                        title={tr('Modified in current session', 'تم تعديله في الجلسة الحالية')}
+                        className="text-[#8CC63F] ml-0.5 font-bold"
+                      >
+                        *
+                      </span>
+                    )}
+                  </span>
+                </span>
+
+                <button
+                  type="button"
+                  data-testid={`glyph-tab-close-${glyph.productionName}`}
+                  aria-label={tr(`Close tab ${glyph.productionName}`, `إغلاق لسان ${glyph.productionName}`)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onCloseTab(glyph.id);
+                  }}
+                  className="w-4 h-4 rounded-none flex items-center justify-center shrink-0 bg-[#2C3038] text-[#B8BEC9] hover:text-[#1C1E22] hover:bg-[#C8CDD8] opacity-80 group-hover:opacity-100 transition-colors cursor-pointer"
+                >
+                  <X weight="bold" className="w-2.5 h-2.5" />
+                </button>
+              </div>
+            </StudioTooltip>
+          );
+        })}
+
+        {/* Inline '+' New Glyph Tab Button */}
+        <div className="shrink-0 flex items-stretch">
+          <StudioTooltip label={tr('Open Glyph in New Tab', 'فتح حرف في لسان جديد')} shortcut="Ctrl+K" side="bottom">
+            <button
+              type="button"
+              data-testid="glyph-tab-add"
+              aria-label={tr('Open glyph in new tab', 'فتح حرف في لسان جديد')}
+              aria-expanded={pickerOpen}
+              onClick={() => {
+                setListOpen(false);
+                setPickerOpen(true);
+              }}
+              className={`w-[34px] h-full border-e border-[#3A3E47] flex items-center justify-center transition-colors cursor-pointer ${
+                pickerOpen
+                  ? 'bg-[#8CC63F] text-[#0E1706]'
+                  : 'bg-[#2C3038] text-[#8CC63F] hover:bg-[#3A404B] hover:text-[#ECFCCB]'
+              }`}
+            >
+              <Plus weight="bold" className="w-3.5 h-3.5" />
+            </button>
+          </StudioTooltip>
+        </div>
+      </div>
+
+      {/* End-Edge Open Tabs Summary & Switcher */}
+      {openTabs.length > 0 && (
+        <div ref={listPopoverRef} className="relative shrink-0 flex items-stretch">
+          <StudioTooltip
+            label={tr(`${openTabs.length} open glyph tabs`, `${openTabs.length} ألسنة مفتوحة`)}
+            side="bottom"
+          >
+            <button
+              type="button"
+              data-testid="glyph-tab-list-trigger"
+              aria-label={tr('Open glyph tabs list', 'قائمة ألسنة الحروف المفتوحة')}
+              aria-expanded={listOpen}
+              onClick={() => {
+                setListOpen((prev) => !prev);
+                setPickerOpen(false);
+              }}
+              className="px-2.5 h-full border-s border-[#434853] flex items-center gap-1 text-[11px] font-mono tabular-nums bg-[#2C3038] text-[#DCE0E8] hover:text-[#1C1E22] hover:bg-[#C8CDD8] cursor-pointer"
+            >
+              <span>{openTabs.length}</span>
+              <CaretDown weight="fill" className="w-3 h-3" />
+            </button>
+          </StudioTooltip>
+
+          {listOpen && (
+            <div
+              dir={locale === 'ar' ? 'rtl' : 'ltr'}
+              data-testid="glyph-tab-list-popover"
+              className="absolute end-0 top-full mt-1 w-64 bg-[#202328] border border-[#494F5C] rounded-none shadow-2xl z-[125] py-1"
+            >
+              <div className="px-3 py-1.5 border-b border-[#3A3E47] flex items-center justify-between text-[10px] text-[#B8BEC9]">
+                <span>
+                  {tr('Open Tabs', 'الألسنة المفتوحة')}{' '}
+                  <span dir="ltr" className="font-mono tabular-nums">
+                    ({openTabs.length})
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onCloseAllTabs();
+                    setListOpen(false);
+                  }}
+                  className="px-1.5 py-0.5 studio-btn-danger text-[10px] cursor-pointer"
+                >
+                  {tr('Close All', 'إغلاق الكل')}
+                </button>
+              </div>
+              <div className="max-h-64 overflow-y-auto py-1">
+                {openTabs.map((g) => {
+                  const isCurrent = g.id === activeGlyphId;
+                  return (
+                    <div
+                      key={g.id}
+                      className={`px-2.5 py-1 flex items-center justify-between gap-2 text-xs ${
+                        isCurrent ? 'bg-[#1D2817] text-[#ECFCCB]' : 'text-[#DCE0E8] hover:bg-[#2C3038]'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onActivateTab(g.id);
+                          setListOpen(false);
+                        }}
+                        className="flex-1 min-w-0 flex items-center gap-2 text-start cursor-pointer"
+                      >
+                        <span
+                          dir="rtl"
+                          className="w-5 text-center font-arabic-specimen text-sm shrink-0"
+                        >
+                          {g.referenceDisplay}
+                        </span>
+                        <span dir="ltr" className="font-mono text-[11px] truncate">{g.productionName}</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={tr(`Close ${g.productionName}`, `إغلاق ${g.productionName}`)}
+                        onClick={() => onCloseTab(g.id)}
+                        className="p-1 studio-btn cursor-pointer"
+                      >
+                        <X weight="bold" className="w-3 h-3" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      <StudioContextMenu
+        open={Boolean(tabMenu)}
+        clientX={tabMenu?.clientX ?? 0}
+        clientY={tabMenu?.clientY ?? 0}
+        entries={tabContextMenuEntries}
+        onClose={() => setTabMenu(null)}
+        testId="glyph-tab-context-menu"
+      />
+
+      {pickerOpen && !onPickerOpenChange && (
+        <Suspense fallback={null}>
+          <GlyphPickerModal
+            open
+            project={project}
+            openGlyphIds={openGlyphIds}
+            activeGlyphId={activeGlyphId}
+            onSelectGlyph={onOpenGlyphTab}
+            onClose={() => setPickerOpen(false)}
+          />
+        </Suspense>
+      )}
+    </div>
+  );
+}

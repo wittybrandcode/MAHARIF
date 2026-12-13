@@ -1,0 +1,488 @@
+import { z } from 'zod';
+import { PROJECT_SCHEMA_VERSION } from './types.ts';
+
+export const UnitsPerEmSchema = z.union([z.literal(1000), z.literal(2048)]);
+
+export const CoveragePresetSchema = z.enum([
+  'standard_arabic',
+  'arabic_extended',
+  'full_arabic_editorial',
+  'custom',
+]);
+
+export const CoverageConfigSchema = z.object({
+  preset: CoveragePresetSchema,
+  arabicLetters: z.literal(true),
+  hamzaForms: z.boolean(),
+  diacritics: z.boolean(),
+  numerals: z.boolean(),
+  punctuation: z.boolean(),
+  ligatures: z.boolean(),
+  alternates: z.boolean(),
+});
+
+export const FontMetadataSchema = z.object({
+  familyName: z
+    .string()
+    .trim()
+    .min(1, 'Font family name is required')
+    .max(64, 'Font family name must be 64 characters or fewer'),
+  styleName: z
+    .string()
+    .trim()
+    .min(1, 'Style name is required')
+    .max(32, 'Style name must be 32 characters or fewer'),
+  designer: z.string().trim().max(80, 'Designer name must be 80 characters or fewer'),
+  foundry: z.string().trim().max(80, 'Foundry name must be 80 characters or fewer'),
+  version: z
+    .string()
+    .trim()
+    .regex(/^\d+\.\d{1,3}$/, 'Version must follow OpenType format (e.g. 1.000)'),
+  copyright: z.string().trim().max(200),
+  license: z.string().trim().max(120),
+  description: z.string().trim().max(500),
+});
+
+export const FontMetricsSchema = z
+  .object({
+    unitsPerEm: UnitsPerEmSchema,
+    baseline: z.number().finite(),
+    ascender: z.number().finite().positive('Ascender must be positive'),
+    descender: z.number().finite().negative('Descender must be negative'),
+    arabicBodyHeight: z.number().finite().positive('Arabic body height must be positive'),
+    topMarkZoneBottom: z.number().finite(),
+    topMarkZoneTop: z.number().finite(),
+    bottomMarkZoneTop: z.number().finite(),
+    bottomMarkZoneBottom: z.number().finite(),
+    capHeight: z.number().finite().positive(),
+    xHeight: z.number().finite().positive(),
+    defaultAdvanceWidth: z.number().finite().min(0),
+    defaultSideBearing: z.number().finite(),
+  })
+  .refine((m) => m.topMarkZoneTop > m.topMarkZoneBottom, {
+    message: 'Top mark zone upper bound must exceed its lower bound',
+    path: ['topMarkZoneTop'],
+  })
+  .refine((m) => m.bottomMarkZoneTop > m.bottomMarkZoneBottom, {
+    message: 'Bottom mark zone upper bound must exceed its lower bound',
+    path: ['bottomMarkZoneBottom'],
+  });
+
+export const ProjectTemplateIdSchema = z.enum([
+  'naskh_editorial',
+  'kufi_geometric',
+  'display_modern',
+  'custom',
+]);
+
+export const NewProjectInputSchema = z.object({
+  familyName: FontMetadataSchema.shape.familyName,
+  styleName: FontMetadataSchema.shape.styleName,
+  designer: FontMetadataSchema.shape.designer.default(''),
+  foundry: FontMetadataSchema.shape.foundry.default(''),
+  version: FontMetadataSchema.shape.version.default('1.000'),
+  unitsPerEm: UnitsPerEmSchema.default(1000),
+  templateId: ProjectTemplateIdSchema.optional(),
+  customMetrics: FontMetricsSchema.optional(),
+  coverage: CoverageConfigSchema,
+});
+
+export type NewProjectInput = z.infer<typeof NewProjectInputSchema>;
+
+export const MetricSideLinkSchema = z.object({
+  sourceGlyphId: z.string().min(1),
+  offset: z.number().finite().min(-5000).max(5000),
+});
+
+export const GlyphMetricsSchema = z.object({
+  advanceWidth: z.number().finite().min(0, 'Advance width cannot be negative').max(10000),
+  leftSideBearing: z.number().finite().min(-5000).max(5000),
+  rightSideBearing: z.number().finite().min(-5000).max(5000),
+  offsetX: z.number().finite(),
+  offsetY: z.number().finite(),
+  scaleX: z.number().finite().positive(),
+  scaleY: z.number().finite().positive(),
+  lockAspectRatio: z.boolean(),
+  lsbLink: MetricSideLinkSchema.nullable().optional(),
+  rsbLink: MetricSideLinkSchema.nullable().optional(),
+});
+
+const BoundingBoxSchema = z.object({
+  minX: z.number().finite(),
+  minY: z.number().finite(),
+  maxX: z.number().finite(),
+  maxY: z.number().finite(),
+  width: z.number().finite().min(0),
+  height: z.number().finite().min(0),
+});
+
+const ContourLayerMetaSchema = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+  visible: z.boolean(),
+  locked: z.boolean(),
+  exportable: z.boolean(),
+  groupId: z.string().min(1).optional(),
+  groupName: z.string().max(64).optional(),
+});
+
+export const TracingImageConfigSchema = z.object({
+  dataUrl: z.string().min(1),
+  filename: z.string(),
+  naturalWidth: z.number().finite().positive(),
+  naturalHeight: z.number().finite().positive(),
+  x: z.number().finite(),
+  y: z.number().finite(),
+  scale: z.number().finite().min(0.05).max(10),
+  baseWidthUnits: z.number().finite().positive(),
+  opacity: z.number().finite().min(0.05).max(1),
+  visible: z.boolean(),
+  locked: z.boolean(),
+  invert: z.boolean(),
+  contrast: z.number().finite().min(0.5).max(2.5),
+});
+
+export const GlyphBackgroundLayerSchema = z.object({
+  pathData: z.array(z.string()),
+  visible: z.boolean(),
+  opacity: z.number().finite().min(0.05).max(1),
+  tracingImage: TracingImageConfigSchema.optional(),
+});
+
+const GlyphAssetSchema = z.object({
+  id: z.string().min(1),
+  originalFilename: z.string(),
+  importedAt: z.string(),
+  rawSvg: z.string(),
+  normalizedPathData: z.array(z.string()),
+  fillRule: z.enum(['nonzero', 'evenodd']),
+  viewBox: z.object({
+    x: z.number(),
+    y: z.number(),
+    width: z.number(),
+    height: z.number(),
+  }),
+  boundsInFontUnits: BoundingBoxSchema,
+  warnings: z.array(z.string()),
+  cornerNodeKeys: z.array(z.string()).optional(),
+  contourMetadata: z.array(ContourLayerMetaSchema).optional(),
+});
+
+export const GlyphComponentRefSchema = z.object({
+  id: z.string().min(1),
+  sourceGlyphId: z.string().min(1),
+  offsetX: z.number().finite(),
+  offsetY: z.number().finite(),
+  scaleX: z.number().finite().refine((v) => Math.abs(v) >= 0.01, 'scaleX cannot be zero'),
+  scaleY: z.number().finite().refine((v) => Math.abs(v) >= 0.01, 'scaleY cannot be zero'),
+  rotationDeg: z.number().finite(),
+  order: z.number().int().nonnegative(),
+  locked: z.boolean().optional(),
+  visible: z.boolean().optional(),
+});
+
+const AnchorSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  anchorClass: z.enum([
+    'top',
+    'bottom',
+    'mark_top',
+    'mark_bottom',
+    'entry',
+    'exit',
+    'custom',
+  ]),
+  x: z.number().finite(),
+  y: z.number().finite(),
+  visible: z.boolean().optional(),
+  locked: z.boolean().optional(),
+});
+
+const GuideSchema = z.object({
+  id: z.string().min(1),
+  orientation: z.enum(['horizontal', 'vertical', 'angled']),
+  position: z.number().finite(),
+  originY: z.number().finite().optional(),
+  angleDeg: z.number().finite().min(-360).max(360).optional(),
+  label: z.string(),
+  locked: z.boolean(),
+  visible: z.boolean(),
+  scope: z.enum(['project', 'glyph']),
+});
+
+const PinnedRulerSchema = z.object({
+  id: z.string().min(1),
+  p1: z.object({ x: z.number().finite(), y: z.number().finite() }),
+  p2: z.object({ x: z.number().finite(), y: z.number().finite() }),
+  label: z.string().max(80).optional(),
+  visible: z.boolean(),
+});
+
+const ValidationIssueSchema = z.object({
+  id: z.string(),
+  severity: z.enum(['error', 'warning', 'info']),
+  code: z.string(),
+  category: z.enum(['metadata', 'metrics', 'inventory', 'outline', 'shaping', 'anchors']),
+  message: z.string(),
+  remediation: z.string(),
+  glyphId: z.string().optional(),
+  productionName: z.string().optional(),
+});
+
+export const GlyphDefinitionSchema = z.object({
+  id: z.string().min(1),
+  productionName: z.string().min(1),
+  category: z.enum([
+    'arabic_letters',
+    'hamza_forms',
+    'diacritics',
+    'numerals',
+    'punctuation',
+    'ligatures',
+    'alternates',
+  ]),
+  baseChar: z.string(),
+  referenceDisplay: z.string(),
+  unicode: z.string().nullable(),
+  baseUnicode: z.string().nullable(),
+  ligatureComponents: z.array(z.string()).optional(),
+  arabicName: z.string().min(1),
+  transliteration: z.string().min(1),
+  joiningType: z.enum([
+    'dual',
+    'right',
+    'non_joining',
+    'transparent',
+    'join_causing',
+    'ligature',
+  ]),
+  form: z.enum(['isolated', 'initial', 'medial', 'final', 'mark', 'ligature', 'symbol']),
+  openTypeFeature: z
+    .enum([
+      'isol',
+      'init',
+      'medi',
+      'fina',
+      'calt',
+      'rlig',
+      'liga',
+      'dlig',
+      'mark',
+      'mkmk',
+      'salt',
+      'ss01',
+      'ss02',
+      'ss03',
+      'ss04',
+      'ss05',
+    ])
+    .nullable(),
+  required: z.boolean(),
+  status: z.enum(['empty', 'imported', 'needs_review', 'invalid', 'ready']),
+  asset: GlyphAssetSchema.nullable(),
+  backgroundLayer: GlyphBackgroundLayerSchema.optional(),
+  components: z.array(GlyphComponentRefSchema).optional().default([]),
+  metrics: GlyphMetricsSchema,
+  anchors: z.array(AnchorSchema),
+  guides: z.array(GuideSchema),
+  pinnedRulers: z.array(PinnedRulerSchema).optional().default([]),
+  validationIssues: z.array(ValidationIssueSchema),
+  notes: z.string(),
+  updatedAt: z.string(),
+});
+
+const SnapTargetEnum = z.enum([
+  'grid',
+  'guides',
+  'metrics',
+  'advance_width',
+  'side_bearings',
+  'glyph_bounds',
+  'anchors',
+  'nodes',
+  'smart_alignment',
+]);
+
+const SnapPreferencesSchema = z.object({
+  enabled: z.boolean(),
+  tolerancePx: z.number().min(1).max(40),
+  targets: z.object({
+    grid: z.boolean(),
+    guides: z.boolean(),
+    metrics: z.boolean(),
+    advance_width: z.boolean(),
+    side_bearings: z.boolean(),
+    glyph_bounds: z.boolean(),
+    anchors: z.boolean(),
+    nodes: z.boolean(),
+    smart_alignment: z.boolean(),
+  }),
+  priorityOrder: z.array(SnapTargetEnum),
+  gridSpacing: z.number().positive(),
+  gridSubdivisions: z.number().int().min(1).max(16),
+  showGrid: z.boolean(),
+});
+
+const StylisticSetLabelsSchema = z.object({
+  ss01: z.string().max(48).optional(),
+  ss02: z.string().max(48).optional(),
+  ss03: z.string().max(48).optional(),
+  ss04: z.string().max(48).optional(),
+  ss05: z.string().max(48).optional(),
+});
+
+export const CustomLigatureRuleSchema = z.object({
+  id: z.string().min(1),
+  featureTag: z.enum(['rlig', 'liga', 'dlig']),
+  components: z.array(z.string().trim().min(1)).min(2).max(4),
+  replacementGlyphName: z.string().trim().min(1),
+  enabled: z.boolean(),
+  label: z.string().max(80).optional(),
+});
+
+export const ContextualShapingRuleSchema = z.object({
+  id: z.string().min(1),
+  featureTag: z.enum(['calt', 'ss01', 'ss02', 'ss03', 'ss04', 'ss05']),
+  backtrack: z.array(z.string().trim().min(1)).max(4),
+  targetGlyphName: z.string().trim().min(1),
+  lookahead: z.array(z.string().trim().min(1)).max(4),
+  replacementGlyphName: z.string().trim().min(1),
+  enabled: z.boolean(),
+  label: z.string().max(80).optional(),
+});
+
+const ShapingConfigSchema = z.object({
+  preset: z.enum(['standard_arabic', 'editorial_arabic', 'minimal_joining']),
+  enablePositionalForms: z.boolean(),
+  enableMandatoryLamAlef: z.boolean(),
+  enableMarkToBase: z.boolean(),
+  enableMarkToMark: z.boolean(),
+  enableCursiveAttachment: z.boolean(),
+  enableStylisticAlternates: z.boolean(),
+  enableContextualAlternates: z.boolean().optional().default(true),
+  enableDiscretionaryLigatures: z.boolean().optional().default(true),
+  customLigatures: z.array(CustomLigatureRuleSchema).optional().default([]),
+  contextualRules: z.array(ContextualShapingRuleSchema).optional().default([]),
+  stylisticSetLabels: StylisticSetLabelsSchema.optional().default({}),
+});
+
+export const ExportConfigSchema = z.object({
+  removeOverlapsOnExport: z.boolean(),
+});
+
+export const KerningPairSchema = z.object({
+  id: z.string().min(1),
+  rightGlyph: z.string().trim().min(1),
+  leftGlyph: z.string().trim().min(1),
+  value: z.number().finite().int().min(-2000).max(2000),
+});
+
+export const KerningClassSchema = z.object({
+  id: z.string().min(1),
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .regex(/^@?[a-zA-Z0-9_.-]+$/, 'Invalid kerning class name'),
+  members: z.array(z.string().trim().min(1)),
+});
+
+const BuildArtifactSchema = z.object({
+  id: z.string(),
+  format: z.enum(['otf', 'ttf', 'woff2']),
+  filename: z.string(),
+  sizeBytes: z.number().nonnegative(),
+  sha256: z.string(),
+  createdAt: z.string(),
+  downloadUrl: z.string(),
+});
+
+const BuildJobSchema = z.object({
+  id: z.string(),
+  projectId: z.string(),
+  status: z.enum([
+    'queued',
+    'validating',
+    'compiling',
+    'shaping_test',
+    'completed',
+    'failed',
+    'unavailable',
+  ]),
+  requestedFormats: z.array(z.enum(['otf', 'ttf'])),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  progressPercent: z.number().min(0).max(100),
+  message: z.string(),
+  errors: z.array(z.string()),
+  artifacts: z.array(BuildArtifactSchema),
+  isMock: z.boolean().optional(),
+  logs: z.array(z.string()).optional(),
+  validationSummary: z
+    .object({
+      errorCount: z.number().int().nonnegative(),
+      warningCount: z.number().int().nonnegative(),
+    })
+    .optional(),
+});
+
+export const SafeResourceIdSchema = z
+  .string()
+  .trim()
+  .regex(/^[a-zA-Z0-9_-]{1,80}$/, 'Invalid identifier format');
+
+export const SvgInspectRequestSchema = z.object({
+  svgContent: z.string().min(1, 'SVG content is required').max(2_000_000, 'SVG exceeds 2MB limit'),
+  unitsPerEm: UnitsPerEmSchema,
+});
+
+export const FontBuildRequestSchema = z.object({
+  formats: z.array(z.enum(['otf', 'ttf'])).min(1, 'Select at least one output format'),
+});
+
+export const ShapeTestRequestSchema = z.object({
+  artifactId: SafeResourceIdSchema,
+  text: z.string().min(1, 'Test string is required').max(500, 'Test string exceeds 500 chars'),
+  script: z.literal('arab'),
+  direction: z.literal('rtl'),
+  features: z.array(z.string().regex(/^[a-z0-9]{4}$/)).max(20).optional(),
+});
+
+export const FontProjectSchema = z.object({
+  id: z.string().min(1),
+  schemaVersion: z.number().int().min(1).max(PROJECT_SCHEMA_VERSION),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  archived: z.boolean(),
+  metadata: FontMetadataSchema,
+  metrics: FontMetricsSchema,
+  coverage: CoverageConfigSchema,
+  glyphs: z.array(GlyphDefinitionSchema),
+  userGuides: z.array(GuideSchema),
+  snapPreferences: SnapPreferencesSchema,
+  shapingConfig: ShapingConfigSchema,
+  exportConfig: ExportConfigSchema.optional().default({ removeOverlapsOnExport: true }),
+  kerningPairs: z.array(KerningPairSchema).default([]),
+  kerningClasses: z.array(KerningClassSchema).optional().default([]),
+  buildJobs: z.array(BuildJobSchema),
+});
+
+export const ProjectArchiveSchema = z.object({
+  format: z.literal('arabic-font-studio-archive'),
+  schemaVersion: z.number().int().min(1).max(PROJECT_SCHEMA_VERSION),
+  exportedAt: z.string(),
+  project: FontProjectSchema,
+});
+
+export const ProjectSnapshotSchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().min(1),
+  createdAt: z.string(),
+  label: z.string().min(1).max(120),
+  reason: z.enum(['manual', 'auto_before_batch', 'auto_before_restore']),
+  glyphCount: z.number().int().nonnegative(),
+  outlinedCount: z.number().int().nonnegative(),
+  kerningPairCount: z.number().int().nonnegative(),
+  project: FontProjectSchema,
+});

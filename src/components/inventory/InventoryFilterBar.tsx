@@ -1,0 +1,214 @@
+import { FolderPlus, ListBullets, SidebarSimple, SquaresFour } from '@phosphor-icons/react';
+import type { GlyphCategory, GlyphDefinition, GlyphStatus } from '../../domain/types';
+import { localizeGlyphCategory, localizeGlyphStatus, useUiLocale } from '../../i18n/uiLocale';
+import { StudioTooltip } from '../StudioTooltip';
+import { StudioSearchInput } from '../ui/StudioSearchInput';
+import { StudioSelect } from '../ui/StudioSelect';
+
+const CATEGORIES: Array<'all' | GlyphCategory> = [
+  'all',
+  'arabic_letters',
+  'hamza_forms',
+  'diacritics',
+  'numerals',
+  'punctuation',
+  'ligatures',
+  'alternates',
+];
+
+const STATUSES: Array<'all' | GlyphStatus> = [
+  'all',
+  'empty',
+  'imported',
+  'needs_review',
+  'invalid',
+  'ready',
+];
+
+interface InventoryFilterBarProps {
+  progress: {
+    total: number;
+    counts: Record<GlyphStatus, number>;
+  };
+  search: string;
+  onSearchChange: (val: string) => void;
+  statusFilter: 'all' | GlyphStatus;
+  onStatusFilterChange: (st: 'all' | GlyphStatus) => void;
+  categoryFilter: 'all' | GlyphCategory;
+  onCategoryFilterChange: (cat: 'all' | GlyphCategory) => void;
+  categoryCounts: Record<string, number>;
+  viewMode: 'grid' | 'table';
+  onViewModeChange: (mode: 'grid' | 'table') => void;
+  onOpenBatchImportModal: (initialFiles?: File[]) => void;
+  selectedGlyph: GlyphDefinition | null;
+  inspectorDrawerOpen: boolean;
+  onToggleInspectorDrawer: () => void;
+}
+
+export function InventoryFilterBar({
+  progress,
+  search,
+  onSearchChange,
+  statusFilter,
+  onStatusFilterChange,
+  categoryFilter,
+  onCategoryFilterChange,
+  categoryCounts,
+  viewMode,
+  onViewModeChange,
+  onOpenBatchImportModal,
+  selectedGlyph,
+  inspectorDrawerOpen,
+  onToggleInspectorDrawer,
+}: InventoryFilterBarProps) {
+  const { locale, tr } = useUiLocale();
+
+  return (
+    <div className="px-3.5 py-1.5 border-b border-[#434853] bg-[#242830] shrink-0 space-y-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <h1 className="text-xs font-semibold text-[#DCE0E8] whitespace-nowrap">
+            {tr('Glyph Inventory', 'مخزون الحروف')}
+          </h1>
+          <div className="flex items-center gap-2 text-[11px] text-[#8E95A2] font-mono tabular-nums">
+            <span className="text-[#DCE0E8]">{progress.total}</span>
+            <span aria-hidden="true">/</span>
+            <span className="text-[#8CC63F]">
+              {progress.counts.ready} {tr('ready', 'جاهز')}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {progress.counts.imported} {tr('imported', 'مستورد')}
+            </span>
+            {progress.counts.needs_review > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="text-[#B8BEC9]">
+                  {progress.counts.needs_review} {tr('review', 'مراجعة')}
+                </span>
+              </>
+            )}
+            {progress.counts.invalid > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="text-[#F87171]">
+                  {progress.counts.invalid} {tr('invalid', 'غير صالح')}
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <StudioSearchInput
+            wrapperClassName="w-56"
+            value={search}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder={tr('Search glyph or Unicode…', 'بحث بالاسم أو Unicode…')}
+            aria-label={tr('Search glyph inventory', 'البحث في مخزون الحروف')}
+          />
+
+          <label className="sr-only" htmlFor="inventory-status-filter">
+            {tr('Filter by status', 'تصفية حسب الحالة')}
+          </label>
+          <StudioSelect
+            id="inventory-status-filter"
+            value={statusFilter}
+            onChange={(e) => onStatusFilterChange(e.target.value as 'all' | GlyphStatus)}
+            className="text-[#DCE0E8]"
+          >
+            {STATUSES.map((st) => (
+              <option key={st} value={st}>
+                {st === 'all' ? tr('All statuses', 'كل الحالات') : localizeGlyphStatus(st, locale)}
+              </option>
+            ))}
+          </StudioSelect>
+
+          <div
+            className="inline-flex items-center gap-0.5"
+            role="group"
+            aria-label={tr('Inventory layout mode', 'نمط عرض المخزون')}
+          >
+            <StudioTooltip label={tr('Grid', 'شبكة')} side="bottom">
+              <button
+                type="button"
+                onClick={() => onViewModeChange('grid')}
+                aria-label={tr('Grid view', 'عرض الشبكة')}
+                aria-pressed={viewMode === 'grid'}
+                className={`p-1.5 rounded-none transition-colors cursor-pointer ${
+                  viewMode === 'grid' ? 'studio-btn-active' : 'studio-btn'
+                }`}
+              >
+                <SquaresFour weight="fill" className="w-3.5 h-3.5" />
+              </button>
+            </StudioTooltip>
+            <StudioTooltip label={tr('Table', 'جدول')} side="bottom">
+              <button
+                type="button"
+                onClick={() => onViewModeChange('table')}
+                aria-label={tr('Table view', 'عرض الجدول')}
+                aria-pressed={viewMode === 'table'}
+                className={`p-1.5 rounded-none transition-colors cursor-pointer ${
+                  viewMode === 'table' ? 'studio-btn-active' : 'studio-btn'
+                }`}
+              >
+                <ListBullets weight="fill" className="w-3.5 h-3.5" />
+              </button>
+            </StudioTooltip>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onOpenBatchImportModal([])}
+            data-testid="inventory-batch-import-btn"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium studio-btn-elevated rounded-none cursor-pointer whitespace-nowrap"
+          >
+            <FolderPlus weight="fill" className="w-3.5 h-3.5 text-[#8CC63F]" />
+            {tr('Batch SVG', 'دفعة SVG')}
+          </button>
+
+          {selectedGlyph && (
+            <button
+              type="button"
+              data-testid="inventory-inspector-drawer-toggle"
+              aria-expanded={inspectorDrawerOpen}
+              aria-label={tr('Toggle glyph inspector drawer', 'تبديل لوحة المفتش')}
+              onClick={onToggleInspectorDrawer}
+              className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium studio-btn rounded-none cursor-pointer whitespace-nowrap"
+            >
+              <SidebarSimple weight="fill" className="w-3.5 h-3.5 text-[#8CC63F]" />
+              <span>{tr('Inspector', 'المفتش')}</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div
+        className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        role="tablist"
+        aria-label={tr('Glyph categories', 'فئات الحروف')}
+      >
+        {CATEGORIES.map((cat) => {
+          const count = categoryCounts[cat] ?? 0;
+          if (cat !== 'all' && count === 0) return null;
+          const active = categoryFilter === cat;
+          return (
+            <button
+              key={cat}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => onCategoryFilterChange(cat)}
+              className={`px-2 py-0.5 text-[11px] rounded-none transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
+                active ? 'studio-btn-active' : 'studio-btn text-[#B8BEC9]'
+              }`}
+            >
+              {cat === 'all' ? tr('All', 'الكل') : localizeGlyphCategory(cat, locale)}{' '}
+              <span className="font-mono text-[10px] opacity-75">{count}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

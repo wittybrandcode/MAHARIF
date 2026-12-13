@@ -1,0 +1,501 @@
+import {
+  ArrowDown,
+  ArrowUp,
+  Eye,
+  EyeSlash,
+  Lock,
+  LockOpen,
+  Plus,
+  Trash,
+} from '@phosphor-icons/react';
+import type { FontProject, Guide } from '../../../domain/types';
+import {
+  CALLIGRAPHY_ANGLE_PRESETS,
+  DEFAULT_ANGLED_GUIDE_DEG,
+  getAngledGuideAngleDeg,
+  normalizeGuideAngle,
+} from '../../../domain/workspaceEngine';
+import { localizeSnapTarget, useUiLocale } from '../../../i18n/uiLocale';
+import { StudioTooltip } from '../../StudioTooltip';
+import { StudioCheckbox } from '../../ui/StudioCheckbox';
+import { StudioNumberInput } from '../../ui/StudioNumberInput';
+import { StudioSelect } from '../../ui/StudioSelect';
+import { STUDIO_TEXT_INPUT_BASE } from '../../ui/studioFieldClasses';
+import type { GuideDraft } from '../workspaceTypes';
+
+interface InspectorGuidesSnapTabProps {
+  project: FontProject;
+  allGuides: Guide[];
+  newGuideDraft: GuideDraft;
+  onToggleMasterSnap: () => void;
+  onUpdateSnapPreferences: (snapPreferences: FontProject['snapPreferences']) => void;
+  onToggleSnapTarget: (target: keyof FontProject['snapPreferences']['targets']) => void;
+  onMoveSnapPriority: (idx: number, direction: -1 | 1) => void;
+  onSetNewGuideDraft: (updater: (prev: GuideDraft) => GuideDraft) => void;
+  onAddGuideManual: () => void;
+  onUpdateGuide: (guide: Guide, patch: Partial<Guide>) => void;
+  onDeleteGuide: (guide: Guide) => void;
+}
+
+export function InspectorGuidesSnapTab({
+  project,
+  allGuides,
+  newGuideDraft,
+  onToggleMasterSnap,
+  onUpdateSnapPreferences,
+  onToggleSnapTarget,
+  onMoveSnapPriority,
+  onSetNewGuideDraft,
+  onAddGuideManual,
+  onUpdateGuide,
+  onDeleteGuide,
+}: InspectorGuidesSnapTabProps) {
+  const { locale, tr } = useUiLocale();
+
+  return (
+    <>
+      <div className="space-y-2.5">
+        <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#B8BEC9]">
+          {tr('Grid & Snap Calibration', 'معايرة الشبكة والالتقاط')}
+        </h3>
+
+        <label className="flex items-center justify-between gap-2 text-[11px] text-[#DCE0E8] cursor-pointer">
+          <span>{tr('Master Snapping (S · Alt bypasses)', 'الالتقاط الرئيسي (S · Alt للتجاوز)')}</span>
+          <StudioCheckbox
+            checked={project.snapPreferences.enabled}
+            onChange={onToggleMasterSnap}
+          />
+        </label>
+
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor="snap-tolerance-px" className="text-[#8E95A2]">
+            {tr('Snap Tolerance (screen px)', 'حساسية الالتقاط (بكسل)')}
+          </label>
+          <StudioNumberInput
+            id="snap-tolerance-px"
+            size="sm"
+            min={1}
+            max={40}
+            unit="px"
+            className="w-24"
+            value={project.snapPreferences.tolerancePx}
+            onChange={(e) => {
+              const v = Math.min(40, Math.max(1, Math.round(Number(e.target.value) || 8)));
+              onUpdateSnapPreferences({ ...project.snapPreferences, tolerancePx: v });
+            }}
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 pt-1">
+          <div className="space-y-1">
+            <label htmlFor="grid-spacing-u" className="block text-[11px] text-[#8E95A2]">
+              {tr('Grid Major (u)', 'الشبكة الرئيسية (وحدة)')}
+            </label>
+            <StudioNumberInput
+              id="grid-spacing-u"
+              size="sm"
+              min={5}
+              max={500}
+              step={5}
+              value={project.snapPreferences.gridSpacing}
+              onChange={(e) => {
+                const v = Math.min(500, Math.max(5, Math.round(Number(e.target.value) || 50)));
+                onUpdateSnapPreferences({ ...project.snapPreferences, gridSpacing: v });
+              }}
+            />
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="grid-subdiv" className="block text-[11px] text-[#8E95A2]">
+              {tr('Subdivisions', 'التقسيمات الفرعية')}
+            </label>
+            <StudioNumberInput
+              id="grid-subdiv"
+              size="sm"
+              min={1}
+              max={16}
+              value={project.snapPreferences.gridSubdivisions}
+              onChange={(e) => {
+                const v = Math.min(16, Math.max(1, Math.round(Number(e.target.value) || 1)));
+                onUpdateSnapPreferences({
+                  ...project.snapPreferences,
+                  gridSubdivisions: v,
+                });
+              }}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="space-y-2 pt-3 border-t border-[#3A3E47]">
+        <div className="flex items-center justify-between">
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#B8BEC9]">
+            {tr('Snap Targets & Priority', 'أهداف الالتقاط والأولوية')}
+          </h3>
+          <span className="text-[10px] text-[#8E95A2]">{tr('Top = Highest', 'الأعلى = الأهم')}</span>
+        </div>
+
+        <div className="divide-y divide-[#2B303A] border border-[#3A3E47] rounded-none bg-[#16181D]">
+          {project.snapPreferences.priorityOrder.map((target, idx) => (
+            <div
+              key={target}
+              data-testid={`snap-target-row-${target}`}
+              className="px-2.5 py-1.5 flex items-center justify-between gap-2"
+            >
+              <label className="flex items-center gap-2 cursor-pointer min-w-0">
+                <StudioCheckbox
+                  checked={project.snapPreferences.targets[target]}
+                  onChange={() => onToggleSnapTarget(target)}
+                />
+                <span className="text-[11px] text-[#DCE0E8] truncate">
+                  {idx + 1}. {localizeSnapTarget(target, locale)}
+                </span>
+              </label>
+              <div className="flex items-center gap-0.5 shrink-0">
+                <StudioTooltip label={tr('Move priority up', 'رفع الأولوية')} side="left">
+                  <button
+                    type="button"
+                    disabled={idx === 0}
+                    onClick={() => onMoveSnapPriority(idx, -1)}
+                    aria-label={tr(
+                      `Increase priority for ${localizeSnapTarget(target, locale)}`,
+                      `رفع أولوية ${localizeSnapTarget(target, locale)}`,
+                    )}
+                    className="studio-btn p-1 rounded-none disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <ArrowUp weight="fill" className="w-3 h-3" />
+                  </button>
+                </StudioTooltip>
+                <StudioTooltip label={tr('Move priority down', 'خفض الأولوية')} side="left">
+                  <button
+                    type="button"
+                    disabled={idx === project.snapPreferences.priorityOrder.length - 1}
+                    onClick={() => onMoveSnapPriority(idx, 1)}
+                    aria-label={tr(
+                      `Decrease priority for ${localizeSnapTarget(target, locale)}`,
+                      `خفض أولوية ${localizeSnapTarget(target, locale)}`,
+                    )}
+                    className="studio-btn p-1 rounded-none disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <ArrowDown weight="fill" className="w-3 h-3" />
+                  </button>
+                </StudioTooltip>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-2.5 pt-3 border-t border-[#3A3E47]">
+        <div className="flex items-center justify-between">
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#B8BEC9]">
+            {tr(`User Guides (${allGuides.length})`, `الأدلة اليدوية (${allGuides.length})`)}
+          </h3>
+          <span className="text-[10px] text-[#8E95A2]">
+            {tr('Or drag from rulers', 'أو اسحب من المساطر')}
+          </span>
+        </div>
+
+        <div className="bg-[#16181D] border border-[#3A3E47] rounded-none p-2 space-y-2">
+          <div className="grid grid-cols-3 gap-1.5">
+            <StudioSelect
+              size="xs"
+              data-testid="guide-orientation-select"
+              wrapperClassName="w-full"
+              aria-label={tr('New guide orientation', 'اتجاه الدليل الجديد')}
+              value={newGuideDraft.orientation}
+              onChange={(e) =>
+                onSetNewGuideDraft((prev) => ({
+                  ...prev,
+                  orientation: e.target.value as 'horizontal' | 'vertical' | 'angled',
+                  angleDeg: prev.angleDeg || String(DEFAULT_ANGLED_GUIDE_DEG),
+                  originY: prev.originY ?? '0',
+                }))
+              }
+            >
+              <option value="vertical">{tr('Vertical', 'عمودي')}</option>
+              <option value="horizontal">{tr('Horizontal', 'أفقي')}</option>
+              <option value="angled">{tr('Angled', 'مائل بزاوية')}</option>
+            </StudioSelect>
+
+            <StudioNumberInput
+              size="xs"
+              data-testid="guide-position-input"
+              step={10}
+              aria-label={
+                newGuideDraft.orientation === 'angled'
+                  ? tr('New angled guide anchor X in font units', 'إحداثي X لنقطة ارتكاز الدليل المائل')
+                  : tr('New guide position in font units', 'موضع الدليل بوحدات الخط')
+              }
+              value={newGuideDraft.position}
+              onChange={(e) =>
+                onSetNewGuideDraft((prev) => ({ ...prev, position: e.target.value }))
+              }
+            />
+
+            <StudioSelect
+              size="xs"
+              data-testid="guide-scope-select"
+              wrapperClassName="w-full"
+              aria-label={tr('New guide scope', 'نطاق الدليل الجديد')}
+              value={newGuideDraft.scope}
+              onChange={(e) =>
+                onSetNewGuideDraft((prev) => ({
+                  ...prev,
+                  scope: e.target.value as 'project' | 'glyph',
+                }))
+              }
+            >
+              <option value="project">{tr('Project', 'المشروع')}</option>
+              <option value="glyph">{tr('Glyph', 'الحرف')}</option>
+            </StudioSelect>
+          </div>
+
+          {newGuideDraft.orientation === 'angled' && (
+            <div className="space-y-1.5 pt-1 border-t border-[#2A2E37]">
+              <div className="grid grid-cols-2 gap-1.5">
+                <div className="space-y-0.5">
+                  <label htmlFor="new-guide-angle" className="block text-[10px] text-[#8E95A2]">
+                    {tr('Angle (°)', 'الزاوية (°)')}
+                  </label>
+                  <StudioNumberInput
+                    id="new-guide-angle"
+                    data-testid="guide-angle-input"
+                    size="xs"
+                    min={0}
+                    max={179.9}
+                    step={1}
+                    unit="°"
+                    value={newGuideDraft.angleDeg ?? String(DEFAULT_ANGLED_GUIDE_DEG)}
+                    onChange={(e) =>
+                      onSetNewGuideDraft((prev) => ({ ...prev, angleDeg: e.target.value }))
+                    }
+                  />
+                </div>
+                <div className="space-y-0.5">
+                  <label htmlFor="new-guide-origin-y" className="block text-[10px] text-[#8E95A2]">
+                    {tr('Anchor Y (u)', 'الارتكاز Y')}
+                  </label>
+                  <StudioNumberInput
+                    id="new-guide-origin-y"
+                    data-testid="guide-origin-y-input"
+                    size="xs"
+                    step={10}
+                    value={newGuideDraft.originY ?? '0'}
+                    onChange={(e) =>
+                      onSetNewGuideDraft((prev) => ({ ...prev, originY: e.target.value }))
+                    }
+                  />
+                </div>
+              </div>
+              <div className="flex items-center flex-wrap gap-1">
+                {CALLIGRAPHY_ANGLE_PRESETS.map((preset) => {
+                  const active =
+                    Math.abs(
+                      Number(newGuideDraft.angleDeg ?? DEFAULT_ANGLED_GUIDE_DEG) - preset.angleDeg,
+                    ) < 0.05;
+                  return (
+                    <button
+                      key={preset.angleDeg}
+                      type="button"
+                      data-testid={`guide-angle-preset-${preset.angleDeg}`}
+                      title={preset.label}
+                      onClick={() =>
+                        onSetNewGuideDraft((prev) => ({
+                          ...prev,
+                          angleDeg: String(preset.angleDeg),
+                        }))
+                      }
+                      className={`px-1.5 py-0.5 text-[10px] font-mono rounded-none cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-[#38BDF8] text-[#0E1726] font-bold'
+                          : 'studio-btn text-[#B8BEC9] hover:text-white'
+                      }`}
+                    >
+                      {preset.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center gap-1.5">
+            <input
+              type="text"
+              dir="auto"
+              placeholder={tr('Optional label', 'تسمية اختيارية')}
+              value={newGuideDraft.label}
+              onChange={(e) =>
+                onSetNewGuideDraft((prev) => ({ ...prev, label: e.target.value }))
+              }
+              className={`flex-1 min-w-0 px-2 py-1 text-[11px] ${STUDIO_TEXT_INPUT_BASE}`}
+            />
+            <button
+              type="button"
+              data-testid="guide-add-btn"
+              onClick={onAddGuideManual}
+              className="studio-btn-primary inline-flex items-center gap-1 px-2.5 py-1 text-[11px] rounded-none cursor-pointer whitespace-nowrap"
+            >
+              <Plus weight="fill" className="w-3 h-3" />
+              {tr('Add', 'إضافة')}
+            </button>
+          </div>
+        </div>
+
+        {allGuides.length === 0 ? (
+          <p className="text-[11px] text-[#8E95A2]">
+            {tr('No guides · drag from rulers', 'لا توجد أدلة · اسحب من المساطر')}
+          </p>
+        ) : (
+          <div className="space-y-1.5">
+            {allGuides.map((g) => (
+              <div
+                key={g.id}
+                data-testid={`guide-item-${g.id}`}
+                className="bg-[#16181D] border border-[#3A3E47] rounded-none px-2 py-1.5 flex items-center justify-between gap-1.5"
+              >
+                <div className="min-w-0 flex-1 flex items-center gap-1.5">
+                  <span
+                    dir="ltr"
+                    className={`text-[10px] font-mono font-bold uppercase shrink-0 ${
+                      g.orientation === 'angled'
+                        ? 'text-[#38BDF8]'
+                        : g.scope === 'project'
+                          ? 'text-[#8CC63F]'
+                          : 'text-[#DCE0E8]'
+                    }`}
+                    title={
+                      g.orientation === 'angled'
+                        ? `X ${g.position}, Y ${g.originY ?? 0}`
+                        : undefined
+                    }
+                  >
+                    {g.orientation === 'angled' ? '∠' : g.orientation === 'vertical' ? 'V' : 'H'}
+                  </span>
+                  {g.orientation === 'angled' ? (
+                    <>
+                      <StudioNumberInput
+                        size="xs"
+                        data-testid={`guide-item-angle-${g.id}`}
+                        step={1}
+                        min={0}
+                        max={179.9}
+                        unit="°"
+                        disabled={g.locked}
+                        value={getAngledGuideAngleDeg(g)}
+                        className="w-[60px]"
+                        aria-label={tr(`Angle for ${g.label}`, `زاوية الدليل ${g.label}`)}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          if (Number.isFinite(val)) {
+                            onUpdateGuide(g, { angleDeg: normalizeGuideAngle(val) });
+                          }
+                        }}
+                      />
+                      <StudioNumberInput
+                        size="xs"
+                        step={10}
+                        disabled={g.locked}
+                        value={g.position}
+                        className="w-[52px]"
+                        aria-label={tr(`Anchor X for ${g.label}`, `موضع X للدليل ${g.label}`)}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          if (Number.isFinite(val)) {
+                            onUpdateGuide(g, { position: Math.round(val) });
+                          }
+                        }}
+                      />
+                    </>
+                  ) : (
+                    <StudioNumberInput
+                      size="xs"
+                      step={5}
+                      disabled={g.locked}
+                      value={g.position}
+                      className="w-20"
+                      aria-label={tr(`Position for ${g.label}`, `موضع الدليل ${g.label}`)}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        if (Number.isFinite(val)) {
+                          onUpdateGuide(g, { position: Math.round(val) });
+                        }
+                      }}
+                    />
+                  )}
+                  <StudioTooltip
+                    label={tr('Switch Project / Glyph scope', 'تبديل نطاق المشروع / الحرف')}
+                    side="left"
+                  >
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateGuide(g, {
+                          scope: g.scope === 'project' ? 'glyph' : 'project',
+                        })
+                      }
+                      className="studio-btn px-1.5 py-0.5 text-[10px] rounded-none cursor-pointer truncate"
+                    >
+                      {g.scope === 'project' ? tr('Proj', 'مشروع') : tr('Glyph', 'حرف')}
+                    </button>
+                  </StudioTooltip>
+                </div>
+
+                <div className="flex items-center gap-0.5 shrink-0">
+                  <StudioTooltip
+                    label={g.visible ? tr('Hide guide', 'إخفاء الدليل') : tr('Show guide', 'إظهار الدليل')}
+                    side="left"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onUpdateGuide(g, { visible: !g.visible })}
+                      aria-label={
+                        g.visible ? tr('Hide guide', 'إخفاء الدليل') : tr('Show guide', 'إظهار الدليل')
+                      }
+                      className="studio-btn p-1 rounded-none cursor-pointer"
+                    >
+                      {g.visible ? (
+                        <Eye weight="fill" className="w-3 h-3 text-[#8CC63F]" />
+                      ) : (
+                        <EyeSlash weight="fill" className="w-3 h-3 text-[#6E7582]" />
+                      )}
+                    </button>
+                  </StudioTooltip>
+                  <StudioTooltip
+                    label={g.locked ? tr('Unlock guide', 'فتح قفل الدليل') : tr('Lock guide', 'قفل الدليل')}
+                    side="left"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onUpdateGuide(g, { locked: !g.locked })}
+                      aria-label={
+                        g.locked ? tr('Unlock guide', 'فتح قفل الدليل') : tr('Lock guide', 'قفل الدليل')
+                      }
+                      className="studio-btn p-1 rounded-none cursor-pointer"
+                    >
+                      {g.locked ? (
+                        <Lock weight="fill" className="w-3 h-3 text-[#E6C47A]" />
+                      ) : (
+                        <LockOpen weight="fill" className="w-3 h-3" />
+                      )}
+                    </button>
+                  </StudioTooltip>
+                  <StudioTooltip label={tr('Delete guide', 'حذف الدليل')} side="left">
+                    <button
+                      type="button"
+                      onClick={() => onDeleteGuide(g)}
+                      aria-label={tr('Delete guide', 'حذف الدليل')}
+                      className="studio-btn p-1 hover:bg-[#522026] hover:text-[#FECACA] rounded-none cursor-pointer"
+                    >
+                      <Trash weight="fill" className="w-3 h-3" />
+                    </button>
+                  </StudioTooltip>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

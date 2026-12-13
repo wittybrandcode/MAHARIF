@@ -1,0 +1,610 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { BatchAutoFixReport } from '../domain/batchAutoFix';
+import { buildGlyphLookupMap, glyphHasResolvedArtwork } from '../domain/componentResolver';
+import type { LocalFontCompileOptions, LocalFontCompileResult, LocalFontFormat } from '../domain/localFontCompiler';
+import { computeProjectProgress } from '../domain/projectFactory';
+import type {
+  BuildArtifact,
+  BuildJob,
+  FontProject,
+  NavigationSection,
+  ProjectExportConfig,
+  ValidationSeverity,
+} from '../domain/types';
+import { validateProject } from '../domain/validation';
+import {
+  getCachedCompiledLocalFormats,
+  setCachedCompiledLocalFormats,
+} from '../domain/compiledMatrixCache';
+import type { WebfontKitOptions } from '../domain/webfontKit';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { formatErrorCount } from '../i18n/arabicFormatting';
+import { useUiLocale } from '../i18n/uiLocale';
+import {
+  compileFormatMatrixInWorker,
+  isAbortError,
+} from '../services/fontCompilerWorkerClient';
+import type { LocalFontProofState } from '../services/localFontProof';
+import {
+  shapeTextWithLocalHarfBuzz,
+  type LocalHarfBuzzShapeResult,
+} from '../services/localHarfBuzzShaper';
+import {
+  FontEngineClientError,
+  fontEngineClient,
+  type FontEngineServiceStatus,
+  type RemoteValidationResponse,
+  type ShapeTestResponse,
+} from '../services/fontEngineClient';
+import { BuildValidationCard } from './build/BuildValidationCard';
+import { LocalFontExportPanel } from './build/LocalFontExportPanel';
+import { RemoteFontEnginePanel } from './build/RemoteFontEnginePanel';
+import { SplitPaneContainer } from './ui/SplitPaneContainer';
+
+interface BuildExportViewProps {
+  project: FontProject;
+  localFontProof: LocalFontProofState | null;
+  buildingLocalFont: boolean;
+  onUpdateExportConfig: (exportConfig: ProjectExportConfig) => void;
+  onBuildAndDownloadLocalFont: (options?: LocalFontCompileOptions) => Promise<void>;
+  onBuildAndPreviewLocalFont: (options?: LocalFontCompileOptions) => Promise<void>;
+  onExportWebfontKit: (options?: WebfontKitOptions) => Promise<void>;
+  onExportProjectArchive: () => void;
+  onNavigate: (section: NavigationSection) => void;
+  onOpenGlyph: (glyphId: string) => void;
+  onBatchAutoFix?: () => BatchAutoFixReport | null;
+  onUpsertBuildJob: (job: BuildJob) => void;
+  onNotify: (tone: 'neutral' | 'success' | 'warning' | 'error', message: string) => void;
+}
+
+const HARFBUZZ_TEST_PHRASES = ['بسم الله الرحمن الرحيم'];
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export function BuildExportView({
+  project,
+  localFontProof,
+  buildingLocalFont,
+  onUpdateExportConfig,
+  onBuildAndDownloadLocalFont,
+  onBuildAndPreviewLocalFont,
+  onExportWebfontKit,
+  onExportProjectArchive,
+  onNavigate,
+  onOpenGlyph,
+  onBatchAutoFix,
+  onUpsertBuildJob,
+  onNotify,
+}: BuildExportViewProps) {
+  const { locale, tr } = useUiLocale();
+  const isDesktopXl = useMediaQuery('(min-width: 1280px)');
+  const [serviceStatus, setServiceStatus] = useState<FontEngineServiceStatus | null>(null);
+  const [lastAutoFixReport, setLastAutoFixReport] = useState<BatchAutoFixReport | null>(null);
+  const [checkingStatus, setCheckingStatus] = useState(false);
+  const [showAdvancedServer, setShowAdvancedServer] = useState(false);
+
+  const [severityFilter, setSeverityFilter] = useState<'all' | ValidationSeverity>('all');
+  const [showValidationDetails, setShowValidationDetails] = useState(true);
+
+  const [localFormat, setLocalFormat] = useState<LocalFontFormat>('otf');
+  const [includeGpos, setIncludeGpos] = useState(true);
+  const [includeLegacyKern, setIncludeLegacyKern] = useState(true);
+  const [includeEmptySlots, setIncludeEmptySlots] = useState(false);
+  const [inlineProofText, setInlineProofText] = useState('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ، لا إله إلا الله');
+
+  const removeOverlapsOnExport = project.exportConfig?.removeOverlapsOnExport ?? true;
+
+  const [formatOtf, setFormatOtf] = useState(true);
+  const [formatTtf, setFormatTtf] = useState(true);
+
+  const [submittingBuild, setSubmittingBuild] = useState(false);
+  const [activePollingJobId, setActivePollingJobId] = useState<string | null>(null);
+
+  const localCompileOptions = useMemo<LocalFontCompileOptions>(
+    () => ({
+      format: localFormat,
+      includeGdef: true,
+      includeGpos,
+      includeLegacyKern,
+      includeEmptySlots,
+      removeOverlapsOnExport,
+    }),
+    [localFormat, includeGpos, includeLegacyKern, includeEmptySlots, removeOverlapsOnExport],
+  );
+
+  const [validatingRemote, setValidatingRemote] = useState(false);
+  const [remoteValidation, setRemoteValidation] = useState<RemoteValidationResponse | null>(null);
+  const [remoteError, setRemoteError] = useState<string | null>(null);
+
+  const [shapeTestText, setShapeTestText] = useState(HARFBUZZ_TEST_PHRASES[0]);
+  const [selectedArtifactId, setSelectedArtifactId] = useState<string>('');
+  const [runningShapeTest, setRunningShapeTest] = useState(false);
+  const [shapeTestResult, setShapeTestResult] = useState<ShapeTestResponse | null>(null);
+  const [shapeTestError, setShapeTestError] = useState<string | null>(null);
+  const [harfBuzzResult, setHarfBuzzResult] = useState<LocalHarfBuzzShapeResult | null>(null);
+  const [harfBuzzLoading, setHarfBuzzLoading] = useState(false);
+
+  const progress = useMemo(() => computeProjectProgress(project), [project]);
+  const issues = useMemo(() => validateProject(project, locale), [locale, project]);
+  const validationCounts = useMemo(
+    () => ({
+      error: issues.filter((i) => i.severity === 'error').length,
+      warning: issues.filter((i) => i.severity === 'warning').length,
+      info: issues.filter((i) => i.severity === 'info').length,
+    }),
+    [issues],
+  );
+  const blockingErrors = validationCounts.error;
+  const visibleValidationIssues = useMemo(
+    () => issues.filter((issue) => severityFilter === 'all' || issue.severity === severityFilter),
+    [issues, severityFilter],
+  );
+  const outlinedGlyphCount = useMemo(() => {
+    const glyphsById = buildGlyphLookupMap(project.glyphs);
+    return project.glyphs.filter((g) => glyphHasResolvedArtwork(g, glyphsById)).length;
+  }, [project.glyphs]);
+  const activeProofForProject =
+    localFontProof && localFontProof.projectId === project.id ? localFontProof : null;
+  const isLocalProofStale =
+    activeProofForProject !== null &&
+    activeProofForProject.builtForUpdatedAt !== project.updatedAt;
+
+  const matrixBaseOptions = useMemo(
+    () => ({
+      includeGdef: true,
+      includeGpos,
+      includeLegacyKern,
+      includeEmptySlots,
+      removeOverlapsOnExport,
+    }),
+    [includeEmptySlots, includeGpos, includeLegacyKern, removeOverlapsOnExport],
+  );
+
+  const [asyncFormatMatrix, setAsyncFormatMatrix] = useState<{
+    otf: LocalFontCompileResult | null;
+    ttf: LocalFontCompileResult | null;
+    woff: LocalFontCompileResult | null;
+    woff2: LocalFontCompileResult | null;
+  }>(() => {
+    const cached = getCachedCompiledLocalFormats(project, matrixBaseOptions);
+    return cached ?? { otf: null, ttf: null, woff: null, woff2: null };
+  });
+
+  useEffect(() => {
+    const cached = getCachedCompiledLocalFormats(project, matrixBaseOptions);
+    if (cached) {
+      setAsyncFormatMatrix(cached);
+      return;
+    }
+
+    const controller = new AbortController();
+    setAsyncFormatMatrix({ otf: null, ttf: null, woff: null, woff2: null });
+
+    compileFormatMatrixInWorker(project, matrixBaseOptions, {
+      signal: controller.signal,
+      onFormatReady: (format, result) => {
+        if (controller.signal.aborted) return;
+        setAsyncFormatMatrix((prev) => ({ ...prev, [format]: result }));
+      },
+    })
+      .then((complete) => {
+        if (controller.signal.aborted) return;
+        setCachedCompiledLocalFormats(project, matrixBaseOptions, complete);
+        setAsyncFormatMatrix(complete);
+      })
+      .catch((err) => {
+        if (isAbortError(err) || controller.signal.aborted) return;
+        console.error('[BuildExportView] Failed to compile format matrix:', err);
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [matrixBaseOptions, project]);
+
+  const formatMatrix = asyncFormatMatrix;
+
+  const activeCompiledBinary =
+    formatMatrix[localFormat] ??
+    formatMatrix.otf ??
+    formatMatrix.ttf ??
+    formatMatrix.woff ??
+    formatMatrix.woff2;
+
+  useEffect(() => {
+    if (!activeCompiledBinary || !inlineProofText.trim()) {
+      setHarfBuzzResult(null);
+      setHarfBuzzLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setHarfBuzzLoading(true);
+    const timer = window.setTimeout(() => {
+      shapeTextWithLocalHarfBuzz(activeCompiledBinary.bytes, inlineProofText)
+        .then((res) => {
+          if (!cancelled) {
+            setHarfBuzzResult(res);
+            setHarfBuzzLoading(false);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setHarfBuzzResult(null);
+            setHarfBuzzLoading(false);
+          }
+        });
+    }, 80);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [activeCompiledBinary, inlineProofText]);
+
+  const selectedFormats = useMemo<Array<'otf' | 'ttf'>>(() => {
+    const out: Array<'otf' | 'ttf'> = [];
+    if (formatOtf) out.push('otf');
+    if (formatTtf) out.push('ttf');
+    return out;
+  }, [formatOtf, formatTtf]);
+
+  const realArtifacts = useMemo<BuildArtifact[]>(() => {
+    const collected: BuildArtifact[] = [];
+    for (const job of project.buildJobs) {
+      if (job.status === 'completed' && !job.isMock) {
+        for (const art of job.artifacts) {
+          collected.push(art);
+        }
+      }
+    }
+    return collected;
+  }, [project.buildJobs]);
+
+  useEffect(() => {
+    if (!selectedArtifactId && realArtifacts.length > 0) {
+      setSelectedArtifactId(realArtifacts[0].id);
+    }
+  }, [realArtifacts, selectedArtifactId]);
+
+  const refreshStatus = useCallback(async () => {
+    setCheckingStatus(true);
+    try {
+      const next = await fontEngineClient.getServiceStatus();
+      setServiceStatus(next);
+    } finally {
+      setCheckingStatus(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshStatus();
+  }, [refreshStatus]);
+
+  const pollTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!activePollingJobId) return;
+
+    let cancelled = false;
+    const pollOnce = async () => {
+      try {
+        const latest = await fontEngineClient.getBuildJob(activePollingJobId);
+        if (cancelled) return;
+        onUpsertBuildJob(latest);
+
+        if (
+          latest.status === 'completed' ||
+          latest.status === 'failed' ||
+          latest.status === 'unavailable'
+        ) {
+          setActivePollingJobId(null);
+          if (latest.status === 'completed' && !latest.isMock && latest.artifacts.length > 0) {
+            onNotify(
+              'success',
+              tr(
+                `Compiled ${latest.artifacts.length} artifact${latest.artifacts.length === 1 ? '' : 's'}.`,
+                `تم بناء ${latest.artifacts.length} مخرجات.`,
+              ),
+            );
+          } else if (latest.isMock) {
+            onNotify('warning', tr('Dry-run completed.', 'اكتمل التشغيل التجريبي.'));
+          } else if (latest.status === 'failed') {
+            onNotify('error', latest.message || tr('Build failed.', 'فشل البناء.'));
+          }
+          return;
+        }
+
+        pollTimerRef.current = window.setTimeout(() => {
+          void pollOnce();
+        }, 450);
+      } catch (err) {
+        if (cancelled) return;
+        setActivePollingJobId(null);
+        const msg =
+          err instanceof Error
+            ? err.message
+            : tr('Lost connection while polling build job.', 'انقطع الاتصال أثناء متابعة عملية البناء.');
+        onNotify('error', msg);
+      }
+    };
+
+    pollTimerRef.current = window.setTimeout(() => {
+      void pollOnce();
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      if (pollTimerRef.current !== null) {
+        window.clearTimeout(pollTimerRef.current);
+      }
+    };
+  }, [activePollingJobId, onNotify, onUpsertBuildJob, tr]);
+
+  const handleRunRemoteValidation = async () => {
+    setValidatingRemote(true);
+    setRemoteError(null);
+    try {
+      const result = await fontEngineClient.validateProjectRemote(project);
+      setRemoteValidation(result);
+      onNotify(
+        result.valid ? 'success' : 'warning',
+        tr(`${result.issues.length} findings`, `${result.issues.length} ملاحظات`),
+      );
+    } catch (err) {
+      const msg =
+        err instanceof FontEngineClientError || err instanceof Error
+          ? err.message
+          : tr('Engine validation unavailable.', 'فحص المحرك غير متاح.');
+      setRemoteError(msg);
+      setRemoteValidation(null);
+    } finally {
+      setValidatingRemote(false);
+    }
+  };
+
+  const handleSubmitBuild = async () => {
+    if (selectedFormats.length === 0) return;
+    setSubmittingBuild(true);
+    try {
+      const job = await fontEngineClient.submitBuildJob(project, selectedFormats);
+      onUpsertBuildJob(job);
+      if (
+        job.status === 'queued' ||
+        job.status === 'validating' ||
+        job.status === 'compiling' ||
+        job.status === 'shaping_test'
+      ) {
+        setActivePollingJobId(job.id);
+      }
+    } catch (err) {
+      const msg =
+        err instanceof FontEngineClientError || err instanceof Error
+          ? err.message
+          : tr('Build rejected.', 'تم رفض عملية البناء.');
+      onNotify('error', msg);
+    } finally {
+      setSubmittingBuild(false);
+    }
+  };
+
+  const handleRunShapeTest = async () => {
+    if (!selectedArtifactId) return;
+    setRunningShapeTest(true);
+    setShapeTestError(null);
+    try {
+      const result = await fontEngineClient.shapeTest({
+        artifactId: selectedArtifactId,
+        text: shapeTestText,
+        script: 'arab',
+        direction: 'rtl',
+      });
+      setShapeTestResult(result);
+    } catch (err) {
+      const msg =
+        err instanceof FontEngineClientError || err instanceof Error
+          ? err.message
+          : tr('Shape test failed.', 'فشل اختبار الربط.');
+      setShapeTestError(msg);
+      setShapeTestResult(null);
+    } finally {
+      setRunningShapeTest(false);
+    }
+  };
+
+  const serviceAvailable = serviceStatus?.available === true;
+  const isMockMode = serviceStatus?.mode === 'mock_ui_dev';
+  const isConnected = serviceStatus?.mode === 'connected';
+  const buildBlockedByValidation = blockingErrors > 0;
+  const canSubmitBuild =
+    serviceAvailable &&
+    !buildBlockedByValidation &&
+    selectedFormats.length > 0 &&
+    !submittingBuild &&
+    activePollingJobId === null;
+
+  const isEngineConfigured = isConnected || isMockMode;
+  const shouldShowServerSection = isEngineConfigured || showAdvancedServer;
+  const validationExpanded = showValidationDetails;
+
+  const primaryCompilerColumn = (
+    <div className="min-w-0 xl:h-full xl:overflow-y-auto p-3.5 space-y-3 bg-[#1B1E24]">
+      <LocalFontExportPanel
+        project={project}
+        outlinedGlyphCount={outlinedGlyphCount}
+        totalGlyphCount={project.glyphs.length}
+        blockingErrors={blockingErrors}
+        localFormat={localFormat}
+        includeGpos={includeGpos}
+        includeLegacyKern={includeLegacyKern}
+        includeEmptySlots={includeEmptySlots}
+        removeOverlapsOnExport={removeOverlapsOnExport}
+        inlineProofText={inlineProofText}
+        buildingLocalFont={buildingLocalFont}
+        activeProofForProject={activeProofForProject}
+        isLocalProofStale={isLocalProofStale}
+        formatMatrix={formatMatrix}
+        localCompileOptions={localCompileOptions}
+        harfBuzzResult={harfBuzzResult}
+        harfBuzzLoading={harfBuzzLoading}
+        isRemoteServerConnected={isConnected}
+        formatBytes={formatBytes}
+        onSetLocalFormat={setLocalFormat}
+        onSetIncludeGpos={setIncludeGpos}
+        onSetIncludeLegacyKern={setIncludeLegacyKern}
+        onSetIncludeEmptySlots={setIncludeEmptySlots}
+        onSetRemoveOverlapsOnExport={(next) =>
+          onUpdateExportConfig({ removeOverlapsOnExport: next })
+        }
+        onSetInlineProofText={setInlineProofText}
+        onBuildAndDownloadLocalFont={onBuildAndDownloadLocalFont}
+        onBuildAndPreviewLocalFont={onBuildAndPreviewLocalFont}
+        onExportWebfontKit={onExportWebfontKit}
+        onExportProjectArchive={onExportProjectArchive}
+      />
+    </div>
+  );
+
+  const secondaryValidationColumn = (
+    <div className="min-w-0 xl:h-full xl:overflow-y-auto p-3.5 space-y-3 bg-[#22252A] border-t xl:border-t-0">
+      <BuildValidationCard
+        issues={issues}
+        visibleIssues={visibleValidationIssues}
+        counts={validationCounts}
+        severityFilter={severityFilter}
+        validationExpanded={validationExpanded}
+        lastAutoFixReport={lastAutoFixReport}
+        onBatchAutoFix={
+          onBatchAutoFix
+            ? () => {
+                const report = onBatchAutoFix();
+                if (report) {
+                  setLastAutoFixReport(report);
+                }
+              }
+            : undefined
+        }
+        onDismissAutoFixReport={() => setLastAutoFixReport(null)}
+        onSelectFilter={(nextFilter) => {
+          setSeverityFilter(nextFilter);
+          setShowValidationDetails(true);
+        }}
+        onToggleExpanded={() => setShowValidationDetails((prev) => !prev)}
+        onNavigate={onNavigate}
+        onOpenGlyph={onOpenGlyph}
+      />
+
+      <RemoteFontEnginePanel
+        shouldShowServerSection={shouldShowServerSection}
+        showAdvancedServer={showAdvancedServer}
+        isEngineConfigured={isEngineConfigured}
+        isConnected={isConnected}
+        isMockMode={isMockMode}
+        checkingStatus={checkingStatus}
+        requiredReady={progress.requiredReady}
+        requiredTotal={progress.requiredTotal}
+        blockingErrors={blockingErrors}
+        formatOtf={formatOtf}
+        formatTtf={formatTtf}
+        canSubmitBuild={canSubmitBuild}
+        submittingBuild={submittingBuild}
+        activePollingJobId={activePollingJobId}
+        validatingRemote={validatingRemote}
+        remoteError={remoteError}
+        remoteValidation={remoteValidation}
+        realArtifacts={realArtifacts}
+        selectedArtifactId={selectedArtifactId}
+        shapeTestText={shapeTestText}
+        runningShapeTest={runningShapeTest}
+        shapeTestError={shapeTestError}
+        shapeTestResult={shapeTestResult}
+        buildJobs={project.buildJobs}
+        onSetShowAdvancedServer={setShowAdvancedServer}
+        onRefreshStatus={() => void refreshStatus()}
+        onSetFormatOtf={setFormatOtf}
+        onSetFormatTtf={setFormatTtf}
+        onSubmitBuild={() => void handleSubmitBuild()}
+        onRunRemoteValidation={() => void handleRunRemoteValidation()}
+        onSetSelectedArtifactId={setSelectedArtifactId}
+        onSetShapeTestText={setShapeTestText}
+        onRunShapeTest={() => void handleRunShapeTest()}
+      />
+    </div>
+  );
+
+  return (
+    <div
+      className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#14171C]"
+      dir={locale === 'ar' ? 'rtl' : 'ltr'}
+    >
+      {/* Slim Desktop Console Header */}
+      <div className="shrink-0 px-4 py-2 bg-[#2A2E37] border-b border-[#434853] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-baseline gap-2.5 min-w-0">
+          <h1 className="text-sm font-semibold text-[#DCE0E8] whitespace-nowrap">
+            {tr('Build & Export', 'البناء والتصدير')}
+          </h1>
+          <p className="text-[11px] text-[#8E95A2] flex flex-wrap items-center gap-x-1.5">
+            <span dir="ltr" className="font-mono tabular-nums">
+              {project.metadata.familyName} {project.metadata.styleName} · v{project.metadata.version} ·{' '}
+              {project.metrics.unitsPerEm} UPM
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              <span dir="ltr" className="font-mono tabular-nums">
+                {outlinedGlyphCount}/{project.glyphs.length}
+              </span>{' '}
+              {tr('drawn', 'مرسوم')}
+            </span>
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 text-xs">
+          <button
+            type="button"
+            onClick={() => setShowValidationDetails(true)}
+            className={`text-[11px] cursor-pointer hover:underline ${
+              blockingErrors > 0 ? 'text-[#E6C47A]' : 'text-[#8CC63F]'
+            }`}
+          >
+            {blockingErrors > 0
+              ? formatErrorCount(blockingErrors, locale, 'validation')
+              : tr('Validation ready', 'الفحص مكتمل')}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('settings')}
+            className="studio-btn-elevated h-[24px] px-2.5 text-[11px] font-medium rounded-none transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {tr('Font Info & Metadata', 'بيانات الخط')}
+          </button>
+        </div>
+      </div>
+
+      {/* Edge-to-Edge 2-Column Desktop Build Console */}
+      {isDesktopXl ? (
+        <SplitPaneContainer
+          storageKey="maharif-split-build-console"
+          testId="split-build-console"
+          direction="horizontal"
+          primarySide="end"
+          defaultPrimarySize={460}
+          minPrimarySize={340}
+          maxPrimarySize={680}
+          collapsible
+          dir={locale === 'ar' ? 'rtl' : 'ltr'}
+          secondary={primaryCompilerColumn}
+          primary={secondaryValidationColumn}
+        />
+      ) : (
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          {primaryCompilerColumn}
+          {secondaryValidationColumn}
+        </div>
+      )}
+    </div>
+  );
+}

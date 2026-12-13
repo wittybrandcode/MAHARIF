@@ -1,0 +1,486 @@
+import {
+  useCallback,
+  type Dispatch,
+  type MutableRefObject,
+  type SetStateAction,
+} from 'react';
+import { createFontProject, duplicateFontProject } from '../domain/projectFactory';
+import {
+  resolveActiveGlyphForSession,
+  type ProjectSessionMap,
+} from '../domain/projectSession';
+import type { NewProjectInput } from '../domain/schemas';
+import type {
+  BuildJob,
+  FontProject,
+  NavigationSection,
+  ProjectSnapshot,
+} from '../domain/types';
+import type { ProjectRepository } from '../persistence/projectRepository';
+import { resolveFallbackActiveProjectAfterDelete } from './storeStateDecisions';
+import { trStore, type StudioToast } from './storeUtils';
+
+interface UseProjectCrudActionsParams {
+  repoRef: MutableRefObject<ProjectRepository>;
+  projectsRef: MutableRefObject<FontProject[]>;
+  activeProjectIdRef: MutableRefObject<string | null>;
+  sessionsByProjectRef: MutableRefObject<ProjectSessionMap>;
+  deletedProjectIdsRef: MutableRefObject<Set<string>>;
+  setSessionsByProject: Dispatch<SetStateAction<ProjectSessionMap>>;
+  setOpenTabsByProject: (
+    updater: (prev: Record<string, string[]>) => Record<string, string[]>,
+  ) => void;
+  setSelectedGlyphId: Dispatch<SetStateAction<string | null>>;
+  setActiveSection: Dispatch<SetStateAction<NavigationSection>>;
+  commitProjects: (
+    updaterOrNext: FontProject[] | ((prev: FontProject[]) => FontProject[]),
+  ) => void;
+  commitActiveProjectId: (nextId: string | null) => void;
+  cancelAutosave: () => void;
+  persistProjectImmediate: (project: FontProject) => Promise<void>;
+  updateActiveProject: (
+    updater: (current: FontProject) => FontProject,
+    immediate?: boolean,
+  ) => void;
+  loadSnapshotsForProject: (projectId: string) => Promise<ProjectSnapshot[]>;
+  clearProjectWorkspaceHistory: (projectId: string) => void;
+  setSnapshotsByProject: Dispatch<SetStateAction<Record<string, ProjectSnapshot[]>>>;
+  notify: (tone: StudioToast['tone'], message: string) => void;
+}
+
+export function useProjectCrudActions({
+  repoRef,
+  projectsRef,
+  activeProjectIdRef,
+  sessionsByProjectRef,
+  deletedProjectIdsRef,
+  setSessionsByProject,
+  setOpenTabsByProject,
+  setSelectedGlyphId,
+  setActiveSection,
+  commitProjects,
+  commitActiveProjectId,
+  cancelAutosave,
+  persistProjectImmediate,
+  updateActiveProject,
+  loadSnapshotsForProject,
+  clearProjectWorkspaceHistory,
+  setSnapshotsByProject,
+  notify,
+}: UseProjectCrudActionsParams) {
+  const syncMetaSafe = useCallback(
+    async (lastOpenedProjectId: string | null) => {
+      try {
+        await repoRef.current.saveMeta({
+          initialized: true,
+          lastOpenedProjectId,
+        });
+      } catch {
+        // Non-blocking metadata sync
+      }
+    },
+    [repoRef],
+  );
+
+  const openProject = useCallback(
+    async (projectId: string, destination: NavigationSection = 'inventory') => {
+      const target = projectsRef.current.find((p) => p.id === projectId);
+      if (!target) return;
+
+      cancelAutosave();
+      const sameProject = activeProjectIdRef.current === target.id;
+      commitActiveProjectId(target.id);
+
+      const validIds = new Set(target.glyphs.map((g) => g.id));
+      const { openTabs, activeGlyphId } = resolveActiveGlyphForSession(
+        sessionsByProjectRef.current[target.id],
+        validIds,
+        target.glyphs[0]?.id ?? null,
+      );
+      setSessionsByProject((prev) => ({
+        ...prev,
+        [target.id]: {
+          ...(prev[target.id] ?? {}),
+          openTabGlyphIds: openTabs,
+          lastActiveGlyphId: activeGlyphId,
+        },
+      }));
+      setSelectedGlyphId(activeGlyphId);
+      setActiveSection(destination);
+
+      if (sameProject) {
+        void loadSnapshotsForProject(target.id);
+      }
+      await syncMetaSafe(target.id);
+    },
+    [
+      activeProjectIdRef,
+      cancelAutosave,
+      commitActiveProjectId,
+      loadSnapshotsForProject,
+      projectsRef,
+      sessionsByProjectRef,
+      setActiveSection,
+      setSelectedGlyphId,
+      setSessionsByProject,
+      syncMetaSafe,
+    ],
+  );
+
+  const createProject = useCallback(
+    async (input: NewProjectInput): Promise<FontProject> => {
+      cancelAutosave();
+      const created = createFontProject(input);
+      deletedProjectIdsRef.current.delete(created.id);
+      await persistProjectImmediate(created);
+      await syncMetaSafe(created.id);
+
+      const firstGlyphId = created.glyphs[0]?.id ?? null;
+      commitProjects((prev) => [created, ...prev]);
+      commitActiveProjectId(created.id);
+      setSelectedGlyphId(firstGlyphId);
+      if (firstGlyphId) {
+        setOpenTabsByProject((prev) => ({ ...prev, [created.id]: [firstGlyphId] }));
+      }
+      setActiveSection('inventory');
+      notify(
+        'success',
+        trStore(
+          `Created "${created.metadata.familyName} ${created.metadata.styleName}" with ${created.glyphs.length} glyph slots.`,
+          `تم إنشاء "${created.metadata.familyName} ${created.metadata.styleName}" مع ${created.glyphs.length} خانة حرف.`,
+        ),
+      );
+      return created;
+    },
+    [
+      cancelAutosave,
+      commitActiveProjectId,
+      commitProjects,
+      deletedProjectIdsRef,
+      notify,
+      persistProjectImmediate,
+      setActiveSection,
+      setOpenTabsByProject,
+      setSelectedGlyphId,
+      syncMetaSafe,
+    ],
+  );
+
+  const renameProject = useCallback(
+    async (projectId: string, familyName: string, styleName: string) => {
+      const target = projectsRef.current.find((p) => p.id === projectId);
+      if (!target) return;
+      if (activeProjectIdRef.current === projectId) {
+        cancelAutosave();
+      }
+      const updated: FontProject = {
+        ...target,
+        updatedAt: new Date().toISOString(),
+        metadata: {
+          ...target.metadata,
+          familyName: familyName.trim(),
+          styleName: styleName.trim(),
+        },
+      };
+      await persistProjectImmediate(updated);
+      commitProjects((prev) =>
+        prev
+          .map((p) => (p.id === projectId ? updated : p))
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+      );
+      notify(
+        'success',
+        trStore(
+          `Renamed project to "${updated.metadata.familyName} ${updated.metadata.styleName}".`,
+          `تمت إعادة تسمية المشروع إلى "${updated.metadata.familyName} ${updated.metadata.styleName}".`,
+        ),
+      );
+    },
+    [activeProjectIdRef, cancelAutosave, commitProjects, notify, persistProjectImmediate, projectsRef],
+  );
+
+  const duplicateProject = useCallback(
+    async (projectId: string) => {
+      const source = projectsRef.current.find((p) => p.id === projectId);
+      if (!source) return;
+      const copy = duplicateFontProject(source);
+      deletedProjectIdsRef.current.delete(copy.id);
+      await persistProjectImmediate(copy);
+      commitProjects((prev) => [copy, ...prev]);
+      notify(
+        'success',
+        trStore(
+          `Duplicated "${source.metadata.familyName}" as "${copy.metadata.familyName}".`,
+          `تم نسخ "${source.metadata.familyName}" باسم "${copy.metadata.familyName}".`,
+        ),
+      );
+    },
+    [commitProjects, deletedProjectIdsRef, notify, persistProjectImmediate, projectsRef],
+  );
+
+  const toggleArchiveProject = useCallback(
+    async (projectId: string) => {
+      const target = projectsRef.current.find((p) => p.id === projectId);
+      if (!target) return;
+      if (activeProjectIdRef.current === projectId) {
+        cancelAutosave();
+      }
+      const updated: FontProject = {
+        ...target,
+        archived: !target.archived,
+        updatedAt: new Date().toISOString(),
+      };
+      await persistProjectImmediate(updated);
+      commitProjects((prev) => prev.map((p) => (p.id === projectId ? updated : p)));
+      notify(
+        'neutral',
+        updated.archived
+          ? trStore(
+              `Archived "${updated.metadata.familyName}".`,
+              `تمت أرشفة "${updated.metadata.familyName}".`,
+            )
+          : trStore(
+              `Restored "${updated.metadata.familyName}" to active projects.`,
+              `تمت استعادة "${updated.metadata.familyName}" إلى المشاريع النشطة.`,
+            ),
+      );
+    },
+    [activeProjectIdRef, cancelAutosave, commitProjects, notify, persistProjectImmediate, projectsRef],
+  );
+
+  const deleteProject = useCallback(
+    async (projectId: string) => {
+      const target = projectsRef.current.find((p) => p.id === projectId);
+      if (!target) return;
+
+      cancelAutosave();
+      deletedProjectIdsRef.current.add(projectId);
+
+      try {
+        await repoRef.current.deleteProject(projectId);
+      } catch (err) {
+        deletedProjectIdsRef.current.delete(projectId);
+        notify(
+          'error',
+          err instanceof Error
+            ? err.message
+            : trStore('Unable to delete project locally.', 'تعذر حذف المشروع من التخزين المحلي.'),
+        );
+        return;
+      }
+
+      clearProjectWorkspaceHistory(projectId);
+      setSnapshotsByProject((prev) => {
+        if (!(projectId in prev)) return prev;
+        const next = { ...prev };
+        delete next[projectId];
+        return next;
+      });
+      setSessionsByProject((prev) => {
+        if (!(projectId in prev)) return prev;
+        const next = { ...prev };
+        delete next[projectId];
+        return next;
+      });
+
+      const { remaining, nextActiveProject } = resolveFallbackActiveProjectAfterDelete(
+        projectsRef.current,
+        projectId,
+        activeProjectIdRef.current,
+      );
+      commitProjects(remaining);
+
+      if (activeProjectIdRef.current === projectId) {
+        commitActiveProjectId(nextActiveProject?.id ?? null);
+        setSelectedGlyphId(nextActiveProject?.glyphs[0]?.id ?? null);
+        await syncMetaSafe(nextActiveProject?.id ?? null);
+      }
+      notify(
+        'neutral',
+        trStore(
+          `Deleted "${target.metadata.familyName} ${target.metadata.styleName}".`,
+          `تم حذف "${target.metadata.familyName} ${target.metadata.styleName}".`,
+        ),
+      );
+    },
+    [
+      activeProjectIdRef,
+      cancelAutosave,
+      clearProjectWorkspaceHistory,
+      commitActiveProjectId,
+      commitProjects,
+      deletedProjectIdsRef,
+      notify,
+      projectsRef,
+      repoRef,
+      setSelectedGlyphId,
+      setSessionsByProject,
+      setSnapshotsByProject,
+      syncMetaSafe,
+    ],
+  );
+
+  const exportProjectArchive = useCallback(
+    async (projectToExport?: FontProject) => {
+      const currentActive = projectsRef.current.find((p) => p.id === activeProjectIdRef.current) ?? null;
+      const target = projectToExport ?? currentActive;
+      if (!target) return;
+      try {
+        const { encodeMftPackage } = await import('../domain/mftPackage');
+        const encoded = encodeMftPackage(target);
+        const bufferCopy = new Uint8Array(encoded.bytes).buffer;
+        const blob = new Blob([bufferCopy], { type: 'application/octet-stream' });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = encoded.filename;
+        document.body.appendChild(anchor);
+        anchor.click();
+        document.body.removeChild(anchor);
+        URL.revokeObjectURL(url);
+        notify(
+          'success',
+          trStore(
+            `Exported "${encoded.filename}" (${(encoded.bytes.byteLength / 1024).toFixed(1)} KB).`,
+            `تم تصدير "${encoded.filename}" (${(encoded.bytes.byteLength / 1024).toFixed(1)} KB).`,
+          ),
+        );
+      } catch {
+        notify(
+          'error',
+          trStore(
+            'Unable to package project archive (.mft).',
+            'تعذر حزم ملف المشروع (.mft).',
+          ),
+        );
+      }
+    },
+    [activeProjectIdRef, notify, projectsRef],
+  );
+
+  const importProjectArchive = useCallback(
+    async (input: ArrayBuffer | Uint8Array | string): Promise<{ ok: boolean; error?: string }> => {
+      const { parseAnyProjectFile } = await import('../domain/mftPackage');
+      const parsed = parseAnyProjectFile(input);
+      if (!parsed.ok) {
+        notify('error', parsed.error);
+        return { ok: false, error: parsed.error };
+      }
+
+      cancelAutosave();
+      const imported = parsed.project;
+      const existingSameId = projectsRef.current.some((p) => p.id === imported.id);
+      const projectToStore: FontProject = existingSameId
+        ? duplicateFontProject(
+            imported,
+            `${imported.metadata.familyName} ${trStore('(Imported)', '(مستورد)')}`,
+          )
+        : { ...imported, updatedAt: new Date().toISOString() };
+
+      deletedProjectIdsRef.current.delete(projectToStore.id);
+      await persistProjectImmediate(projectToStore);
+      await syncMetaSafe(projectToStore.id);
+
+      commitProjects((prev) => [projectToStore, ...prev]);
+      commitActiveProjectId(projectToStore.id);
+      setSelectedGlyphId(projectToStore.glyphs[0]?.id ?? null);
+      setActiveSection('inventory');
+      notify(
+        'success',
+        trStore(
+          `Imported "${projectToStore.metadata.familyName} ${projectToStore.metadata.styleName}" (${projectToStore.glyphs.length} slots · ${parsed.sourceFormat === 'mft' ? '.mft' : '.afstudio.json'}).`,
+          `تم استيراد "${projectToStore.metadata.familyName} ${projectToStore.metadata.styleName}" (${projectToStore.glyphs.length} خانة · ${parsed.sourceFormat === 'mft' ? '.mft' : '.afstudio.json'}).`,
+        ),
+      );
+      return { ok: true };
+    },
+    [
+      cancelAutosave,
+      commitActiveProjectId,
+      commitProjects,
+      deletedProjectIdsRef,
+      notify,
+      persistProjectImmediate,
+      projectsRef,
+      setActiveSection,
+      setSelectedGlyphId,
+      syncMetaSafe,
+    ],
+  );
+
+  const importCompiledFontProject = useCallback(
+    async (projectToStore: FontProject): Promise<FontProject> => {
+      cancelAutosave();
+      deletedProjectIdsRef.current.delete(projectToStore.id);
+      await persistProjectImmediate(projectToStore);
+      await syncMetaSafe(projectToStore.id);
+
+      const firstOutlinedGlyph =
+        projectToStore.glyphs.find((g) => g.asset !== null && g.productionName !== 'space') ??
+        projectToStore.glyphs[0] ??
+        null;
+
+      commitProjects((prev) => [projectToStore, ...prev]);
+      commitActiveProjectId(projectToStore.id);
+      setSelectedGlyphId(firstOutlinedGlyph?.id ?? null);
+      if (firstOutlinedGlyph) {
+        setOpenTabsByProject((prev) => ({
+          ...prev,
+          [projectToStore.id]: [firstOutlinedGlyph.id],
+        }));
+      }
+      setActiveSection('inventory');
+
+      const importedCount = projectToStore.glyphs.filter((g) => g.asset !== null).length;
+      notify(
+        'success',
+        trStore(
+          `Imported "${projectToStore.metadata.familyName} ${projectToStore.metadata.styleName}" with ${importedCount} editable glyph outlines.`,
+          `تم استيراد "${projectToStore.metadata.familyName} ${projectToStore.metadata.styleName}" مع ${importedCount} حرف قابل للتعديل.`,
+        ),
+      );
+      return projectToStore;
+    },
+    [
+      cancelAutosave,
+      commitActiveProjectId,
+      commitProjects,
+      deletedProjectIdsRef,
+      notify,
+      persistProjectImmediate,
+      setActiveSection,
+      setOpenTabsByProject,
+      setSelectedGlyphId,
+      syncMetaSafe,
+    ],
+  );
+
+  const upsertBuildJob = useCallback(
+    (job: BuildJob) => {
+      updateActiveProject((project) => {
+        const exists = project.buildJobs.some((j) => j.id === job.id);
+        const updatedJobs = exists
+          ? project.buildJobs.map((j) => (j.id === job.id ? job : j))
+          : [job, ...project.buildJobs];
+        return {
+          ...project,
+          buildJobs: updatedJobs.slice(0, 20),
+        };
+      }, true);
+    },
+    [updateActiveProject],
+  );
+
+  return {
+    openProject,
+    createProject,
+    renameProject,
+    duplicateProject,
+    toggleArchiveProject,
+    deleteProject,
+    exportProjectArchive,
+    importProjectArchive,
+    importCompiledFontProject,
+    upsertBuildJob,
+  };
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Remix MAHARIF - V 0.2",
+  "description": "Professional, no-code Arabic font design tool for creating, shaping, and exporting high-quality, production-ready typography from SVG glyphs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

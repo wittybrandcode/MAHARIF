@@ -1,0 +1,65 @@
+// Barrel facade preserving all public workspace viewport, snapping, alignment, and history exports.
+export {
+  clampPixelsPerUnit,
+  computeFitGlyphViewport,
+  computeFitWidthViewport,
+  computeHundredPercentViewport,
+  extractTransformedOutlineDetails,
+  extractTransformedPathNodes,
+  fontToScreen,
+  getReferencePixelsPerUnit,
+  getTransformedGlyphBounds,
+  screenToFont,
+  zoomViewportAtPoint,
+  type OutlineControlHandle,
+  type OutlineOnCurveNode,
+  type TransformedOutlineDetails,
+  type WorkspaceViewport,
+} from './workspace/workspaceViewport';
+
+export {
+  CALLIGRAPHY_ANGLE_PRESETS,
+  computeAngledGuideCanvasSegment,
+  convertRulerToGuide,
+  DEFAULT_ANGLED_GUIDE_DEG,
+  getAngledGuideAnchor,
+  getAngledGuideAngleDeg,
+  normalizeGuideAngle,
+  projectPointOntoAngledGuide,
+  snapPointToAngledGuides,
+  type AngledGuideCanvasSegment,
+  type AngledGuideSnapResult,
+  type CalligraphyAnglePreset,
+} from './workspace/angledGuides';
+
+export {
+  collectSnapCandidates,
+  SNAP_TARGET_LABELS,
+  snapBoundingBoxTranslation,
+  snapCoordinate,
+  snapPoint2D,
+  type SnapCandidate,
+  type SnapPoint2DResult,
+  type SnapResult,
+} from './workspace/workspaceSnapping';
+
+export {
+  cloneWorkspaceSnapshot,
+  computeCaliperMeasurement,
+  computeCenteredAnchorX,
+  computeContextMenuPosition,
+  computeLeftSideBearingAdjustment,
+  computeOutlineAlignmentMetrics,
+  computeScaledGlyphMetrics,
+  createEmptyHistory,
+  pushWorkspaceHistory,
+  resolveContextualNeighbors,
+  stepRedoHistory,
+  stepUndoHistory,
+  type CaliperMeasurement,
+  type ContextMenuPositionResult,
+  type OutlineAlignmentCommand,
+  type ScaleHandle,
+  type WorkspaceHistoryState,
+  type WorkspaceSnapshot,
+} from './workspace/workspaceTransforms';

@@ -1,0 +1,398 @@
+import { useEffect, useMemo, useState, type DragEvent } from 'react';
+import {
+  ArrowsClockwise,
+  CheckCircle,
+  FolderPlus,
+  PenNib,
+  Plus,
+  Sparkle,
+  Trash,
+  UploadSimple,
+} from '@phosphor-icons/react';
+import { buildMissingRecommendedAnchors } from '../domain/anchorEngine';
+import {
+  buildGlyphLookupMap,
+  computeCompositeBounds,
+  glyphHasResolvedArtwork,
+} from '../domain/componentResolver';
+import { computeProjectProgress } from '../domain/projectFactory';
+import type {
+  FontProject,
+  GlyphCategory,
+  GlyphDefinition,
+  GlyphStatus,
+} from '../domain/types';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { localizeGlyphForm, localizeGlyphStatus, useUiLocale } from '../i18n/uiLocale';
+import { InventoryFilterBar } from './inventory/InventoryFilterBar';
+import { InventoryGlyphGrid } from './inventory/InventoryGlyphGrid';
+import { InventoryGlyphTable } from './inventory/InventoryGlyphTable';
+import { InventorySlotInspector } from './inventory/InventorySlotInspector';
+import { StudioContextMenu, type ContextMenuEntry } from './StudioContextMenu';
+import { SplitPaneContainer } from './ui/SplitPaneContainer';
+
+interface GlyphInventoryViewProps {
+  project: FontProject;
+  selectedGlyphId: string | null;
+  onSelectGlyph: (glyphId: string) => void;
+  onOpenWorkspace: (glyphId: string) => void;
+  onAddToTabs?: (glyphId: string) => void;
+  onUpdateGlyph: (glyphId: string, patch: Partial<GlyphDefinition>) => void;
+  onOpenImportModal: (glyphId: string, initialFile?: File | null) => void;
+  onOpenBatchImportModal: (initialFiles?: File[]) => void;
+  onRemoveArtwork: (glyphId: string) => void;
+  onSetGlyphStatus: (glyphId: string, status: GlyphStatus) => void;
+}
+
+export function GlyphInventoryView({
+  project,
+  selectedGlyphId,
+  onSelectGlyph,
+  onOpenWorkspace,
+  onAddToTabs,
+  onUpdateGlyph,
+  onOpenImportModal,
+  onOpenBatchImportModal,
+  onRemoveArtwork,
+  onSetGlyphStatus,
+}: GlyphInventoryViewProps) {
+  const { locale, tr } = useUiLocale();
+  const isDesktopLg = useMediaQuery('(min-width: 1024px)');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | GlyphCategory>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | GlyphStatus>('all');
+  const [search, setSearch] = useState('');
+  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+  const [inspectorDrawerOpen, setInspectorDrawerOpen] = useState(false);
+  const [dragOverGlyphId, setDragOverGlyphId] = useState<string | null>(null);
+  const [batchDragOver, setBatchDragOver] = useState(false);
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
+  const [cardContextMenu, setCardContextMenu] = useState<{
+    clientX: number;
+    clientY: number;
+    glyphId: string;
+  } | null>(null);
+
+  useEffect(() => {
+    setConfirmRemoveId(null);
+  }, [selectedGlyphId]);
+
+  const progress = useMemo(() => computeProjectProgress(project), [project]);
+  const glyphsById = useMemo(
+    () => buildGlyphLookupMap(project.glyphs),
+    [project.glyphs],
+  );
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: project.glyphs.length };
+    for (const g of project.glyphs) {
+      counts[g.category] = (counts[g.category] ?? 0) + 1;
+    }
+    return counts;
+  }, [project.glyphs]);
+
+  const filteredGlyphs = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return project.glyphs.filter((glyph) => {
+      if (categoryFilter !== 'all' && glyph.category !== categoryFilter) return false;
+      if (statusFilter !== 'all' && glyph.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        glyph.productionName.toLowerCase().includes(q) ||
+        glyph.transliteration.toLowerCase().includes(q) ||
+        glyph.arabicName.includes(q) ||
+        glyph.baseChar.includes(q) ||
+        (glyph.unicode?.toLowerCase().includes(q) ?? false) ||
+        (glyph.baseUnicode?.toLowerCase().includes(q) ?? false) ||
+        glyph.form.toLowerCase().includes(q)
+      );
+    });
+  }, [project.glyphs, categoryFilter, statusFilter, search]);
+
+  const selectedGlyph = useMemo(() => {
+    return (
+      project.glyphs.find((g) => g.id === selectedGlyphId) ??
+      filteredGlyphs[0] ??
+      project.glyphs[0] ??
+      null
+    );
+  }, [project.glyphs, selectedGlyphId, filteredGlyphs]);
+
+  const handleNumericMetricChange = (
+    glyph: GlyphDefinition,
+    field: 'advanceWidth' | 'leftSideBearing' | 'rightSideBearing',
+    rawValue: string,
+  ) => {
+    const num = Number(rawValue);
+    if (!Number.isFinite(num)) return;
+    const clamped = field === 'advanceWidth' ? Math.max(0, Math.round(num)) : Math.round(num);
+    const nextMetrics = { ...glyph.metrics, [field]: clamped };
+    if (field === 'advanceWidth') {
+      const bounds = computeCompositeBounds(glyph, glyphsById);
+      if (bounds) {
+        nextMetrics.rightSideBearing = Math.round(clamped - bounds.maxX);
+      }
+    }
+    onUpdateGlyph(glyph.id, { metrics: nextMetrics });
+  };
+
+  const contextMenuGlyph = cardContextMenu
+    ? project.glyphs.find((g) => g.id === cardContextMenu.glyphId) ?? null
+    : null;
+
+  const inventoryContextMenuEntries: ContextMenuEntry[] = contextMenuGlyph
+    ? [
+        {
+          type: 'header',
+          label: contextMenuGlyph.productionName,
+          badge: contextMenuGlyph.unicode ?? localizeGlyphForm(contextMenuGlyph.form, locale),
+        },
+        {
+          type: 'item',
+          id: 'inv-open-workspace',
+          label: tr('Open in Glyph Workspace', 'فتح في مساحة الرسم'),
+          icon: <PenNib weight="fill" className="w-3.5 h-3.5" />,
+          onSelect: () => onOpenWorkspace(contextMenuGlyph.id),
+        },
+        ...(onAddToTabs
+          ? [
+              {
+                type: 'item' as const,
+                id: 'inv-add-to-tabs',
+                label: tr('Add to Open Tabs', 'إضافة إلى التبويبات المفتوحة'),
+                icon: <Plus weight="fill" className="w-3.5 h-3.5" />,
+                onSelect: () => onAddToTabs(contextMenuGlyph.id),
+              },
+            ]
+          : []),
+        {
+          type: 'item',
+          id: 'inv-import-svg',
+          label: contextMenuGlyph.asset
+            ? tr('Replace SVG Outline…', 'استبدال مسار SVG…')
+            : tr('Import SVG Outline…', 'استيراد مسار SVG…'),
+          icon: contextMenuGlyph.asset ? (
+            <ArrowsClockwise weight="fill" className="w-3.5 h-3.5" />
+          ) : (
+            <UploadSimple weight="fill" className="w-3.5 h-3.5" />
+          ),
+          onSelect: () => {
+            onSelectGlyph(contextMenuGlyph.id);
+            onOpenImportModal(contextMenuGlyph.id);
+          },
+        },
+        {
+          type: 'item',
+          id: 'inv-auto-anchors',
+          label: tr('Auto-Place Anchors', 'وضع المرتكزات تلقائياً'),
+          icon: <Sparkle weight="fill" className="w-3.5 h-3.5" />,
+          onSelect: () => {
+            const nextAnchors = buildMissingRecommendedAnchors(contextMenuGlyph, project.metrics);
+            if (nextAnchors.length !== contextMenuGlyph.anchors.length) {
+              onUpdateGlyph(contextMenuGlyph.id, { anchors: nextAnchors });
+            }
+          },
+        },
+        ...(glyphHasResolvedArtwork(contextMenuGlyph, glyphsById)
+          ? [
+              { type: 'separator' } as ContextMenuEntry,
+              {
+                type: 'submenu',
+                id: 'inv-status-sub',
+                label: tr('Slot Status', 'حالة الخانة'),
+                icon: <CheckCircle weight="fill" className="w-3.5 h-3.5" />,
+                items: (['imported', 'needs_review', 'ready'] as const).map((st) => ({
+                  type: 'item',
+                  id: `inv-status-${st}`,
+                  label: localizeGlyphStatus(st, locale),
+                  checked: contextMenuGlyph.status === st,
+                  onSelect: () => onSetGlyphStatus(contextMenuGlyph.id, st),
+                })),
+              } as ContextMenuEntry,
+            ]
+          : []),
+        ...(contextMenuGlyph.asset
+          ? [
+              { type: 'separator' } as ContextMenuEntry,
+              {
+                type: 'item',
+                id: 'inv-remove-outline',
+                label: tr('Remove Outline…', 'إزالة المسار…'),
+                icon: <Trash weight="fill" className="w-3.5 h-3.5" />,
+                danger: true,
+                onSelect: () => {
+                  onSelectGlyph(contextMenuGlyph.id);
+                  setConfirmRemoveId(contextMenuGlyph.id);
+                },
+              } as ContextMenuEntry,
+            ]
+          : []),
+      ]
+    : [];
+
+  const mainInventoryPane = (
+    <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+        <InventoryFilterBar
+          progress={progress}
+          search={search}
+          onSearchChange={setSearch}
+          statusFilter={statusFilter}
+          onStatusFilterChange={setStatusFilter}
+          categoryFilter={categoryFilter}
+          onCategoryFilterChange={setCategoryFilter}
+          categoryCounts={categoryCounts}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          onOpenBatchImportModal={onOpenBatchImportModal}
+          selectedGlyph={selectedGlyph}
+          inspectorDrawerOpen={inspectorDrawerOpen}
+          onToggleInspectorDrawer={() => setInspectorDrawerOpen((prev) => !prev)}
+        />
+
+        <div
+          className="flex-1 overflow-y-auto p-4 relative"
+          data-testid="glyph-inventory-list"
+          onDragOver={(e: DragEvent<HTMLDivElement>) => {
+            if (!e.dataTransfer.types.includes('Files')) return;
+            e.preventDefault();
+            if (!batchDragOver) setBatchDragOver(true);
+          }}
+          onDragLeave={(e: DragEvent<HTMLDivElement>) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+              setBatchDragOver(false);
+            }
+          }}
+          onDrop={(e: DragEvent<HTMLDivElement>) => {
+            e.preventDefault();
+            setBatchDragOver(false);
+            setDragOverGlyphId(null);
+            const files = e.dataTransfer.files;
+            if (files && files.length > 0) {
+              onOpenBatchImportModal(Array.from(files));
+            }
+          }}
+        >
+          {batchDragOver && !dragOverGlyphId && (
+            <div className="mb-4 px-4 py-3 rounded-none border border-[#8CC63F] bg-[#1D2817] flex items-center gap-2.5 text-xs text-[#DCE0E8]">
+              <FolderPlus weight="fill" className="w-4 h-4 text-[#8CC63F] shrink-0" />
+              <span>{tr('Drop .svg files for Batch Import', 'أفلت ملفات .svg للاستيراد المجمع')}</span>
+            </div>
+          )}
+
+          {filteredGlyphs.length === 0 ? (
+            <div className="bg-[#242830] border border-[#434853] rounded-none py-10 px-6 text-center space-y-2.5">
+              <p className="text-xs font-medium text-[#DCE0E8]">
+                {tr('No matching glyph slots', 'لا توجد خانات حروف مطابقة')}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('');
+                  setCategoryFilter('all');
+                  setStatusFilter('all');
+                }}
+                className="px-3 py-1.5 text-xs font-medium studio-btn-elevated rounded-none cursor-pointer"
+              >
+                {tr('Reset Filters', 'إعادة ضبط المرشحات')}
+              </button>
+            </div>
+          ) : viewMode === 'grid' ? (
+            <InventoryGlyphGrid
+              project={project}
+              glyphs={filteredGlyphs}
+              selectedGlyphId={selectedGlyph?.id ?? null}
+              dragOverGlyphId={dragOverGlyphId}
+              onSetDragOverGlyphId={setDragOverGlyphId}
+              onClearBatchDrag={() => setBatchDragOver(false)}
+              onSelectGlyph={onSelectGlyph}
+              onOpenWorkspace={onOpenWorkspace}
+              onOpenImportModal={onOpenImportModal}
+              onOpenBatchImportModal={onOpenBatchImportModal}
+              onOpenCardContextMenu={(clientX, clientY, glyphId) =>
+                setCardContextMenu({ clientX, clientY, glyphId })
+              }
+            />
+          ) : (
+            <InventoryGlyphTable
+              project={project}
+              glyphs={filteredGlyphs}
+              selectedGlyphId={selectedGlyph?.id ?? null}
+              onSelectGlyph={onSelectGlyph}
+              onOpenWorkspace={onOpenWorkspace}
+              onOpenImportModal={onOpenImportModal}
+              onOpenCardContextMenu={(clientX, clientY, glyphId) =>
+                setCardContextMenu({ clientX, clientY, glyphId })
+              }
+            />
+          )}
+        </div>
+      </div>
+  );
+
+  return (
+    <div dir={locale === 'ar' ? 'rtl' : 'ltr'} className="flex-1 min-h-0 flex overflow-hidden bg-[#1B1E24]">
+      {selectedGlyph && isDesktopLg ? (
+        <SplitPaneContainer
+          testId="inventory-inspector-split"
+          storageKey="maharif-split-inventory-inspector"
+          direction="horizontal"
+          defaultPrimarySize={320}
+          minPrimarySize={260}
+          maxPrimarySize={440}
+          primarySide="end"
+          collapsible
+          collapseLabel={tr('Resize or collapse slot inspector', 'تغيير عرض أو طي مفتش الخانة')}
+          dir={locale === 'ar' ? 'rtl' : 'ltr'}
+          secondary={mainInventoryPane}
+          primary={
+            <InventorySlotInspector
+              dockedInSplitPane
+              project={project}
+              selectedGlyph={selectedGlyph}
+              confirmRemoveId={confirmRemoveId}
+              inspectorDrawerOpen={inspectorDrawerOpen}
+              onSetConfirmRemoveId={setConfirmRemoveId}
+              onCloseDrawer={() => setInspectorDrawerOpen(false)}
+              onOpenWorkspace={onOpenWorkspace}
+              onOpenImportModal={onOpenImportModal}
+              onOpenBatchImportModal={onOpenBatchImportModal}
+              onRemoveArtwork={onRemoveArtwork}
+              onSetGlyphStatus={onSetGlyphStatus}
+              onUpdateGlyph={onUpdateGlyph}
+              onNumericMetricChange={handleNumericMetricChange}
+            />
+          }
+        />
+      ) : (
+        <>
+          {mainInventoryPane}
+          {selectedGlyph && (
+            <InventorySlotInspector
+              project={project}
+              selectedGlyph={selectedGlyph}
+              confirmRemoveId={confirmRemoveId}
+              inspectorDrawerOpen={inspectorDrawerOpen}
+              onSetConfirmRemoveId={setConfirmRemoveId}
+              onCloseDrawer={() => setInspectorDrawerOpen(false)}
+              onOpenWorkspace={onOpenWorkspace}
+              onOpenImportModal={onOpenImportModal}
+              onOpenBatchImportModal={onOpenBatchImportModal}
+              onRemoveArtwork={onRemoveArtwork}
+              onSetGlyphStatus={onSetGlyphStatus}
+              onUpdateGlyph={onUpdateGlyph}
+              onNumericMetricChange={handleNumericMetricChange}
+            />
+          )}
+        </>
+      )}
+
+      <StudioContextMenu
+        open={Boolean(cardContextMenu)}
+        clientX={cardContextMenu?.clientX ?? 0}
+        clientY={cardContextMenu?.clientY ?? 0}
+        entries={inventoryContextMenuEntries}
+        onClose={() => setCardContextMenu(null)}
+        testId="inventory-context-menu"
+      />
+    </div>
+  );
+}
