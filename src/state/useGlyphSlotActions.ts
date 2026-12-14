@@ -22,6 +22,7 @@ import {
   runBatchAutoFixOnProject,
   type BatchAutoFixReport,
 } from '../domain/batchAutoFix';
+import { scaleProjectLiveSpinesWeight as scaleProjectLiveSpinesWeightDomain } from '../domain/vector/liveSpineSync';
 import { createDefaultGlyphMetrics } from '../domain/fontUnits';
 import { propagateLinkedMetrics } from '../domain/metricsLinking';
 import {
@@ -781,6 +782,62 @@ export function useGlyphSlotActions({
     return report;
   }, [activeProjectIdRef, notify, projectsRef, repoRef, setSnapshotsByProject, updateActiveProject]);
 
+  const scaleProjectLiveSpinesWeight = useCallback(
+    (multiplier: number): { updatedGlyphCount: number; updatedSpineCount: number } | null => {
+      const currentProject = projectsRef.current.find(
+        (p) => p.id === activeProjectIdRef.current,
+      );
+      if (!currentProject || !Number.isFinite(multiplier) || multiplier <= 0) return null;
+
+      const {
+        project: nextProject,
+        affectedGlyphCount: updatedGlyphCount,
+        totalSpineCount: updatedSpineCount,
+      } = scaleProjectLiveSpinesWeightDomain(currentProject, multiplier);
+
+      if (updatedSpineCount > 0) {
+        const projectId = currentProject.id;
+        const factorLabel = `${Math.round(multiplier * 100)}%`;
+        const safetySnap = createProjectSnapshotRecord(
+          currentProject,
+          trStore(
+            `Auto before spine weight scale (${factorLabel})`,
+            `نسخة تلقائية قبل تعديل سماكة السبلاين (${factorLabel})`,
+          ),
+          'auto_before_batch',
+        );
+        void repoRef.current
+          .saveSnapshot(safetySnap, MAX_SNAPSHOTS_PER_PROJECT)
+          .then((kept) => {
+            setSnapshotsByProject((prev) => ({ ...prev, [projectId]: kept }));
+          })
+          .catch(() => {
+            // Non-blocking safety snapshot
+          });
+
+        updateActiveProject(() => nextProject, true);
+        notify(
+          'success',
+          trStore(
+            `Scaled ${updatedSpineCount} live spine${updatedSpineCount === 1 ? '' : 's'} across ${updatedGlyphCount} glyph${updatedGlyphCount === 1 ? '' : 's'} (${factorLabel}).`,
+            `تم تعديل سماكة ${updatedSpineCount} سبلاين حي عبر ${updatedGlyphCount} حرف (${factorLabel}).`,
+          ),
+        );
+      } else {
+        notify(
+          'neutral',
+          trStore(
+            'No live spines found in this project to scale.',
+            'لا توجد مسارات سبلاين حية في هذا المشروع لتعديل سماكتها.',
+          ),
+        );
+      }
+
+      return { updatedGlyphCount, updatedSpineCount };
+    },
+    [activeProjectIdRef, notify, projectsRef, repoRef, setSnapshotsByProject, updateActiveProject],
+  );
+
   return {
     modifiedGlyphIds,
     updateProjectMetadata,
@@ -803,6 +860,7 @@ export function useGlyphSlotActions({
     batchUpdateGlyphAnchors,
     batchUpdateGlyphMetrics,
     batchAutoFixProject,
+    scaleProjectLiveSpinesWeight,
     importGlyphSvg,
     batchImportGlyphSvgs,
     removeGlyphArtwork,

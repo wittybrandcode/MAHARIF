@@ -16,9 +16,27 @@ import {
   type EditableGlyphGraph,
   type Point2D,
 } from '../../../domain/nodeToolEngine';
-import type { PenDraftPoint, ShapePrimitiveKind } from '../../../domain/proVectorTools';
+import type {
+  CalligraphicNibSettings,
+  PenDraftPoint,
+  ShapePrimitiveKind,
+} from '../../../domain/proVectorTools';
 import { isSupportedTracingImageFile } from '../../../domain/tracingImage';
-import type { AnchorClass, FontProject, GlyphDefinition, Guide } from '../../../domain/types';
+import type {
+  AnchorClass,
+  FontProject,
+  GlyphDefinition,
+  Guide,
+  LiveSpineStroke,
+} from '../../../domain/types';
+import {
+  buildLiveSpineFastPreviewPath,
+  cloneLiveSpineStroke,
+  evaluateSpineProfileAt,
+  normalizeWidthStops,
+  projectPointOntoSpine,
+} from '../../../domain/vector/liveSpineEngine';
+import type { CanvasSelectableObject } from '../../../domain/vector/canvasObjectSelection';
 import {
   cloneWorkspaceSnapshot,
   collectSnapCandidates,
@@ -63,7 +81,9 @@ interface UseWorkspaceDragSessionParams {
   onOpenImportModal: (glyphId: string, initialFile?: File | null) => void;
   onUploadTracingImage?: (file: File) => Promise<void> | void;
   onClearContextMenu: () => void;
+  penDrawMode?: 'contour' | 'live_spine';
   onCommitPenDraft: (closed?: boolean) => void;
+  onCommitPenAsLiveSpine?: (closed?: boolean) => void;
   onInsertNodeAtSegment: (contourId: string, segmentIndex: number, t?: number) => void;
   setSelectedGuideId: Dispatch<SetStateAction<string | null>>;
   setMeasurementSegment: Dispatch<
@@ -74,6 +94,12 @@ interface UseWorkspaceDragSessionParams {
   setSelectedHandle: Dispatch<SetStateAction<{ nodeId: string; which: 'in' | 'out' } | null>>;
   setSelectedAnchorId: Dispatch<SetStateAction<string | null>>;
   setInspectorTab: Dispatch<SetStateAction<InspectorTab>>;
+  fontLiveSpines: LiveSpineStroke[];
+  calligraphySettings?: CalligraphicNibSettings;
+  setSelectedSpineId: Dispatch<SetStateAction<string | null>>;
+  setSelectedWidthStopId: Dispatch<SetStateAction<string | null>>;
+  canvasObjects?: CanvasSelectableObject[];
+  setSelectedObjectIds?: Dispatch<SetStateAction<string[]>>;
 }
 
 export function useWorkspaceDragSession(params: UseWorkspaceDragSessionParams) {
@@ -104,7 +130,9 @@ export function useWorkspaceDragSession(params: UseWorkspaceDragSessionParams) {
     onOpenImportModal,
     onUploadTracingImage,
     onClearContextMenu,
+    penDrawMode = 'contour',
     onCommitPenDraft,
+    onCommitPenAsLiveSpine,
     onInsertNodeAtSegment,
     setSelectedGuideId,
     setMeasurementSegment,
@@ -113,6 +141,12 @@ export function useWorkspaceDragSession(params: UseWorkspaceDragSessionParams) {
     setSelectedHandle,
     setSelectedAnchorId,
     setInspectorTab,
+    fontLiveSpines,
+    calligraphySettings,
+    setSelectedSpineId,
+    setSelectedWidthStopId,
+    canvasObjects = [],
+    setSelectedObjectIds,
   } = params;
 
   const [pointerFontPos, setPointerFontPos] = useState<{ x: number; y: number } | null>(null);
@@ -142,6 +176,12 @@ export function useWorkspaceDragSession(params: UseWorkspaceDragSessionParams) {
   recordHistoryPointRef.current = recordHistoryPoint;
   const onAddPinnedRulerRef = useRef(onAddPinnedRuler);
   onAddPinnedRulerRef.current = onAddPinnedRuler;
+  const canvasObjectsRef = useRef(canvasObjects);
+  canvasObjectsRef.current = canvasObjects;
+  const fontLiveSpinesRef = useRef(fontLiveSpines);
+  fontLiveSpinesRef.current = fontLiveSpines;
+  const calligraphySettingsRef = useRef(calligraphySettings);
+  calligraphySettingsRef.current = calligraphySettings;
 
   const dragStateRef = useRef<DragInteraction | null>(null);
   dragStateRef.current = dragState;
@@ -207,6 +247,7 @@ export function useWorkspaceDragSession(params: UseWorkspaceDragSessionParams) {
         spacePressed: spacePressedRef.current,
         penAnchorRef,
         penLastFpRef,
+        calligraphySettings: calligraphySettingsRef.current,
         setViewport,
         setActiveSnapX,
         setActiveSnapY,
@@ -236,6 +277,11 @@ export function useWorkspaceDragSession(params: UseWorkspaceDragSessionParams) {
           onAddPinnedRuler: onAddPinnedRulerRef.current,
           setSelectedNodeIds,
           setSelectedHandle,
+          canvasObjects: canvasObjectsRef.current,
+          fontLiveSpines: fontLiveSpinesRef.current,
+          calligraphySettings: calligraphySettingsRef.current,
+          setSelectedObjectIds,
+          setSelectedSpineId,
         });
       }
       clearTransientState();
@@ -264,6 +310,8 @@ export function useWorkspaceDragSession(params: UseWorkspaceDragSessionParams) {
     setSelectedGuideId,
     setSelectedHandle,
     setSelectedNodeIds,
+    setSelectedObjectIds,
+    setSelectedSpineId,
     setTransientGlyphOverlay,
     setTransientProjectGuides,
     setViewport,
@@ -293,14 +341,34 @@ export function useWorkspaceDragSession(params: UseWorkspaceDragSessionParams) {
     const fp = screenToFont(viewport, e.clientX - rect.left, e.clientY - rect.top);
     const bypassSnap = e.altKey || altPressed;
 
+    if (effectiveTool === 'select') {
+      e.preventDefault();
+      updateDragState({
+        kind: 'marquee_objects',
+        startFontX: fp.x,
+        startFontY: fp.y,
+        currentFontX: fp.x,
+        currentFontY: fp.y,
+        additive: e.shiftKey,
+      });
+      return;
+    }
+
     if (effectiveTool === 'nodes') {
       e.preventDefault();
       if (editableGraph) {
-        const hit = findClosestSegmentHit(
-          editableGraph,
-          fp,
-          12 / Math.max(0.05, viewport.pixelsPerUnit),
-        );
+        const manualOnlyGraph: EditableGlyphGraph = {
+          contours: editableGraph.contours.filter((c) => !c.layerMeta?.sourceSpineId),
+          pathEntryCount: editableGraph.pathEntryCount,
+        };
+        const hit =
+          manualOnlyGraph.contours.length > 0
+            ? findClosestSegmentHit(
+                manualOnlyGraph,
+                fp,
+                12 / Math.max(0.05, viewport.pixelsPerUnit),
+              )
+            : null;
         if (hit) {
           if (e.altKey) {
             onInsertNodeAtSegment(hit.contourId, hit.segmentIndex, hit.t);
@@ -360,12 +428,27 @@ export function useWorkspaceDragSession(params: UseWorkspaceDragSessionParams) {
       return;
     }
 
-    if (effectiveTool === 'pen' || effectiveTool === 'calligraphy') {
+    if (effectiveTool === 'calligraphy' && currentSnapshot) {
       e.preventDefault();
-      if (effectiveTool === 'pen' && penDraftPoints.length >= 3) {
+      updateDragState({
+        kind: 'freehand_qalam',
+        samples: [{ x: Math.round(fp.x * 100) / 100, y: Math.round(fp.y * 100) / 100, t: Date.now() }],
+        initialSnapshot: cloneWorkspaceSnapshot(currentSnapshot),
+        hasMoved: false,
+      });
+      return;
+    }
+
+    if (effectiveTool === 'pen') {
+      e.preventDefault();
+      if (penDraftPoints.length >= 3) {
         const first = penDraftPoints[0];
         if (Math.hypot(fp.x - first.x, fp.y - first.y) * viewport.pixelsPerUnit <= 12) {
-          onCommitPenDraft(true);
+          if (penDrawMode === 'live_spine' && onCommitPenAsLiveSpine) {
+            onCommitPenAsLiveSpine(true);
+          } else {
+            onCommitPenDraft(true);
+          }
           return;
         }
       }
@@ -464,6 +547,72 @@ export function useWorkspaceDragSession(params: UseWorkspaceDragSessionParams) {
       });
       const p1 = { x: snapped.x, y: snapped.y };
       updateDragState({ kind: 'measure_caliper', p1, p2: p1 });
+      return;
+    }
+
+    if (effectiveTool === 'width' && fontLiveSpines.length > 0 && currentSnapshot) {
+      e.preventDefault();
+      let bestMatch: {
+        spine: LiveSpineStroke;
+        u: number;
+        distance: number;
+      } | null = null;
+      const minPxThreshold = 20 / Math.max(0.05, viewport.pixelsPerUnit);
+
+      for (const spine of fontLiveSpines) {
+        if (!spine.visible || spine.locked) continue;
+        const proj = projectPointOntoSpine(spine, fp);
+        if (!proj) continue;
+        const localProfile = evaluateSpineProfileAt(spine, proj.u);
+        const hitRadius = Math.max(
+          minPxThreshold,
+          Math.max(localProfile.widthLeft, localProfile.widthRight) + 12 / Math.max(0.05, viewport.pixelsPerUnit),
+        );
+        if (proj.distance <= hitRadius && (!bestMatch || proj.distance < bestMatch.distance)) {
+          bestMatch = { spine, u: proj.u, distance: proj.distance };
+        }
+      }
+
+      if (bestMatch) {
+        const u = Math.max(0, Math.min(1, Math.round(bestMatch.u * 1000) / 1000));
+        const profileAtU = evaluateSpineProfileAt(bestMatch.spine, u);
+        const newStopId = `stop_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+        const updatedSpines = fontLiveSpines.map((sp) => {
+          const clone = cloneLiveSpineStroke(sp);
+          if (clone.id !== bestMatch!.spine.id) return clone;
+          clone.widthStops = normalizeWidthStops([
+            ...clone.widthStops,
+            {
+              id: newStopId,
+              position: u,
+              widthLeft: Math.round(profileAtU.widthLeft * 10) / 10,
+              widthRight: Math.round(profileAtU.widthRight * 10) / 10,
+            },
+          ]);
+          return clone;
+        });
+        const targetSpine = updatedSpines.find((s) => s.id === bestMatch!.spine.id)!;
+        setSelectedSpineId(targetSpine.id);
+        setSelectedWidthStopId(newStopId);
+        const fastPreviewPath = buildLiveSpineFastPreviewPath(targetSpine);
+        const initOverlay: TransientGlyphOverlay = {
+          glyphId: glyph.id,
+          fontLiveSpines: updatedSpines,
+          fastPreviewSpineId: targetSpine.id,
+          fastPreviewPath,
+        };
+        transientGlyphOverlayRef.current = initOverlay;
+        setTransientGlyphOverlay(initOverlay);
+        updateDragState({
+          kind: 'drag_spine_width',
+          spineId: targetSpine.id,
+          stopId: newStopId,
+          side: 'both',
+          initialSpines: updatedSpines,
+          initialSnapshot: cloneWorkspaceSnapshot(currentSnapshot),
+          hasMoved: false,
+        });
+      }
     }
   };
 

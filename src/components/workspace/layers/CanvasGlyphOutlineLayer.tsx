@@ -10,7 +10,11 @@ import {
   buildTracingImageCssFilter,
   computeTracingImageBounds,
 } from '../../../domain/tracingImage';
-import type { BoundingBox, GlyphDefinition } from '../../../domain/types';
+import type { BoundingBox, GlyphDefinition, LiveSpineStroke } from '../../../domain/types';
+import {
+  computeObjectsBoundingBox,
+  type CanvasSelectableObject,
+} from '../../../domain/vector/canvasObjectSelection';
 import {
   cloneWorkspaceSnapshot,
   fontToScreen,
@@ -38,6 +42,7 @@ interface CanvasGlyphOutlineLayerProps {
   isNodeMode: boolean;
   wireframeMode: boolean;
   showDimensions: boolean;
+  fastPreviewSpineId?: string | null;
   currentSnapshot: WorkspaceSnapshot | null;
   transformedBounds: BoundingBox | null;
   outlineScreenBox: { x: number; y: number; width: number; height: number } | null;
@@ -48,6 +53,15 @@ interface CanvasGlyphOutlineLayerProps {
   rsbScreenX: number;
   descenderY: number;
   editableGraph: EditableGlyphGraph | null;
+  dragState?: DragInteraction | null;
+  fontLiveSpines?: LiveSpineStroke[];
+  canvasObjects?: CanvasSelectableObject[];
+  selectedObjectIds?: string[];
+  hoveredObjectId?: string | null;
+  onHoverObjectId?: (id: string | null) => void;
+  onSelectObjectIds?: (ids: string[]) => void;
+  onSelectSpineId?: (id: string | null) => void;
+  onDoubleClickObject?: (obj: CanvasSelectableObject) => void;
   onSetDragState: (drag: DragInteraction) => void;
   onOpenContextMenu: (e: ReactMouseEvent<Element>, target: WorkspaceContextTarget) => void;
   onFindClosestSegmentHit: (
@@ -69,6 +83,7 @@ export function CanvasGlyphOutlineLayer({
   isNodeMode,
   wireframeMode,
   showDimensions,
+  fastPreviewSpineId = null,
   currentSnapshot,
   transformedBounds,
   outlineScreenBox,
@@ -79,6 +94,15 @@ export function CanvasGlyphOutlineLayer({
   rsbScreenX,
   descenderY,
   editableGraph,
+  dragState = null,
+  fontLiveSpines = [],
+  canvasObjects = [],
+  selectedObjectIds = [],
+  hoveredObjectId = null,
+  onHoverObjectId,
+  onSelectObjectIds,
+  onSelectSpineId,
+  onDoubleClickObject,
   onSetDragState,
   onOpenContextMenu,
   onFindClosestSegmentHit,
@@ -92,7 +116,10 @@ export function CanvasGlyphOutlineLayer({
     [glyph, glyphsById],
   );
 
-  const outlineBuckets = useMemo(() => getVisibleGlyphOutlineBuckets(glyph), [glyph]);
+  const outlineBuckets = useMemo(
+    () => getVisibleGlyphOutlineBuckets(glyph, fastPreviewSpineId),
+    [fastPreviewSpineId, glyph],
+  );
 
   const startMoveOutline = (e: ReactMouseEvent<SVGElement>) => {
     if (
@@ -196,6 +223,100 @@ export function CanvasGlyphOutlineLayer({
   const hasVisibleOwnOutline =
     outlineBuckets.solidPathData.length > 0 || outlineBuckets.constructionPathData.length > 0;
 
+  const selectedObjectSet = useMemo(() => new Set(selectedObjectIds), [selectedObjectIds]);
+
+  const selectionFontBounds = useMemo(() => {
+    if (effectiveTool !== 'select' || selectedObjectSet.size === 0) return null;
+    return computeObjectsBoundingBox(canvasObjects, selectedObjectSet);
+  }, [canvasObjects, effectiveTool, selectedObjectSet]);
+
+  const selectionScreenBox = useMemo(() => {
+    if (!selectionFontBounds) return null;
+    const tl = fontToScreen(viewport, selectionFontBounds.minX, selectionFontBounds.maxY);
+    const br = fontToScreen(viewport, selectionFontBounds.maxX, selectionFontBounds.minY);
+    return {
+      x: tl.x,
+      y: tl.y,
+      width: Math.max(4, br.x - tl.x),
+      height: Math.max(4, br.y - tl.y),
+    };
+  }, [selectionFontBounds, viewport]);
+
+  const selectionHandlePositions = useMemo(() => {
+    if (!selectionScreenBox) return [] as Array<{ handle: ScaleHandle; cx: number; cy: number }>;
+    const { x, y, width, height } = selectionScreenBox;
+    const mx = x + width / 2;
+    const my = y + height / 2;
+    return [
+      { handle: 'nw', cx: x, cy: y },
+      { handle: 'n', cx: mx, cy: y },
+      { handle: 'ne', cx: x + width, cy: y },
+      { handle: 'e', cx: x + width, cy: my },
+      { handle: 'se', cx: x + width, cy: y + height },
+      { handle: 's', cx: mx, cy: y + height },
+      { handle: 'sw', cx: x, cy: y + height },
+      { handle: 'w', cx: x, cy: my },
+    ] as Array<{ handle: ScaleHandle; cx: number; cy: number }>;
+  }, [selectionScreenBox]);
+
+  const handleObjectMouseDown = (e: ReactMouseEvent<SVGElement>, obj: CanvasSelectableObject) => {
+    if (effectiveTool !== 'select' || e.button !== 0 || obj.locked) return;
+    e.stopPropagation();
+    const rect = canvasHostRef.current?.getBoundingClientRect();
+    const fp = screenToFont(
+      viewport,
+      rect ? e.clientX - rect.left : 0,
+      rect ? e.clientY - rect.top : 0,
+    );
+
+    if (e.shiftKey) {
+      const nextIds = selectedObjectSet.has(obj.id)
+        ? selectedObjectIds.filter((id) => id !== obj.id)
+        : [...selectedObjectIds, obj.id];
+      onSelectObjectIds?.(nextIds);
+      if (obj.kind === 'spine' && obj.spineId && !selectedObjectSet.has(obj.id)) {
+        onSelectSpineId?.(obj.spineId);
+      }
+      return;
+    }
+
+    const alreadySelected = selectedObjectSet.has(obj.id);
+    const nextSelectedIds = alreadySelected ? [...selectedObjectIds] : [obj.id];
+    const collapseOnClick = alreadySelected && selectedObjectIds.length > 1;
+    if (!alreadySelected) {
+      onSelectObjectIds?.(nextSelectedIds);
+    }
+    if (obj.kind === 'spine' && obj.spineId) {
+      onSelectSpineId?.(obj.spineId);
+    }
+
+    if (!editableGraph || !currentSnapshot) return;
+    const nextBounds = computeObjectsBoundingBox(canvasObjects, new Set(nextSelectedIds));
+    if (!nextBounds) return;
+    const duplicateOnDrag = e.ctrlKey || e.metaKey || e.altKey;
+    onSetDragState({
+      kind: 'move_objects',
+      selectedObjectIds: nextSelectedIds,
+      clickedObjectId: obj.id,
+      startFontX: fp.x,
+      startFontY: fp.y,
+      initialGraph: editableGraph,
+      initialSpines: fontLiveSpines,
+      initialObjects: canvasObjects,
+      initialBounds: nextBounds,
+      initialSnapshot: cloneWorkspaceSnapshot(currentSnapshot),
+      hasMoved: false,
+      duplicateOnDrag,
+      isCloning: duplicateOnDrag,
+      collapseOnClick,
+      lastDx: 0,
+      lastDy: 0,
+      cloneStamp: `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    });
+  };
+
+  const hasPerObjectSelectionLayer = effectiveTool === 'select' && canvasObjects.length > 0;
+
   return (
     <>
       {/* Background Reference Tracing Image (non-exportable, screen-space right-side-up) */}
@@ -272,15 +393,15 @@ export function CanvasGlyphOutlineLayer({
           <g
             transform={`translate(${viewport.originScreenX + glyph.metrics.offsetX * viewport.pixelsPerUnit}, ${viewport.originScreenY - glyph.metrics.offsetY * viewport.pixelsPerUnit}) scale(${glyph.metrics.scaleX * viewport.pixelsPerUnit}, ${-glyph.metrics.scaleY * viewport.pixelsPerUnit})`}
             className={
-              effectiveTool === 'select' && !outlineBuckets.allVisibleLocked
+              effectiveTool === 'select' && !hasPerObjectSelectionLayer && !outlineBuckets.allVisibleLocked
                 ? 'cursor-move'
                 : undefined
             }
-            onMouseDown={startMoveOutline}
+            onMouseDown={hasPerObjectSelectionLayer ? undefined : startMoveOutline}
             onContextMenu={(e) => {
+              const rect = canvasHostRef.current?.getBoundingClientRect();
+              const fp = screenToFont(viewport, rect ? e.clientX - rect.left : 0, rect ? e.clientY - rect.top : 0);
               if (isNodeMode && editableGraph) {
-                const rect = canvasHostRef.current?.getBoundingClientRect();
-                const fp = screenToFont(viewport, rect ? e.clientX - rect.left : 0, rect ? e.clientY - rect.top : 0);
                 const hit = onFindClosestSegmentHit(
                   editableGraph,
                   fp,
@@ -297,7 +418,7 @@ export function CanvasGlyphOutlineLayer({
                   return;
                 }
               }
-              onOpenContextMenu(e, { kind: 'outline' });
+              onOpenContextMenu(e, { kind: 'outline', fontPos: fp });
             }}
           >
             {closedSolidPathD && (
@@ -341,8 +462,142 @@ export function CanvasGlyphOutlineLayer({
             )}
           </g>
 
-          {/* Bounding Box & 8 Scale Handles (hidden during direct node editing or when all visible contours are locked) */}
-          {outlineScreenBox && hasVisibleOwnOutline && !isNodeMode && !outlineBuckets.allVisibleLocked && (
+          {/* Per-Object Hit, Hover, and Selection Overlay in Select (V) Mode */}
+          {hasPerObjectSelectionLayer && (
+            <g
+              data-testid="canvas-selectable-objects-layer"
+              transform={`translate(${viewport.originScreenX}, ${viewport.originScreenY}) scale(${viewport.pixelsPerUnit}, ${-viewport.pixelsPerUnit})`}
+            >
+              {canvasObjects.map((obj) => {
+                if (!obj.visible || !obj.svgPathD) return null;
+                const isSelected = selectedObjectSet.has(obj.id);
+                const isHovered = hoveredObjectId === obj.id && !obj.locked;
+                const strokeColor =
+                  obj.kind === 'spine'
+                    ? isSelected
+                      ? '#38BDF8'
+                      : '#38BDF8'
+                    : '#8CC63F';
+                return (
+                  <path
+                    key={obj.id}
+                    data-testid={`canvas-object-hit-${obj.id}`}
+                    data-object-kind={obj.kind}
+                    data-object-name={obj.name}
+                    data-selected={isSelected ? 'true' : 'false'}
+                    d={obj.svgPathD}
+                    fill={
+                      isSelected
+                        ? obj.kind === 'spine'
+                          ? '#38BDF8'
+                          : '#8CC63F'
+                        : 'transparent'
+                    }
+                    fillOpacity={isSelected ? 0.08 : 0}
+                    fillRule="nonzero"
+                    stroke={isSelected || isHovered ? strokeColor : 'transparent'}
+                    strokeWidth={isSelected ? 1.8 : isHovered ? 1.25 : 8}
+                    strokeOpacity={isSelected ? 0.95 : isHovered ? 0.55 : 0}
+                    vectorEffect="non-scaling-stroke"
+                    className={
+                      obj.locked
+                        ? 'cursor-not-allowed'
+                        : dragState?.kind === 'move_objects' && dragState.isCloning
+                          ? 'cursor-copy'
+                          : 'cursor-move'
+                    }
+                    onMouseEnter={() => onHoverObjectId?.(obj.id)}
+                    onMouseLeave={() => onHoverObjectId?.(null)}
+                    onMouseDown={(e) => handleObjectMouseDown(e, obj)}
+                    onDoubleClick={(e) => {
+                      e.stopPropagation();
+                      if (!obj.locked) onDoubleClickObject?.(obj);
+                    }}
+                    onContextMenu={(e) => {
+                      const rect = canvasHostRef.current?.getBoundingClientRect();
+                      const fp = screenToFont(
+                        viewport,
+                        rect ? e.clientX - rect.left : 0,
+                        rect ? e.clientY - rect.top : 0,
+                      );
+                      if (!selectedObjectSet.has(obj.id) && !obj.locked) {
+                        onSelectObjectIds?.([obj.id]);
+                      }
+                      if (obj.kind === 'spine' && obj.spineId) {
+                        onSelectSpineId?.(obj.spineId);
+                      }
+                      onOpenContextMenu(e, { kind: 'outline', objectId: obj.id, fontPos: fp });
+                    }}
+                  />
+                );
+              })}
+            </g>
+          )}
+
+          {/* Selected Objects Bounding Box & 8 Scale Handles */}
+          {selectionScreenBox && selectionFontBounds && effectiveTool === 'select' && (
+            <g data-testid="selection-objects-bbox">
+              <rect
+                x={selectionScreenBox.x}
+                y={selectionScreenBox.y}
+                width={selectionScreenBox.width}
+                height={selectionScreenBox.height}
+                fill="none"
+                stroke="#8CC63F"
+                strokeWidth={1.25}
+                strokeOpacity={0.95}
+                pointerEvents="none"
+              />
+              {selectionHandlePositions.map(({ handle, cx, cy }) => (
+                <rect
+                  key={handle}
+                  data-testid={`selection-scale-handle-${handle}`}
+                  x={cx - 4}
+                  y={cy - 4}
+                  width={8}
+                  height={8}
+                  fill="#14171C"
+                  stroke="#8CC63F"
+                  strokeWidth={1.5}
+                  style={{ cursor: SCALE_HANDLE_CURSORS[handle] }}
+                  onMouseDown={(e) => {
+                    if (e.button !== 0 || !currentSnapshot || !editableGraph) return;
+                    e.stopPropagation();
+                    const rect = canvasHostRef.current?.getBoundingClientRect();
+                    const fp = screenToFont(
+                      viewport,
+                      rect ? e.clientX - rect.left : 0,
+                      rect ? e.clientY - rect.top : 0,
+                    );
+                    onSetDragState({
+                      kind: 'scale_objects',
+                      selectedObjectIds: [...selectedObjectIds],
+                      handle,
+                      initialGraph: editableGraph,
+                      initialSpines: fontLiveSpines,
+                      initialBounds: selectionFontBounds,
+                      initialSnapshot: cloneWorkspaceSnapshot(currentSnapshot),
+                      hasMoved: false,
+                      lastPointerFontX: fp.x,
+                      lastPointerFontY: fp.y,
+                      lastAspectLocked: e.shiftKey
+                        ? !glyph.metrics.lockAspectRatio
+                        : glyph.metrics.lockAspectRatio,
+                      liveWidth: Math.round(selectionFontBounds.width),
+                      liveHeight: Math.round(selectionFontBounds.height),
+                    });
+                  }}
+                />
+              ))}
+            </g>
+          )}
+
+          {/* Whole-Glyph Bounding Box & 8 Scale Handles (when no individual object is selected) */}
+          {outlineScreenBox &&
+            hasVisibleOwnOutline &&
+            !isNodeMode &&
+            !outlineBuckets.allVisibleLocked &&
+            !(effectiveTool === 'select' && selectionScreenBox) && (
             <g>
               <rect
                 x={outlineScreenBox.x}
@@ -353,9 +608,13 @@ export function CanvasGlyphOutlineLayer({
                 stroke="#8CC63F"
                 strokeWidth={1}
                 strokeDasharray="4 3"
-                strokeOpacity={0.8}
-                className={effectiveTool === 'select' ? 'cursor-move' : 'pointer-events-none'}
-                onMouseDown={startMoveOutline}
+                strokeOpacity={effectiveTool === 'select' ? 0.45 : 0.8}
+                className={
+                  effectiveTool === 'select' && !hasPerObjectSelectionLayer
+                    ? 'cursor-move'
+                    : 'pointer-events-none'
+                }
+                onMouseDown={hasPerObjectSelectionLayer ? undefined : startMoveOutline}
                 onContextMenu={(e) => onOpenContextMenu(e, { kind: 'outline' })}
               />
               {effectiveTool === 'select' &&
@@ -388,6 +647,32 @@ export function CanvasGlyphOutlineLayer({
           )}
         </g>
       )}
+
+      {/* Marquee Selection Rectangle in Select (V) Mode */}
+      {dragState?.kind === 'marquee_objects' && (() => {
+        const p1 = fontToScreen(viewport, dragState.startFontX, dragState.startFontY);
+        const p2 = fontToScreen(viewport, dragState.currentFontX, dragState.currentFontY);
+        const rx = Math.min(p1.x, p2.x);
+        const ry = Math.min(p1.y, p2.y);
+        const rw = Math.abs(p2.x - p1.x);
+        const rh = Math.abs(p2.y - p1.y);
+        if (rw < 2 && rh < 2) return null;
+        return (
+          <rect
+            data-testid="object-marquee-box"
+            x={rx}
+            y={ry}
+            width={rw}
+            height={rh}
+            fill="#8CC63F"
+            fillOpacity={0.12}
+            stroke="#8CC63F"
+            strokeWidth={1.25}
+            strokeDasharray="4 3"
+            pointerEvents="none"
+          />
+        );
+      })()}
 
       {/* Linked Component Layers (already resolved in Y-up font units) */}
       {composite.layers.length > 0 && (

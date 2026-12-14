@@ -68,6 +68,24 @@ interface UseWorkspaceKeyboardShortcutsParams {
   onSelectGlyph: (glyphId: string) => void;
   onUpdateGlyph: (glyphId: string, patch: Partial<GlyphDefinition>, immediate?: boolean) => void;
   handleUnionContours?: () => void;
+  penDrawMode?: 'contour' | 'live_spine';
+  onCommitPenAsLiveSpine?: (closed?: boolean) => void;
+  onCommitCalligraphyAsLiveSpine?: () => void;
+  selectedWidthStopId?: string | null;
+  onDeleteSelectedWidthStop?: () => void;
+  selectedSpineNode?: { spineId: string; nodeId: string } | null;
+  onDeleteSelectedSpineNode?: () => void;
+  onToggleSelectedSpineNodeType?: () => void;
+  selectedObjectIds?: string[];
+  setSelectedObjectIds?: Dispatch<SetStateAction<string[]>>;
+  onSelectAllObjects?: () => void;
+  onDuplicateSelectedObjects?: () => void;
+  onCutSelectedObjects?: () => void;
+  onCopySelectedObjects?: () => void;
+  onPasteClipboardObjects?: () => void;
+  onPasteClipboardObjectsInPlace?: () => void;
+  onDeleteSelectedObjects?: () => void;
+  onNudgeSelectedObjects?: (dx: number, dy: number) => void;
 }
 
 export interface WorkspaceKeyboardEventLike {
@@ -132,6 +150,24 @@ export function handleWorkspaceKeyDown(
     onSelectGlyph,
     onUpdateGlyph,
     handleUnionContours,
+    penDrawMode,
+    onCommitPenAsLiveSpine,
+    onCommitCalligraphyAsLiveSpine,
+    selectedWidthStopId,
+    onDeleteSelectedWidthStop,
+    selectedSpineNode,
+    onDeleteSelectedSpineNode,
+    onToggleSelectedSpineNodeType,
+    selectedObjectIds = [],
+    setSelectedObjectIds,
+    onSelectAllObjects,
+    onDuplicateSelectedObjects,
+    onCutSelectedObjects,
+    onCopySelectedObjects,
+    onPasteClipboardObjects,
+    onPasteClipboardObjectsInPlace,
+    onDeleteSelectedObjects,
+    onNudgeSelectedObjects,
     setAltPressed,
     setShiftPressed,
   } = ctx;
@@ -165,6 +201,53 @@ export function handleWorkspaceKeyDown(
   const hasModifier = e.ctrlKey || e.metaKey || e.altKey;
   const lower = shortcutKey;
 
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && lower === 'a') {
+    e.preventDefault();
+    if (activeTool === 'nodes' && glyph?.asset) {
+      const graph = buildEditableGraphFromGlyph(glyph);
+      const allNodeIds = graph.contours
+        .filter((c) => !c.layerMeta?.sourceSpineId && c.layerMeta?.visible !== false && !c.layerMeta?.locked)
+        .flatMap((c) => c.nodes.map((n) => n.id));
+      setSelectedNodeIds(allNodeIds);
+      setSelectedHandle(null);
+    } else if (onSelectAllObjects) {
+      onSelectAllObjects();
+    }
+    return;
+  }
+
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && lower === 'x') {
+    if (onCutSelectedObjects) {
+      e.preventDefault();
+      onCutSelectedObjects();
+      return;
+    }
+  }
+
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && lower === 'c') {
+    if (onCopySelectedObjects) {
+      e.preventDefault();
+      onCopySelectedObjects();
+      return;
+    }
+  }
+
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && e.shiftKey && lower === 'v') {
+    if (onPasteClipboardObjectsInPlace) {
+      e.preventDefault();
+      onPasteClipboardObjectsInPlace();
+      return;
+    }
+  }
+
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && lower === 'v') {
+    if (onPasteClipboardObjects) {
+      e.preventDefault();
+      onPasteClipboardObjects();
+      return;
+    }
+  }
+
   if (!hasModifier && lower === 'v') {
     setActiveTool('select');
   } else if (!hasModifier && lower === 'h') {
@@ -191,10 +274,21 @@ export function handleWorkspaceKeyDown(
     !(
       activeTool === 'nodes' &&
       glyph?.asset &&
-      (selectedNodeIds.length > 0 || selectedHandle !== null)
+      (selectedNodeIds.length > 0 || selectedHandle !== null || selectedSpineNode !== null)
     )
   ) {
     setActiveTool('measure');
+  } else if (
+    !hasModifier &&
+    (lower === 'm' || e.key === 'Enter') &&
+    activeTool === 'nodes' &&
+    selectedSpineNode &&
+    selectedNodeIds.length === 0 &&
+    selectedHandle === null &&
+    onToggleSelectedSpineNodeType
+  ) {
+    e.preventDefault();
+    onToggleSelectedSpineNodeType();
   } else if (
     !hasModifier &&
     (lower === 'm' || e.key === 'Enter') &&
@@ -261,7 +355,12 @@ export function handleWorkspaceKeyDown(
     setActiveTool((prev) => (prev === 'nodes' ? 'select' : 'nodes'));
   } else if ((e.metaKey || e.ctrlKey) && lower === 'd') {
     e.preventDefault();
-    if (glyph?.asset) {
+    if (
+      onDuplicateSelectedObjects &&
+      (selectedObjectIds.length > 0 || activeTool === 'select')
+    ) {
+      onDuplicateSelectedObjects();
+    } else if (glyph?.asset) {
       const graph = buildEditableGraphFromGlyph(glyph);
       const dup = duplicateContoursInGraph(graph, selectedNodeIds, { x: 40, y: 0 });
       recordHistoryPoint();
@@ -288,8 +387,12 @@ export function handleWorkspaceKeyDown(
     handleUnionContours?.();
   } else if (!hasModifier && lower === 'd') {
     setShowDimensions((prev) => !prev);
-  } else if (!hasModifier && lower === 'w') {
+  } else if (!hasModifier && e.shiftKey && lower === 'w') {
+    e.preventDefault();
     setWireframeMode((prev) => !prev);
+  } else if (!hasModifier && !e.shiftKey && lower === 'w') {
+    setActiveTool('width');
+    setInspectorTab('transform');
   } else if (!hasModifier && e.shiftKey && lower === 'c') {
     e.preventDefault();
     setShowCurvatureComb?.((prev) => !prev);
@@ -313,20 +416,24 @@ export function handleWorkspaceKeyDown(
     }
   } else if (e.key === 'Enter' && activeTool === 'pen' && penDraftPoints.length >= 2 && glyph) {
     e.preventDefault();
-    const baseGraph = glyph.asset
-      ? buildEditableGraphFromGlyph(glyph)
-      : { contours: [], pathEntryCount: 0 };
-    const contour = createContourFromPenPoints(
-      penDraftPoints,
-      penDraftPoints.length >= 3,
-      baseGraph,
-    );
-    if (contour) {
-      const nextGraph = appendContourToGraph(baseGraph, contour);
-      recordHistoryPoint();
-      onUpdateGlyph(glyph.id, buildDrawnGlyphPatch(nextGraph, glyph), true);
-      setPenDraftPoints([]);
-      setShowNodes(true);
+    if (penDrawMode === 'live_spine' && onCommitPenAsLiveSpine) {
+      onCommitPenAsLiveSpine(false);
+    } else {
+      const baseGraph = glyph.asset
+        ? buildEditableGraphFromGlyph(glyph)
+        : { contours: [], pathEntryCount: 0 };
+      const contour = createContourFromPenPoints(
+        penDraftPoints,
+        penDraftPoints.length >= 3,
+        baseGraph,
+      );
+      if (contour) {
+        const nextGraph = appendContourToGraph(baseGraph, contour);
+        recordHistoryPoint();
+        onUpdateGlyph(glyph.id, buildDrawnGlyphPatch(nextGraph, glyph), true);
+        setPenDraftPoints([]);
+        setShowNodes(true);
+      }
     }
   } else if (
     e.key === 'Enter' &&
@@ -335,7 +442,11 @@ export function handleWorkspaceKeyDown(
     glyph
   ) {
     e.preventDefault();
-    handleCommitCalligraphyDraft?.(true);
+    if (onCommitCalligraphyAsLiveSpine) {
+      onCommitCalligraphyAsLiveSpine();
+    } else {
+      handleCommitCalligraphyDraft?.(true);
+    }
   } else if (
     (e.key === 'Delete' || e.key === 'Backspace') &&
     (activeTool === 'pen' || activeTool === 'calligraphy') &&
@@ -350,8 +461,17 @@ export function handleWorkspaceKeyDown(
     onCancelExpandStroke?.();
     setSelectedNodeIds([]);
     setSelectedHandle(null);
+    setSelectedObjectIds?.([]);
     setPenDraftPoints([]);
     onClearDrag();
+  } else if (
+    (e.key === 'Delete' || e.key === 'Backspace') &&
+    activeTool === 'select' &&
+    selectedObjectIds.length > 0 &&
+    onDeleteSelectedObjects
+  ) {
+    e.preventDefault();
+    onDeleteSelectedObjects();
   } else if (
     e.key === 'Tab' &&
     !hasModifier &&
@@ -443,6 +563,24 @@ export function handleWorkspaceKeyDown(
       onUpdateGlyph(glyph.id, { anchors: remaining });
       setSelectedAnchorId(remaining[0]?.id ?? null);
     }
+  } else if (
+    (e.key === 'Delete' || e.key === 'Backspace') &&
+    (activeTool === 'nodes' || activeTool === 'width') &&
+    selectedSpineNode &&
+    selectedNodeIds.length === 0 &&
+    selectedHandle === null &&
+    onDeleteSelectedSpineNode
+  ) {
+    e.preventDefault();
+    onDeleteSelectedSpineNode();
+  } else if (
+    (e.key === 'Delete' || e.key === 'Backspace') &&
+    activeTool === 'width' &&
+    selectedWidthStopId &&
+    onDeleteSelectedWidthStop
+  ) {
+    e.preventDefault();
+    onDeleteSelectedWidthStop();
   } else if (
     (e.key === 'Delete' || e.key === 'Backspace') &&
     activeTool === 'measure' &&
@@ -544,6 +682,10 @@ export function handleWorkspaceKeyDown(
       );
       return;
     }
+    if (activeTool === 'select' && selectedObjectIds.length > 0 && onNudgeSelectedObjects) {
+      onNudgeSelectedObjects(dx, dy);
+      return;
+    }
     recordHistoryPoint();
     const nextOffsetX = Number((glyph.metrics.offsetX + dx).toFixed(2));
     const nextOffsetY = Number((glyph.metrics.offsetY + dy).toFixed(2));
@@ -607,6 +749,24 @@ export function useWorkspaceKeyboardShortcuts(params: UseWorkspaceKeyboardShortc
     toggleGrid,
     toggleMasterSnap,
     handleUnionContours,
+    penDrawMode,
+    onCommitPenAsLiveSpine,
+    onCommitCalligraphyAsLiveSpine,
+    selectedWidthStopId,
+    onDeleteSelectedWidthStop,
+    selectedSpineNode,
+    onDeleteSelectedSpineNode,
+    onToggleSelectedSpineNodeType,
+    selectedObjectIds,
+    setSelectedObjectIds,
+    onSelectAllObjects,
+    onDuplicateSelectedObjects,
+    onCutSelectedObjects,
+    onCopySelectedObjects,
+    onPasteClipboardObjects,
+    onPasteClipboardObjectsInPlace,
+    onDeleteSelectedObjects,
+    onNudgeSelectedObjects,
   } = params;
 
   const [altPressed, setAltPressed] = useState(false);
@@ -660,6 +820,24 @@ export function useWorkspaceKeyboardShortcuts(params: UseWorkspaceKeyboardShortc
         onSelectGlyph,
         onUpdateGlyph,
         handleUnionContours,
+        penDrawMode,
+        onCommitPenAsLiveSpine,
+        onCommitCalligraphyAsLiveSpine,
+        selectedWidthStopId,
+        onDeleteSelectedWidthStop,
+        selectedSpineNode,
+        onDeleteSelectedSpineNode,
+        onToggleSelectedSpineNodeType,
+        selectedObjectIds,
+        setSelectedObjectIds,
+        onSelectAllObjects,
+        onDuplicateSelectedObjects,
+        onCutSelectedObjects,
+        onCopySelectedObjects,
+        onPasteClipboardObjects,
+        onPasteClipboardObjectsInPlace,
+        onDeleteSelectedObjects,
+        onNudgeSelectedObjects,
         setAltPressed,
         setShiftPressed,
       });
@@ -731,6 +909,24 @@ export function useWorkspaceKeyboardShortcuts(params: UseWorkspaceKeyboardShortc
     toggleGrid,
     toggleMasterSnap,
     handleUnionContours,
+    penDrawMode,
+    onCommitPenAsLiveSpine,
+    onCommitCalligraphyAsLiveSpine,
+    selectedWidthStopId,
+    onDeleteSelectedWidthStop,
+    selectedSpineNode,
+    onDeleteSelectedSpineNode,
+    onToggleSelectedSpineNodeType,
+    selectedObjectIds,
+    setSelectedObjectIds,
+    onSelectAllObjects,
+    onDuplicateSelectedObjects,
+    onCutSelectedObjects,
+    onCopySelectedObjects,
+    onPasteClipboardObjects,
+    onPasteClipboardObjectsInPlace,
+    onDeleteSelectedObjects,
+    onNudgeSelectedObjects,
   ]);
 
   return {

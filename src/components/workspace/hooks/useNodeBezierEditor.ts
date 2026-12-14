@@ -136,6 +136,7 @@ export function useNodeBezierEditor({
         !expandStrokeActive &&
         !isNodeEditMode &&
         inspectorTab !== 'layers' &&
+        effectiveTool !== 'select' &&
         effectiveTool !== 'pen' &&
         effectiveTool !== 'calligraphy' &&
         effectiveTool !== 'shapes' &&

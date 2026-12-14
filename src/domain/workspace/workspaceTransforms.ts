@@ -11,8 +11,10 @@ import type {
   GlyphDefinition,
   GlyphMetrics,
   Guide,
+  LiveSpineStroke,
   PinnedRuler,
 } from '../types';
+import { cloneLiveSpineStroke } from '../vector/liveSpineEngine';
 import { getTransformedGlyphBounds } from './workspaceViewport';
 
 /* -------------------------------------------------------------------------- */
@@ -146,6 +148,7 @@ export interface WorkspaceSnapshot {
   boundsInFontUnits?: BoundingBox;
   cornerNodeKeys?: string[];
   contourMetadata?: ContourLayerMeta[];
+  liveSpines?: LiveSpineStroke[];
   backgroundLayer?: GlyphBackgroundLayer;
 }
 
@@ -182,6 +185,9 @@ export function cloneWorkspaceSnapshot(snapshot: WorkspaceSnapshot): WorkspaceSn
     cornerNodeKeys: snapshot.cornerNodeKeys ? [...snapshot.cornerNodeKeys] : undefined,
     contourMetadata: snapshot.contourMetadata
       ? snapshot.contourMetadata.map((m) => ({ ...m }))
+      : undefined,
+    liveSpines: snapshot.liveSpines
+      ? snapshot.liveSpines.map((sp) => cloneLiveSpineStroke(sp))
       : undefined,
     backgroundLayer: snapshot.backgroundLayer
       ? {

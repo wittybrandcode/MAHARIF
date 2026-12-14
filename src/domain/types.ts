@@ -116,6 +116,77 @@ export interface BoundingBox {
   height: number;
 }
 
+export type SpineWidthMode = 'perpendicular' | 'calligraphic';
+export type SpineCapStyle = 'flat' | 'round' | 'chisel' | 'taper' | 'tarwis' | 'teardrop';
+export type SpineCapAngleMode = 'relative' | 'absolute';
+
+export interface SpineTerminalConfig {
+  /** Cut or beak angle in degrees. Absolute = world Y-up [0..180); relative = offset from perpendicular (-75..75). */
+  angleDeg?: number;
+  /** Whether angleDeg is interpreted in world coordinates (0=horiz, 90=vert, 38=Naskh) or relative to spine tangent. */
+  angleMode?: SpineCapAngleMode;
+  /** Length multiplier relative to local half-width (e.g. 0.35..3.5). */
+  length?: number;
+  /** Tip width ratio [0..0.85] for taper/tarwis (0 = needle sharp, 0.15 = refined reed tip). */
+  tipWidth?: number;
+  /** Shoulder curvature [-1..1]: negative = concave calligraphic flick, positive = full convex belly. */
+  curve?: number;
+  /** Lateral asymmetry [-1..1]: -1 biases tip toward left rail, +1 toward right rail. */
+  bias?: number;
+  /** Corner softness / ink rounding ratio [0..0.6] for flat/chisel/tarwis edges. */
+  cornerSoftness?: number;
+}
+
+export interface LiveSpineNode {
+  id: string;
+  x: number;
+  y: number;
+  handleIn: { x: number; y: number } | null;
+  handleOut: { x: number; y: number } | null;
+  nodeType: 'corner' | 'smooth' | 'symmetric';
+}
+
+export interface SpineWidthStop {
+  id: string;
+  /** Arc-length normalized position along the spine in [0, 1]. */
+  position: number;
+  /** Half-width to the left of the spine travel direction in font units. */
+  widthLeft: number;
+  /** Half-width to the right of the spine travel direction in font units. */
+  widthRight: number;
+  /** Optional calligraphic nib angle override in degrees [0..180) at this stop. */
+  angleDeg?: number;
+  /** Optional calligraphic nib contrast override [0.05..1.0] at this stop. */
+  contrast?: number;
+}
+
+export interface LiveSpineStroke {
+  id: string;
+  name: string;
+  closed: boolean;
+  mode: SpineWidthMode;
+  nodes: LiveSpineNode[];
+  /** Default total stroke width in font units when no custom stops exist. */
+  baseWidth: number;
+  /** Default calligraphic nib angle in degrees [0..180). */
+  baseAngleDeg: number;
+  /** Default calligraphic contrast ratio [0.05..1.0]. */
+  baseContrast: number;
+  startCap: SpineCapStyle;
+  endCap: SpineCapStyle;
+  /** Optional parametric terminal settings for the start cap. */
+  startCapConfig?: SpineTerminalConfig;
+  /** Optional parametric terminal settings for the end cap. */
+  endCapConfig?: SpineTerminalConfig;
+  /** Variable width/angle control stops along the spine sorted by position. */
+  widthStops: SpineWidthStop[];
+  /** Cubic Bezier fitting tolerance in font units (default 1.5u). */
+  fitTolerance: number;
+  visible: boolean;
+  locked: boolean;
+  exportable: boolean;
+}
+
 export interface ContourLayerMeta {
   id: string;
   name: string;
@@ -127,6 +198,8 @@ export interface ContourLayerMeta {
   groupId?: string;
   /** Optional display name for the contour group. */
   groupName?: string;
+  /** Present when this contour is dynamically generated from a non-destructive LiveSpineStroke. */
+  sourceSpineId?: string;
 }
 
 export interface TracingImageConfig {
@@ -171,6 +244,8 @@ export interface GlyphAsset {
   warnings: string[];
   cornerNodeKeys?: string[];
   contourMetadata?: ContourLayerMeta[];
+  /** Optional non-destructive variable-width parametric spines synchronized into normalizedPathData. */
+  liveSpines?: LiveSpineStroke[];
 }
 
 export interface MetricSideLink {

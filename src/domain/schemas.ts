@@ -116,6 +116,47 @@ const BoundingBoxSchema = z.object({
   height: z.number().finite().min(0),
 });
 
+const Point2DSchema = z.object({
+  x: z.number().finite(),
+  y: z.number().finite(),
+});
+
+export const LiveSpineNodeSchema = z.object({
+  id: z.string().min(1),
+  x: z.number().finite(),
+  y: z.number().finite(),
+  handleIn: Point2DSchema.nullable(),
+  handleOut: Point2DSchema.nullable(),
+  nodeType: z.enum(['corner', 'smooth', 'symmetric']),
+});
+
+export const SpineWidthStopSchema = z.object({
+  id: z.string().min(1),
+  position: z.number().finite().min(0).max(1),
+  widthLeft: z.number().finite().min(0).max(600),
+  widthRight: z.number().finite().min(0).max(600),
+  angleDeg: z.number().finite().min(-360).max(360).optional(),
+  contrast: z.number().finite().min(0.05).max(1).optional(),
+});
+
+export const LiveSpineStrokeSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().max(80),
+  closed: z.boolean(),
+  mode: z.enum(['perpendicular', 'calligraphic']),
+  nodes: z.array(LiveSpineNodeSchema).min(2),
+  baseWidth: z.number().finite().min(2).max(600),
+  baseAngleDeg: z.number().finite().min(-360).max(360),
+  baseContrast: z.number().finite().min(0.05).max(1),
+  startCap: z.enum(['flat', 'round', 'chisel', 'taper']),
+  endCap: z.enum(['flat', 'round', 'chisel', 'taper']),
+  widthStops: z.array(SpineWidthStopSchema),
+  fitTolerance: z.number().finite().min(0.3).max(20),
+  visible: z.boolean(),
+  locked: z.boolean(),
+  exportable: z.boolean(),
+});
+
 const ContourLayerMetaSchema = z.object({
   id: z.string().min(1),
   name: z.string(),
@@ -124,6 +165,7 @@ const ContourLayerMetaSchema = z.object({
   exportable: z.boolean(),
   groupId: z.string().min(1).optional(),
   groupName: z.string().max(64).optional(),
+  sourceSpineId: z.string().min(1).optional(),
 });
 
 export const TracingImageConfigSchema = z.object({
@@ -166,6 +208,7 @@ const GlyphAssetSchema = z.object({
   warnings: z.array(z.string()),
   cornerNodeKeys: z.array(z.string()).optional(),
   contourMetadata: z.array(ContourLayerMetaSchema).optional(),
+  liveSpines: z.array(LiveSpineStrokeSchema).optional(),
 });
 
 export const GlyphComponentRefSchema = z.object({

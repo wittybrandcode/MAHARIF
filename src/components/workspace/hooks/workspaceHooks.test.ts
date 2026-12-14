@@ -1280,6 +1280,393 @@ test('BF2.3: committing pinned ruler clears phantom measurementSegment and Delet
   assert.deepEqual(deletedRulerIds, ['r2']);
 });
 
+test('LS3 Width Tool: W activates width tool, Shift+W toggles wireframe, Delete removes selected width stop, and drag_spine_width / drag_spine_stop_slide commit cleanly', async () => {
+  const { createLiveSpineFromDraftPoints } = await import('../../../domain/vector/liveSpineEngine');
+  const { updateLiveSpineInGlyph, getGlyphLiveSpinesInFontSpace } = await import(
+    '../../../domain/vector/liveSpineSync'
+  );
+
+  const { project, glyph: baseGlyph } = makeGlyphProjectFixture();
+  const spine = createLiveSpineFromDraftPoints(
+    [
+      { x: 100, y: 200, handleIn: null, handleOut: null, nodeType: 'corner' },
+      { x: 500, y: 200, handleIn: null, handleOut: null, nodeType: 'corner' },
+    ],
+    { baseWidth: 60 },
+  );
+  const normalizedBase = {
+    ...baseGlyph,
+    metrics: { ...baseGlyph.metrics, scaleX: 1, scaleY: 1, offsetX: 0, offsetY: 0 },
+  };
+  const glyphWithSpine = {
+    ...normalizedBase,
+    ...updateLiveSpineInGlyph(normalizedBase, spine),
+  };
+
+  // 1. Shortcuts: W -> width, Shift+W -> wireframe, Delete in width -> onDeleteSelectedWidthStop
+  let activeTool: ActiveTool = 'select';
+  let wireframe = false;
+  let deletedStops = 0;
+
+  const keyCtx = (): WorkspaceKeyHandlerContext => ({
+    project,
+    glyph: glyphWithSpine,
+    activeTool,
+    setActiveTool: (u) => {
+      activeTool = typeof u === 'function' ? u(activeTool) : u;
+    },
+    setSpacePressed: () => {},
+    inspectorTab: 'transform',
+    setInspectorTab: () => {},
+    selectedAnchorId: null,
+    setSelectedAnchorId: () => {},
+    selectedNodeIds: [],
+    setSelectedNodeIds: () => {},
+    selectedHandle: null,
+    setSelectedHandle: () => {},
+    penDraftPoints: [],
+    setPenDraftPoints: () => {},
+    setShowNodes: () => {},
+    setShowDimensions: () => {},
+    setWireframeMode: (u) => {
+      wireframe = typeof u === 'function' ? u(wireframe) : u;
+    },
+    setShowCrosshair: () => {},
+    setShowContextPreview: () => {},
+    setMeasurementSegment: () => {},
+    selectedWidthStopId: spine.widthStops[0].id,
+    onDeleteSelectedWidthStop: () => {
+      deletedStops += 1;
+    },
+    onClearDrag: () => {},
+    onClearContextMenu: () => {},
+    handleUndo: () => {},
+    handleRedo: () => {},
+    handleZoomByFactor: () => {},
+    handleFitGlyph: () => {},
+    handleZoomHundredPercent: () => {},
+    toggleGrid: () => {},
+    toggleMasterSnap: () => {},
+    recordHistoryPoint: () => {},
+    onSelectGlyph: () => {},
+    onUpdateGlyph: () => {},
+    setAltPressed: () => {},
+    setShiftPressed: () => {},
+  });
+
+  handleWorkspaceKeyDown(
+    { key: 'w', code: 'KeyW', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, target: null, preventDefault: () => {} },
+    keyCtx(),
+  );
+  assert.equal(activeTool, 'width');
+  assert.equal(wireframe, false);
+
+  handleWorkspaceKeyDown(
+    { key: 'W', code: 'KeyW', ctrlKey: false, metaKey: false, altKey: false, shiftKey: true, target: null, preventDefault: () => {} },
+    keyCtx(),
+  );
+  assert.equal(wireframe, true);
+
+  handleWorkspaceKeyDown(
+    { key: 'Delete', code: 'Delete', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, target: null, preventDefault: () => {} },
+    keyCtx(),
+  );
+  assert.equal(deletedStops, 1);
+
+  // 2. Drag spine width handle: symmetric default, Alt asymmetric, Shift 5u snap, and commit on mouseup
+  const fontSpines = getGlyphLiveSpinesInFontSpace(glyphWithSpine);
+  const stop0 = fontSpines[0].widthStops[0];
+  let overlay: any = null;
+  const widthDrag = {
+    kind: 'drag_spine_width' as const,
+    spineId: fontSpines[0].id,
+    stopId: stop0.id,
+    side: 'left' as const,
+    anchorPoint: { x: 100, y: 200 },
+    normal: { x: 0, y: 1 },
+    initialSpines: fontSpines,
+    initialSnapshot: buildSnapshot(project, glyphWithSpine),
+    hasMoved: true,
+  };
+
+  // Symmetric drag with Shift snap (fp.y = 263 -> delta = 63 -> snapped to 65u on both sides)
+  processDragMouseMove({
+    e: { clientX: 0, clientY: 0, shiftKey: true, altKey: false } as MouseEvent,
+    dragState: widthDrag,
+    rawGlyph: glyphWithSpine,
+    glyph: glyphWithSpine,
+    project,
+    viewport: { originScreenX: 0, originScreenY: 600, pixelsPerUnit: 1 },
+    projectGuides: project.userGuides,
+    fp: { x: 100, y: 263 },
+    inside: true,
+    bypassSnap: false,
+    setViewport: () => {},
+    setActiveSnapX: () => {},
+    setActiveSnapY: () => {},
+    setDragState: () => {},
+    setPenDraftPoints: () => {},
+    applyTransientGlyphOverlay: (o) => {
+      overlay = o;
+    },
+    applyTransientProjectGuides: () => {},
+  });
+  assert.ok(overlay?.fontLiveSpines);
+  assert.equal(overlay.fastPreviewSpineId, fontSpines[0].id);
+  assert.ok(typeof overlay.fastPreviewPath === 'string' && overlay.fastPreviewPath.startsWith('M '));
+  const symStop = overlay.fontLiveSpines[0].widthStops.find((s: any) => s.id === stop0.id);
+  assert.equal(symStop.widthLeft, 65);
+  assert.equal(symStop.widthRight, 65);
+
+  // Asymmetric drag with Alt held (left changes to 90, right remains initial 30)
+  processDragMouseMove({
+    e: { clientX: 0, clientY: 0, shiftKey: false, altKey: true } as MouseEvent,
+    dragState: widthDrag,
+    rawGlyph: glyphWithSpine,
+    glyph: glyphWithSpine,
+    project,
+    viewport: { originScreenX: 0, originScreenY: 600, pixelsPerUnit: 1 },
+    projectGuides: project.userGuides,
+    fp: { x: 100, y: 290 },
+    inside: true,
+    bypassSnap: false,
+    setViewport: () => {},
+    setActiveSnapX: () => {},
+    setActiveSnapY: () => {},
+    setDragState: () => {},
+    setPenDraftPoints: () => {},
+    applyTransientGlyphOverlay: (o) => {
+      overlay = o;
+    },
+    applyTransientProjectGuides: () => {},
+  });
+  const asymStop = overlay.fontLiveSpines[0].widthStops.find((s: any) => s.id === stop0.id);
+  assert.equal(asymStop.widthLeft, 90);
+  assert.equal(asymStop.widthRight, 30);
+
+  let committedHistory = 0;
+  let committedPatch: Partial<GlyphDefinition> | null = null;
+  commitDragMouseUp({
+    dragState: widthDrag,
+    overlay,
+    pendingProjectGuides: null,
+    rawGlyph: glyphWithSpine,
+    glyph: glyphWithSpine,
+    project,
+    recordHistoryPoint: () => {
+      committedHistory += 1;
+    },
+    onUpdateGlyph: (_id, patch) => {
+      committedPatch = patch;
+    },
+    onUpdateUserGuides: () => {},
+    setSelectedGuideId: () => {},
+    setMeasurementSegment: () => {},
+    setSelectedNodeIds: () => {},
+    setSelectedHandle: () => {},
+  });
+  assert.equal(committedHistory, 1);
+  assert.ok((committedPatch as any)?.asset?.liveSpines?.length === 1);
+  assert.equal((committedPatch as any).asset.liveSpines[0].widthStops[0].widthLeft, 90);
+  assert.equal((committedPatch as any).asset.liveSpines[0].widthStops[0].widthRight, 30);
+
+  // 3. Slide width stop along spine centerline
+  const slideDrag = {
+    kind: 'drag_spine_stop_slide' as const,
+    spineId: fontSpines[0].id,
+    stopId: stop0.id,
+    initialSpines: fontSpines,
+    initialSnapshot: buildSnapshot(project, glyphWithSpine),
+    hasMoved: true,
+  };
+  let slideOverlay: any = null;
+  processDragMouseMove({
+    e: { clientX: 0, clientY: 0, shiftKey: false, altKey: false } as MouseEvent,
+    dragState: slideDrag,
+    rawGlyph: glyphWithSpine,
+    glyph: glyphWithSpine,
+    project,
+    viewport: { originScreenX: 0, originScreenY: 600, pixelsPerUnit: 1 },
+    projectGuides: project.userGuides,
+    fp: { x: 300, y: 205 },
+    inside: true,
+    bypassSnap: false,
+    setViewport: () => {},
+    setActiveSnapX: () => {},
+    setActiveSnapY: () => {},
+    setDragState: () => {},
+    setPenDraftPoints: () => {},
+    applyTransientGlyphOverlay: (o) => {
+      slideOverlay = o;
+    },
+    applyTransientProjectGuides: () => {},
+  });
+  const movedStop = slideOverlay.fontLiveSpines[0].widthStops.find((s: any) => s.id === stop0.id);
+  assert.ok(Math.abs(movedStop.position - 0.5) < 0.05, `Expected stop position near 0.5, got ${movedStop.position}`);
+});
+
+test('Live Spine non-baked workflow: Calligraphy/Pen Enter commits Live Spine, W opens Transform, spine node Delete/M work, and marquee ignores sourceSpineId contours', async () => {
+  const { createLiveSpineFromDraftPoints } = await import('../../../domain/vector/liveSpineEngine');
+  const { syncGlyphAssetLiveSpines } = await import('../../../domain/vector/liveSpineSync');
+
+  const { project, glyph: baseGlyph } = makeGlyphProjectFixture();
+  const spineOnlyBase: GlyphDefinition = {
+    ...baseGlyph,
+    asset: null,
+    metrics: { ...baseGlyph.metrics, scaleX: 1, scaleY: 1, offsetX: 0, offsetY: 0 },
+  };
+  const spine = createLiveSpineFromDraftPoints(
+    [
+      { x: 100, y: 200, handleIn: null, handleOut: null, nodeType: 'corner' },
+      { x: 300, y: 250, handleIn: null, handleOut: null, nodeType: 'smooth' },
+      { x: 500, y: 200, handleIn: null, handleOut: null, nodeType: 'corner' },
+    ],
+    { baseWidth: 64 },
+  )!;
+  const glyphWithOnlySpine: GlyphDefinition = {
+    ...spineOnlyBase,
+    ...syncGlyphAssetLiveSpines(spineOnlyBase, [spine]),
+  };
+
+  let activeTool: ActiveTool = 'select';
+  let inspectorTab: InspectorTab = 'layers';
+  let penSpineCommitCount = 0;
+  let calligSpineCommitCount = 0;
+  let calligBakedCount = 0;
+  let deletedSpineNodeCount = 0;
+  let toggledSpineNodeCount = 0;
+
+  const makeCtx = (overrides: Partial<WorkspaceKeyHandlerContext> = {}): WorkspaceKeyHandlerContext => ({
+    project,
+    glyph: glyphWithOnlySpine,
+    activeTool,
+    setActiveTool: (u) => {
+      activeTool = typeof u === 'function' ? u(activeTool) : u;
+    },
+    setSpacePressed: () => {},
+    inspectorTab,
+    setInspectorTab: (u) => {
+      inspectorTab = typeof u === 'function' ? u(inspectorTab) : u;
+    },
+    selectedAnchorId: null,
+    setSelectedAnchorId: () => {},
+    selectedNodeIds: [],
+    setSelectedNodeIds: () => {},
+    selectedHandle: null,
+    setSelectedHandle: () => {},
+    penDraftPoints: [
+      { x: 100, y: 200, handleIn: null, handleOut: null, nodeType: 'corner' },
+      { x: 300, y: 200, handleIn: null, handleOut: null, nodeType: 'corner' },
+    ],
+    setPenDraftPoints: () => {},
+    setShowNodes: () => {},
+    setShowDimensions: () => {},
+    setWireframeMode: () => {},
+    setShowCrosshair: () => {},
+    setShowContextPreview: () => {},
+    setMeasurementSegment: () => {},
+    onClearDrag: () => {},
+    onClearContextMenu: () => {},
+    handleCommitCalligraphyDraft: () => {
+      calligBakedCount += 1;
+    },
+    penDrawMode: 'live_spine',
+    onCommitPenAsLiveSpine: () => {
+      penSpineCommitCount += 1;
+    },
+    onCommitCalligraphyAsLiveSpine: () => {
+      calligSpineCommitCount += 1;
+    },
+    selectedSpineNode: { spineId: spine.id, nodeId: spine.nodes[1].id },
+    onDeleteSelectedSpineNode: () => {
+      deletedSpineNodeCount += 1;
+    },
+    onToggleSelectedSpineNodeType: () => {
+      toggledSpineNodeCount += 1;
+    },
+    handleUndo: () => {},
+    handleRedo: () => {},
+    handleZoomByFactor: () => {},
+    handleFitGlyph: () => {},
+    handleZoomHundredPercent: () => {},
+    toggleGrid: () => {},
+    toggleMasterSnap: () => {},
+    recordHistoryPoint: () => {},
+    onSelectGlyph: () => {},
+    onUpdateGlyph: () => {},
+    setAltPressed: () => {},
+    setShiftPressed: () => {},
+    ...overrides,
+  });
+
+  const makeKey = (key: string, code = key): WorkspaceKeyboardEventLike => ({
+    key,
+    code,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    target: null,
+    preventDefault: () => {},
+  });
+
+  // 1. W activates Width Tool AND switches inspectorTab to 'transform'
+  handleWorkspaceKeyDown(makeKey('w', 'KeyW'), makeCtx());
+  assert.equal(activeTool, 'width');
+  assert.equal(inspectorTab, 'transform');
+
+  // 2. Enter in Pen (live_spine mode) commits Live Spine
+  activeTool = 'pen';
+  handleWorkspaceKeyDown(makeKey('Enter', 'Enter'), makeCtx());
+  assert.equal(penSpineCommitCount, 1);
+
+  // 3. Enter in Calligraphy prefers Calligraphic Live Spine (does NOT bake!)
+  activeTool = 'calligraphy';
+  handleWorkspaceKeyDown(makeKey('Enter', 'Enter'), makeCtx());
+  assert.equal(calligSpineCommitCount, 1);
+  assert.equal(calligBakedCount, 0);
+
+  // 4. Delete and M in Nodes mode operate on selectedSpineNode
+  activeTool = 'nodes';
+  handleWorkspaceKeyDown(makeKey('Delete', 'Delete'), makeCtx({ penDraftPoints: [] }));
+  assert.equal(deletedSpineNodeCount, 1);
+  handleWorkspaceKeyDown(makeKey('m', 'KeyM'), makeCtx({ penDraftPoints: [] }));
+  assert.equal(toggledSpineNodeCount, 1);
+  assert.equal(activeTool, 'nodes');
+
+  // 5. Marquee selection in Nodes mode must NOT select nodes from sourceSpineId generated contours
+  let selectedNodes: string[] = ['stale'];
+  commitDragMouseUp({
+    dragState: {
+      kind: 'marquee_nodes',
+      startFontX: -100,
+      startFontY: -100,
+      currentFontX: 900,
+      currentFontY: 900,
+      additive: false,
+    },
+    overlay: null,
+    pendingProjectGuides: null,
+    rawGlyph: glyphWithOnlySpine,
+    glyph: glyphWithOnlySpine,
+    project,
+    recordHistoryPoint: () => {},
+    onUpdateGlyph: () => {},
+    onUpdateUserGuides: () => {},
+    setSelectedGuideId: () => {},
+    setMeasurementSegment: () => {},
+    setSelectedNodeIds: (u) => {
+      selectedNodes = typeof u === 'function' ? u(selectedNodes) : u;
+    },
+    setSelectedHandle: () => {},
+  });
+  assert.deepEqual(
+    selectedNodes,
+    [],
+    'marquee selection must skip contours generated by a live spine (sourceSpineId)',
+  );
+});
+
 
 
 

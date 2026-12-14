@@ -48,7 +48,6 @@ export function MetricsAnchorsView({
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<GlyphCategory | 'all'>('all');
   const [readinessFilter, setReadinessFilter] = useState<AnchorReadinessFilter>('all');
-  const [showAllRows, setShowAllRows] = useState(false);
 
   useEffect(() => {
     setDraftMetrics(project.metrics);
@@ -158,8 +157,6 @@ export function MetricsAnchorsView({
     });
   }, [categoryFilter, glyphsById, project.glyphs, project.metrics, query, readinessFilter]);
 
-  const displayedRows = showAllRows ? filteredRows : filteredRows.slice(0, 80);
-
   return (
     <div dir={locale === 'ar' ? 'rtl' : 'ltr'} className="flex-1 overflow-y-auto px-4 py-3 bg-[#1B1E24]">
       <div className="w-full space-y-3">
@@ -189,8 +186,6 @@ export function MetricsAnchorsView({
           categoryFilter={categoryFilter}
           readinessFilter={readinessFilter}
           filteredRows={filteredRows}
-          displayedRows={displayedRows}
-          showAllRows={showAllRows}
           pendingBatchUpdatesCount={pendingBatchUpdates.length}
           onSetQuery={setQuery}
           onSetCategoryFilter={setCategoryFilter}
@@ -199,7 +194,6 @@ export function MetricsAnchorsView({
           onUpdateGlyph={onUpdateGlyph}
           onBatchUpdateGlyphMetrics={onBatchUpdateGlyphMetrics}
           onOpenWorkspace={onOpenWorkspace}
-          onShowAllRows={() => setShowAllRows(true)}
         />
       </div>
     </div>

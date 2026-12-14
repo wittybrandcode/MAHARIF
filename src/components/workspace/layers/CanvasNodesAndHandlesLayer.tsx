@@ -8,10 +8,11 @@ import {
   type EditableNode,
   type Point2D,
 } from '../../../domain/nodeToolEngine';
+import { normalizeNibSettings } from '../../../domain/proVectorTools';
 import {
-  buildCalligraphicPreviewSvgPath,
-  normalizeNibSettings,
-} from '../../../domain/proVectorTools';
+  buildLiveSpineFastPreviewPath,
+  createLiveSpineFromDraftPoints,
+} from '../../../domain/vector/liveSpineEngine';
 import type { GlyphDefinition } from '../../../domain/types';
 import {
   cloneWorkspaceSnapshot,
@@ -45,6 +46,8 @@ interface CanvasNodesAndHandlesLayerProps {
   pointerFontPos: { x: number; y: number } | null;
   penDraftPoints: PenDraftPoint[];
   penHoveredStartPoint: boolean;
+  penDrawMode?: 'contour' | 'live_spine';
+  penSpineBaseWidth?: number;
   calligraphySettings: CalligraphicNibSettings;
   knifePreviewIntersections: Point2D[];
   onSetDragState: (drag: DragInteraction) => void;
@@ -98,6 +101,8 @@ export function CanvasNodesAndHandlesLayer({
   pointerFontPos,
   penDraftPoints,
   penHoveredStartPoint,
+  penDrawMode = 'contour',
+  penSpineBaseWidth = 72,
   calligraphySettings,
   knifePreviewIntersections,
   onSetDragState,
@@ -127,9 +132,14 @@ export function CanvasNodesAndHandlesLayer({
       return null;
     }
     const maxDistFont = 11 / Math.max(0.05, viewport.pixelsPerUnit);
-    const hit = findClosestSegmentHit(editableGraph, pointerFontPos, maxDistFont);
+    const manualGraph: EditableGlyphGraph = {
+      contours: editableGraph.contours.filter((c) => !c.layerMeta?.sourceSpineId),
+      pathEntryCount: editableGraph.pathEntryCount,
+    };
+    if (manualGraph.contours.length === 0) return null;
+    const hit = findClosestSegmentHit(manualGraph, pointerFontPos, maxDistFont);
     if (!hit) return null;
-    const contour = editableGraph.contours.find((c) => c.id === hit.contourId);
+    const contour = manualGraph.contours.find((c) => c.id === hit.contourId);
     if (!contour || contour.nodes.length < 2) return null;
     const n = contour.nodes.length;
     const a = contour.nodes[hit.segmentIndex];
@@ -257,6 +267,8 @@ export function CanvasNodesAndHandlesLayer({
 
     for (const contour of editableGraph.contours) {
       if (contour.layerMeta && contour.layerMeta.visible === false) continue;
+      // Generated contours of Live Spines stay non-baked: edit their spline centerline/nodes in CanvasLiveSpineOverlay
+      if (contour.layerMeta?.sourceSpineId) continue;
       const contourLocked = Boolean(contour.layerMeta?.locked);
       const count = contour.nodes.length;
       for (let nIdx = 0; nIdx < count; nIdx += 1) {
@@ -747,9 +759,53 @@ export function CanvasNodesAndHandlesLayer({
               ? fontToScreen(viewport, constrainedHoverFont.x, constrainedHoverFont.y)
               : null;
             const rubberTarget = penHoveredStartPoint && screenPts.length >= 3 ? screenPts[0].pt : hoverScreen;
+            const isLiveSpinePen = penDrawMode === 'live_spine';
+            const penAccent = isLiveSpinePen ? '#38BDF8' : '#8CC63F';
+            let liveSpinePreviewD = '';
+            if (isLiveSpinePen) {
+              const previewPts: PenDraftPoint[] =
+                !dragState && constrainedHoverFont && !penHoveredStartPoint
+                  ? [
+                      ...penDraftPoints,
+                      {
+                        x: constrainedHoverFont.x,
+                        y: constrainedHoverFont.y,
+                        handleIn: null,
+                        handleOut: null,
+                        nodeType: 'corner',
+                      },
+                    ]
+                  : [...penDraftPoints];
+              if (previewPts.length >= 2) {
+                const draftSpine = createLiveSpineFromDraftPoints(previewPts, {
+                  closed: penHoveredStartPoint && penDraftPoints.length >= 3,
+                  mode: 'perpendicular',
+                  baseWidth: Math.max(4, penSpineBaseWidth),
+                  startCap: 'round',
+                  endCap: 'round',
+                });
+                liveSpinePreviewD = buildLiveSpineFastPreviewPath(draftSpine);
+              }
+            }
             return (
               <>
-                <path d={d} fill="none" stroke="#8CC63F" strokeWidth={1.75} strokeLinecap="square" />
+                {liveSpinePreviewD && (
+                  <g
+                    data-testid="pen-live-spine-draft-preview"
+                    transform={`translate(${viewport.originScreenX}, ${viewport.originScreenY}) scale(${viewport.pixelsPerUnit}, ${-viewport.pixelsPerUnit})`}
+                  >
+                    <path
+                      d={liveSpinePreviewD}
+                      fill="#38BDF8"
+                      fillOpacity={0.22}
+                      stroke="#38BDF8"
+                      strokeOpacity={0.65}
+                      strokeWidth={1.1}
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </g>
+                )}
+                <path d={d} fill="none" stroke={penAccent} strokeWidth={1.75} strokeLinecap="square" />
                 {rubberTarget && !dragState && (
                   <path
                     d={
@@ -758,7 +814,7 @@ export function CanvasNodesAndHandlesLayer({
                         : `M ${last.pt.x} ${last.pt.y} L ${rubberTarget.x} ${rubberTarget.y}`
                     }
                     fill="none"
-                    stroke="#8CC63F"
+                    stroke={penAccent}
                     strokeOpacity={0.6}
                     strokeWidth={1.25}
                     strokeDasharray="4 3"
@@ -769,28 +825,28 @@ export function CanvasNodesAndHandlesLayer({
                     {sp.hIn && (
                       <>
                         <line x1={sp.pt.x} y1={sp.pt.y} x2={sp.hIn.x} y2={sp.hIn.y} stroke="#B8BEC9" strokeWidth={1} strokeOpacity={0.75} />
-                        <circle cx={sp.hIn.x} cy={sp.hIn.y} r={3} fill="#14171C" stroke="#8CC63F" strokeWidth={1.25} />
+                        <circle cx={sp.hIn.x} cy={sp.hIn.y} r={3} fill="#14171C" stroke={penAccent} strokeWidth={1.25} />
                       </>
                     )}
                     {sp.hOut && (
                       <>
                         <line x1={sp.pt.x} y1={sp.pt.y} x2={sp.hOut.x} y2={sp.hOut.y} stroke="#B8BEC9" strokeWidth={1} strokeOpacity={0.75} />
-                        <circle cx={sp.hOut.x} cy={sp.hOut.y} r={3} fill="#14171C" stroke="#8CC63F" strokeWidth={1.25} />
+                        <circle cx={sp.hOut.x} cy={sp.hOut.y} r={3} fill="#14171C" stroke={penAccent} strokeWidth={1.25} />
                       </>
                     )}
                     {idx === 0 && penHoveredStartPoint && (
-                      <circle cx={sp.pt.x} cy={sp.pt.y} r={8.5} fill="rgba(140, 198, 63, 0.2)" stroke="#8CC63F" strokeWidth={1.5} />
+                      <circle cx={sp.pt.x} cy={sp.pt.y} r={8.5} fill={isLiveSpinePen ? 'rgba(56, 189, 248, 0.22)' : 'rgba(140, 198, 63, 0.2)'} stroke={penAccent} strokeWidth={1.5} />
                     )}
                     {sp.nodeType === 'smooth' ? (
-                      <circle cx={sp.pt.x} cy={sp.pt.y} r={idx === 0 ? 4.5 : 3.5} fill={idx === 0 ? '#8CC63F' : '#14171C'} stroke="#8CC63F" strokeWidth={1.5} />
+                      <circle cx={sp.pt.x} cy={sp.pt.y} r={idx === 0 ? 4.5 : 3.5} fill={idx === 0 ? penAccent : '#14171C'} stroke={penAccent} strokeWidth={1.5} />
                     ) : (
                       <rect
                         x={sp.pt.x - (idx === 0 ? 4 : 3.2)}
                         y={sp.pt.y - (idx === 0 ? 4 : 3.2)}
                         width={idx === 0 ? 8 : 6.4}
                         height={idx === 0 ? 8 : 6.4}
-                        fill={idx === 0 ? '#8CC63F' : '#14171C'}
-                        stroke="#8CC63F"
+                        fill={idx === 0 ? penAccent : '#14171C'}
+                        stroke={penAccent}
                         strokeWidth={1.5}
                       />
                     )}
@@ -802,53 +858,24 @@ export function CanvasNodesAndHandlesLayer({
         </g>
       )}
 
-      {/* Live Calligraphic Nib (Qalam) Broad-Nib Ribbon Preview & Reticle (Q) */}
+      {/* Live Calligraphic Nib (Qalam) Freehand Brush Trail & Reticle (Q) */}
       {effectiveTool === 'calligraphy' && (
         <g data-testid="workspace-calligraphy-overlay" pointerEvents="none">
           {(() => {
             const norm = normalizeNibSettings(calligraphySettings);
-            const originScreen = fontToScreen(viewport, 0, 0);
-            const lastFont =
-              penDraftPoints.length > 0 ? penDraftPoints[penDraftPoints.length - 1] : null;
-            const constrainedHoverFont =
-              pointerFontPos && shiftPressed && lastFont
-                ? constrainAngleStep(lastFont, pointerFontPos, 45)
-                : pointerFontPos;
-            const liveRibbonD =
-              penDraftPoints.length >= 1
-                ? buildCalligraphicPreviewSvgPath(
-                    penDraftPoints,
-                    dragState ? null : constrainedHoverFont,
-                    norm,
-                  )
-                : '';
-
-            const screenPts = penDraftPoints.map((p) => ({
-              pt: fontToScreen(viewport, p.x, p.y),
-              hIn: p.handleIn ? fontToScreen(viewport, p.handleIn.x, p.handleIn.y) : null,
-              hOut: p.handleOut ? fontToScreen(viewport, p.handleOut.x, p.handleOut.y) : null,
-              nodeType: p.nodeType,
-            }));
-
-            let spineD = '';
-            if (screenPts.length > 0) {
-              spineD = `M ${screenPts[0].pt.x} ${screenPts[0].pt.y}`;
-              for (let i = 0; i < screenPts.length - 1; i += 1) {
-                const a = screenPts[i];
-                const b = screenPts[i + 1];
-                if (a.hOut || b.hIn) {
-                  const c1 = a.hOut ?? a.pt;
-                  const c2 = b.hIn ?? b.pt;
-                  spineD += ` C ${c1.x} ${c1.y} ${c2.x} ${c2.y} ${b.pt.x} ${b.pt.y}`;
-                } else {
-                  spineD += ` L ${b.pt.x} ${b.pt.y}`;
-                }
+            const activeFreehand = dragState?.kind === 'freehand_qalam' ? dragState.samples : null;
+            let freehandCenterD = '';
+            if (activeFreehand && activeFreehand.length >= 2) {
+              const firstSc = fontToScreen(viewport, activeFreehand[0].x, activeFreehand[0].y);
+              freehandCenterD = `M ${firstSc.x} ${firstSc.y}`;
+              for (let i = 1; i < activeFreehand.length; i += 1) {
+                const sc = fontToScreen(viewport, activeFreehand[i].x, activeFreehand[i].y);
+                freehandCenterD += ` L ${sc.x} ${sc.y}`;
               }
             }
 
-            const last = screenPts.length > 0 ? screenPts[screenPts.length - 1] : null;
-            const hoverScreen = constrainedHoverFont
-              ? fontToScreen(viewport, constrainedHoverFont.x, constrainedHoverFont.y)
+            const hoverScreen = pointerFontPos
+              ? fontToScreen(viewport, pointerFontPos.x, pointerFontPos.y)
               : null;
 
             const nibRx = Math.max(2.5, (norm.width * 0.5) * viewport.pixelsPerUnit);
@@ -858,76 +885,17 @@ export function CanvasNodesAndHandlesLayer({
 
             return (
               <>
-                {liveRibbonD && (
-                  <g
-                    transform={`translate(${originScreen.x}, ${originScreen.y}) scale(${viewport.pixelsPerUnit}, ${-viewport.pixelsPerUnit})`}
-                  >
-                    <path
-                      data-testid="workspace-calligraphy-preview"
-                      d={liveRibbonD}
-                      fill="rgba(251, 191, 36, 0.28)"
-                      fillRule="evenodd"
-                      stroke="#FBBF24"
-                      strokeWidth={1.6 / Math.max(0.05, viewport.pixelsPerUnit)}
-                      strokeLinejoin="round"
-                    />
-                  </g>
-                )}
-
-                {spineD && (
+                {freehandCenterD && (
                   <path
-                    d={spineD}
+                    data-testid="workspace-calligraphy-freehand-trail"
+                    d={freehandCenterD}
                     fill="none"
-                    stroke="#8CC63F"
-                    strokeWidth={1.35}
-                    strokeDasharray="4 2"
+                    stroke="#38BDF8"
+                    strokeWidth={1.5}
+                    strokeOpacity={0.85}
+                    strokeDasharray="3 2"
                   />
                 )}
-
-                {last && hoverScreen && !dragState && (
-                  <path
-                    d={
-                      last.hOut
-                        ? `M ${last.pt.x} ${last.pt.y} C ${last.hOut.x} ${last.hOut.y} ${hoverScreen.x} ${hoverScreen.y} ${hoverScreen.x} ${hoverScreen.y}`
-                        : `M ${last.pt.x} ${last.pt.y} L ${hoverScreen.x} ${hoverScreen.y}`
-                    }
-                    fill="none"
-                    stroke="#8CC63F"
-                    strokeOpacity={0.6}
-                    strokeWidth={1.15}
-                    strokeDasharray="3 3"
-                  />
-                )}
-
-                {screenPts.map((sp, idx) => (
-                  <g key={idx}>
-                    {sp.hIn && (
-                      <>
-                        <line x1={sp.pt.x} y1={sp.pt.y} x2={sp.hIn.x} y2={sp.hIn.y} stroke="#B8BEC9" strokeWidth={1} strokeOpacity={0.75} />
-                        <circle cx={sp.hIn.x} cy={sp.hIn.y} r={3} fill="#14171C" stroke="#38BDF8" strokeWidth={1.25} />
-                      </>
-                    )}
-                    {sp.hOut && (
-                      <>
-                        <line x1={sp.pt.x} y1={sp.pt.y} x2={sp.hOut.x} y2={sp.hOut.y} stroke="#B8BEC9" strokeWidth={1} strokeOpacity={0.75} />
-                        <circle cx={sp.hOut.x} cy={sp.hOut.y} r={3} fill="#14171C" stroke="#38BDF8" strokeWidth={1.25} />
-                      </>
-                    )}
-                    {sp.nodeType === 'smooth' ? (
-                      <circle cx={sp.pt.x} cy={sp.pt.y} r={idx === 0 ? 4.5 : 3.5} fill={idx === 0 ? '#FBBF24' : '#14171C'} stroke="#FBBF24" strokeWidth={1.5} />
-                    ) : (
-                      <rect
-                        x={sp.pt.x - (idx === 0 ? 4 : 3.2)}
-                        y={sp.pt.y - (idx === 0 ? 4 : 3.2)}
-                        width={idx === 0 ? 8 : 6.4}
-                        height={idx === 0 ? 8 : 6.4}
-                        fill={idx === 0 ? '#FBBF24' : '#14171C'}
-                        stroke="#FBBF24"
-                        strokeWidth={1.5}
-                      />
-                    )}
-                  </g>
-                ))}
 
                 {hoverScreen && (
                   <g

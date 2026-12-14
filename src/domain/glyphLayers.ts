@@ -149,6 +149,7 @@ export function glyphHasNonExportableContours(glyph: GlyphDefinition): boolean {
  */
 export function getVisibleGlyphOutlineBuckets(
   glyph: GlyphDefinition,
+  excludeSourceSpineId?: string | null,
 ): VisibleOutlineBuckets {
   if (!glyph.asset || glyph.asset.normalizedPathData.length === 0) {
     return {
@@ -196,6 +197,9 @@ export function getVisibleGlyphOutlineBuckets(
       if (!exportable) constructionCount += 1;
       if (!visible) {
         hiddenCount += 1;
+        continue;
+      }
+      if (excludeSourceSpineId && meta?.sourceSpineId === excludeSourceSpineId) {
         continue;
       }
       visibleCount += 1;

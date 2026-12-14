@@ -19,6 +19,8 @@ import {
 import type { PenDraftPoint } from './vectorShapesAndPen';
 import { simplifyContour } from './vectorSimplify';
 
+import type { SpineCapStyle, SpineTerminalConfig } from '../types';
+
 export interface CalligraphicNibSettings {
   /** Broad nib width in font units (major axis, 6–400u). */
   width: number;
@@ -28,6 +30,18 @@ export interface CalligraphicNibSettings {
   contrast: number;
   /** Optional curve fitting tolerance in font units (default 1.5u). */
   fitTolerance?: number;
+  /** Freehand stroke smoothing in [0..1] (default 0.55). */
+  smoothness?: number;
+  /** Start terminal cap for unified freehand Qalam Live Spine strokes. */
+  startCap?: SpineCapStyle;
+  /** End terminal cap for unified freehand Qalam Live Spine strokes. */
+  endCap?: SpineCapStyle;
+  /** Optional parametric start terminal configuration. */
+  startCapConfig?: SpineTerminalConfig;
+  /** Optional parametric end terminal configuration. */
+  endCapConfig?: SpineTerminalConfig;
+  /** Subtle speed-driven taper on fast exit flicks (default true). */
+  velocityTaper?: boolean;
 }
 
 export type CalligraphicPresetId = 'naskh' | 'thuluth' | 'ruqah' | 'kufi' | 'monoline';
@@ -44,6 +58,12 @@ export const DEFAULT_CALLIGRAPHIC_NIB: CalligraphicNibSettings = {
   angleDeg: 40,
   contrast: 0.18,
   fitTolerance: 1.5,
+  smoothness: 0.55,
+  startCap: 'chisel',
+  endCap: 'taper',
+  startCapConfig: { angleDeg: 40, angleMode: 'absolute', cornerSoftness: 0.08 },
+  endCapConfig: { length: 1.45, tipWidth: 0.08, curve: -0.15, bias: 0.3 },
+  velocityTaper: true,
 };
 
 export const CALLIGRAPHIC_NIB_PRESETS: CalligraphicNibPreset[] = [
@@ -51,31 +71,86 @@ export const CALLIGRAPHIC_NIB_PRESETS: CalligraphicNibPreset[] = [
     id: 'naskh',
     labelEn: 'Naskh',
     labelAr: 'نسخ',
-    settings: { width: 68, angleDeg: 38, contrast: 0.16, fitTolerance: 1.5 },
+    settings: {
+      width: 68,
+      angleDeg: 38,
+      contrast: 0.16,
+      fitTolerance: 1.5,
+      smoothness: 0.58,
+      startCap: 'tarwis',
+      endCap: 'taper',
+      startCapConfig: { angleDeg: 38, angleMode: 'absolute', length: 0.9, bias: -0.75, cornerSoftness: 0.1 },
+      endCapConfig: { length: 1.45, tipWidth: 0.08, curve: -0.18, bias: 0.35 },
+      velocityTaper: true,
+    },
   },
   {
     id: 'thuluth',
     labelEn: 'Thuluth',
     labelAr: 'ثلث',
-    settings: { width: 92, angleDeg: 42, contrast: 0.14, fitTolerance: 1.5 },
+    settings: {
+      width: 92,
+      angleDeg: 42,
+      contrast: 0.14,
+      fitTolerance: 1.5,
+      smoothness: 0.65,
+      startCap: 'chisel',
+      endCap: 'taper',
+      startCapConfig: { angleDeg: 50, angleMode: 'absolute', cornerSoftness: 0.08 },
+      endCapConfig: { length: 2.0, tipWidth: 0.05, curve: -0.35, bias: 0.5 },
+      velocityTaper: true,
+    },
   },
   {
     id: 'ruqah',
     labelEn: 'Ruq‘ah',
     labelAr: 'رقعة',
-    settings: { width: 76, angleDeg: 32, contrast: 0.22, fitTolerance: 1.5 },
+    settings: {
+      width: 76,
+      angleDeg: 32,
+      contrast: 0.22,
+      fitTolerance: 1.5,
+      smoothness: 0.5,
+      startCap: 'chisel',
+      endCap: 'chisel',
+      startCapConfig: { angleDeg: 42, angleMode: 'absolute', cornerSoftness: 0.06 },
+      endCapConfig: { angleDeg: 42, angleMode: 'absolute', cornerSoftness: 0.06 },
+      velocityTaper: false,
+    },
   },
   {
     id: 'kufi',
     labelEn: 'Kufi',
     labelAr: 'كوفي',
-    settings: { width: 80, angleDeg: 0, contrast: 0.65, fitTolerance: 1.5 },
+    settings: {
+      width: 80,
+      angleDeg: 0,
+      contrast: 0.65,
+      fitTolerance: 1.5,
+      smoothness: 0.72,
+      startCap: 'chisel',
+      endCap: 'chisel',
+      startCapConfig: { angleDeg: 0, angleMode: 'absolute', cornerSoftness: 0 },
+      endCapConfig: { angleDeg: 90, angleMode: 'absolute', cornerSoftness: 0 },
+      velocityTaper: false,
+    },
   },
   {
     id: 'monoline',
     labelEn: 'Mono',
     labelAr: 'أحادي',
-    settings: { width: 56, angleDeg: 0, contrast: 1.0, fitTolerance: 1.5 },
+    settings: {
+      width: 56,
+      angleDeg: 0,
+      contrast: 1.0,
+      fitTolerance: 1.5,
+      smoothness: 0.6,
+      startCap: 'round',
+      endCap: 'round',
+      startCapConfig: { length: 1.0 },
+      endCapConfig: { length: 1.0 },
+      velocityTaper: false,
+    },
   },
 ];
 
@@ -91,12 +166,40 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
-export function normalizeNibSettings(settings: CalligraphicNibSettings): Required<CalligraphicNibSettings> {
+export interface NormalizedNibSettings {
+  width: number;
+  angleDeg: number;
+  contrast: number;
+  fitTolerance: number;
+  smoothness: number;
+  startCap: SpineCapStyle;
+  endCap: SpineCapStyle;
+  startCapConfig?: SpineTerminalConfig;
+  endCapConfig?: SpineTerminalConfig;
+  velocityTaper: boolean;
+}
+
+export function normalizeNibSettings(settings: CalligraphicNibSettings): NormalizedNibSettings {
   const width = clamp(settings.width, 6, 400);
   const angleDeg = ((settings.angleDeg % 180) + 180) % 180;
   const contrast = clamp(settings.contrast, 0.05, 1.0);
   const fitTolerance = clamp(settings.fitTolerance ?? 1.5, 0.5, 12);
-  return { width, angleDeg, contrast, fitTolerance };
+  const smoothness = clamp(settings.smoothness ?? 0.55, 0, 1);
+  const startCap: SpineCapStyle = settings.startCap ?? 'chisel';
+  const endCap: SpineCapStyle = settings.endCap ?? 'taper';
+  const velocityTaper = settings.velocityTaper ?? true;
+  return {
+    width,
+    angleDeg,
+    contrast,
+    fitTolerance,
+    smoothness,
+    startCap,
+    endCap,
+    startCapConfig: settings.startCapConfig ? { ...settings.startCapConfig } : undefined,
+    endCapConfig: settings.endCapConfig ? { ...settings.endCapConfig } : undefined,
+    velocityTaper,
+  };
 }
 
 /**
@@ -529,7 +632,7 @@ function finalizeRingsToEditableContours(
 
     for (let j = 0; j < cleanedContours.length; j += 1) {
       const candidate = cleanedContours[j];
-      const simp = simplifyContour(candidate, norm.fitTolerance, 30);
+      const simp = simplifyContour(candidate, norm.fitTolerance, 34, { preserveLongStems: false });
       let contour = simp.contour;
       const area = computeContourSignedArea(contour);
       if (isHole && area > 0) {

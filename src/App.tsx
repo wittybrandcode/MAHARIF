@@ -3,16 +3,22 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GlyphTabBar } from './components/GlyphTabBar';
 import type { MetricsKerningSubTab } from './components/MetricsKerningView';
 import { ProjectsDashboard } from './components/ProjectsDashboard';
 import { StudioAppModals } from './components/StudioAppModals';
+import { StudioContextMenu } from './components/StudioContextMenu';
 import { StudioShell } from './components/StudioShell';
+import {
+  GLOBAL_CONTEXT_MENU_TEST_ID,
+  useGlobalAppContextMenu,
+} from './components/useGlobalAppContextMenu';
 import { isTypingTarget, resolveShortcutKey } from './domain/domUtils';
 import { stepGlyphInProject } from './domain/glyphTabs';
 import type { LocalFontCompileOptions } from './domain/localFontCompiler';
+import type { NavigationSection } from './domain/types';
 import { validateProject } from './domain/validation';
 import type { WebfontKitOptions } from './domain/webfontKit';
 import { PwaStatusBar } from './components/pwa/PwaStatusBar';
@@ -72,6 +78,17 @@ function StudioApp() {
   }>({ open: false, initialFile: null });
   const [snapshotsModalProjectId, setSnapshotsModalProjectId] = useState<string | null>(null);
   const [metricsSubTab, setMetricsSubTab] = useState<MetricsKerningSubTab>('metrics');
+  const [lastWorkspaceGlyphId, setLastWorkspaceGlyphId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setLastWorkspaceGlyphId(null);
+  }, [store.activeProject?.id]);
+
+  useEffect(() => {
+    if (store.activeSection === 'workspace' && store.selectedGlyph?.id) {
+      setLastWorkspaceGlyphId(store.selectedGlyph.id);
+    }
+  }, [store.activeSection, store.selectedGlyph?.id]);
 
   const openSnapshotsModal = (projectId: string) => {
     setSnapshotsModalProjectId(projectId);
@@ -306,6 +323,58 @@ function StudioApp() {
     return validateProject(store.activeProject).filter((i) => i.severity === 'error').length;
   }, [store.activeProject]);
 
+  const navigateToSection = useCallback(
+    (section: NavigationSection) => {
+      const s = storeRef.current;
+      if (section === 'kerning') {
+        setMetricsSubTab('kerning');
+        s.setActiveSection('metrics');
+        return;
+      }
+      if (section === 'metrics') {
+        setMetricsSubTab('metrics');
+        s.setActiveSection('metrics');
+        return;
+      }
+      if (section === 'validation') {
+        s.setActiveSection('build');
+        return;
+      }
+      if (
+        section === 'workspace' &&
+        s.activeSection !== 'workspace' &&
+        s.openGlyphIds.length === 0 &&
+        s.selectedGlyph
+      ) {
+        s.openGlyphTab(s.selectedGlyph.id, true);
+        return;
+      }
+      s.setActiveSection(section);
+    },
+    [],
+  );
+
+  const globalContextMenu = useGlobalAppContextMenu({
+    activeProject: store.activeProject,
+    activeSection: store.activeSection,
+    selectedGlyph: store.selectedGlyph,
+    lastWorkspaceGlyphId,
+    openGlyphIds: store.openGlyphIds,
+    canReopenClosedTab: store.hasClosedTabs,
+    validationErrorCount,
+    onNavigateSection: navigateToSection,
+    onOpenWorkspaceGlyph: (glyphId) => {
+      setLastWorkspaceGlyphId(glyphId);
+      store.openGlyphTab(glyphId, true);
+    },
+    onReopenLastClosedTab: store.reopenLastClosedTab,
+    onOpenCommandPalette: () => setGlyphPickerOpen(true),
+    onOpenExportModal: () => setExportModalOpen(true),
+    onExportArchive: () => void store.exportProjectArchive(),
+    onOpenNewProject: () => setNewProjectOpen(true),
+    onToggleLocale: () => setLocale(locale === 'ar' ? 'en' : 'ar'),
+  });
+
   const renderContent = () => {
     if (store.isLoading) {
       return (
@@ -366,6 +435,7 @@ function StudioApp() {
             onReopenGlyph={(glyphId) => store.openGlyphTab(glyphId, true)}
             onUpdateGlyph={store.updateGlyphSlot}
             onApplySmartDotComponents={store.applySmartDotComponents}
+            onScaleProjectLiveSpinesWeight={store.scaleProjectLiveSpinesWeight}
             onUpdateUserGuides={store.updateUserGuides}
             onUpdateSnapPreferences={store.updateSnapPreferences}
             onApplyWorkspaceSnapshot={store.applyWorkspaceSnapshot}
@@ -478,32 +548,7 @@ function StudioApp() {
     <>
       <StudioShell
         activeSection={store.activeSection}
-        onSelectSection={(section) => {
-          if (section === 'kerning') {
-            setMetricsSubTab('kerning');
-            store.setActiveSection('metrics');
-            return;
-          }
-          if (section === 'metrics') {
-            setMetricsSubTab('metrics');
-            store.setActiveSection('metrics');
-            return;
-          }
-          if (section === 'validation') {
-            store.setActiveSection('build');
-            return;
-          }
-          if (
-            section === 'workspace' &&
-            store.activeSection !== 'workspace' &&
-            store.openGlyphIds.length === 0 &&
-            store.selectedGlyph
-          ) {
-            store.openGlyphTab(store.selectedGlyph.id, true);
-            return;
-          }
-          store.setActiveSection(section);
-        }}
+        onSelectSection={navigateToSection}
         activeProject={store.activeProject}
         saveState={store.saveState}
         validationErrorCount={validationErrorCount}
@@ -602,32 +647,7 @@ function StudioApp() {
             openGlyphIds={store.openGlyphIds}
             activeGlyphId={store.selectedGlyph?.id ?? null}
             onSelectGlyph={(glyphId) => store.openGlyphTab(glyphId, true)}
-            onNavigateSection={(section) => {
-              if (section === 'kerning') {
-                setMetricsSubTab('kerning');
-                store.setActiveSection('metrics');
-                return;
-              }
-              if (section === 'metrics') {
-                setMetricsSubTab('metrics');
-                store.setActiveSection('metrics');
-                return;
-              }
-              if (section === 'validation') {
-                store.setActiveSection('build');
-                return;
-              }
-              if (
-                section === 'workspace' &&
-                store.activeSection !== 'workspace' &&
-                store.openGlyphIds.length === 0 &&
-                store.selectedGlyph
-              ) {
-                store.openGlyphTab(store.selectedGlyph.id, true);
-                return;
-              }
-              store.setActiveSection(section);
-            }}
+            onNavigateSection={navigateToSection}
             onOpenExportModal={() => setExportModalOpen(true)}
             onOpenNewProject={() => setNewProjectOpen(true)}
             onExportArchive={() => void store.exportProjectArchive()}
@@ -636,6 +656,15 @@ function StudioApp() {
           />
         </Suspense>
       )}
+
+      <StudioContextMenu
+        open={globalContextMenu.open}
+        clientX={globalContextMenu.clientX}
+        clientY={globalContextMenu.clientY}
+        entries={globalContextMenu.entries}
+        onClose={globalContextMenu.closeMenu}
+        testId={GLOBAL_CONTEXT_MENU_TEST_ID}
+      />
 
       <PwaStatusBar
         updateAvailable={updateAvailable}

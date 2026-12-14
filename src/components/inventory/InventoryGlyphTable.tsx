@@ -1,15 +1,20 @@
-import { useMemo } from 'react';
+import { useMemo, type RefObject } from 'react';
 import { ArrowsClockwise, PenNib, UploadSimple } from '@phosphor-icons/react';
 import { buildGlyphLookupMap, glyphHasResolvedArtwork } from '../../domain/componentResolver';
 import type { FontProject, GlyphDefinition } from '../../domain/types';
+import { useVirtualWindow } from '../../hooks/useVirtualWindow';
 import { localizeGlyphForm, useUiLocale } from '../../i18n/uiLocale';
 import { GlyphOutlineThumb } from '../GlyphOutlineThumb';
 import { StudioTooltip } from '../StudioTooltip';
 import { InventoryStatusIndicator } from './InventoryStatusIndicator';
 
+const INVENTORY_TABLE_ROW_HEIGHT = 49;
+
 interface InventoryGlyphTableProps {
   project: FontProject;
   glyphs: GlyphDefinition[];
+  scrollContainerRef: RefObject<HTMLDivElement | null>;
+  filterResetKey?: string;
   selectedGlyphId: string | null;
   onSelectGlyph: (glyphId: string) => void;
   onOpenWorkspace: (glyphId: string) => void;
@@ -20,6 +25,8 @@ interface InventoryGlyphTableProps {
 export function InventoryGlyphTable({
   project,
   glyphs,
+  scrollContainerRef,
+  filterResetKey,
   selectedGlyphId,
   onSelectGlyph,
   onOpenWorkspace,
@@ -32,10 +39,32 @@ export function InventoryGlyphTable({
     [project.glyphs],
   );
 
+  const { range } = useVirtualWindow({
+    scrollContainerRef,
+    itemCount: glyphs.length,
+    rowHeight: INVENTORY_TABLE_ROW_HEIGHT,
+    columnMode: 'fixed',
+    fixedColumns: 1,
+    overscanRows: 6,
+    minVirtualizeCount: 60,
+    resetKey: filterResetKey,
+  });
+
+  const visibleGlyphs = useMemo(
+    () => glyphs.slice(range.startIndex, range.endIndex),
+    [glyphs, range.endIndex, range.startIndex],
+  );
+
   return (
-    <div className="bg-[#22252A] border border-[#434853] rounded-none overflow-x-auto">
+    <div
+      data-testid="inventory-glyph-table"
+      data-virtualized={range.virtualized ? 'true' : 'false'}
+      data-total-count={glyphs.length}
+      data-rendered-count={visibleGlyphs.length}
+      className="bg-[#22252A] border border-[#434853] rounded-none overflow-x-auto"
+    >
       <table className="w-full text-start border-collapse text-xs">
-        <thead>
+        <thead className="sticky top-0 z-10">
           <tr className="border-b border-[#434853] bg-[#2A2E37] text-[11px] font-medium text-[#8E95A2]">
             <th className="py-2 px-3 text-start">{tr('Ref', 'المرجع')}</th>
             <th className="py-2 px-3 text-start">{tr('Production Name', 'الاسم البرمجي')}</th>
@@ -48,7 +77,12 @@ export function InventoryGlyphTable({
           </tr>
         </thead>
         <tbody className="divide-y divide-[#343943]">
-          {glyphs.map((glyph) => {
+          {range.paddingTop > 0 && (
+            <tr aria-hidden="true">
+              <td colSpan={8} className="p-0 border-0" style={{ height: range.paddingTop }} />
+            </tr>
+          )}
+          {visibleGlyphs.map((glyph) => {
             const isSelected = selectedGlyphId === glyph.id;
             return (
               <tr
@@ -56,10 +90,11 @@ export function InventoryGlyphTable({
                 onClick={() => onSelectGlyph(glyph.id)}
                 onContextMenu={(e) => {
                   e.preventDefault();
+                  e.stopPropagation();
                   onSelectGlyph(glyph.id);
                   onOpenCardContextMenu(e.clientX, e.clientY, glyph.id);
                 }}
-                className={`cursor-pointer transition-colors ${
+                className={`h-[49px] cursor-pointer transition-colors ${
                   isSelected ? 'bg-[#2A2E37]' : 'hover:bg-[#262A32]'
                 }`}
               >
@@ -157,6 +192,11 @@ export function InventoryGlyphTable({
               </tr>
             );
           })}
+          {range.paddingBottom > 0 && (
+            <tr aria-hidden="true">
+              <td colSpan={8} className="p-0 border-0" style={{ height: range.paddingBottom }} />
+            </tr>
+          )}
         </tbody>
       </table>
     </div>

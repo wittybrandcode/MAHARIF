@@ -17,7 +17,13 @@ import {
   type CalligraphicNibSettings,
   type CalligraphicPresetId,
 } from '../../domain/proVectorTools';
-import type { GlyphDefinition, Guide } from '../../domain/types';
+import type {
+  GlyphDefinition,
+  Guide,
+  LiveSpineStroke,
+} from '../../domain/types';
+import { cloneLiveSpineStroke } from '../../domain/vector/liveSpineEngine';
+import { getGlyphLiveSpinesInFontSpace } from '../../domain/vector/liveSpineSync';
 import {
   computeCaliperMeasurement,
   createEmptyHistory,
@@ -41,6 +47,8 @@ import { useVectorDrawingTools } from './hooks/useVectorDrawingTools';
 import { useWorkspaceContextMenu } from './hooks/useWorkspaceContextMenu';
 import { useWorkspaceDragSession } from './hooks/useWorkspaceDragSession';
 import { useWorkspaceKeyboardShortcuts } from './hooks/useWorkspaceKeyboardShortcuts';
+import { useWorkspaceLiveSpineActions } from './hooks/useWorkspaceLiveSpineActions';
+import { useWorkspaceObjectClipboardActions } from './hooks/useWorkspaceObjectClipboardActions';
 import {
   getTrackedAxisFontValues,
   useWorkspaceViewport,
@@ -156,11 +164,63 @@ export function useWorkspaceInteraction(props: GlyphWorkspaceViewProps) {
       prevActiveToolRef.current = activeTool;
       if (activeTool === 'anchor') {
         setInspectorTab('anchors');
-      } else if (activeTool === 'nodes') {
+      } else if (activeTool === 'nodes' || activeTool === 'width') {
         setInspectorTab((prev) => (prev === 'layers' ? 'layers' : 'transform'));
       }
     }
   }, [activeTool]);
+
+  const [selectedSpineId, setSelectedSpineId] = useState<string | null>(
+    rawGlyph?.asset?.liveSpines?.[0]?.id ?? null,
+  );
+  const [selectedWidthStopId, setSelectedWidthStopId] = useState<string | null>(
+    rawGlyph?.asset?.liveSpines?.[0]?.widthStops?.[0]?.id ?? null,
+  );
+  const [selectedSpineNode, setSelectedSpineNode] = useState<{
+    spineId: string;
+    nodeId: string;
+  } | null>(null);
+  const [selectedObjectIds, setSelectedObjectIds] = useState<string[]>([]);
+  const [hoveredObjectId, setHoveredObjectId] = useState<string | null>(null);
+  const [penDrawMode, setPenDrawMode] = useState<'contour' | 'live_spine'>('contour');
+  const [penSpineBaseWidth, setPenSpineBaseWidth] = useState<number>(72);
+  const [continuingSpineId, setContinuingSpineId] = useState<string | null>(null);
+  const [stopPopover, setStopPopover] = useState<{
+    spineId: string;
+    stopId: string;
+    screenX: number;
+    screenY: number;
+  } | null>(null);
+
+  const handleSelectTool = useCallback((tool: ActiveTool) => {
+    setActiveTool(tool);
+    if (tool === 'width') {
+      setInspectorTab('transform');
+    } else if (tool === 'anchor') {
+      setInspectorTab('anchors');
+    }
+  }, []);
+
+  const fontLiveSpines = useMemo<LiveSpineStroke[]>(() => {
+    if (!glyph) return [];
+    if (
+      transientGlyphOverlay &&
+      transientGlyphOverlay.glyphId === glyph.id &&
+      transientGlyphOverlay.fontLiveSpines
+    ) {
+      return transientGlyphOverlay.fontLiveSpines;
+    }
+    return getGlyphLiveSpinesInFontSpace(glyph);
+  }, [glyph, transientGlyphOverlay]);
+
+  const fastPreviewSpineId =
+    transientGlyphOverlay && rawGlyph && transientGlyphOverlay.glyphId === rawGlyph.id
+      ? (transientGlyphOverlay.fastPreviewSpineId ?? null)
+      : null;
+  const fastPreviewPath =
+    transientGlyphOverlay && rawGlyph && transientGlyphOverlay.glyphId === rawGlyph.id
+      ? (transientGlyphOverlay.fastPreviewPath ?? null)
+      : null;
 
   const history: WorkspaceHistoryState = useMemo(() => {
     if (glyph && getGlyphHistory) {
@@ -192,6 +252,9 @@ export function useWorkspaceInteraction(props: GlyphWorkspaceViewProps) {
       cornerNodeKeys: glyph.asset?.cornerNodeKeys ? [...glyph.asset.cornerNodeKeys] : [],
       contourMetadata: glyph.asset?.contourMetadata
         ? glyph.asset.contourMetadata.map((m) => ({ ...m }))
+        : undefined,
+      liveSpines: glyph.asset?.liveSpines
+        ? glyph.asset.liveSpines.map(cloneLiveSpineStroke)
         : undefined,
       backgroundLayer: glyph.backgroundLayer
         ? {
@@ -327,6 +390,100 @@ export function useWorkspaceInteraction(props: GlyphWorkspaceViewProps) {
     setShowNodes,
   });
 
+  const {
+    handleUpdateLiveSpine,
+    handleStartDrawLiveSpine,
+    handleContinueLiveSpine,
+    handleCommitPenAsLiveSpine,
+    handleCommitCalligraphyAsLiveSpine,
+    handleCancelPenDraftSafe,
+    handleCanvasDoubleClickSafe,
+    handleSelectSpineNode,
+    handleInsertSpineNode,
+    handleToggleSpineNodeType,
+    handleDeleteSelectedSpineNode,
+    handleToggleSelectedSpineNodeType,
+    handleActivateWidthToolForSpine,
+    handleUpdateLiveSpineStop,
+    handleDeleteLiveSpineStop,
+    handleDeleteSelectedWidthStop,
+    handleApplySpinePreset,
+    handleFlipSpineProfile,
+    handleBakeLiveSpine,
+    handleDeleteLiveSpine,
+    handleConvertOpenContourToLiveSpine,
+  } = useWorkspaceLiveSpineActions({
+    rawGlyph,
+    glyph,
+    effectiveTool,
+    fontLiveSpines,
+    selectedSpineId,
+    selectedWidthStopId,
+    selectedSpineNode,
+    penDrawMode,
+    penSpineBaseWidth,
+    continuingSpineId,
+    calligraphySettings,
+    pixelsPerUnit: viewportApi.viewport.pixelsPerUnit,
+    penDraftPoints: vectorTools.penDraftPoints,
+    setPenDraftPoints: vectorTools.setPenDraftPoints,
+    handleCancelPenDraft: vectorTools.handleCancelPenDraft,
+    handleCanvasDoubleClick: vectorTools.handleCanvasDoubleClick,
+    setSelectedNodeIds: nodeEditor.setSelectedNodeIds,
+    setSelectedHandle: nodeEditor.setSelectedHandle,
+    setActiveTool,
+    setInspectorTab,
+    setPenDrawMode,
+    setPenSpineBaseWidth,
+    setContinuingSpineId,
+    setSelectedSpineId,
+    setSelectedWidthStopId,
+    setSelectedSpineNode,
+    setStopPopover,
+    recordHistoryPoint,
+    onUpdateGlyph,
+  });
+
+  const {
+    canvasObjects,
+    validSelectedObjectIds,
+    hasClipboard,
+    clipboardCount,
+    handleSelectAllObjects,
+    handleDeleteSelectedObjects,
+    handleDuplicateSelectedObjects,
+    handleCopySelectedObjects,
+    handleCutSelectedObjects,
+    handlePasteClipboardObjects,
+    handleFlipSelectedObjects,
+    handleAlignSelectedObjects,
+    handleNudgeSelectedObjects,
+    handleDoubleClickCanvasObject,
+    handleEditSelectedObjectNodes,
+    handleSelectContourNodesWithSync,
+    handleDuplicateSingleContourLiveSafe,
+    handleDeleteSingleContourLiveSafe,
+  } = useWorkspaceObjectClipboardActions({
+    rawGlyph,
+    activeTool,
+    fontLiveSpines,
+    editableGraph: nodeEditor.editableGraph,
+    selectedNodeIds: nodeEditor.selectedNodeIds,
+    selectedSpineId,
+    selectedObjectIds,
+    setSelectedObjectIds,
+    setSelectedSpineId,
+    setSelectedWidthStopId,
+    setSelectedNodeIds: nodeEditor.setSelectedNodeIds,
+    setSelectedHandle: nodeEditor.setSelectedHandle,
+    setActiveTool,
+    setShowNodes,
+    setStopPopover,
+    handleSelectContourNodes: nodeEditor.handleSelectContourNodes,
+    recordHistoryPoint,
+    onUpdateGlyph,
+  });
+
   const keyboard = useWorkspaceKeyboardShortcuts({
     project,
     glyph,
@@ -353,11 +510,18 @@ export function useWorkspaceInteraction(props: GlyphWorkspaceViewProps) {
     measurementSegment: guidesAndAnchors.measurementSegment,
     setMeasurementSegment: guidesAndAnchors.setMeasurementSegment,
     onDeletePinnedRuler: guidesAndAnchors.handleDeletePinnedRuler,
-    onClearDrag: () => clearDragRef.current(),
+    onClearDrag: () => {
+      clearDragRef.current();
+      setStopPopover(null);
+      setContinuingSpineId(null);
+    },
     onClearContextMenu,
     onCancelSimplify: nodeEditor.handleCancelSimplify,
     onCancelExpandStroke: nodeEditor.handleCancelExpandStroke,
     handleCommitCalligraphyDraft: vectorTools.handleCommitCalligraphyDraft,
+    penDrawMode,
+    onCommitPenAsLiveSpine: handleCommitPenAsLiveSpine,
+    onCommitCalligraphyAsLiveSpine: handleCommitCalligraphyAsLiveSpine,
     handleUndo,
     handleRedo,
     handleZoomByFactor: viewportApi.handleZoomByFactor,
@@ -369,6 +533,21 @@ export function useWorkspaceInteraction(props: GlyphWorkspaceViewProps) {
     onSelectGlyph,
     onUpdateGlyph,
     handleUnionContours: nodeEditor.handleUnionContours,
+    selectedWidthStopId,
+    onDeleteSelectedWidthStop: handleDeleteSelectedWidthStop,
+    selectedSpineNode,
+    onDeleteSelectedSpineNode: handleDeleteSelectedSpineNode,
+    onToggleSelectedSpineNodeType: handleToggleSelectedSpineNodeType,
+    selectedObjectIds: validSelectedObjectIds,
+    setSelectedObjectIds,
+    onSelectAllObjects: handleSelectAllObjects,
+    onDuplicateSelectedObjects: () => handleDuplicateSelectedObjects(),
+    onCutSelectedObjects: () => handleCutSelectedObjects(),
+    onCopySelectedObjects: () => handleCopySelectedObjects(),
+    onPasteClipboardObjects: () => handlePasteClipboardObjects('offset'),
+    onPasteClipboardObjectsInPlace: () => handlePasteClipboardObjects('in_place'),
+    onDeleteSelectedObjects: () => handleDeleteSelectedObjects(),
+    onNudgeSelectedObjects: handleNudgeSelectedObjects,
   });
 
   const dragSession = useWorkspaceDragSession({
@@ -397,8 +576,13 @@ export function useWorkspaceInteraction(props: GlyphWorkspaceViewProps) {
     onUpdateUserGuides,
     onOpenImportModal,
     onUploadTracingImage: nodeEditor.handleUploadTracingImage,
-    onClearContextMenu,
+    onClearContextMenu: () => {
+      onClearContextMenu();
+      setStopPopover(null);
+    },
     onCommitPenDraft: vectorTools.handleCommitPenDraft,
+    penDrawMode,
+    onCommitPenAsLiveSpine: handleCommitPenAsLiveSpine,
     onInsertNodeAtSegment: nodeEditor.handleInsertNodeAtSegment,
     setSelectedGuideId: guidesAndAnchors.setSelectedGuideId,
     setMeasurementSegment: guidesAndAnchors.setMeasurementSegment,
@@ -407,6 +591,12 @@ export function useWorkspaceInteraction(props: GlyphWorkspaceViewProps) {
     setSelectedHandle: nodeEditor.setSelectedHandle,
     setSelectedAnchorId: guidesAndAnchors.setSelectedAnchorId,
     setInspectorTab,
+    fontLiveSpines,
+    calligraphySettings,
+    setSelectedSpineId,
+    setSelectedWidthStopId,
+    canvasObjects,
+    setSelectedObjectIds,
   });
   clearDragRef.current = () => dragSession.setDragState(null);
 
@@ -481,6 +671,17 @@ export function useWorkspaceInteraction(props: GlyphWorkspaceViewProps) {
     handleBooleanOp: nodeEditor.handleBooleanOp,
     handleToggleSimplify: nodeEditor.handleToggleSimplify,
     handleMetricInputChange: outlineTransform.handleMetricInputChange,
+    canvasObjects,
+    selectedObjectIds: validSelectedObjectIds,
+    hasClipboard,
+    clipboardItemCount: clipboardCount,
+    onCutObjects: handleCutSelectedObjects,
+    onCopyObjects: handleCopySelectedObjects,
+    onPasteObjects: handlePasteClipboardObjects,
+    onDuplicateObjects: handleDuplicateSelectedObjects,
+    onDeleteObjects: handleDeleteSelectedObjects,
+    onFlipObjects: handleFlipSelectedObjects,
+    onSelectAllObjects: handleSelectAllObjects,
   });
 
   clearContextMenuRef.current = () => ctxMenu.setContextMenu(null);
@@ -489,6 +690,13 @@ export function useWorkspaceInteraction(props: GlyphWorkspaceViewProps) {
     dragSession.setActiveSnapY(null);
     dragSession.setActiveAngledSnapGuideId(null);
     setSelectedComponentId(nextRawGlyph.components?.[0]?.id ?? null);
+    setSelectedSpineId(nextRawGlyph.asset?.liveSpines?.[0]?.id ?? null);
+    setSelectedWidthStopId(nextRawGlyph.asset?.liveSpines?.[0]?.widthStops?.[0]?.id ?? null);
+    setSelectedSpineNode(null);
+    setSelectedObjectIds([]);
+    setHoveredObjectId(null);
+    setContinuingSpineId(null);
+    setStopPopover(null);
     guidesAndAnchors.setSelectedAnchorId(nextRawGlyph.anchors[0]?.id ?? null);
     nodeEditor.setSelectedNodeIds([]);
     nodeEditor.setSelectedHandle(null);
@@ -608,9 +816,32 @@ export function useWorkspaceInteraction(props: GlyphWorkspaceViewProps) {
     ...viewportApi,
     ...guidesAndAnchors,
     ...nodeEditor,
+    handleSelectContourNodes: handleSelectContourNodesWithSync,
+    handleDuplicateSingleContour: handleDuplicateSingleContourLiveSafe,
+    handleDeleteSingleContour: handleDeleteSingleContourLiveSafe,
+    handleDuplicateSelection:
+      validSelectedObjectIds.length > 0
+        ? () => handleDuplicateSelectedObjects()
+        : nodeEditor.handleDuplicateSelection,
     ...vectorTools,
+    handleCancelPenDraft: handleCancelPenDraftSafe,
+    handleCanvasDoubleClick: handleCanvasDoubleClickSafe,
     ...dragSession,
     ...ctxMenu,
+    canvasObjects,
+    selectedObjectIds: validSelectedObjectIds,
+    setSelectedObjectIds,
+    hoveredObjectId,
+    setHoveredObjectId,
+    handleDeleteSelectedObjects: () => handleDeleteSelectedObjects(),
+    handleDuplicateSelectedObjects: () => handleDuplicateSelectedObjects(),
+    handleCopySelectedObjects: () => handleCopySelectedObjects(),
+    handlePasteClipboardObjects: () => handlePasteClipboardObjects('offset'),
+    handleSelectAllObjects,
+    handleFlipSelectedObjects: (axis: 'horizontal' | 'vertical') => handleFlipSelectedObjects(axis),
+    handleAlignSelectedObjects,
+    handleDoubleClickCanvasObject,
+    handleEditSelectedObjectNodes,
     selectedComponentId,
     setSelectedComponentId,
     activeCaliper,
@@ -619,5 +850,37 @@ export function useWorkspaceInteraction(props: GlyphWorkspaceViewProps) {
     trackedFontY,
     penHoveredStartPoint,
     knifePreviewIntersections,
+    fontLiveSpines,
+    fastPreviewSpineId,
+    fastPreviewPath,
+    selectedSpineId,
+    setSelectedSpineId,
+    selectedWidthStopId,
+    setSelectedWidthStopId,
+    selectedSpineNode,
+    handleSelectSpineNode,
+    handleInsertSpineNode,
+    handleToggleSpineNodeType,
+    handleActivateWidthToolForSpine,
+    penDrawMode,
+    setPenDrawMode,
+    penSpineBaseWidth,
+    setPenSpineBaseWidth,
+    continuingSpineId,
+    handleSelectTool,
+    handleStartDrawLiveSpine,
+    handleContinueLiveSpine,
+    stopPopover,
+    setStopPopover,
+    handleCommitPenAsLiveSpine,
+    handleCommitCalligraphyAsLiveSpine,
+    handleUpdateLiveSpine,
+    handleUpdateLiveSpineStop,
+    handleDeleteLiveSpineStop,
+    handleApplySpinePreset,
+    handleFlipSpineProfile,
+    handleBakeLiveSpine,
+    handleDeleteLiveSpine,
+    handleConvertOpenContourToLiveSpine,
   };
 }

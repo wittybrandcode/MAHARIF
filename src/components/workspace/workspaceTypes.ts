@@ -6,6 +6,7 @@ import type {
   GlyphMetrics,
   GlyphStatus,
   Guide,
+  LiveSpineStroke,
   PinnedRuler,
   SnapPreferences,
 } from '../../domain/types';
@@ -19,6 +20,11 @@ import type {
   ApplySmartDotsOptions,
   ApplySmartDotsResult,
 } from '../../domain/arabicSmartTools';
+import type { BoundingBox } from '../../domain/types';
+import type { CanvasSelectableObject } from '../../domain/vector/canvasObjectSelection';
+import type { FreehandRawSample } from '../../domain/vector/freehandSpineFitter';
+import type { GlyphLiveSpinePatch } from '../../domain/vector/liveSpineSync';
+import type { SpineTerminalHandleGeometry } from '../../domain/vector/spineTerminals';
 
 export interface GlyphWorkspaceViewProps {
   project: import('../../domain/types').FontProject;
@@ -26,6 +32,9 @@ export interface GlyphWorkspaceViewProps {
   onSelectGlyph: (glyphId: string) => void;
   onUpdateGlyph: (glyphId: string, patch: Partial<GlyphDefinition>, immediate?: boolean) => void;
   onApplySmartDotComponents?: (options: ApplySmartDotsOptions) => ApplySmartDotsResult | null;
+  onScaleProjectLiveSpinesWeight?: (
+    multiplier: number,
+  ) => { updatedGlyphCount: number; updatedSpineCount: number } | null;
   onUpdateUserGuides: (userGuides: Guide[]) => void;
   onUpdateSnapPreferences: (snapPreferences: SnapPreferences) => void;
   onApplyWorkspaceSnapshot: (snapshot: WorkspaceSnapshot) => void;
@@ -46,6 +55,7 @@ export type ActiveTool =
   | 'nodes'
   | 'pen'
   | 'calligraphy'
+  | 'width'
   | 'shapes'
   | 'knife'
   | 'pan'
@@ -62,7 +72,7 @@ export type WorkspaceContextTarget =
   | { kind: 'anchor'; anchorId: string }
   | { kind: 'node'; nodeId: string; contourId: string }
   | { kind: 'segment'; contourId: string; segmentIndex: number; t: number; point: { x: number; y: number } }
-  | { kind: 'outline' }
+  | { kind: 'outline'; objectId?: string; fontPos?: { x: number; y: number } }
   | { kind: 'advance_width' }
   | { kind: 'lsb' }
   | {
@@ -224,6 +234,102 @@ export type DragInteraction =
       initialY: number;
       initialSnapshot: WorkspaceSnapshot;
       hasMoved: boolean;
+    }
+  | {
+      kind: 'drag_spine_width';
+      spineId: string;
+      stopId: string;
+      side: 'both' | 'left' | 'right';
+      initialSpines: LiveSpineStroke[];
+      initialSnapshot: WorkspaceSnapshot;
+      hasMoved: boolean;
+    }
+  | {
+      kind: 'drag_spine_stop_slide';
+      spineId: string;
+      stopId: string;
+      initialSpines: LiveSpineStroke[];
+      initialSnapshot: WorkspaceSnapshot;
+      hasMoved: boolean;
+    }
+  | {
+      kind: 'drag_spine_node';
+      spineId: string;
+      nodeId: string;
+      startFontX: number;
+      startFontY: number;
+      initialSpines: LiveSpineStroke[];
+      initialSnapshot: WorkspaceSnapshot;
+      hasMoved: boolean;
+    }
+  | {
+      kind: 'drag_spine_handle';
+      spineId: string;
+      nodeId: string;
+      which: 'in' | 'out';
+      initialSpines: LiveSpineStroke[];
+      initialSnapshot: WorkspaceSnapshot;
+      hasMoved: boolean;
+    }
+  | {
+      kind: 'move_objects';
+      selectedObjectIds: string[];
+      clickedObjectId: string;
+      startFontX: number;
+      startFontY: number;
+      initialGraph: EditableGlyphGraph;
+      initialSpines: LiveSpineStroke[];
+      initialObjects: CanvasSelectableObject[];
+      initialBounds: BoundingBox;
+      initialSnapshot: WorkspaceSnapshot;
+      hasMoved: boolean;
+      duplicateOnDrag: boolean;
+      isCloning: boolean;
+      collapseOnClick?: boolean;
+      lastDx: number;
+      lastDy: number;
+      cloneStamp: string;
+    }
+  | {
+      kind: 'scale_objects';
+      selectedObjectIds: string[];
+      handle: ScaleHandle;
+      initialGraph: EditableGlyphGraph;
+      initialSpines: LiveSpineStroke[];
+      initialBounds: BoundingBox;
+      initialSnapshot: WorkspaceSnapshot;
+      hasMoved: boolean;
+      lastPointerFontX: number;
+      lastPointerFontY: number;
+      lastAspectLocked: boolean;
+      liveWidth: number;
+      liveHeight: number;
+    }
+  | {
+      kind: 'marquee_objects';
+      startFontX: number;
+      startFontY: number;
+      currentFontX: number;
+      currentFontY: number;
+      additive: boolean;
+    }
+  | {
+      kind: 'drag_spine_terminal';
+      spineId: string;
+      end: 'start' | 'end';
+      initialHandle: SpineTerminalHandleGeometry;
+      initialSpines: LiveSpineStroke[];
+      initialSnapshot: WorkspaceSnapshot;
+      hasMoved: boolean;
+      lastPointerFontX: number;
+      lastPointerFontY: number;
+      readoutLabel: string;
+    }
+  | {
+      kind: 'freehand_qalam';
+      samples: FreehandRawSample[];
+      initialSnapshot: WorkspaceSnapshot;
+      hasMoved: boolean;
     };
 
 export interface GuideDraft {
@@ -247,6 +353,16 @@ export interface TransientGlyphOverlay {
   anchors?: import('../../domain/types').Anchor[];
   guides?: Guide[];
   pinnedRulers?: PinnedRuler[];
+  /** Live spines in Y-up font coordinates during active 60fps spine drag */
+  fontLiveSpines?: LiveSpineStroke[];
+  /** Spine ID currently rendering fast preview path (static outline hidden) */
+  fastPreviewSpineId?: string;
+  /** Fast 60fps polygon fill SVG path in Y-up font coordinates */
+  fastPreviewPath?: string;
+  /** Atomic patch produced by canvas object move/clone/scale preview */
+  objectMutationPatch?: GlyphLiveSpinePatch;
+  /** Resulting logical object IDs to select when the active object drag commits */
+  pendingSelectedObjectIds?: string[];
 }
 
 export interface MetricReferenceLine {

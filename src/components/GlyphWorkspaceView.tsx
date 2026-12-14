@@ -310,6 +310,43 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
             onToggleExpandStroke={ws.handleToggleExpandStroke}
             onApplyExpandStroke={ws.handleApplyExpandStroke}
             onCancelExpandStroke={ws.handleCancelExpandStroke}
+            fontLiveSpines={ws.fontLiveSpines}
+            fastPreviewSpineId={ws.fastPreviewSpineId}
+            fastPreviewPath={ws.fastPreviewPath}
+            selectedSpineId={ws.selectedSpineId}
+            selectedWidthStopId={ws.selectedWidthStopId}
+            selectedSpineNodeId={ws.selectedSpineNode?.nodeId ?? null}
+            penDrawMode={ws.penDrawMode}
+            onSetPenDrawMode={ws.setPenDrawMode}
+            penSpineBaseWidth={ws.penSpineBaseWidth}
+            onSetPenSpineBaseWidth={ws.setPenSpineBaseWidth}
+            continuingSpineId={ws.continuingSpineId}
+            stopPopover={ws.stopPopover}
+            onSelectSpineId={ws.setSelectedSpineId}
+            onSelectWidthStopId={ws.setSelectedWidthStopId}
+            onSelectSpineNode={ws.handleSelectSpineNode}
+            onToggleSpineNodeType={ws.handleToggleSpineNodeType}
+            onInsertSpineNode={ws.handleInsertSpineNode}
+            onActivateWidthTool={ws.handleActivateWidthToolForSpine}
+            onStartDrawLiveSpine={ws.handleStartDrawLiveSpine}
+            onContinueLiveSpine={ws.handleContinueLiveSpine}
+            onConvertOpenContourToLiveSpine={ws.handleConvertOpenContourToLiveSpine}
+            onSetStopPopover={ws.setStopPopover}
+            onCommitPenAsLiveSpine={ws.handleCommitPenAsLiveSpine}
+            onCommitCalligraphyAsLiveSpine={ws.handleCommitCalligraphyAsLiveSpine}
+            onUpdateLiveSpineStop={ws.handleUpdateLiveSpineStop}
+            onDeleteLiveSpineStop={ws.handleDeleteLiveSpineStop}
+            canvasObjects={ws.canvasObjects}
+            selectedObjectIds={ws.selectedObjectIds}
+            hoveredObjectId={ws.hoveredObjectId}
+            onHoverObjectId={ws.setHoveredObjectId}
+            onSelectObjectIds={ws.setSelectedObjectIds}
+            onDoubleClickObject={ws.handleDoubleClickCanvasObject}
+            onDuplicateSelectedObjects={ws.handleDuplicateSelectedObjects}
+            onDeleteSelectedObjects={ws.handleDeleteSelectedObjects}
+            onFlipSelectedObjects={ws.handleFlipSelectedObjects}
+            onAlignSelectedObjects={ws.handleAlignSelectedObjects}
+            onEditSelectedObjectNodes={ws.handleEditSelectedObjectNodes}
           />
         </div>
     </div>
@@ -322,11 +359,10 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
         showNodes={ws.showNodes}
         canUndo={ws.history.past.length > 0}
         canRedo={ws.history.future.length > 0}
-        onSelectTool={ws.setActiveTool}
+        onSelectTool={ws.handleSelectTool}
         onToggleNodes={ws.handleToggleNodeTool}
         onSelectAnchorTool={() => {
-          ws.setActiveTool('anchor');
-          ws.setInspectorTab('anchors');
+          ws.handleSelectTool('anchor');
         }}
         onUndo={ws.handleUndo}
         onRedo={ws.handleRedo}
@@ -483,6 +519,21 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
       caliperVisible={ws.caliperVisible}
       onToggleCaliperVisible={ws.toggleCaliperVisible}
       onClearCaliper={ws.clearCaliper}
+      fontLiveSpines={ws.fontLiveSpines}
+      selectedSpineId={ws.selectedSpineId}
+      selectedWidthStopId={ws.selectedWidthStopId}
+      onSelectSpineId={ws.setSelectedSpineId}
+      onSelectWidthStopId={ws.setSelectedWidthStopId}
+      onSelectWidthTool={() => ws.handleSelectTool('width')}
+      onStartDrawLiveSpine={ws.handleStartDrawLiveSpine}
+      onContinueLiveSpine={ws.handleContinueLiveSpine}
+      onUpdateLiveSpine={ws.handleUpdateLiveSpine}
+      onApplySpinePreset={ws.handleApplySpinePreset}
+      onFlipSpineProfile={ws.handleFlipSpineProfile}
+      onBakeLiveSpine={ws.handleBakeLiveSpine}
+      onDeleteLiveSpine={ws.handleDeleteLiveSpine}
+      onConvertOpenContourToLiveSpine={ws.handleConvertOpenContourToLiveSpine}
+      onScaleProjectLiveSpinesWeight={props.onScaleProjectLiveSpinesWeight}
     />
   );
 

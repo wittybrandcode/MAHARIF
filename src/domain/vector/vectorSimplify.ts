@@ -14,6 +14,16 @@ import {
   round2,
 } from './vectorShapesAndPen';
 
+export interface SimplifyContourOptions {
+  /**
+   * When true (default), straight segments >= 45u with turns >= 10° are preserved
+   * as structural glyph stem endpoints. Set to false when fitting dense sampled
+   * offset rings (such as Live Variable Spines or calligraphic strokes) so wide
+   * arcs and round caps are never misclassified as polygonal corners.
+   */
+  preserveLongStems?: boolean;
+}
+
 export interface SimplifyGraphOptions {
   /** Maximum allowed geometric deviation in font units (recommended 1u–24u, default 4u). */
   tolerance?: number;
@@ -310,8 +320,17 @@ function computeMaxFitError(
 function computeCenterTangent(points: Point2D[], center: number): Point2D {
   const v1 = sub(points[center - 1], points[center]);
   const v2 = sub(points[center], points[center + 1]);
-  const avg = { x: (v1.x + v2.x) * 0.5, y: (v1.y + v2.y) * 0.5 };
-  if (len(avg) > 1e-6) return normalize(avg);
+  const l1 = len(v1);
+  const l2 = len(v2);
+  if (l1 > 1e-8 && l2 > 1e-8) {
+    const avg = {
+      x: v1.x / l1 + v2.x / l2,
+      y: v1.y / l1 + v2.y / l2,
+    };
+    if (len(avg) > 1e-6) return normalize(avg);
+  }
+  const fallbackAvg = { x: (v1.x + v2.x) * 0.5, y: (v1.y + v2.y) * 0.5 };
+  if (len(fallbackAvg) > 1e-6) return normalize(fallbackAvg);
   return normalize(sub(points[center - 1], points[center + 1]));
 }
 
@@ -322,6 +341,7 @@ function fitCubicRecursive(
   tolerance: number,
   depth: number,
   out: FittedCubic[],
+  straightLineRatio = 0.35,
 ): void {
   if (points.length <= 2) {
     const p0 = points[0];
@@ -361,7 +381,8 @@ function fitCubicRecursive(
       const perp = Math.abs(rel.x * chord.y - rel.y * chord.x) / chordLen;
       if (perp > maxLineDev) maxLineDev = perp;
     }
-    if (monotonic && maxLineDev <= Math.max(0.25, tolerance * 0.35)) {
+    const minStraightFloor = straightLineRatio < 0.3 ? 0.12 : 0.25;
+    if (monotonic && maxLineDev <= Math.max(minStraightFloor, tolerance * straightLineRatio)) {
       out.push({ p0: first, p1: null, p2: null, p3: last, maxError: maxLineDev });
       return;
     }
@@ -407,6 +428,7 @@ function fitCubicRecursive(
     tolerance,
     depth + 1,
     out,
+    straightLineRatio,
   );
   fitCubicRecursive(
     points.slice(safeSplit),
@@ -415,7 +437,19 @@ function fitCubicRecursive(
     tolerance,
     depth + 1,
     out,
+    straightLineRatio,
   );
+}
+
+function computeSmoothVertexForwardTangent(nodes: EditableNode[], idx: number): Point2D {
+  const n = nodes.length;
+  const prev = nodes[(idx - 1 + n) % n];
+  const cur = nodes[idx];
+  const next = nodes[(idx + 1) % n];
+  const tIn = segmentIncomingTangent(prev, cur);
+  const tOut = segmentOutgoingTangent(cur, next);
+  const sum = add(tIn, tOut);
+  return len(sum) > 1e-6 ? normalize(sum) : tOut;
 }
 
 function sampleSegmentChain(
@@ -423,6 +457,8 @@ function sampleSegmentChain(
   startIdx: number,
   segCount: number,
   closed: boolean,
+  smoothStart = false,
+  smoothEnd = false,
 ): { points: Point2D[]; startTangent: Point2D; endTangentReversed: Point2D; isPureStraight: boolean } {
   const n = nodes.length;
   const pts: Point2D[] = [];
@@ -469,10 +505,17 @@ function sampleSegmentChain(
   const firstA = nodes[startIdx];
   const firstB = nodes[closed ? (startIdx + 1) % n : startIdx + 1];
   const lastA = nodes[closed ? (startIdx + segCount - 1) % n : startIdx + segCount - 1];
-  const lastB = nodes[closed ? (startIdx + segCount) % n : startIdx + segCount];
+  const endIdx = closed ? (startIdx + segCount) % n : startIdx + segCount;
+  const lastB = nodes[endIdx];
 
-  const startTangent = segmentOutgoingTangent(firstA, firstB);
-  const incomingEnd = segmentIncomingTangent(lastA, lastB);
+  const startTangent =
+    closed && smoothStart
+      ? computeSmoothVertexForwardTangent(nodes, startIdx)
+      : segmentOutgoingTangent(firstA, firstB);
+  const incomingEnd =
+    closed && smoothEnd
+      ? computeSmoothVertexForwardTangent(nodes, endIdx)
+      : segmentIncomingTangent(lastA, lastB);
   const endTangentReversed = { x: -incomingEnd.x, y: -incomingEnd.y };
 
   return { points: pts, startTangent, endTangentReversed, isPureStraight };
@@ -481,6 +524,7 @@ function sampleSegmentChain(
 function detectCornerIndices(
   contour: EditableContour,
   cornerAngleDeg: number,
+  preserveLongStems = true,
 ): number[] {
   const nodes = contour.nodes;
   const n = nodes.length;
@@ -513,12 +557,14 @@ function detectCornerIndices(
       continue;
     }
 
-    // Preserve transition endpoints of long straight structural stems (>= 45u)
-    const prevIsLongStem = !prevCurved && prevLen >= 45;
-    const nextIsLongStem = !nextCurved && nextLen >= 45;
-    if ((prevIsLongStem || nextIsLongStem) && (prevIsLongStem !== nextIsLongStem || turnDeg >= 10)) {
-      corners.push(i);
-      continue;
+    if (preserveLongStems) {
+      // Preserve transition endpoints of long straight structural stems (>= 45u)
+      const prevIsLongStem = !prevCurved && prevLen >= 45;
+      const nextIsLongStem = !nextCurved && nextLen >= 45;
+      if ((prevIsLongStem || nextIsLongStem) && (prevIsLongStem !== nextIsLongStem || turnDeg >= 10)) {
+        corners.push(i);
+        continue;
+      }
     }
   }
 
@@ -537,6 +583,7 @@ export function simplifyContour(
   contour: EditableContour,
   tolerance = 4,
   cornerAngleDeg = 38,
+  options?: SimplifyContourOptions,
 ): { contour: EditableContour; maxDeviation: number } {
   const cleaned = cleanDegenerateNodes(contour);
   const nodes = cleaned.nodes;
@@ -545,8 +592,10 @@ export function simplifyContour(
     return { contour: cleaned, maxDeviation: 0 };
   }
 
-  const safeTol = Math.max(0.5, Math.min(40, tolerance));
-  let corners = detectCornerIndices(cleaned, cornerAngleDeg);
+  const preserveLongStems = options?.preserveLongStems ?? true;
+  const safeTol = Math.max(0.35, Math.min(40, tolerance));
+  let corners = detectCornerIndices(cleaned, cornerAngleDeg, preserveLongStems);
+  const smoothSplitIndices = new Set<number>();
 
   // If a closed contour has 0 corners (e.g., dense circle/oval), split at 2 opposite X extremes
   if (cleaned.closed && corners.length === 0) {
@@ -559,6 +608,8 @@ export function simplifyContour(
     if (minIdx === maxIdx) {
       maxIdx = Math.floor(n / 2);
     }
+    smoothSplitIndices.add(minIdx);
+    smoothSplitIndices.add(maxIdx);
     corners = minIdx < maxIdx ? [minIdx, maxIdx] : [maxIdx, minIdx];
   } else if (cleaned.closed && corners.length === 1) {
     // Single-corner closed teardrop: split once more at farthest node to avoid zero-length chord
@@ -573,11 +624,13 @@ export function simplifyContour(
         farIdx = i;
       }
     }
+    smoothSplitIndices.add(farIdx);
     corners = c0 < farIdx ? [c0, farIdx] : [farIdx, c0];
   }
 
   const fittedSegs: FittedCubic[] = [];
   const chainCount = cleaned.closed ? corners.length : corners.length - 1;
+  const straightLineRatio = preserveLongStems ? 0.35 : 0.2;
 
   for (let c = 0; c < chainCount; c += 1) {
     const startIdx = corners[c];
@@ -603,7 +656,14 @@ export function simplifyContour(
       continue;
     }
 
-    const sampled = sampleSegmentChain(nodes, startIdx, segCount, cleaned.closed);
+    const sampled = sampleSegmentChain(
+      nodes,
+      startIdx,
+      segCount,
+      cleaned.closed,
+      smoothSplitIndices.has(startIdx),
+      smoothSplitIndices.has(endIdx),
+    );
     if (sampled.points.length < 2) continue;
 
     const chainOut: FittedCubic[] = [];
@@ -614,6 +674,7 @@ export function simplifyContour(
       safeTol,
       0,
       chainOut,
+      straightLineRatio,
     );
 
     // Only accept fitted chain if it actually reduces segment count or simplifies pure straight chain

@@ -5,7 +5,9 @@ import {
   ArrowsOutSimple,
   ArrowUUpLeft,
   ArrowUUpRight,
+  ClipboardText,
   Copy,
+  CopySimple,
   Crosshair,
   Eye,
   EyeSlash,
@@ -14,11 +16,14 @@ import {
   LockOpen,
   Plus,
   Ruler,
+  Scissors,
+  SelectionAll,
   Target,
   Trash,
   UploadSimple,
 } from '@phosphor-icons/react';
 import type { ContextMenuEntry } from '../../StudioContextMenu';
+import type { CanvasSelectableObject } from '../../../domain/vector/canvasObjectSelection';
 import { ANCHOR_CLASS_META, createRecommendedAnchor } from '../../../domain/anchorEngine';
 import type {
   AnchorClass,
@@ -93,6 +98,17 @@ export interface StageContextMenuDeps {
   handleTogglePinnedRulerVisible?: (rulerId: string) => void;
   handleDeletePinnedRuler?: (rulerId: string) => void;
   handleClearAllPinnedRulers?: () => void;
+  canvasObjects?: CanvasSelectableObject[];
+  selectedObjectIds?: string[];
+  hasClipboard?: boolean;
+  clipboardItemCount?: number;
+  onCutObjects?: (overrideObjectIds?: string[]) => void;
+  onCopyObjects?: (overrideObjectIds?: string[]) => void;
+  onPasteObjects?: (mode?: 'offset' | 'in_place' | { x: number; y: number }) => void;
+  onDuplicateObjects?: (overrideObjectIds?: string[]) => void;
+  onDeleteObjects?: (overrideObjectIds?: string[]) => void;
+  onFlipObjects?: (axis: 'horizontal' | 'vertical', overrideObjectIds?: string[]) => void;
+  onSelectAllObjects?: () => void;
 }
 
 export function buildRulerMenuEntries(
@@ -401,11 +417,106 @@ export function buildCanvasMenuEntries(
     showMarkCloud, setShowMarkCloud,
     showReferenceGhost, setShowReferenceGhost, handleFitGlyph, handleFitWidth,
     handleZoomHundredPercent, handleZoomByFactor, history, handleUndo, handleRedo, onOpenImportModal,
+    canvasObjects = [],
+    selectedObjectIds = [],
+    hasClipboard = false,
+    clipboardItemCount = 0,
+    onCutObjects,
+    onCopyObjects,
+    onPasteObjects,
+    onDuplicateObjects,
+    onDeleteObjects,
+    onSelectAllObjects,
   } = d;
   const fx = Math.round(t.fontPos.x);
   const fy = Math.round(t.fontPos.y);
+  const selectableCount = canvasObjects.filter((o) => o.visible && !o.locked).length;
+  const hasSelection = selectedObjectIds.length > 0;
+  const pasteBadge = clipboardItemCount > 1 ? `(${clipboardItemCount})` : '';
+
+  const editEntries: ContextMenuEntry[] = [];
+  if (hasSelection && onCutObjects && onCopyObjects && onDuplicateObjects && onDeleteObjects) {
+    editEntries.push(
+      {
+        type: 'item',
+        id: 'canvas-cut',
+        label: tr('Cut', 'قص'),
+        shortcut: 'Ctrl+X',
+        icon: <Scissors weight="fill" className="w-3.5 h-3.5" />,
+        onSelect: () => onCutObjects(),
+      },
+      {
+        type: 'item',
+        id: 'canvas-copy',
+        label: tr('Copy', 'نسخ'),
+        shortcut: 'Ctrl+C',
+        icon: <Copy weight="fill" className="w-3.5 h-3.5" />,
+        onSelect: () => onCopyObjects(),
+      },
+    );
+  }
+  if (onPasteObjects) {
+    editEntries.push(
+      {
+        type: 'item',
+        id: 'canvas-paste-here',
+        label: pasteBadge ? tr(`Paste Here ${pasteBadge}`, `لصق هنا ${pasteBadge}`) : tr('Paste Here', 'لصق هنا'),
+        shortcut: 'Ctrl+V',
+        icon: <ClipboardText weight="fill" className="w-3.5 h-3.5" />,
+        disabled: !hasClipboard,
+        onSelect: () => onPasteObjects({ x: fx, y: fy }),
+      },
+      {
+        type: 'item',
+        id: 'canvas-paste-in-place',
+        label: tr('Paste in Place', 'لصق في نفس المكان'),
+        shortcut: 'Ctrl+Shift+V',
+        icon: <ClipboardText weight="regular" className="w-3.5 h-3.5" />,
+        disabled: !hasClipboard,
+        onSelect: () => onPasteObjects('in_place'),
+      },
+    );
+  }
+  if (hasSelection && onDuplicateObjects && onDeleteObjects) {
+    editEntries.push(
+      {
+        type: 'item',
+        id: 'canvas-duplicate',
+        label: tr('Duplicate', 'تكرار'),
+        shortcut: 'Ctrl+D',
+        icon: <CopySimple weight="fill" className="w-3.5 h-3.5" />,
+        onSelect: () => onDuplicateObjects(),
+      },
+      {
+        type: 'item',
+        id: 'canvas-delete-selected',
+        label:
+          selectedObjectIds.length > 1
+            ? tr(`Delete ${selectedObjectIds.length} Objects`, `حذف ${selectedObjectIds.length} عناصر`)
+            : tr('Delete Selected', 'حذف المحدد'),
+        shortcut: 'Del',
+        icon: <Trash weight="fill" className="w-3.5 h-3.5" />,
+        danger: true,
+        onSelect: () => onDeleteObjects(),
+      },
+    );
+  }
+  if (onSelectAllObjects) {
+    editEntries.push({
+      type: 'item',
+      id: 'canvas-select-all',
+      label: tr('Select All', 'تحديد الكل'),
+      shortcut: 'Ctrl+A',
+      icon: <SelectionAll weight="fill" className="w-3.5 h-3.5" />,
+      disabled: selectableCount === 0,
+      onSelect: onSelectAllObjects,
+    });
+  }
+
   return [
     { type: 'header', label: glyph.productionName, badge: `${fx}, ${fy}u` },
+    ...editEntries,
+    ...(editEntries.length > 0 ? [{ type: 'separator' as const }] : []),
     {
       type: 'item',
       id: 'canvas-add-vguide',

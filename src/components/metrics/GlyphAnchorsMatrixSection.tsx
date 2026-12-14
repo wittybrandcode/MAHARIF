@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
 import { LinkBreak, LinkSimple, PenNib, Sparkle, UsersThree } from '@phosphor-icons/react';
 import {
   buildMissingRecommendedAnchors,
@@ -20,6 +20,7 @@ import type {
   GlyphDefinition,
   GlyphMetrics,
 } from '../../domain/types';
+import { useVirtualWindow } from '../../hooks/useVirtualWindow';
 import { localizeGlyphCategory, localizeGlyphForm, useUiLocale } from '../../i18n/uiLocale';
 import { GlyphOutlineThumb } from '../GlyphOutlineThumb';
 import { StudioTooltip } from '../StudioTooltip';
@@ -33,6 +34,8 @@ export type AnchorReadinessFilter =
   | 'missing_anchors'
   | 'has_anchors'
   | 'linked_metrics';
+
+const METRICS_TABLE_ROW_HEIGHT = 54;
 
 interface GlyphAnchorsMatrixSectionProps {
   metrics: FontMetrics;
@@ -50,8 +53,6 @@ interface GlyphAnchorsMatrixSectionProps {
   categoryFilter: GlyphCategory | 'all';
   readinessFilter: AnchorReadinessFilter;
   filteredRows: GlyphDefinition[];
-  displayedRows: GlyphDefinition[];
-  showAllRows: boolean;
   pendingBatchUpdatesCount: number;
   onSetQuery: (q: string) => void;
   onSetCategoryFilter: (cat: GlyphCategory | 'all') => void;
@@ -63,7 +64,6 @@ interface GlyphAnchorsMatrixSectionProps {
     toastMessage?: string,
   ) => void;
   onOpenWorkspace: (glyphId: string) => void;
-  onShowAllRows: () => void;
 }
 
 export function GlyphAnchorsMatrixSection({
@@ -76,8 +76,6 @@ export function GlyphAnchorsMatrixSection({
   categoryFilter,
   readinessFilter,
   filteredRows,
-  displayedRows,
-  showAllRows,
   pendingBatchUpdatesCount,
   onSetQuery,
   onSetCategoryFilter,
@@ -86,10 +84,26 @@ export function GlyphAnchorsMatrixSection({
   onUpdateGlyph,
   onBatchUpdateGlyphMetrics,
   onOpenWorkspace,
-  onShowAllRows,
 }: GlyphAnchorsMatrixSectionProps) {
   const { locale, tr } = useUiLocale();
   const [expandedLinkGlyphId, setExpandedLinkGlyphId] = useState<string | null>(null);
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
+
+  const { range } = useVirtualWindow({
+    scrollContainerRef: tableScrollRef,
+    itemCount: filteredRows.length,
+    rowHeight: METRICS_TABLE_ROW_HEIGHT,
+    columnMode: 'fixed',
+    fixedColumns: 1,
+    overscanRows: 6,
+    minVirtualizeCount: 60,
+    resetKey: `${query}|${categoryFilter}|${readinessFilter}`,
+  });
+
+  const visibleRows = useMemo(
+    () => filteredRows.slice(range.startIndex, range.endIndex),
+    [filteredRows, range.endIndex, range.startIndex],
+  );
 
   const sortedLinkCandidates = useMemo(() => {
     return [...allGlyphs].sort((a, b) => {
@@ -223,7 +237,14 @@ export function GlyphAnchorsMatrixSection({
         </button>
       </div>
 
-      <div className="bg-[#242830] border border-[#434853] rounded-none overflow-x-auto max-h-[540px] overflow-y-auto">
+      <div
+        ref={tableScrollRef}
+        data-testid="metrics-table-scroll"
+        data-virtualized={range.virtualized ? 'true' : 'false'}
+        data-total-count={filteredRows.length}
+        data-rendered-count={visibleRows.length}
+        className="bg-[#242830] border border-[#434853] rounded-none overflow-x-auto max-h-[540px] overflow-y-auto"
+      >
         <table className="w-full text-start border-collapse text-xs">
           <thead className="sticky top-0 z-10 bg-[#2A2E37] border-b border-[#3A3E47] text-[11px] font-bold uppercase tracking-wider text-[#B8BEC9]">
             <tr>
@@ -237,7 +258,12 @@ export function GlyphAnchorsMatrixSection({
             </tr>
           </thead>
           <tbody className="divide-y divide-[#2B303A]">
-            {displayedRows.map((glyph) => {
+            {range.paddingTop > 0 && (
+              <tr aria-hidden="true">
+                <td colSpan={7} className="p-0 border-0" style={{ height: range.paddingTop }} />
+              </tr>
+            )}
+            {visibleRows.map((glyph) => {
               const recommended: Anchor[] = buildMissingRecommendedAnchors(
                 glyph,
                 metrics,
@@ -619,25 +645,23 @@ export function GlyphAnchorsMatrixSection({
                 </Fragment>
               );
             })}
+            {range.paddingBottom > 0 && (
+              <tr aria-hidden="true">
+                <td colSpan={7} className="p-0 border-0" style={{ height: range.paddingBottom }} />
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
 
-      {filteredRows.length > 80 && !showAllRows && (
-        <div className="flex items-center justify-between text-xs text-[#8E95A2]">
+      {filteredRows.length > 0 && (
+        <div className="flex items-center justify-between text-[11px] font-mono text-[#8E95A2] tabular-nums">
           <span>
             {tr(
-              `Showing 80 of ${filteredRows.length} matching glyph slots.`,
-              `عرض 80 من أصل ${filteredRows.length} خانة مطابقة.`,
+              `${filteredRows.length} of ${totalGlyphs} glyph slots`,
+              `${filteredRows.length} من أصل ${totalGlyphs} خانة حرف`,
             )}
           </span>
-          <button
-            type="button"
-            onClick={onShowAllRows}
-            className="studio-btn-elevated px-3 py-1 rounded-none cursor-pointer"
-          >
-            {tr(`Show all ${filteredRows.length} glyphs`, `عرض جميع الحروف (${filteredRows.length})`)}
-          </button>
         </div>
       )}
     </section>

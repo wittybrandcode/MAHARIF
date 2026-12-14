@@ -270,8 +270,17 @@ export function useGlyphTabActions({
     [activeProject, setActiveSection, setOpenTabsByProject, setSelectedGlyphId],
   );
 
+  const hasClosedTabs = useMemo(() => {
+    if (!activeProject) return false;
+    const validIds = new Set(activeProject.glyphs.map((g) => g.id));
+    const openSet = new Set(openGlyphIds);
+    const closed = closedTabsByProject[activeProject.id] ?? [];
+    return closed.some((id) => validIds.has(id) && !openSet.has(id));
+  }, [activeProject, closedTabsByProject, openGlyphIds]);
+
   return {
     openGlyphIds,
+    hasClosedTabs,
     openGlyphTab,
     closeGlyphTab,
     closeOtherGlyphTabs,

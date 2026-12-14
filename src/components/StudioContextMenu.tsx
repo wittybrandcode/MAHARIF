@@ -95,6 +95,10 @@ function MenuRows({
             >
               <button
                 type="button"
+                role="menuitem"
+                aria-haspopup="menu"
+                aria-expanded={isSubOpen}
+                data-testid={`ctx-submenu-${entry.id}`}
                 disabled={entry.disabled}
                 onClick={() => {
                   if (!entry.disabled) {
@@ -146,6 +150,8 @@ function MenuRows({
           <button
             key={entry.id}
             type="button"
+            role="menuitem"
+            data-testid={`ctx-item-${entry.id}`}
             disabled={entry.disabled}
             onMouseEnter={() => onOpenSubmenu(null)}
             onClick={() => {
@@ -162,7 +168,15 @@ function MenuRows({
             }`}
           >
             <span className="flex items-center gap-2 min-w-0">
-              <span className="w-3.5 h-3.5 flex items-center justify-center shrink-0 text-[#8CC63F]">
+              <span
+                className={`w-3.5 h-3.5 flex items-center justify-center shrink-0 ${
+                  entry.disabled
+                    ? 'text-[#4B5260]'
+                    : entry.danger
+                      ? 'text-[#F87171]'
+                      : 'text-[#8CC63F]'
+                }`}
+              >
                 {entry.checked ? (
                   <Check weight="bold" className="w-3.5 h-3.5 text-[#8CC63F]" />
                 ) : (
@@ -268,7 +282,10 @@ export function StudioContextMenu({
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
       data-testid={testId}
       style={{ left: `${pos.left}px`, top: `${pos.top}px` }}
-      onContextMenu={(e) => e.preventDefault()}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
       className="fixed z-[130] w-60 bg-[#1F232B] border border-[#494F5C] rounded-none shadow-2xl py-1 select-none"
     >
       <MenuRows

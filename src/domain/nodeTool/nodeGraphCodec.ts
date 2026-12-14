@@ -464,7 +464,8 @@ export function serializeGraphToGlyphAssetUpdate(
         m.exportable === false ||
         m.name !== `Contour ${flatIdx + 1}` ||
         Boolean(m.groupId) ||
-        Boolean(m.groupName)
+        Boolean(m.groupName) ||
+        Boolean(m.sourceSpineId)
       ) {
         hasCustomMeta = true;
       }
@@ -505,6 +506,7 @@ export function buildGlyphAssetForOutline(
   boundsInFontUnits?: BoundingBox,
   cornerNodeKeys?: string[],
   contourMetadata?: ContourLayerMeta[] | null,
+  liveSpines?: GlyphAsset['liveSpines'] | null,
 ): GlyphAsset {
   const resolvedMeta =
     contourMetadata !== undefined
@@ -512,6 +514,13 @@ export function buildGlyphAssetForOutline(
         ? contourMetadata.map((m) => ({ ...m }))
         : undefined
       : glyph.asset?.contourMetadata?.map((m) => ({ ...m }));
+
+  const resolvedSpines =
+    liveSpines !== undefined
+      ? liveSpines && liveSpines.length > 0
+        ? liveSpines
+        : undefined
+      : glyph.asset?.liveSpines;
 
   if (glyph.asset) {
     return {
@@ -527,6 +536,7 @@ export function buildGlyphAssetForOutline(
             : undefined
           : glyph.asset.cornerNodeKeys,
       contourMetadata: resolvedMeta,
+      liveSpines: resolvedSpines,
     };
   }
   return {
@@ -543,6 +553,7 @@ export function buildGlyphAssetForOutline(
     warnings: [],
     cornerNodeKeys: cornerNodeKeys && cornerNodeKeys.length > 0 ? [...cornerNodeKeys] : undefined,
     contourMetadata: resolvedMeta,
+    liveSpines: resolvedSpines,
   };
 }
 

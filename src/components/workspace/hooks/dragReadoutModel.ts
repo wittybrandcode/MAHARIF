@@ -156,5 +156,50 @@ export function computeTransientDragBadgeModel(params: {
     };
   }
 
+  if (dragState.kind === 'move_objects' && dragState.hasMoved) {
+    const cx = (dragState.initialBounds.minX + dragState.initialBounds.maxX) * 0.5 + dragState.lastDx;
+    const cy = dragState.initialBounds.maxY + dragState.lastDy;
+    const pos = clampBadgePosition(fontToScreen(viewport, cx, cy), canvasSize);
+    const deltaText = `ΔX ${formatSignedDelta(dragState.lastDx)} · ΔY ${formatSignedDelta(dragState.lastDy)}`;
+    return {
+      kind: 'nodes',
+      primaryText: dragState.isCloning ? `+ Clone · ${deltaText}` : deltaText,
+      axisAligned:
+        dragState.isCloning ||
+        Math.abs(dragState.lastDx) < 0.5 ||
+        Math.abs(dragState.lastDy) < 0.5,
+      diagonal45: false,
+      ...pos,
+    };
+  }
+
+  if (dragState.kind === 'scale_objects' && dragState.hasMoved) {
+    const pos = clampBadgePosition(
+      fontToScreen(viewport, dragState.lastPointerFontX, dragState.lastPointerFontY),
+      canvasSize,
+    );
+    return {
+      kind: 'nodes',
+      primaryText: `W ${dragState.liveWidth}u × H ${dragState.liveHeight}u`,
+      axisAligned: dragState.lastAspectLocked,
+      diagonal45: false,
+      ...pos,
+    };
+  }
+
+  if (dragState.kind === 'drag_spine_terminal' && dragState.hasMoved && dragState.readoutLabel) {
+    const pos = clampBadgePosition(
+      fontToScreen(viewport, dragState.lastPointerFontX, dragState.lastPointerFontY),
+      canvasSize,
+    );
+    return {
+      kind: 'handle',
+      primaryText: dragState.readoutLabel,
+      axisAligned: true,
+      diagonal45: false,
+      ...pos,
+    };
+  }
+
   return null;
 }

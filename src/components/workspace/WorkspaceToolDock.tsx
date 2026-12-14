@@ -1,6 +1,7 @@
 import {
   ArrowUUpLeft,
   ArrowUUpRight,
+  ArrowsOutLineHorizontal,
   BezierCurve,
   Crosshair,
   Cursor,
@@ -108,6 +109,21 @@ export function WorkspaceToolDock({
             }`}
           >
             <Feather weight="fill" className="w-5 h-5" />
+          </button>
+        </StudioTooltip>
+
+        <StudioTooltip label={tr('Variable Width Tool (Live Spine)', 'أداة السماكة المتغيرة (السبلاين الحي)')} shortcut="W" side={tooltipSide}>
+          <button
+            type="button"
+            data-testid="workspace-tool-width"
+            onClick={() => onSelectTool('width')}
+            aria-label={tr('Variable width tool', 'أداة السماكة المتغيرة')}
+            aria-pressed={effectiveTool === 'width'}
+            className={`w-[36px] h-[36px] flex items-center justify-center rounded-none cursor-pointer ${
+              effectiveTool === 'width' ? 'studio-btn-active' : 'studio-btn'
+            }`}
+          >
+            <ArrowsOutLineHorizontal weight="bold" className="w-5 h-5" />
           </button>
         </StudioTooltip>
 

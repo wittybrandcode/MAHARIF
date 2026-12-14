@@ -9,9 +9,19 @@ import {
 import {
   appendContourToGraph,
   buildShapeContour,
+  normalizeNibSettings,
   sliceGraphWithLine,
+  type CalligraphicNibSettings,
 } from '../../../domain/proVectorTools';
-import type { FontProject, GlyphDefinition, Guide } from '../../../domain/types';
+import type { FontProject, GlyphDefinition, Guide, LiveSpineStroke } from '../../../domain/types';
+import { createLiveSpineFromFreehandSamples } from '../../../domain/vector/freehandSpineFitter';
+import { syncGlyphAssetLiveSpines } from '../../../domain/vector/liveSpineSync';
+import {
+  makeSpineObjectId,
+  scaleCanvasObjects,
+  selectObjectsInMarquee,
+  type CanvasSelectableObject,
+} from '../../../domain/vector/canvasObjectSelection';
 import type { WorkspaceSnapshot } from '../../../domain/workspaceEngine';
 import { getActiveUiLocale } from '../../../i18n/uiLocale';
 import type { DragInteraction, TransientGlyphOverlay } from '../workspaceTypes';
@@ -33,6 +43,11 @@ export interface DragCommitContext {
   onAddPinnedRuler?: (p1: { x: number; y: number }, p2: { x: number; y: number }) => void;
   setSelectedNodeIds: Dispatch<SetStateAction<string[]>>;
   setSelectedHandle: Dispatch<SetStateAction<{ nodeId: string; which: 'in' | 'out' } | null>>;
+  canvasObjects?: CanvasSelectableObject[];
+  fontLiveSpines?: LiveSpineStroke[];
+  calligraphySettings?: CalligraphicNibSettings;
+  setSelectedObjectIds?: Dispatch<SetStateAction<string[]>>;
+  setSelectedSpineId?: Dispatch<SetStateAction<string | null>>;
 }
 
 export function commitDragMouseUp(ctx: DragCommitContext): void {
@@ -51,6 +66,11 @@ export function commitDragMouseUp(ctx: DragCommitContext): void {
     onAddPinnedRuler,
     setSelectedNodeIds,
     setSelectedHandle,
+    canvasObjects = [],
+    fontLiveSpines = [],
+    calligraphySettings,
+    setSelectedObjectIds,
+    setSelectedSpineId,
   } = ctx;
 
   if (
@@ -209,9 +229,13 @@ export function commitDragMouseUp(ctx: DragCommitContext): void {
     const spanX = Math.abs(dragState.currentFontX - dragState.startFontX);
     const spanY = Math.abs(dragState.currentFontY - dragState.startFontY);
     if (spanX > 3 || spanY > 3) {
-      const graph = buildEditableGraphFromGlyph(glyph);
+      const fullGraph = buildEditableGraphFromGlyph(glyph);
+      const manualGraph: EditableGlyphGraph = {
+        contours: fullGraph.contours.filter((c) => !c.layerMeta?.sourceSpineId),
+        pathEntryCount: fullGraph.pathEntryCount,
+      };
       const boxedIds = selectNodesInMarquee(
-        graph,
+        manualGraph,
         dragState.startFontX,
         dragState.startFontY,
         dragState.currentFontX,
@@ -226,6 +250,121 @@ export function commitDragMouseUp(ctx: DragCommitContext): void {
     } else if (!dragState.additive) {
       setSelectedNodeIds([]);
       setSelectedHandle(null);
+    }
+  } else if (
+    rawGlyph &&
+    (dragState.kind === 'drag_spine_width' ||
+      dragState.kind === 'drag_spine_stop_slide' ||
+      dragState.kind === 'drag_spine_node' ||
+      dragState.kind === 'drag_spine_handle' ||
+      dragState.kind === 'drag_spine_terminal')
+  ) {
+    if (overlay?.fontLiveSpines) {
+      recordHistoryPoint(dragState.initialSnapshot);
+      const patch = syncGlyphAssetLiveSpines(rawGlyph, overlay.fontLiveSpines);
+      onUpdateGlyph(rawGlyph.id, patch, true);
+    }
+  } else if (rawGlyph && dragState.kind === 'freehand_qalam' && calligraphySettings) {
+    const samples = dragState.samples;
+    if (samples.length >= 2) {
+      let pathLen = 0;
+      for (let i = 1; i < samples.length; i += 1) {
+        pathLen += Math.hypot(samples[i].x - samples[i - 1].x, samples[i].y - samples[i - 1].y);
+      }
+      if (pathLen >= 4) {
+        const norm = normalizeNibSettings(calligraphySettings);
+        const newSpine = createLiveSpineFromFreehandSamples(samples, {
+          width: norm.width,
+          angleDeg: norm.angleDeg,
+          contrast: norm.contrast,
+          smoothness: norm.smoothness,
+          startCap: norm.startCap,
+          endCap: norm.endCap,
+          startCapConfig: norm.startCapConfig,
+          endCapConfig: norm.endCapConfig,
+          velocityTaper: norm.velocityTaper,
+          name: `Qalam ${fontLiveSpines.length + 1}`,
+        });
+        if (newSpine) {
+          const nextSpines = [...fontLiveSpines, newSpine];
+          recordHistoryPoint(dragState.initialSnapshot);
+          const patch = syncGlyphAssetLiveSpines(rawGlyph, nextSpines);
+          onUpdateGlyph(rawGlyph.id, patch, true);
+          if (setSelectedSpineId) {
+            setSelectedSpineId(newSpine.id);
+          }
+          if (setSelectedObjectIds) {
+            setSelectedObjectIds([makeSpineObjectId(newSpine.id)]);
+          }
+        }
+      }
+    }
+  } else if (rawGlyph && dragState.kind === 'move_objects') {
+    if (dragState.hasMoved && overlay?.objectMutationPatch) {
+      recordHistoryPoint(dragState.initialSnapshot);
+      onUpdateGlyph(rawGlyph.id, overlay.objectMutationPatch, true);
+      if (overlay.pendingSelectedObjectIds && setSelectedObjectIds) {
+        setSelectedObjectIds(overlay.pendingSelectedObjectIds);
+        const firstSpineObj = overlay.pendingSelectedObjectIds.find((id) => id.startsWith('spine:'));
+        if (firstSpineObj && setSelectedSpineId) {
+          setSelectedSpineId(firstSpineObj.slice('spine:'.length));
+        }
+      }
+    } else if (!dragState.hasMoved && dragState.collapseOnClick && setSelectedObjectIds) {
+      setSelectedObjectIds([dragState.clickedObjectId]);
+      if (dragState.clickedObjectId.startsWith('spine:') && setSelectedSpineId) {
+        setSelectedSpineId(dragState.clickedObjectId.slice('spine:'.length));
+      }
+    }
+  } else if (rawGlyph && dragState.kind === 'scale_objects') {
+    if (dragState.hasMoved) {
+      const hasLiveSpine = dragState.selectedObjectIds.some((id) => id.startsWith('spine:'));
+      const finalPatch = hasLiveSpine
+        ? scaleCanvasObjects({
+            rawGlyph,
+            baseGraph: dragState.initialGraph,
+            baseSpines: dragState.initialSpines,
+            selectedObjectIds: new Set(dragState.selectedObjectIds),
+            handle: dragState.handle,
+            initialBounds: dragState.initialBounds,
+            pointerFontX: dragState.lastPointerFontX,
+            pointerFontY: dragState.lastPointerFontY,
+            aspectLocked: dragState.lastAspectLocked,
+            resyncLiveSpines: true,
+          })
+        : null;
+      const patchToCommit = finalPatch?.patch ?? overlay?.objectMutationPatch;
+      if (patchToCommit) {
+        recordHistoryPoint(dragState.initialSnapshot);
+        onUpdateGlyph(rawGlyph.id, patchToCommit, true);
+        const nextIds = finalPatch?.resultObjectIds ?? overlay?.pendingSelectedObjectIds;
+        if (nextIds && setSelectedObjectIds) {
+          setSelectedObjectIds(nextIds);
+        }
+      }
+    }
+  } else if (dragState.kind === 'marquee_objects' && setSelectedObjectIds) {
+    const spanX = Math.abs(dragState.currentFontX - dragState.startFontX);
+    const spanY = Math.abs(dragState.currentFontY - dragState.startFontY);
+    if (spanX > 3 || spanY > 3) {
+      const boxedIds = selectObjectsInMarquee(
+        canvasObjects,
+        dragState.startFontX,
+        dragState.startFontY,
+        dragState.currentFontX,
+        dragState.currentFontY,
+      );
+      if (dragState.additive) {
+        setSelectedObjectIds((prev) => Array.from(new Set([...prev, ...boxedIds])));
+      } else {
+        setSelectedObjectIds(boxedIds);
+      }
+      const firstSpine = boxedIds.find((id) => id.startsWith('spine:'));
+      if (firstSpine && setSelectedSpineId) {
+        setSelectedSpineId(firstSpine.slice('spine:'.length));
+      }
+    } else if (!dragState.additive) {
+      setSelectedObjectIds([]);
     }
   }
 }

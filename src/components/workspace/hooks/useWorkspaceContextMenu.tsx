@@ -8,13 +8,19 @@ import {
   ArrowsClockwise,
   ArrowsLeftRight,
   CheckCircle,
+  ClipboardText,
   Copy,
+  CopySimple,
   Exclude,
+  FlipHorizontal,
+  FlipVertical,
   Intersect,
   Lock,
   Magnet,
   Plus,
   Ruler,
+  Scissors,
+  SelectionAll,
   Sparkle,
   Subtract,
   Target,
@@ -140,6 +146,17 @@ export function useWorkspaceContextMenu(params: UseWorkspaceContextMenuParams) {
     handleToggleSimplify,
     handleMetricInputChange,
     addUserGuideAt,
+    canvasObjects = [],
+    selectedObjectIds = [],
+    hasClipboard = false,
+    clipboardItemCount = 0,
+    onCutObjects,
+    onCopyObjects,
+    onPasteObjects,
+    onDuplicateObjects,
+    onDeleteObjects,
+    onFlipObjects,
+    onSelectAllObjects,
   } = params;
 
   const m = project.metrics;
@@ -196,9 +213,179 @@ export function useWorkspaceContextMenu(params: UseWorkspaceContextMenuParams) {
     }
 
     if (t.kind === 'outline') {
-      const boundsBadge = transformedBounds ? `${Math.round(transformedBounds.width)}×${Math.round(transformedBounds.height)}u` : undefined;
+      const clickedObj = t.objectId
+        ? canvasObjects.find((o) => o.id === t.objectId) ?? null
+        : null;
+      const targetIds: string[] = (() => {
+        if (clickedObj && !clickedObj.locked) {
+          return selectedObjectIds.includes(clickedObj.id)
+            ? selectedObjectIds
+            : [clickedObj.id];
+        }
+        if (selectedObjectIds.length > 0) return selectedObjectIds;
+        return canvasObjects.filter((o) => o.visible && !o.locked).map((o) => o.id);
+      })();
+      const hasTargets = targetIds.length > 0;
+      const isSingleClickedObj = clickedObj !== null && targetIds.length === 1;
+      const headerLabel =
+        targetIds.length > 1
+          ? tr(`${targetIds.length} Selected Objects`, `${targetIds.length} عناصر محددة`)
+          : isSingleClickedObj
+            ? clickedObj.name
+            : tr(`Outline · ${glyph.productionName}`, `المسار · ${glyph.productionName}`);
+      const activeBounds = isSingleClickedObj ? clickedObj.bounds : transformedBounds;
+      const boundsBadge = activeBounds
+        ? `${Math.round(activeBounds.width)}×${Math.round(activeBounds.height)}u`
+        : undefined;
+      const selectableCount = canvasObjects.filter((o) => o.visible && !o.locked).length;
+      const pasteSuffix = clipboardItemCount > 1 ? ` (${clipboardItemCount})` : '';
+
       return [
-        { type: 'header', label: tr(`Outline · ${glyph.productionName}`, `المسار · ${glyph.productionName}`), badge: boundsBadge },
+        { type: 'header', label: headerLabel, badge: boundsBadge },
+        ...(onCutObjects
+          ? [
+              {
+                type: 'item' as const,
+                id: 'outline-cut',
+                label: tr('Cut', 'قص'),
+                shortcut: 'Ctrl+X',
+                icon: <Scissors weight="fill" className="w-3.5 h-3.5" />,
+                disabled: !hasTargets,
+                onSelect: () => onCutObjects(targetIds),
+              },
+            ]
+          : []),
+        ...(onCopyObjects
+          ? [
+              {
+                type: 'item' as const,
+                id: 'outline-copy',
+                label: tr('Copy', 'نسخ'),
+                shortcut: 'Ctrl+C',
+                icon: <Copy weight="fill" className="w-3.5 h-3.5" />,
+                disabled: !hasTargets,
+                onSelect: () => onCopyObjects(targetIds),
+              },
+            ]
+          : []),
+        ...(onPasteObjects
+          ? [
+              {
+                type: 'item' as const,
+                id: 'outline-paste',
+                label: tr(`Paste${pasteSuffix}`, `لصق${pasteSuffix}`),
+                shortcut: 'Ctrl+V',
+                icon: <ClipboardText weight="fill" className="w-3.5 h-3.5" />,
+                disabled: !hasClipboard,
+                onSelect: () => onPasteObjects('offset'),
+              },
+              {
+                type: 'item' as const,
+                id: 'outline-paste-in-place',
+                label: tr('Paste in Place', 'لصق في نفس المكان'),
+                shortcut: 'Ctrl+Shift+V',
+                icon: <ClipboardText weight="regular" className="w-3.5 h-3.5" />,
+                disabled: !hasClipboard,
+                onSelect: () => onPasteObjects('in_place'),
+              },
+            ]
+          : []),
+        ...(onDuplicateObjects
+          ? [
+              {
+                type: 'item' as const,
+                id: 'outline-duplicate',
+                label: tr('Duplicate', 'تكرار'),
+                shortcut: 'Ctrl+D',
+                icon: <CopySimple weight="fill" className="w-3.5 h-3.5" />,
+                disabled: !hasTargets,
+                onSelect: () => onDuplicateObjects(targetIds),
+              },
+            ]
+          : []),
+        ...(onDeleteObjects
+          ? [
+              {
+                type: 'item' as const,
+                id: 'outline-delete-objects',
+                label:
+                  targetIds.length > 1
+                    ? tr(`Delete ${targetIds.length} Objects`, `حذف ${targetIds.length} عناصر`)
+                    : tr('Delete', 'حذف'),
+                shortcut: 'Del',
+                icon: <Trash weight="fill" className="w-3.5 h-3.5" />,
+                danger: true,
+                disabled: !hasTargets,
+                onSelect: () => onDeleteObjects(targetIds),
+              },
+            ]
+          : []),
+        { type: 'separator' },
+        ...(onSelectAllObjects
+          ? [
+              {
+                type: 'item' as const,
+                id: 'outline-select-all',
+                label: tr('Select All', 'تحديد الكل'),
+                shortcut: 'Ctrl+A',
+                icon: <SelectionAll weight="fill" className="w-3.5 h-3.5" />,
+                disabled: selectableCount === 0,
+                onSelect: onSelectAllObjects,
+              },
+            ]
+          : []),
+        {
+          type: 'submenu',
+          id: 'outline-transform-sub',
+          label: tr('Transform & Flip', 'التحويل والقلب'),
+          icon: <FlipHorizontal weight="fill" className="w-3.5 h-3.5" />,
+          disabled: !glyph.asset,
+          items: [
+            ...(onFlipObjects
+              ? [
+                  {
+                    type: 'item' as const,
+                    id: 'outline-flip-h',
+                    label: tr('Flip Horizontal', 'قلب أفقي'),
+                    icon: <FlipHorizontal weight="fill" className="w-3.5 h-3.5" />,
+                    disabled: !hasTargets,
+                    onSelect: () => onFlipObjects('horizontal', targetIds),
+                  },
+                  {
+                    type: 'item' as const,
+                    id: 'outline-flip-v',
+                    label: tr('Flip Vertical', 'قلب عمودي'),
+                    icon: <FlipVertical weight="fill" className="w-3.5 h-3.5" />,
+                    disabled: !hasTargets,
+                    onSelect: () => onFlipObjects('vertical', targetIds),
+                  },
+                  { type: 'separator' as const },
+                ]
+              : []),
+            { type: 'item', id: 'outline-reverse-contour', label: tr('Reverse Contour', 'عكس اتجاه المسار'), icon: <ArrowsLeftRight weight="fill" className="w-3.5 h-3.5" />, disabled: !glyph.asset, onSelect: handleReverseContour },
+            {
+              type: 'item',
+              id: 'outline-autofix-winding',
+              label: windingReport?.hasWindingIssues ? tr(`Auto-Fix Winding (${windingReport.conflictCount})`, `إصلاح اتجاه المسار (${windingReport.conflictCount})`) : tr('Auto-Fix Winding Direction', 'إصلاح اتجاه المسار تلقائياً'),
+              icon: <Sparkle weight="fill" className="w-3.5 h-3.5" />,
+              disabled: !glyph.asset || !windingReport?.hasWindingIssues,
+              onSelect: handleAutoFixWinding,
+            },
+            { type: 'separator' },
+            { type: 'item', id: 'outline-reset', label: tr('Reset Transform', 'إعادة ضبط التحويل'), icon: <ArrowCounterClockwise weight="fill" className="w-3.5 h-3.5" />, disabled: !glyph.asset, onSelect: handleResetTransform },
+            {
+              type: 'item',
+              id: 'outline-lock-aspect',
+              label: tr('Lock Aspect Ratio', 'قفل نسبة الأبعاد'),
+              checked: glyph.metrics.lockAspectRatio,
+              icon: <Lock weight="fill" className="w-3.5 h-3.5" />,
+              onSelect: () => {
+                recordHistoryPoint();
+                onUpdateGlyph(glyph.id, { metrics: { ...glyph.metrics, lockAspectRatio: !glyph.metrics.lockAspectRatio } });
+              },
+            },
+          ],
+        },
         {
           type: 'submenu',
           id: 'outline-align-sub',
@@ -216,16 +403,6 @@ export function useWorkspaceContextMenu(params: UseWorkspaceContextMenuParams) {
             { type: 'separator' },
             { type: 'item', id: 'align-balance-bearings', label: tr('Balance LSB & RSB', 'موازنة الهوامش LSB و RSB'), icon: <ArrowsLeftRight weight="fill" className="w-3.5 h-3.5" />, onSelect: () => handleAlignOutline('balance_bearings') },
           ],
-        },
-        { type: 'item', id: 'outline-reset', label: tr('Reset Transform', 'إعادة ضبط التحويل'), icon: <ArrowCounterClockwise weight="fill" className="w-3.5 h-3.5" />, disabled: !glyph.asset, onSelect: handleResetTransform },
-        { type: 'item', id: 'outline-reverse-contour', label: tr('Reverse Contour', 'عكس اتجاه المسار'), icon: <ArrowsLeftRight weight="fill" className="w-3.5 h-3.5" />, disabled: !glyph.asset, onSelect: handleReverseContour },
-        {
-          type: 'item',
-          id: 'outline-autofix-winding',
-          label: windingReport?.hasWindingIssues ? tr(`Auto-Fix Winding (${windingReport.conflictCount})`, `إصلاح اتجاه المسار (${windingReport.conflictCount})`) : tr('Auto-Fix Winding Direction', 'إصلاح اتجاه المسار تلقائياً'),
-          icon: <Sparkle weight="fill" className="w-3.5 h-3.5" />,
-          disabled: !glyph.asset || !windingReport?.hasWindingIssues,
-          onSelect: handleAutoFixWinding,
         },
         {
           type: 'submenu',
@@ -277,54 +454,51 @@ export function useWorkspaceContextMenu(params: UseWorkspaceContextMenuParams) {
               },
             ]
           : []),
-        {
-          type: 'item',
-          id: 'outline-lock-aspect',
-          label: tr('Lock Aspect Ratio', 'قفل نسبة الأبعاد'),
-          checked: glyph.metrics.lockAspectRatio,
-          icon: <Lock weight="fill" className="w-3.5 h-3.5" />,
-          onSelect: () => {
-            recordHistoryPoint();
-            onUpdateGlyph(glyph.id, { metrics: { ...glyph.metrics, lockAspectRatio: !glyph.metrics.lockAspectRatio } });
-          },
-        },
         { type: 'separator' },
         {
-          type: 'item',
-          id: 'outline-center-vguide',
-          label: tr('Add Center Vertical Guide', 'إضافة دليل عمودي بالمنتصف'),
-          disabled: !transformedBounds,
+          type: 'submenu',
+          id: 'outline-guides-sub',
+          label: tr('Guides & Anchors', 'الأدلة والأنكورز'),
           icon: <Ruler weight="fill" className="w-3.5 h-3.5" />,
-          onSelect: () => {
-            if (!transformedBounds) return;
-            addUserGuideAt('vertical', Math.round((transformedBounds.minX + transformedBounds.maxX) / 2), tr(`${glyph.productionName} Center`, `منتصف ${glyph.productionName}`), 'glyph');
-          },
-        },
-        {
-          type: 'item',
-          id: 'outline-top-hguide',
-          label: tr('Add Top Horizontal Guide', 'إضافة دليل أفقي بالأعلى'),
-          disabled: !transformedBounds,
-          icon: <Ruler weight="fill" className="w-3.5 h-3.5" />,
-          onSelect: () => {
-            if (!transformedBounds) return;
-            addUserGuideAt('horizontal', Math.round(transformedBounds.maxY), tr(`${glyph.productionName} Top`, `أعلى ${glyph.productionName}`), 'glyph');
-          },
-        },
-        { type: 'separator' },
-        {
-          type: 'item',
-          id: 'outline-auto-anchors',
-          label: tr('Auto-Place Anchors', 'توزيع الأنكورز تلقائياً'),
-          icon: <Sparkle weight="fill" className="w-3.5 h-3.5" />,
-          onSelect: () => {
-            const nextAnchors = buildMissingRecommendedAnchors(glyph, project.metrics);
-            if (nextAnchors.length === glyph.anchors.length) return;
-            recordHistoryPoint();
-            onUpdateGlyph(glyph.id, { anchors: nextAnchors });
-            setSelectedAnchorId(nextAnchors[nextAnchors.length - 1]?.id ?? null);
-            setInspectorTab('anchors');
-          },
+          items: [
+            {
+              type: 'item',
+              id: 'outline-center-vguide',
+              label: tr('Add Center Vertical Guide', 'إضافة دليل عمودي بالمنتصف'),
+              disabled: !transformedBounds,
+              icon: <Ruler weight="fill" className="w-3.5 h-3.5" />,
+              onSelect: () => {
+                if (!transformedBounds) return;
+                addUserGuideAt('vertical', Math.round((transformedBounds.minX + transformedBounds.maxX) / 2), tr(`${glyph.productionName} Center`, `منتصف ${glyph.productionName}`), 'glyph');
+              },
+            },
+            {
+              type: 'item',
+              id: 'outline-top-hguide',
+              label: tr('Add Top Horizontal Guide', 'إضافة دليل أفقي بالأعلى'),
+              disabled: !transformedBounds,
+              icon: <Ruler weight="fill" className="w-3.5 h-3.5" />,
+              onSelect: () => {
+                if (!transformedBounds) return;
+                addUserGuideAt('horizontal', Math.round(transformedBounds.maxY), tr(`${glyph.productionName} Top`, `أعلى ${glyph.productionName}`), 'glyph');
+              },
+            },
+            { type: 'separator' },
+            {
+              type: 'item',
+              id: 'outline-auto-anchors',
+              label: tr('Auto-Place Anchors', 'توزيع الأنكورز تلقائياً'),
+              icon: <Sparkle weight="fill" className="w-3.5 h-3.5" />,
+              onSelect: () => {
+                const nextAnchors = buildMissingRecommendedAnchors(glyph, project.metrics);
+                if (nextAnchors.length === glyph.anchors.length) return;
+                recordHistoryPoint();
+                onUpdateGlyph(glyph.id, { anchors: nextAnchors });
+                setSelectedAnchorId(nextAnchors[nextAnchors.length - 1]?.id ?? null);
+                setInspectorTab('anchors');
+              },
+            },
+          ],
         },
         {
           type: 'submenu',
@@ -341,7 +515,7 @@ export function useWorkspaceContextMenu(params: UseWorkspaceContextMenuParams) {
         },
         { type: 'separator' },
         { type: 'item', id: 'outline-replace-svg', label: tr('Replace SVG…', 'استبدال SVG…'), icon: <ArrowsClockwise weight="fill" className="w-3.5 h-3.5" />, onSelect: () => onOpenImportModal(glyph.id) },
-        { type: 'item', id: 'outline-remove', label: tr('Remove Outline…', 'إزالة المسار…'), icon: <Trash weight="fill" className="w-3.5 h-3.5" />, danger: true, onSelect: () => { setInspectorTab('transform'); setConfirmRemove(true); } },
+        { type: 'item', id: 'outline-remove', label: tr('Clear Entire Glyph…', 'مسح كامل الحرف…'), icon: <Trash weight="fill" className="w-3.5 h-3.5" />, danger: true, onSelect: () => { setInspectorTab('transform'); setConfirmRemove(true); } },
       ];
     }
 

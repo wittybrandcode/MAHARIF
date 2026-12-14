@@ -20,7 +20,7 @@ import {
   glyphHasComponents,
   glyphHasResolvedArtwork,
 } from '../../../domain/componentResolver';
-import type { EditableNode, NodeType } from '../../../domain/nodeToolEngine';
+import type { EditableGlyphGraph, EditableNode, NodeType } from '../../../domain/nodeToolEngine';
 import type { GlyphWindingReport } from '../../../domain/pathGeometry';
 import type {
   BooleanOperationKind,
@@ -31,20 +31,31 @@ import {
   formatMetricLinkExpression,
   type MetricLinkSide,
 } from '../../../domain/metricsLinking';
-import type { BoundingBox, FontProject, GlyphDefinition, GlyphStatus } from '../../../domain/types';
+import type {
+  BoundingBox,
+  FontProject,
+  GlyphDefinition,
+  GlyphStatus,
+  LiveSpineStroke,
+} from '../../../domain/types';
+import type { SpinePresetId } from '../../../domain/vector/liveSpineEngine';
 import type { OutlineAlignmentCommand } from '../../../domain/workspaceEngine';
 import { useUiLocale } from '../../../i18n/uiLocale';
 import { StudioTooltip } from '../../StudioTooltip';
 import { NumericScrubberInput } from '../../ui/NumericScrubberInput';
 import { StudioCheckbox } from '../../ui/StudioCheckbox';
 import { StudioSelect } from '../../ui/StudioSelect';
+import type { ActiveTool } from '../workspaceTypes';
 import { InspectorComponentsSection } from './InspectorComponentsSection';
 import { InspectorNodeActions } from './InspectorNodeActions';
 import { InspectorSecondaryAccordions } from './InspectorSecondaryAccordions';
+import { LiveSpineInspectorSection } from './LiveSpineInspectorSection';
 
 interface InspectorTransformTabProps {
   project: FontProject;
   glyph: GlyphDefinition;
+  effectiveTool: ActiveTool;
+  editableGraph: EditableGlyphGraph | null;
   isNodeEditingMode: boolean;
   selectedNodeIds: string[];
   totalNodesCount: number;
@@ -105,6 +116,23 @@ interface InspectorTransformTabProps {
     afterNodes: number;
     intersectionCount: number;
   } | null;
+  fontLiveSpines: LiveSpineStroke[];
+  selectedSpineId: string | null;
+  selectedWidthStopId: string | null;
+  onSelectSpineId: (id: string | null) => void;
+  onSelectWidthStopId: (id: string | null) => void;
+  onSelectWidthTool: () => void;
+  onStartDrawLiveSpine?: () => void;
+  onContinueLiveSpine?: (spineId: string) => void;
+  onUpdateLiveSpine: (updatedSpine: LiveSpineStroke) => void;
+  onApplySpinePreset: (spineId: string, presetId: SpinePresetId) => void;
+  onFlipSpineProfile: (spineId: string) => void;
+  onBakeLiveSpine: (spineId: string) => void;
+  onDeleteLiveSpine: (spineId: string) => void;
+  onConvertOpenContourToLiveSpine: (contourId: string) => void;
+  onScaleProjectLiveSpinesWeight?: (
+    multiplier: number,
+  ) => { updatedGlyphCount: number; updatedSpineCount: number } | null;
 }
 
 export function InspectorTransformTab(props: InspectorTransformTabProps) {
@@ -210,6 +238,27 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
 
   return (
     <>
+      <LiveSpineInspectorSection
+        project={project}
+        effectiveTool={props.effectiveTool}
+        editableGraph={props.editableGraph}
+        fontLiveSpines={props.fontLiveSpines}
+        selectedSpineId={props.selectedSpineId}
+        selectedWidthStopId={props.selectedWidthStopId}
+        onSelectSpineId={props.onSelectSpineId}
+        onSelectWidthStopId={props.onSelectWidthStopId}
+        onSelectWidthTool={props.onSelectWidthTool}
+        onStartDrawLiveSpine={props.onStartDrawLiveSpine}
+        onContinueLiveSpine={props.onContinueLiveSpine}
+        onUpdateLiveSpine={props.onUpdateLiveSpine}
+        onApplySpinePreset={props.onApplySpinePreset}
+        onFlipSpineProfile={props.onFlipSpineProfile}
+        onBakeLiveSpine={props.onBakeLiveSpine}
+        onDeleteLiveSpine={props.onDeleteLiveSpine}
+        onConvertOpenContourToLiveSpine={props.onConvertOpenContourToLiveSpine}
+        onScaleProjectLiveSpinesWeight={props.onScaleProjectLiveSpinesWeight}
+      />
+
       {isNodeEditingMode && (
         <InspectorNodeActions
           selectedNodeIds={selectedNodeIds}

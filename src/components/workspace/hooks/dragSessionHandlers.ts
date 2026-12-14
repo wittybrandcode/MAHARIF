@@ -17,8 +17,26 @@ import {
   type EditableNode,
   type Point2D,
 } from '../../../domain/nodeToolEngine';
-import type { PenDraftPoint } from '../../../domain/proVectorTools';
+import type { CalligraphicNibSettings, PenDraftPoint } from '../../../domain/proVectorTools';
+import { normalizeNibSettings } from '../../../domain/proVectorTools';
 import type { FontProject, GlyphDefinition, Guide } from '../../../domain/types';
+import {
+  buildLiveSpineFastPreviewPath,
+  cloneLiveSpineStroke,
+  evaluateSampledSpineAtU,
+  normalizeWidthStops,
+  projectPointOntoSpine,
+  sampleLiveSpine,
+} from '../../../domain/vector/liveSpineEngine';
+import {
+  buildFreehandQalamFastPreviewPath,
+} from '../../../domain/vector/freehandSpineFitter';
+import { applyTerminalHandleDrag } from '../../../domain/vector/spineTerminals';
+import {
+  collectSiblingObjectSnapGuides,
+  scaleCanvasObjects,
+  translateCanvasObjects,
+} from '../../../domain/vector/canvasObjectSelection';
 import {
   collectSnapCandidates,
   computeLeftSideBearingAdjustment,
@@ -48,6 +66,7 @@ export interface DragMoveContext {
   spacePressed?: boolean;
   penAnchorRef?: { current: Point2D | null };
   penLastFpRef?: { current: Point2D | null };
+  calligraphySettings?: CalligraphicNibSettings;
   setViewport: Dispatch<SetStateAction<WorkspaceViewport>>;
   setActiveSnapX: Dispatch<SetStateAction<SnapResult | null>>;
   setActiveSnapY: Dispatch<SetStateAction<SnapResult | null>>;
@@ -73,6 +92,7 @@ export function processDragMouseMove(ctx: DragMoveContext): void {
     spacePressed = false,
     penAnchorRef,
     penLastFpRef,
+    calligraphySettings,
     setViewport,
     setActiveSnapX,
     setActiveSnapY,
@@ -811,6 +831,518 @@ export function processDragMouseMove(ctx: DragMoveContext): void {
           prev && prev.kind === 'pen_pull_handle' ? { ...prev, dragged: true } : prev,
         );
       }
+    }
+    return;
+  }
+
+  if (dragState.kind === 'drag_spine_width') {
+    const spines = dragState.initialSpines.map(cloneLiveSpineStroke);
+    const targetSpine = spines.find((s) => s.id === dragState.spineId);
+    if (!targetSpine) return;
+    const stopIdx = targetSpine.widthStops.findIndex((st) => st.id === dragState.stopId);
+    if (stopIdx < 0) return;
+
+    const sampled = sampleLiveSpine(targetSpine);
+    const stop = targetSpine.widthStops[stopIdx];
+    const evalPt = evaluateSampledSpineAtU(sampled, stop.position);
+    if (!evalPt) return;
+
+    const dx = fp.x - evalPt.point.x;
+    const dy = fp.y - evalPt.point.y;
+    let axisX = evalPt.normal.x;
+    let axisY = evalPt.normal.y;
+    if (targetSpine.mode === 'calligraphic') {
+      const nibAngleRad = ((stop.angleDeg ?? targetSpine.baseAngleDeg) * Math.PI) / 180;
+      const ux = Math.cos(nibAngleRad);
+      const uy = Math.sin(nibAngleRad);
+      const dot = ux * evalPt.normal.x + uy * evalPt.normal.y;
+      axisX = dot >= 0 ? ux : -ux;
+      axisY = dot >= 0 ? uy : -uy;
+    }
+    const signedDist = dx * axisX + dy * axisY;
+    let radius = Math.abs(signedDist);
+    if (e.shiftKey) {
+      radius = Math.round(radius / 5) * 5;
+    }
+    radius = Math.max(0, Math.min(400, Math.round(radius * 10) / 10));
+
+    if (e.altKey) {
+      const targetSide: 'left' | 'right' =
+        dragState.side === 'left' || dragState.side === 'right'
+          ? dragState.side
+          : signedDist >= 0
+            ? 'left'
+            : 'right';
+      if (targetSide === 'left') {
+        targetSpine.widthStops[stopIdx] = { ...stop, widthLeft: radius };
+      } else {
+        targetSpine.widthStops[stopIdx] = { ...stop, widthRight: radius };
+      }
+    } else {
+      const symmetricVal = Math.max(1, radius);
+      targetSpine.widthStops[stopIdx] = {
+        ...stop,
+        widthLeft: symmetricVal,
+        widthRight: symmetricVal,
+      };
+    }
+
+    if (!dragState.hasMoved) {
+      setDragState((prev) =>
+        prev && prev.kind === 'drag_spine_width' ? { ...prev, hasMoved: true } : prev,
+      );
+    }
+
+    const fastPreviewPath = buildLiveSpineFastPreviewPath(targetSpine);
+    applyTransientGlyphOverlay({
+      glyphId: rawGlyph.id,
+      fontLiveSpines: spines,
+      fastPreviewSpineId: targetSpine.id,
+      fastPreviewPath,
+    });
+    return;
+  }
+
+  if (dragState.kind === 'drag_spine_stop_slide') {
+    const spines = dragState.initialSpines.map(cloneLiveSpineStroke);
+    const targetSpine = spines.find((s) => s.id === dragState.spineId);
+    if (!targetSpine) return;
+    const stopIdx = targetSpine.widthStops.findIndex((st) => st.id === dragState.stopId);
+    if (stopIdx < 0) return;
+
+    const proj = projectPointOntoSpine(targetSpine, fp);
+    if (!proj) return;
+
+    const nextU = Math.max(0, Math.min(1, Math.round(proj.u * 1000) / 1000));
+    targetSpine.widthStops[stopIdx] = {
+      ...targetSpine.widthStops[stopIdx],
+      position: nextU,
+    };
+    targetSpine.widthStops = normalizeWidthStops(targetSpine.widthStops);
+
+    if (!dragState.hasMoved) {
+      setDragState((prev) =>
+        prev && prev.kind === 'drag_spine_stop_slide' ? { ...prev, hasMoved: true } : prev,
+      );
+    }
+
+    const fastPreviewPath = buildLiveSpineFastPreviewPath(targetSpine);
+    applyTransientGlyphOverlay({
+      glyphId: rawGlyph.id,
+      fontLiveSpines: spines,
+      fastPreviewSpineId: targetSpine.id,
+      fastPreviewPath,
+    });
+    return;
+  }
+
+  if (dragState.kind === 'drag_spine_node') {
+    const dragDistPx =
+      Math.hypot(fp.x - dragState.startFontX, fp.y - dragState.startFontY) * viewport.pixelsPerUnit;
+    if (!dragState.hasMoved && dragDistPx < 2) return;
+    if (!dragState.hasMoved) {
+      setDragState((prev) =>
+        prev && prev.kind === 'drag_spine_node' ? { ...prev, hasMoved: true } : prev,
+      );
+    }
+
+    const spines = dragState.initialSpines.map(cloneLiveSpineStroke);
+    const targetSpine = spines.find((s) => s.id === dragState.spineId);
+    if (!targetSpine) return;
+    const nodeIdx = targetSpine.nodes.findIndex((n) => n.id === dragState.nodeId);
+    if (nodeIdx < 0) return;
+
+    const node = targetSpine.nodes[nodeIdx];
+    let dx = fp.x - dragState.startFontX;
+    let dy = fp.y - dragState.startFontY;
+    if (e.shiftKey) {
+      if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
+      else dx = 0;
+    }
+
+    const candidates = collectSnapCandidates({
+      fontMetrics: project.metrics,
+      glyph: rawGlyph,
+      projectGuides,
+      snapPreferences: project.snapPreferences,
+      excludeSelfOutline: true,
+    });
+    const snapped = snapPoint2D({
+      rawX: node.x + dx,
+      rawY: node.y + dy,
+      candidates,
+      projectGuides,
+      glyphGuides: rawGlyph.guides,
+      snapPreferences: project.snapPreferences,
+      pixelsPerUnit: viewport.pixelsPerUnit,
+      altBypass: bypassSnap || e.shiftKey,
+    });
+    setActiveSnapX(snapped.snapX);
+    setActiveSnapY(snapped.snapY);
+    if (!e.shiftKey) {
+      dx = snapped.x - node.x;
+      dy = snapped.y - node.y;
+    }
+
+    targetSpine.nodes[nodeIdx] = {
+      ...node,
+      x: Math.round((node.x + dx) * 100) / 100,
+      y: Math.round((node.y + dy) * 100) / 100,
+      handleIn: node.handleIn
+        ? {
+            x: Math.round((node.handleIn.x + dx) * 100) / 100,
+            y: Math.round((node.handleIn.y + dy) * 100) / 100,
+          }
+        : null,
+      handleOut: node.handleOut
+        ? {
+            x: Math.round((node.handleOut.x + dx) * 100) / 100,
+            y: Math.round((node.handleOut.y + dy) * 100) / 100,
+          }
+        : null,
+    };
+
+    const fastPreviewPath = buildLiveSpineFastPreviewPath(targetSpine);
+    applyTransientGlyphOverlay({
+      glyphId: rawGlyph.id,
+      fontLiveSpines: spines,
+      fastPreviewSpineId: targetSpine.id,
+      fastPreviewPath,
+    });
+    return;
+  }
+
+  if (dragState.kind === 'drag_spine_handle') {
+    const spines = dragState.initialSpines.map(cloneLiveSpineStroke);
+    const targetSpine = spines.find((s) => s.id === dragState.spineId);
+    if (!targetSpine) return;
+    const nodeIdx = targetSpine.nodes.findIndex((n) => n.id === dragState.nodeId);
+    if (nodeIdx < 0) return;
+
+    const node = targetSpine.nodes[nodeIdx];
+    const targetPt = e.shiftKey
+      ? constrainAngleStep({ x: node.x, y: node.y }, fp, 45)
+      : { x: Math.round(fp.x * 100) / 100, y: Math.round(fp.y * 100) / 100 };
+
+    const breakSymmetry = e.altKey;
+    const nextNode = { ...node };
+    if (dragState.which === 'out') {
+      nextNode.handleOut = targetPt;
+      if (breakSymmetry) {
+        nextNode.nodeType = 'corner';
+      } else if (nextNode.nodeType === 'smooth' && nextNode.handleIn) {
+        const oppLen = Math.hypot(nextNode.handleIn.x - node.x, nextNode.handleIn.y - node.y);
+        const curLen = Math.hypot(targetPt.x - node.x, targetPt.y - node.y);
+        if (curLen > 1e-4 && oppLen > 1e-4) {
+          const ux = (node.x - targetPt.x) / curLen;
+          const uy = (node.y - targetPt.y) / curLen;
+          nextNode.handleIn = {
+            x: Math.round((node.x + ux * oppLen) * 100) / 100,
+            y: Math.round((node.y + uy * oppLen) * 100) / 100,
+          };
+        }
+      }
+    } else {
+      nextNode.handleIn = targetPt;
+      if (breakSymmetry) {
+        nextNode.nodeType = 'corner';
+      } else if (nextNode.nodeType === 'smooth' && nextNode.handleOut) {
+        const oppLen = Math.hypot(nextNode.handleOut.x - node.x, nextNode.handleOut.y - node.y);
+        const curLen = Math.hypot(targetPt.x - node.x, targetPt.y - node.y);
+        if (curLen > 1e-4 && oppLen > 1e-4) {
+          const ux = (node.x - targetPt.x) / curLen;
+          const uy = (node.y - targetPt.y) / curLen;
+          nextNode.handleOut = {
+            x: Math.round((node.x + ux * oppLen) * 100) / 100,
+            y: Math.round((node.y + uy * oppLen) * 100) / 100,
+          };
+        }
+      }
+    }
+
+    targetSpine.nodes[nodeIdx] = nextNode;
+
+    if (!dragState.hasMoved) {
+      setDragState((prev) =>
+        prev && prev.kind === 'drag_spine_handle' ? { ...prev, hasMoved: true } : prev,
+      );
+    }
+
+    const fastPreviewPath = buildLiveSpineFastPreviewPath(targetSpine);
+    applyTransientGlyphOverlay({
+      glyphId: rawGlyph.id,
+      fontLiveSpines: spines,
+      fastPreviewSpineId: targetSpine.id,
+      fastPreviewPath,
+    });
+    return;
+  }
+
+  if (dragState.kind === 'move_objects' && rawGlyph.asset) {
+    const dragDistPx =
+      Math.hypot(fp.x - dragState.startFontX, fp.y - dragState.startFontY) * viewport.pixelsPerUnit;
+    if (!dragState.hasMoved && dragDistPx < 2) {
+      return;
+    }
+
+    const isCloning = dragState.duplicateOnDrag || e.ctrlKey || e.metaKey || e.altKey;
+    // Keep snapping active during Ctrl+Drag cloning; only bypass snap if Alt alone is held
+    const bypassObjectSnap = e.altKey && !e.ctrlKey && !e.metaKey;
+
+    let dx = fp.x - dragState.startFontX;
+    let dy = fp.y - dragState.startFontY;
+    if (e.shiftKey) {
+      if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
+      else dx = 0;
+    }
+
+    const selectedSet = new Set(dragState.selectedObjectIds);
+    const candidates = collectSnapCandidates({
+      fontMetrics: project.metrics,
+      glyph: rawGlyph,
+      projectGuides,
+      snapPreferences: project.snapPreferences,
+      excludeSelfOutline: true,
+    });
+    const siblingGuides = collectSiblingObjectSnapGuides(dragState.initialObjects, selectedSet);
+    for (const sx of siblingGuides.x) {
+      candidates.x.push({ axis: 'x', value: sx, target: 'smart_alignment', label: 'Align' });
+    }
+    for (const sy of siblingGuides.y) {
+      candidates.y.push({ axis: 'y', value: sy, target: 'smart_alignment', label: 'Align' });
+    }
+
+    const snapped = snapBoundingBoxTranslation({
+      proposedOffsetX: dx,
+      proposedOffsetY: dy,
+      rawBounds: dragState.initialBounds,
+      scaleX: 1,
+      scaleY: 1,
+      candidates,
+      snapPreferences: project.snapPreferences,
+      pixelsPerUnit: viewport.pixelsPerUnit,
+      altBypass: bypassObjectSnap,
+    });
+
+    if (e.shiftKey) {
+      if (dx !== 0) {
+        dx = snapped.offsetX;
+        setActiveSnapX(snapped.snapX);
+        setActiveSnapY(null);
+      } else {
+        dy = snapped.offsetY;
+        setActiveSnapX(null);
+        setActiveSnapY(snapped.snapY);
+      }
+    } else {
+      dx = snapped.offsetX;
+      dy = snapped.offsetY;
+      setActiveSnapX(snapped.snapX);
+      setActiveSnapY(snapped.snapY);
+    }
+
+    const roundedDx = Math.round(dx * 100) / 100;
+    const roundedDy = Math.round(dy * 100) / 100;
+
+    const mutation = translateCanvasObjects({
+      rawGlyph,
+      baseGraph: dragState.initialGraph,
+      baseSpines: dragState.initialSpines,
+      selectedObjectIds: selectedSet,
+      dx: roundedDx,
+      dy: roundedDy,
+      duplicate: isCloning,
+      stamp: dragState.cloneStamp,
+    });
+
+    if (
+      !dragState.hasMoved ||
+      dragState.isCloning !== isCloning ||
+      dragState.lastDx !== roundedDx ||
+      dragState.lastDy !== roundedDy
+    ) {
+      setDragState((prev) =>
+        prev && prev.kind === 'move_objects'
+          ? {
+              ...prev,
+              hasMoved: true,
+              isCloning,
+              lastDx: roundedDx,
+              lastDy: roundedDy,
+            }
+          : prev,
+      );
+    }
+
+    applyTransientGlyphOverlay({
+      glyphId: rawGlyph.id,
+      normalizedPathData: mutation.patch.asset?.normalizedPathData,
+      boundsInFontUnits: mutation.patch.asset?.boundsInFontUnits,
+      metrics: mutation.patch.metrics,
+      cornerNodeKeys: mutation.patch.asset?.cornerNodeKeys ?? [],
+      contourMetadata: mutation.patch.asset?.contourMetadata,
+      fontLiveSpines: mutation.nextSpines,
+      objectMutationPatch: mutation.patch,
+      pendingSelectedObjectIds: mutation.resultObjectIds,
+    });
+    return;
+  }
+
+  if (dragState.kind === 'scale_objects' && rawGlyph.asset) {
+    const aspectLocked = e.shiftKey
+      ? !rawGlyph.metrics.lockAspectRatio
+      : rawGlyph.metrics.lockAspectRatio;
+
+    const candidates = collectSnapCandidates({
+      fontMetrics: project.metrics,
+      glyph: rawGlyph,
+      projectGuides,
+      snapPreferences: project.snapPreferences,
+      excludeSelfOutline: true,
+    });
+    const snapX =
+      dragState.handle.includes('e') || dragState.handle.includes('w')
+        ? snapCoordinate(fp.x, 'x', candidates, project.snapPreferences, viewport.pixelsPerUnit, bypassSnap)
+        : null;
+    const snapY =
+      dragState.handle.includes('n') || dragState.handle.includes('s')
+        ? snapCoordinate(fp.y, 'y', candidates, project.snapPreferences, viewport.pixelsPerUnit, bypassSnap)
+        : null;
+    setActiveSnapX(snapX?.snapped ? snapX : null);
+    setActiveSnapY(snapY?.snapped ? snapY : null);
+
+    const targetX = snapX?.snapped ? snapX.value : fp.x;
+    const targetY = snapY?.snapped ? snapY.value : fp.y;
+
+    const mutation = scaleCanvasObjects({
+      rawGlyph,
+      baseGraph: dragState.initialGraph,
+      baseSpines: dragState.initialSpines,
+      selectedObjectIds: new Set(dragState.selectedObjectIds),
+      handle: dragState.handle,
+      initialBounds: dragState.initialBounds,
+      pointerFontX: targetX,
+      pointerFontY: targetY,
+      aspectLocked,
+      resyncLiveSpines: false,
+    });
+
+    const minX = Math.min(...mutation.nextGraph.contours.flatMap((c) => c.nodes.map((n) => n.x)));
+    const maxX = Math.max(...mutation.nextGraph.contours.flatMap((c) => c.nodes.map((n) => n.x)));
+    const minY = Math.min(...mutation.nextGraph.contours.flatMap((c) => c.nodes.map((n) => n.y)));
+    const maxY = Math.max(...mutation.nextGraph.contours.flatMap((c) => c.nodes.map((n) => n.y)));
+    const liveWidth = Number.isFinite(maxX - minX) ? Math.round(maxX - minX) : Math.round(dragState.initialBounds.width);
+    const liveHeight = Number.isFinite(maxY - minY) ? Math.round(maxY - minY) : Math.round(dragState.initialBounds.height);
+
+    setDragState((prev) =>
+      prev && prev.kind === 'scale_objects'
+        ? {
+            ...prev,
+            hasMoved: true,
+            lastPointerFontX: targetX,
+            lastPointerFontY: targetY,
+            lastAspectLocked: aspectLocked,
+            liveWidth,
+            liveHeight,
+          }
+        : prev,
+    );
+
+    applyTransientGlyphOverlay({
+      glyphId: rawGlyph.id,
+      normalizedPathData: mutation.patch.asset?.normalizedPathData,
+      boundsInFontUnits: mutation.patch.asset?.boundsInFontUnits,
+      metrics: mutation.patch.metrics,
+      cornerNodeKeys: mutation.patch.asset?.cornerNodeKeys ?? [],
+      contourMetadata: mutation.patch.asset?.contourMetadata,
+      fontLiveSpines: mutation.nextSpines,
+      objectMutationPatch: mutation.patch,
+      pendingSelectedObjectIds: mutation.resultObjectIds,
+    });
+    return;
+  }
+
+  if (dragState.kind === 'marquee_objects') {
+    setDragState((prev) =>
+      prev && prev.kind === 'marquee_objects'
+        ? { ...prev, currentFontX: fp.x, currentFontY: fp.y }
+        : prev,
+    );
+    return;
+  }
+
+  if (dragState.kind === 'drag_spine_terminal') {
+    const spines = dragState.initialSpines.map(cloneLiveSpineStroke);
+    const targetSpine = spines.find((s) => s.id === dragState.spineId);
+    if (!targetSpine) return;
+
+    const result = applyTerminalHandleDrag({
+      spine: targetSpine,
+      handle: dragState.initialHandle,
+      pointerFont: fp,
+      shiftKey: e.shiftKey,
+    });
+
+    if (dragState.end === 'start') {
+      targetSpine.startCapConfig = result.nextConfig;
+    } else {
+      targetSpine.endCapConfig = result.nextConfig;
+    }
+
+    setDragState((prev) =>
+      prev && prev.kind === 'drag_spine_terminal'
+        ? {
+            ...prev,
+            hasMoved: true,
+            lastPointerFontX: fp.x,
+            lastPointerFontY: fp.y,
+            readoutLabel: result.readoutLabel,
+          }
+        : prev,
+    );
+
+    const fastPreviewPath = buildLiveSpineFastPreviewPath(targetSpine);
+    applyTransientGlyphOverlay({
+      glyphId: rawGlyph.id,
+      fontLiveSpines: spines,
+      fastPreviewSpineId: targetSpine.id,
+      fastPreviewPath,
+    });
+    return;
+  }
+
+  if (dragState.kind === 'freehand_qalam' && calligraphySettings) {
+    const last = dragState.samples[dragState.samples.length - 1];
+    const minStepFont = Math.max(1.8, 2.2 / Math.max(0.15, viewport.pixelsPerUnit));
+    if (last && Math.hypot(fp.x - last.x, fp.y - last.y) < minStepFont) {
+      return;
+    }
+    const nextSamples = [
+      ...dragState.samples,
+      { x: Math.round(fp.x * 100) / 100, y: Math.round(fp.y * 100) / 100, t: Date.now() },
+    ];
+    setDragState((prev) =>
+      prev && prev.kind === 'freehand_qalam'
+        ? { ...prev, samples: nextSamples, hasMoved: true }
+        : prev,
+    );
+    const norm = normalizeNibSettings(calligraphySettings);
+    const previewPath = buildFreehandQalamFastPreviewPath(nextSamples, {
+      width: norm.width,
+      angleDeg: norm.angleDeg,
+      contrast: norm.contrast,
+      smoothness: norm.smoothness,
+      startCap: norm.startCap,
+      endCap: norm.endCap,
+      startCapConfig: norm.startCapConfig,
+      endCapConfig: norm.endCapConfig,
+      velocityTaper: norm.velocityTaper,
+    });
+    if (previewPath) {
+      applyTransientGlyphOverlay({
+        glyphId: rawGlyph.id,
+        fastPreviewPath: previewPath,
+      });
     }
   }
 }

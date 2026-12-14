@@ -20,8 +20,11 @@ import type {
   FontProject,
   GlyphDefinition,
   Guide,
+  LiveSpineStroke,
   PinnedRuler,
+  SpineWidthStop,
 } from '../../domain/types';
+import type { CanvasSelectableObject } from '../../domain/vector/canvasObjectSelection';
 import {
   screenToFont,
   type CaliperMeasurement,
@@ -43,6 +46,10 @@ import {
 import { CanvasGridAndMetricsLayer } from './layers/CanvasGridAndMetricsLayer';
 import { CanvasGuidesLayer } from './layers/CanvasGuidesLayer';
 import { CanvasGlyphOutlineLayer } from './layers/CanvasGlyphOutlineLayer';
+import {
+  CanvasLiveSpineOverlay,
+  SpineWidthStopPopover,
+} from './layers/CanvasLiveSpineOverlay';
 import { CanvasCurvatureAndSimplifyLayer } from './layers/CanvasCurvatureAndSimplifyLayer';
 import { CanvasNodesAndHandlesLayer } from './layers/CanvasNodesAndHandlesLayer';
 import { CanvasAnchorsAndCaliperLayer } from './layers/CanvasAnchorsAndCaliperLayer';
@@ -190,6 +197,56 @@ interface WorkspaceCanvasProps {
   onToggleExpandStroke: () => void;
   onApplyExpandStroke: () => void;
   onCancelExpandStroke: () => void;
+  fontLiveSpines: LiveSpineStroke[];
+  fastPreviewSpineId: string | null;
+  fastPreviewPath: string | null;
+  selectedSpineId: string | null;
+  selectedWidthStopId: string | null;
+  selectedSpineNodeId?: string | null;
+  penDrawMode?: 'contour' | 'live_spine';
+  onSetPenDrawMode?: (mode: 'contour' | 'live_spine') => void;
+  penSpineBaseWidth?: number;
+  onSetPenSpineBaseWidth?: (width: number) => void;
+  continuingSpineId?: string | null;
+  stopPopover: {
+    spineId: string;
+    stopId: string;
+    screenX: number;
+    screenY: number;
+  } | null;
+  onSelectSpineId: (id: string | null) => void;
+  onSelectWidthStopId: (id: string | null) => void;
+  onSelectSpineNode?: (spineId: string, nodeId: string | null) => void;
+  onToggleSpineNodeType?: (spineId: string, nodeId: string) => void;
+  onInsertSpineNode?: (spineId: string, fontPoint: { x: number; y: number }) => void;
+  onActivateWidthTool?: (spineId: string) => void;
+  onStartDrawLiveSpine?: () => void;
+  onContinueLiveSpine?: (spineId: string) => void;
+  onConvertOpenContourToLiveSpine?: (contourId: string) => void;
+  onSetStopPopover: (
+    next: { spineId: string; stopId: string; screenX: number; screenY: number } | null,
+  ) => void;
+  onCommitPenAsLiveSpine: (closed?: boolean) => void;
+  onCommitCalligraphyAsLiveSpine?: () => void;
+  onUpdateLiveSpineStop: (
+    spineId: string,
+    stopId: string,
+    patch: Partial<SpineWidthStop>,
+  ) => void;
+  onDeleteLiveSpineStop: (spineId: string, stopId: string) => void;
+  canvasObjects?: CanvasSelectableObject[];
+  selectedObjectIds?: string[];
+  hoveredObjectId?: string | null;
+  onHoverObjectId?: (id: string | null) => void;
+  onSelectObjectIds?: (ids: string[]) => void;
+  onDoubleClickObject?: (obj: CanvasSelectableObject) => void;
+  onDuplicateSelectedObjects?: () => void;
+  onDeleteSelectedObjects?: () => void;
+  onFlipSelectedObjects?: (axis: 'horizontal' | 'vertical') => void;
+  onAlignSelectedObjects?: (
+    alignment: 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom',
+  ) => void;
+  onEditSelectedObjectNodes?: () => void;
 }
 
 export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
@@ -303,9 +360,69 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
     onToggleExpandStroke,
     onApplyExpandStroke,
     onCancelExpandStroke,
+    fontLiveSpines,
+    fastPreviewSpineId,
+    fastPreviewPath,
+    selectedSpineId,
+    selectedWidthStopId,
+    selectedSpineNodeId = null,
+    penDrawMode = 'contour',
+    onSetPenDrawMode,
+    penSpineBaseWidth = 72,
+    onSetPenSpineBaseWidth,
+    continuingSpineId = null,
+    stopPopover,
+    onSelectSpineId,
+    onSelectWidthStopId,
+    onSelectSpineNode,
+    onToggleSpineNodeType,
+    onInsertSpineNode,
+    onActivateWidthTool,
+    onStartDrawLiveSpine,
+    onContinueLiveSpine,
+    onConvertOpenContourToLiveSpine,
+    onSetStopPopover,
+    onCommitPenAsLiveSpine,
+    onCommitCalligraphyAsLiveSpine,
+    onUpdateLiveSpineStop,
+    onDeleteLiveSpineStop,
+    canvasObjects = [],
+    selectedObjectIds = [],
+    hoveredObjectId = null,
+    onHoverObjectId,
+    onSelectObjectIds,
+    onDoubleClickObject,
+    onDuplicateSelectedObjects,
+    onDeleteSelectedObjects,
+    onFlipSelectedObjects,
+    onAlignSelectedObjects,
+    onEditSelectedObjectNodes,
   } = props;
 
+  const selectionHasLiveSpine = selectedObjectIds.some((id) => id.startsWith('spine:'));
+  const firstSelectedSpineId =
+    selectedObjectIds.find((id) => id.startsWith('spine:'))?.slice('spine:'.length) ?? null;
+
   const isNodeMode = effectiveTool === 'nodes';
+  const activeSpineForHud =
+    fontLiveSpines.find((s) => s.id === selectedSpineId) ?? fontLiveSpines[0] ?? null;
+  const firstOpenContourId =
+    editableGraph?.contours.find(
+      (c) => !c.closed && !c.layerMeta?.sourceSpineId && c.nodes.length >= 2,
+    )?.id ?? null;
+  const manualContoursGraph = editableGraph
+    ? {
+        ...editableGraph,
+        contours: editableGraph.contours.filter((c) => !c.layerMeta?.sourceSpineId),
+      }
+    : null;
+  const popoverSpine = stopPopover
+    ? fontLiveSpines.find((s) => s.id === stopPopover.spineId) ?? null
+    : null;
+  const popoverStop =
+    popoverSpine && stopPopover
+      ? popoverSpine.widthStops.find((st) => st.id === stopPopover.stopId) ?? null
+      : null;
 
   const cursorClass =
     effectiveTool === 'pan'
@@ -346,7 +463,9 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
             onDoubleClickPen();
             return;
           }
-          if (!isNodeMode || !editableGraph) return;
+          if (!isNodeMode || !manualContoursGraph || manualContoursGraph.contours.length === 0) {
+            return;
+          }
           const rect = canvasHostRef.current?.getBoundingClientRect();
           const fp = screenToFont(
             viewport,
@@ -354,7 +473,7 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
             rect ? e.clientY - rect.top : 0,
           );
           const hit = onFindClosestSegmentHit(
-            editableGraph,
+            manualContoursGraph,
             fp,
             14 / Math.max(0.05, viewport.pixelsPerUnit),
           );
@@ -369,9 +488,9 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
             rect ? e.clientX - rect.left : 0,
             rect ? e.clientY - rect.top : 0,
           );
-          if (isNodeMode && editableGraph) {
+          if (isNodeMode && manualContoursGraph && manualContoursGraph.contours.length > 0) {
             const hit = onFindClosestSegmentHit(
-              editableGraph,
+              manualContoursGraph,
               fp,
               14 / Math.max(0.05, viewport.pixelsPerUnit),
             );
@@ -449,6 +568,7 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
           isNodeMode={isNodeMode}
           wireframeMode={wireframeMode}
           showDimensions={showDimensions}
+          fastPreviewSpineId={fastPreviewSpineId}
           currentSnapshot={currentSnapshot}
           transformedBounds={transformedBounds}
           outlineScreenBox={outlineScreenBox}
@@ -459,6 +579,15 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
           rsbScreenX={rsbScreenX}
           descenderY={descenderY}
           editableGraph={editableGraph}
+          dragState={dragState}
+          fontLiveSpines={fontLiveSpines}
+          canvasObjects={canvasObjects}
+          selectedObjectIds={selectedObjectIds}
+          hoveredObjectId={hoveredObjectId}
+          onHoverObjectId={onHoverObjectId}
+          onSelectObjectIds={onSelectObjectIds}
+          onSelectSpineId={onSelectSpineId}
+          onDoubleClickObject={onDoubleClickObject}
           onSelectComponentId={onSelectComponentId}
           onSetDragState={onSetDragState}
           onOpenContextMenu={onOpenContextMenu}
@@ -491,6 +620,8 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
           pointerFontPos={pointerFontPos}
           penDraftPoints={penDraftPoints}
           penHoveredStartPoint={penHoveredStartPoint}
+          penDrawMode={penDrawMode}
+          penSpineBaseWidth={penSpineBaseWidth}
           calligraphySettings={calligraphySettings}
           knifePreviewIntersections={knifePreviewIntersections}
           onSetDragState={onSetDragState}
@@ -499,6 +630,30 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
           onToggleNodeType={onToggleNodeType}
           onRetractSingleHandle={onRetractSingleHandle}
           onOpenContextMenu={onOpenContextMenu}
+        />
+
+        <CanvasLiveSpineOverlay
+          fontLiveSpines={fontLiveSpines}
+          fastPreviewPath={fastPreviewPath}
+          viewport={viewport}
+          effectiveTool={effectiveTool}
+          wireframeMode={wireframeMode}
+          dragState={dragState}
+          currentSnapshot={currentSnapshot}
+          pointerFontPos={pointerFontPos}
+          selectedSpineId={selectedSpineId}
+          selectedWidthStopId={selectedWidthStopId}
+          selectedSpineNodeId={selectedSpineNodeId}
+          onSelectSpineId={onSelectSpineId}
+          onSelectWidthStopId={onSelectWidthStopId}
+          onSelectSpineNode={onSelectSpineNode}
+          onToggleSpineNodeType={onToggleSpineNodeType}
+          onInsertSpineNode={onInsertSpineNode}
+          onActivateWidthTool={onActivateWidthTool}
+          onOpenStopPopover={(spineId, stopId, screenX, screenY) =>
+            onSetStopPopover({ spineId, stopId, screenX, screenY })
+          }
+          onSetDragState={onSetDragState}
         />
 
         <CanvasAnchorsAndCaliperLayer
@@ -576,7 +731,50 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
         markCloudOverlay={markCloudOverlay}
         showContextPreview={showContextPreview}
         joiningDiagnostics={joiningDiagnostics}
+        penDrawMode={penDrawMode}
+        onSetPenDrawMode={onSetPenDrawMode}
+        penSpineBaseWidth={penSpineBaseWidth}
+        onSetPenSpineBaseWidth={onSetPenSpineBaseWidth}
+        continuingSpineId={continuingSpineId}
+        onCommitPenAsLiveSpine={onCommitPenAsLiveSpine}
+        onCommitCalligraphyAsLiveSpine={onCommitCalligraphyAsLiveSpine}
+        liveSpinesCount={fontLiveSpines.length}
+        selectedSpineMode={activeSpineForHud?.mode ?? null}
+        selectedSpineClosed={Boolean(activeSpineForHud?.closed)}
+        onStartDrawLiveSpine={onStartDrawLiveSpine}
+        onContinueSelectedSpine={
+          activeSpineForHud && !activeSpineForHud.closed && onContinueLiveSpine
+            ? () => onContinueLiveSpine(activeSpineForHud.id)
+            : undefined
+        }
+        firstOpenContourId={firstOpenContourId}
+        onConvertOpenContourToLiveSpine={onConvertOpenContourToLiveSpine}
+        selectedObjectIdsCount={selectedObjectIds.length}
+        selectionHasLiveSpine={selectionHasLiveSpine}
+        onDuplicateSelectedObjects={onDuplicateSelectedObjects}
+        onDeleteSelectedObjects={onDeleteSelectedObjects}
+        onFlipSelectedObjects={onFlipSelectedObjects}
+        onAlignSelectedObjects={onAlignSelectedObjects}
+        onEditSelectedObjectNodes={onEditSelectedObjectNodes}
+        onActivateWidthToolFromSelection={
+          firstSelectedSpineId && onActivateWidthTool
+            ? () => onActivateWidthTool(firstSelectedSpineId)
+            : undefined
+        }
       />
+
+      {stopPopover && popoverSpine && popoverStop && (
+        <SpineWidthStopPopover
+          spine={popoverSpine}
+          stop={popoverStop}
+          screenX={stopPopover.screenX}
+          screenY={stopPopover.screenY}
+          canvasSize={canvasSize}
+          onUpdateStop={onUpdateLiveSpineStop}
+          onDeleteStop={onDeleteLiveSpineStop}
+          onClose={() => onSetStopPopover(null)}
+        />
+      )}
 
       <StudioContextMenu
         open={Boolean(contextMenu)}

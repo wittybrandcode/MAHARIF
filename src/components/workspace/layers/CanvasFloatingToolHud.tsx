@@ -3,16 +3,23 @@ import {
   AlignCenterVertical,
   ArrowUUpLeft,
   ArrowsInLineHorizontal,
+  ArrowsOutLineHorizontal,
   BezierCurve,
   Check,
   Circle,
   Columns,
+  Copy,
   Diamond,
   Feather,
+  FlipHorizontal,
+  FlipVertical,
+  PenNib,
+  Plus,
   Scales,
   Scissors,
   Sparkle,
   Square,
+  Trash,
   X,
 } from '@phosphor-icons/react';
 import type {
@@ -91,6 +98,30 @@ interface CanvasFloatingToolHudProps {
   markCloudOverlay?: MarkCloudResult | null;
   showContextPreview?: boolean;
   joiningDiagnostics?: LiveJoiningDiagnostics | null;
+  penDrawMode?: 'contour' | 'live_spine';
+  onSetPenDrawMode?: (mode: 'contour' | 'live_spine') => void;
+  penSpineBaseWidth?: number;
+  onSetPenSpineBaseWidth?: (width: number) => void;
+  continuingSpineId?: string | null;
+  onCommitPenAsLiveSpine?: (closed?: boolean) => void;
+  onCommitCalligraphyAsLiveSpine?: () => void;
+  liveSpinesCount?: number;
+  selectedSpineMode?: 'perpendicular' | 'calligraphic' | null;
+  selectedSpineClosed?: boolean;
+  onStartDrawLiveSpine?: () => void;
+  onContinueSelectedSpine?: () => void;
+  firstOpenContourId?: string | null;
+  onConvertOpenContourToLiveSpine?: (contourId: string) => void;
+  selectedObjectIdsCount?: number;
+  selectionHasLiveSpine?: boolean;
+  onDuplicateSelectedObjects?: () => void;
+  onDeleteSelectedObjects?: () => void;
+  onFlipSelectedObjects?: (axis: 'horizontal' | 'vertical') => void;
+  onAlignSelectedObjects?: (
+    alignment: 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom',
+  ) => void;
+  onEditSelectedObjectNodes?: () => void;
+  onActivateWidthToolFromSelection?: () => void;
 }
 
 export function CanvasFloatingToolHud({
@@ -132,7 +163,7 @@ export function CanvasFloatingToolHud({
   calligraphySettings,
   onSetCalligraphySettings,
   onApplyCalligraphyPreset,
-  onCommitCalligraphyDraft,
+  onCommitCalligraphyDraft: _onCommitCalligraphyDraft,
   expandStrokeActive = false,
   expandStrokePreview = null,
   onToggleExpandStroke,
@@ -142,11 +173,35 @@ export function CanvasFloatingToolHud({
   markCloudOverlay = null,
   showContextPreview = false,
   joiningDiagnostics = null,
+  penDrawMode = 'contour',
+  onSetPenDrawMode,
+  penSpineBaseWidth = 72,
+  onSetPenSpineBaseWidth,
+  continuingSpineId = null,
+  onCommitPenAsLiveSpine,
+  onCommitCalligraphyAsLiveSpine: _onCommitCalligraphyAsLiveSpine,
+  liveSpinesCount = 0,
+  selectedSpineMode = null,
+  selectedSpineClosed = false,
+  onStartDrawLiveSpine,
+  onContinueSelectedSpine,
+  firstOpenContourId = null,
+  onConvertOpenContourToLiveSpine,
+  selectedObjectIdsCount = 0,
+  selectionHasLiveSpine = false,
+  onDuplicateSelectedObjects,
+  onDeleteSelectedObjects,
+  onFlipSelectedObjects,
+  onAlignSelectedObjects,
+  onEditSelectedObjectNodes,
+  onActivateWidthToolFromSelection,
 }: CanvasFloatingToolHudProps) {
   const { locale, tr } = useUiLocale();
   const hasContextToolbar =
+    (effectiveTool === 'select' && selectedObjectIdsCount > 0) ||
     effectiveTool === 'shapes' ||
     effectiveTool === 'pen' ||
+    effectiveTool === 'width' ||
     (effectiveTool === 'calligraphy' && (!expandStrokeActive || penDraftPoints.length > 0)) ||
     effectiveTool === 'knife' ||
     (effectiveTool === 'nodes' && Boolean(glyph.asset));
@@ -187,6 +242,118 @@ export function CanvasFloatingToolHud({
           onMouseDown={(e) => e.stopPropagation()}
           className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 px-2 py-1 rounded-none bg-[#242830] border border-[#494F5C] shadow-lg text-[11px] text-[#DCE0E8] whitespace-nowrap max-w-[96%] overflow-x-auto"
         >
+          {effectiveTool === 'select' && selectedObjectIdsCount > 0 && (
+            <div data-testid="select-objects-toolbar" className="inline-flex items-center gap-1">
+              <span
+                data-testid="select-objects-count"
+                className="px-1.5 py-0.5 text-[10px] font-mono font-semibold text-[#8CC63F] bg-[#16181D] border border-[#3B4A28]"
+              >
+                {selectedObjectIdsCount} {tr('selected', 'محدد')}
+              </span>
+              {onDuplicateSelectedObjects && (
+                <button
+                  type="button"
+                  data-testid="select-action-duplicate"
+                  aria-label={tr('Duplicate selected (Ctrl+D)', 'استنساخ المحدد (Ctrl+D)')}
+                  title={tr('Duplicate (Ctrl+D or Ctrl+Drag)', 'استنساخ (Ctrl+D أو Ctrl+سحب)')}
+                  onClick={onDuplicateSelectedObjects}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 studio-btn rounded-none cursor-pointer"
+                >
+                  <Copy weight="fill" className="w-3 h-3" />
+                  <span>{tr('Clone', 'استنساخ')}</span>
+                </button>
+              )}
+              {onFlipSelectedObjects && (
+                <>
+                  <button
+                    type="button"
+                    data-testid="select-action-flip-h"
+                    aria-label={tr('Flip Horizontal', 'قلب أفقي')}
+                    title={tr('Flip Horizontal', 'قلب أفقي')}
+                    onClick={() => onFlipSelectedObjects('horizontal')}
+                    className="inline-flex items-center px-1.5 py-0.5 studio-btn rounded-none cursor-pointer"
+                  >
+                    <FlipHorizontal weight="fill" className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="select-action-flip-v"
+                    aria-label={tr('Flip Vertical', 'قلب عمودي')}
+                    title={tr('Flip Vertical', 'قلب عمودي')}
+                    onClick={() => onFlipSelectedObjects('vertical')}
+                    className="inline-flex items-center px-1.5 py-0.5 studio-btn rounded-none cursor-pointer"
+                  >
+                    <FlipVertical weight="fill" className="w-3.5 h-3.5" />
+                  </button>
+                </>
+              )}
+              {selectedObjectIdsCount >= 2 && onAlignSelectedObjects && (
+                <>
+                  <span className="w-px h-3.5 bg-[#3D424D] mx-0.5" />
+                  <button
+                    type="button"
+                    data-testid="select-action-align-cx"
+                    aria-label={tr('Align Centers Horizontal', 'توسيط أفقي')}
+                    title={tr('Align Centers Horizontal', 'توسيط أفقي')}
+                    onClick={() => onAlignSelectedObjects('centerX')}
+                    className="inline-flex items-center px-1.5 py-0.5 studio-btn rounded-none cursor-pointer"
+                  >
+                    <AlignCenterHorizontal weight="fill" className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="select-action-align-cy"
+                    aria-label={tr('Align Centers Vertical', 'توسيط عمودي')}
+                    title={tr('Align Centers Vertical', 'توسيط عمودي')}
+                    onClick={() => onAlignSelectedObjects('centerY')}
+                    className="inline-flex items-center px-1.5 py-0.5 studio-btn rounded-none cursor-pointer"
+                  >
+                    <AlignCenterVertical weight="fill" className="w-3.5 h-3.5" />
+                  </button>
+                </>
+              )}
+              <span className="w-px h-3.5 bg-[#3D424D] mx-0.5" />
+              {onEditSelectedObjectNodes && (
+                <button
+                  type="button"
+                  data-testid="select-action-edit-nodes"
+                  onClick={onEditSelectedObjectNodes}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 studio-btn rounded-none cursor-pointer"
+                >
+                  <BezierCurve weight="fill" className="w-3 h-3 text-[#8CC63F]" />
+                  <span>{tr('Nodes', 'العقد')}</span>
+                </button>
+              )}
+              {selectionHasLiveSpine && onActivateWidthToolFromSelection && (
+                <button
+                  type="button"
+                  data-testid="select-action-width-tool"
+                  onClick={onActivateWidthToolFromSelection}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 studio-btn rounded-none cursor-pointer"
+                >
+                  <ArrowsOutLineHorizontal weight="bold" className="w-3 h-3 text-[#38BDF8]" />
+                  <span>{tr('Width', 'السُمك')}</span>
+                </button>
+              )}
+              {onDeleteSelectedObjects && (
+                <button
+                  type="button"
+                  data-testid="select-action-delete"
+                  aria-label={tr('Delete selected (Del)', 'حذف المحدد (Del)')}
+                  title={tr('Delete (Del)', 'حذف (Del)')}
+                  onClick={onDeleteSelectedObjects}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 studio-btn hover:border-red-500/60 hover:text-red-300 rounded-none cursor-pointer"
+                >
+                  <Trash weight="fill" className="w-3 h-3" />
+                  <span>{tr('Delete', 'حذف')}</span>
+                </button>
+              )}
+              <span className="hidden lg:inline-block px-1.5 text-[10px] text-[#8E95A2] border-s border-[#3D424D] ms-0.5">
+                {tr('Ctrl+Drag: Clone · Shift: Axis · Dbl-click: Nodes', 'Ctrl+سحب: استنساخ · Shift: محور · نقرتين: عقد')}
+              </span>
+            </div>
+          )}
+
           {effectiveTool === 'shapes' &&
             (
               [
@@ -211,29 +378,156 @@ export function CanvasFloatingToolHud({
 
           {effectiveTool === 'pen' && (
             <>
+              {onSetPenDrawMode && (
+                <div className="inline-flex items-center border border-[#434853] bg-[#16181D] shrink-0">
+                  <button
+                    type="button"
+                    data-testid="pen-mode-contour"
+                    aria-pressed={penDrawMode === 'contour'}
+                    onClick={() => onSetPenDrawMode('contour')}
+                    className={`px-2 py-0.5 text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
+                      penDrawMode === 'contour'
+                        ? 'bg-[#2C3A1F] text-[#A3E635]'
+                        : 'text-[#9BA2B0] hover:text-[#DCE0E8]'
+                    }`}
+                  >
+                    {tr('Fill Path', 'محيط')}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="pen-mode-live-spine"
+                    aria-pressed={penDrawMode === 'live_spine'}
+                    onClick={() => onSetPenDrawMode('live_spine')}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
+                      penDrawMode === 'live_spine'
+                        ? 'bg-[#162733] text-[#38BDF8]'
+                        : 'text-[#9BA2B0] hover:text-[#DCE0E8]'
+                    }`}
+                  >
+                    <ArrowsOutLineHorizontal weight="bold" className="w-3 h-3" />
+                    <span>{tr('Live Spine', 'سبلاين حي')}</span>
+                  </button>
+                </div>
+              )}
+
+              {penDrawMode === 'live_spine' && continuingSpineId && (
+                <span
+                  data-testid="pen-continuing-spine-badge"
+                  className="px-1.5 py-0.5 bg-[#162733] border border-[#38BDF8]/70 text-[10px] font-semibold text-[#BAE6FD] whitespace-nowrap shrink-0"
+                >
+                  {tr('Continuing Spine', 'متابعة السبلاين')}
+                </span>
+              )}
+
+              {penDrawMode === 'live_spine' && onSetPenSpineBaseWidth && (
+                <label className="inline-flex items-center gap-1 text-[10px] text-[#BAE6FD] shrink-0">
+                  <span>{tr('W', 'سماكة')}</span>
+                  <input
+                    type="number"
+                    dir="ltr"
+                    data-testid="pen-spine-width-input"
+                    aria-label={tr('Live spine base width', 'سماكة السبلاين الأساسية')}
+                    min={4}
+                    max={400}
+                    step={2}
+                    value={Math.round(penSpineBaseWidth)}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      if (Number.isFinite(v)) {
+                        onSetPenSpineBaseWidth(Math.max(4, Math.min(400, v)));
+                      }
+                    }}
+                    className="w-12 px-1 py-0.5 bg-[#16181D] border border-[#38BDF8]/60 font-mono text-[10.5px] text-[#DCE0E8] text-center focus:outline-none focus:border-[#38BDF8]"
+                  />
+                </label>
+              )}
+
               <span className="px-1.5 font-mono text-[10px] text-[#8CC63F] whitespace-nowrap shrink-0">
                 {penDraftPoints.length} {tr('pts', 'نقطة')}
               </span>
-              {penDraftPoints.length >= 3 && (
-                <button
-                  type="button"
-                  data-testid="pen-commit-close"
-                  onClick={() => onCommitPenDraft(true)}
-                  className="px-2 py-0.5 rounded-none studio-btn-primary cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  {tr('Close', 'إغلاق')}
-                </button>
+
+              {penDrawMode === 'live_spine' ? (
+                <>
+                  {penDraftPoints.length >= 2 && onCommitPenAsLiveSpine && (
+                    <button
+                      type="button"
+                      data-testid="pen-commit-live-spine"
+                      onClick={() => onCommitPenAsLiveSpine(false)}
+                      title={tr(
+                        'Commit path as a live variable-width parametric spine (Enter)',
+                        'اعتماد المسار كسبلاين حي متغير السماكة (Enter)',
+                      )}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none bg-[#162733] border border-[#38BDF8] text-[#BAE6FD] hover:bg-[#1E3647] font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Check weight="bold" className="w-3 h-3 text-[#38BDF8]" />
+                      <span>
+                        {continuingSpineId
+                          ? tr('Update Spine', 'تحديث السبلاين')
+                          : tr('Finish Spine', 'إنهاء السبلاين')}
+                      </span>
+                    </button>
+                  )}
+                  {penDraftPoints.length >= 3 && onCommitPenAsLiveSpine && (
+                    <button
+                      type="button"
+                      data-testid="pen-commit-closed-spine"
+                      onClick={() => onCommitPenAsLiveSpine(true)}
+                      className="px-2 py-0.5 rounded-none studio-btn-elevated cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      {tr('Closed Loop', 'حلقة مغلقة')}
+                    </button>
+                  )}
+                  {penDraftPoints.length < 2 && (
+                    <span className="text-[10px] text-[#8E95A2] px-1">
+                      {tr(
+                        'Click to add points · Drag for curves · Enter / Dbl-click to finish',
+                        'انقر لإضافة نقاط · اسحب للمنحنيات · Enter أو نقر مزدوج للإنهاء',
+                      )}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <>
+                  {penDraftPoints.length >= 3 && (
+                    <button
+                      type="button"
+                      data-testid="pen-commit-close"
+                      onClick={() => onCommitPenDraft(true)}
+                      className="px-2 py-0.5 rounded-none studio-btn-primary cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      {tr('Close', 'إغلاق')}
+                    </button>
+                  )}
+                  {penDraftPoints.length >= 2 && (
+                    <>
+                      {onCommitPenAsLiveSpine && (
+                        <button
+                          type="button"
+                          data-testid="pen-commit-live-spine"
+                          onClick={() => onCommitPenAsLiveSpine(false)}
+                          title={tr(
+                            'Commit path as a live variable-width parametric spine',
+                            'اعتماد المسار كسبلاين حي متغير السماكة',
+                          )}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none bg-[#162733] border border-[#38BDF8] text-[#BAE6FD] hover:bg-[#1E3647] font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          <ArrowsOutLineHorizontal weight="bold" className="w-3 h-3 text-[#38BDF8]" />
+                          <span>{tr('Live Spine', 'سبلاين حي')}</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        data-testid="pen-commit-open"
+                        onClick={() => onCommitPenDraft(false)}
+                        className="px-2 py-0.5 rounded-none studio-btn-elevated cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        {tr('Open', 'مفتوح')}
+                      </button>
+                    </>
+                  )}
+                </>
               )}
-              {penDraftPoints.length >= 2 && (
-                <button
-                  type="button"
-                  data-testid="pen-commit-open"
-                  onClick={() => onCommitPenDraft(false)}
-                  className="px-2 py-0.5 rounded-none studio-btn-elevated cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  {tr('Open', 'مفتوح')}
-                </button>
-              )}
+
               {penDraftPoints.length > 0 && (
                 <>
                   <button
@@ -265,7 +559,7 @@ export function CanvasFloatingToolHud({
             <>
               <span className="inline-flex items-center gap-1 px-1 text-[#FBBF24] font-semibold shrink-0">
                 <Feather weight="fill" className="w-3.5 h-3.5" />
-                <span>{tr('Qalam', 'القلم')}</span>
+                <span>{tr('Freehand Qalam', 'ريشة حرة')}</span>
               </span>
 
               <div className="inline-flex items-center gap-0.5 shrink-0">
@@ -307,7 +601,7 @@ export function CanvasFloatingToolHud({
                     const v = Number(e.target.value);
                     if (Number.isFinite(v)) onSetCalligraphySettings({ width: v });
                   }}
-                  className="w-12 px-1 py-0.5 bg-[#16181D] border border-[#434853] font-mono text-[10.5px] text-[#DCE0E8] text-center focus:outline-none focus:border-[#8CC63F]"
+                  className="w-11 px-1 py-0.5 bg-[#16181D] border border-[#434853] font-mono text-[10.5px] text-[#DCE0E8] text-center focus:outline-none focus:border-[#8CC63F]"
                 />
               </label>
 
@@ -326,7 +620,7 @@ export function CanvasFloatingToolHud({
                     const v = Number(e.target.value);
                     if (Number.isFinite(v)) onSetCalligraphySettings({ angleDeg: v });
                   }}
-                  className="w-11 px-1 py-0.5 bg-[#16181D] border border-[#434853] font-mono text-[10.5px] text-[#DCE0E8] text-center focus:outline-none focus:border-[#8CC63F]"
+                  className="w-10 px-1 py-0.5 bg-[#16181D] border border-[#434853] font-mono text-[10.5px] text-[#DCE0E8] text-center focus:outline-none focus:border-[#8CC63F]"
                 />
               </label>
 
@@ -345,62 +639,157 @@ export function CanvasFloatingToolHud({
                     const v = Number(e.target.value);
                     if (Number.isFinite(v)) onSetCalligraphySettings({ contrast: v / 100 });
                   }}
-                  className="w-11 px-1 py-0.5 bg-[#16181D] border border-[#434853] font-mono text-[10.5px] text-[#DCE0E8] text-center focus:outline-none focus:border-[#8CC63F]"
+                  className="w-10 px-1 py-0.5 bg-[#16181D] border border-[#434853] font-mono text-[10.5px] text-[#DCE0E8] text-center focus:outline-none focus:border-[#8CC63F]"
                 />
-                <span className="font-mono text-[9.5px] text-[#8E95A2]">%</span>
               </label>
 
-              {penDraftPoints.length > 0 && (
+              <label
+                className="inline-flex items-center gap-1 text-[10px] text-[#B8BEC9] shrink-0"
+                title={tr('Freehand stroke smoothing (0–100%)', 'درجة تنعيم الخط الحر (0–100%)')}
+              >
+                <span>{tr('Smooth', 'نعومة')}</span>
+                <input
+                  type="number"
+                  dir="ltr"
+                  data-testid="calligraphy-smoothness-input"
+                  aria-label={tr('Freehand smoothing percent', 'نسبة التنعيم')}
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={Math.round((calligraphySettings.smoothness ?? 0.55) * 100)}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    if (Number.isFinite(v)) onSetCalligraphySettings({ smoothness: Math.max(0, Math.min(100, v)) / 100 });
+                  }}
+                  className="w-10 px-1 py-0.5 bg-[#16181D] border border-[#434853] font-mono text-[10.5px] text-[#DCE0E8] text-center focus:outline-none focus:border-[#8CC63F]"
+                />
+              </label>
+
+              <span className="w-px h-3.5 bg-[#494F5C] mx-0.5 shrink-0" aria-hidden="true" />
+
+              <label className="inline-flex items-center gap-1 text-[10px] text-[#B8BEC9] shrink-0">
+                <span>{tr('Start', 'بداية')}</span>
+                <select
+                  data-testid="calligraphy-start-cap-select"
+                  aria-label={tr('Qalam start terminal style', 'نهاية البداية للريشة')}
+                  value={calligraphySettings.startCap ?? 'chisel'}
+                  onChange={(e) =>
+                    onSetCalligraphySettings({
+                      startCap: e.target.value as import('../../../domain/types').SpineCapStyle,
+                    })
+                  }
+                  className="px-1 py-0.5 bg-[#16181D] border border-[#434853] text-[10px] text-[#DCE0E8] focus:outline-none focus:border-[#38BDF8] cursor-pointer"
+                >
+                  <option value="chisel">{tr('Chisel', 'قطّة قلم')}</option>
+                  <option value="tarwis">{tr('Tarwis', 'ترويس')}</option>
+                  <option value="taper">{tr('Taper', 'سحبة')}</option>
+                  <option value="teardrop">{tr('Teardrop', 'دمعة')}</option>
+                  <option value="round">{tr('Round', 'دائري')}</option>
+                  <option value="flat">{tr('Flat', 'مسطح')}</option>
+                </select>
+              </label>
+
+              <label className="inline-flex items-center gap-1 text-[10px] text-[#B8BEC9] shrink-0">
+                <span>{tr('End', 'نهاية')}</span>
+                <select
+                  data-testid="calligraphy-end-cap-select"
+                  aria-label={tr('Qalam end terminal style', 'نهاية الطرف للريشة')}
+                  value={calligraphySettings.endCap ?? 'taper'}
+                  onChange={(e) =>
+                    onSetCalligraphySettings({
+                      endCap: e.target.value as import('../../../domain/types').SpineCapStyle,
+                    })
+                  }
+                  className="px-1 py-0.5 bg-[#16181D] border border-[#434853] text-[10px] text-[#DCE0E8] focus:outline-none focus:border-[#38BDF8] cursor-pointer"
+                >
+                  <option value="taper">{tr('Taper', 'سحبة')}</option>
+                  <option value="chisel">{tr('Chisel', 'قطّة قلم')}</option>
+                  <option value="tarwis">{tr('Tarwis', 'ترويس')}</option>
+                  <option value="teardrop">{tr('Teardrop', 'دمعة')}</option>
+                  <option value="round">{tr('Round', 'دائري')}</option>
+                  <option value="flat">{tr('Flat', 'مسطح')}</option>
+                </select>
+              </label>
+
+              <span className="px-1.5 py-0.5 bg-[#162733] border border-[#38BDF8]/60 font-mono text-[9.5px] text-[#BAE6FD] whitespace-nowrap shrink-0">
+                {tr('Live Spine', 'سبلاين حي')}
+              </span>
+            </>
+          )}
+
+          {effectiveTool === 'width' && (
+            <div className="inline-flex items-center gap-2 px-1 py-0.5 text-[#DCE0E8] whitespace-nowrap">
+              <span className="inline-flex items-center gap-1 text-[#38BDF8] font-semibold shrink-0">
+                <ArrowsOutLineHorizontal weight="bold" className="w-3.5 h-3.5" />
+                <span>{tr('Width & Terminals', 'السماكة والنهايات')}</span>
+              </span>
+              {liveSpinesCount > 0 ? (
                 <>
-                  <span className="w-px h-3.5 bg-[#494F5C] mx-0.5 shrink-0" aria-hidden="true" />
-                  <span className="px-1 font-mono text-[10px] text-[#FBBF24] shrink-0">
-                    {penDraftPoints.length} {tr('pts', 'نقطة')}
+                  <span className="text-[10px] text-[#B8BEC9]">
+                    {tr(
+                      'Click spine: +stop · Drag amber ends: cut angle / taper · Shift: snap',
+                      'انقر السبلاين: +سماكة · اسحب مقابض النهايات البرتقالية: زاوية القطّة / السحبة · Shift: تثبيت',
+                    )}
                   </span>
-                  {penDraftPoints.length >= 2 && (
-                    <>
-                      <button
-                        type="button"
-                        data-testid="calligraphy-expand-commit"
-                        onClick={() => onCommitCalligraphyDraft(true)}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none studio-btn-primary font-semibold cursor-pointer whitespace-nowrap shrink-0"
-                      >
-                        <Check weight="bold" className="w-3 h-3" />
-                        <span>{tr('Expand Stroke', 'توسيع الحد')}</span>
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="calligraphy-commit-open"
-                        onClick={() => onCommitCalligraphyDraft(false)}
-                        title={tr('Keep editable open spine path', 'حفظ المسار المفتوح كعمود فقري قابل للتعديل')}
-                        className="px-2 py-0.5 rounded-none studio-btn-elevated cursor-pointer whitespace-nowrap shrink-0"
-                      >
-                        {tr('Spine', 'مسار')}
-                      </button>
-                    </>
+                  {selectedSpineMode && (
+                    <span className="px-1.5 py-0.5 bg-[#16181D] border border-[#434853] font-mono text-[9.5px] text-[#8CC63F]">
+                      {selectedSpineMode === 'calligraphic'
+                        ? tr('Qalam', 'قلم')
+                        : tr('Geometric', 'هندسي')}
+                    </span>
                   )}
-                  <button
-                    type="button"
-                    data-testid="calligraphy-undo-point"
-                    onClick={onPopPenPoint}
-                    title={tr('Undo Point', 'تراجع نقطة')}
-                    aria-label={tr('Undo Point', 'تراجع نقطة')}
-                    className="p-1 rounded-none studio-btn cursor-pointer shrink-0"
-                  >
-                    <ArrowUUpLeft weight="fill" className="w-3 h-3" />
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="calligraphy-cancel-draft"
-                    onClick={onCancelPenDraft}
-                    title={tr('Cancel', 'إلغاء')}
-                    aria-label={tr('Cancel', 'إلغاء')}
-                    className="p-1 rounded-none studio-btn-danger cursor-pointer shrink-0"
-                  >
-                    <X weight="fill" className="w-3 h-3" />
-                  </button>
+                  {!selectedSpineClosed && onContinueSelectedSpine && (
+                    <button
+                      type="button"
+                      data-testid="width-hud-continue-spine"
+                      onClick={onContinueSelectedSpine}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none studio-btn-elevated text-[10px] font-semibold text-[#BAE6FD] cursor-pointer shrink-0"
+                    >
+                      <PenNib weight="fill" className="w-3 h-3 text-[#38BDF8]" />
+                      <span>{tr('Continue', 'متابعة الرسم')}</span>
+                    </button>
+                  )}
+                  {onStartDrawLiveSpine && (
+                    <button
+                      type="button"
+                      data-testid="width-hud-start-draw-spine"
+                      onClick={onStartDrawLiveSpine}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none bg-[#162733] border border-[#38BDF8] text-[#BAE6FD] hover:bg-[#1E3647] text-[10px] font-semibold cursor-pointer shrink-0"
+                    >
+                      <Plus weight="bold" className="w-3 h-3 text-[#38BDF8]" />
+                      <span>{tr('New Spine', 'سبلاين جديد')}</span>
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <span className="text-[10px] text-[#9BA2B0]">
+                    {tr('No live spine in this glyph yet', 'لا يوجد سبلاين حي في هذا الحرف بعد')}
+                  </span>
+                  {onStartDrawLiveSpine && (
+                    <button
+                      type="button"
+                      data-testid="width-hud-start-draw-spine"
+                      onClick={onStartDrawLiveSpine}
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-none bg-[#162733] border border-[#38BDF8] text-[#BAE6FD] hover:bg-[#1E3647] text-[10.5px] font-semibold cursor-pointer shrink-0"
+                    >
+                      <PenNib weight="fill" className="w-3 h-3 text-[#38BDF8]" />
+                      <span>{tr('Draw Live Spine', 'ارسم سبلاين حي')}</span>
+                    </button>
+                  )}
+                  {firstOpenContourId && onConvertOpenContourToLiveSpine && (
+                    <button
+                      type="button"
+                      data-testid="width-hud-convert-open"
+                      onClick={() => onConvertOpenContourToLiveSpine(firstOpenContourId)}
+                      className="px-2 py-0.5 rounded-none studio-btn-primary text-[10px] font-semibold cursor-pointer shrink-0"
+                    >
+                      {tr('Convert Open Path', 'تحويل المسار المفتوح')}
+                    </button>
+                  )}
                 </>
               )}
-            </>
+            </div>
           )}
 
           {effectiveTool === 'knife' && (
@@ -535,6 +924,21 @@ export function CanvasFloatingToolHud({
                   >
                     <Columns weight="fill" className="w-3.5 h-3.5" />
                   </button>
+                </>
+              )}
+
+              {liveSpinesCount > 0 && selectedNodeIdsCount === 0 && (
+                <>
+                  <span className="w-px h-3.5 bg-[#494F5C] mx-0.5 shrink-0" aria-hidden="true" />
+                  <span
+                    data-testid="nodes-live-spine-tip"
+                    className="px-1 text-[10px] text-[#38BDF8] whitespace-nowrap shrink-0"
+                  >
+                    {tr(
+                      'Live Spine: Dbl-click curve to add node · Dbl-click node: smooth/corner · Del: remove',
+                      'سبلاين حي: نقر مزدوج على الخط لإضافة نقطة · نقر مزدوج على العقدة: ناعم/زاوية · Del: حذف',
+                    )}
+                  </span>
                 </>
               )}
             </>

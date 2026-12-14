@@ -155,15 +155,19 @@ export function applyWorkspaceSnapshotToProject(
     if (g.id !== snapshot.glyphId) return g;
     const hasPathData =
       Array.isArray(snapshot.normalizedPathData) && snapshot.normalizedPathData.length > 0;
-    const nextAsset = hasPathData
-      ? buildGlyphAssetForOutline(
-          g,
-          snapshot.normalizedPathData!,
-          snapshot.boundsInFontUnits,
-          snapshot.cornerNodeKeys,
-          snapshot.contourMetadata ?? null,
-        )
-      : null;
+    const hasLiveSpines =
+      Array.isArray(snapshot.liveSpines) && snapshot.liveSpines.length > 0;
+    const nextAsset =
+      hasPathData || hasLiveSpines
+        ? buildGlyphAssetForOutline(
+            g,
+            snapshot.normalizedPathData ?? [],
+            snapshot.boundsInFontUnits,
+            snapshot.cornerNodeKeys,
+            snapshot.contourMetadata ?? null,
+            snapshot.liveSpines ?? null,
+          )
+        : null;
     const nextComponents = snapshot.glyphComponents
       ? snapshot.glyphComponents.map((c) => ({ ...c }))
       : g.components ?? [];

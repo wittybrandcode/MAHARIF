@@ -19,9 +19,11 @@ import type {
   GlyphDefinition,
   GlyphStatus,
   Guide,
+  LiveSpineStroke,
   PinnedRuler,
   TracingImageConfig,
 } from '../../domain/types';
+import type { SpinePresetId } from '../../domain/vector/liveSpineEngine';
 import type { CaliperMeasurement, OutlineAlignmentCommand } from '../../domain/workspaceEngine';
 import { useUiLocale } from '../../i18n/uiLocale';
 import { InspectorAnchorsTab } from './inspector/InspectorAnchorsTab';
@@ -164,6 +166,23 @@ interface WorkspaceInspectorProps {
   caliperVisible: boolean;
   onToggleCaliperVisible: () => void;
   onClearCaliper: () => void;
+  fontLiveSpines: LiveSpineStroke[];
+  selectedSpineId: string | null;
+  selectedWidthStopId: string | null;
+  onSelectSpineId: (id: string | null) => void;
+  onSelectWidthStopId: (id: string | null) => void;
+  onSelectWidthTool: () => void;
+  onStartDrawLiveSpine?: () => void;
+  onContinueLiveSpine?: (spineId: string) => void;
+  onUpdateLiveSpine: (updatedSpine: LiveSpineStroke) => void;
+  onApplySpinePreset: (spineId: string, presetId: SpinePresetId) => void;
+  onFlipSpineProfile: (spineId: string) => void;
+  onBakeLiveSpine: (spineId: string) => void;
+  onDeleteLiveSpine: (spineId: string) => void;
+  onConvertOpenContourToLiveSpine: (contourId: string) => void;
+  onScaleProjectLiveSpinesWeight?: (
+    multiplier: number,
+  ) => { updatedGlyphCount: number; updatedSpineCount: number } | null;
 }
 
 export function WorkspaceInspector(props: WorkspaceInspectorProps) {
@@ -405,6 +424,8 @@ export function WorkspaceInspector(props: WorkspaceInspectorProps) {
           <InspectorTransformTab
             project={project}
             glyph={glyph}
+            effectiveTool={effectiveTool}
+            editableGraph={editableGraph}
             isNodeEditingMode={isNodeEditingMode}
             selectedNodeIds={selectedNodeIds}
             totalNodesCount={totalNodesCount}
@@ -449,6 +470,21 @@ export function WorkspaceInspector(props: WorkspaceInspectorProps) {
             curveDiagnostics={props.curveDiagnostics}
             outlineTopologyStats={props.outlineTopologyStats}
             lastUnionSummary={props.lastUnionSummary}
+            fontLiveSpines={props.fontLiveSpines}
+            selectedSpineId={props.selectedSpineId}
+            selectedWidthStopId={props.selectedWidthStopId}
+            onSelectSpineId={props.onSelectSpineId}
+            onSelectWidthStopId={props.onSelectWidthStopId}
+            onSelectWidthTool={props.onSelectWidthTool}
+            onStartDrawLiveSpine={props.onStartDrawLiveSpine}
+            onContinueLiveSpine={props.onContinueLiveSpine}
+            onUpdateLiveSpine={props.onUpdateLiveSpine}
+            onApplySpinePreset={props.onApplySpinePreset}
+            onFlipSpineProfile={props.onFlipSpineProfile}
+            onBakeLiveSpine={props.onBakeLiveSpine}
+            onDeleteLiveSpine={props.onDeleteLiveSpine}
+            onConvertOpenContourToLiveSpine={props.onConvertOpenContourToLiveSpine}
+            onScaleProjectLiveSpinesWeight={props.onScaleProjectLiveSpinesWeight}
           />
         ) : inspectorTab === 'anchors' ? (
           <InspectorAnchorsTab

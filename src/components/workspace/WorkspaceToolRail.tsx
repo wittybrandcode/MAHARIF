@@ -101,6 +101,8 @@ export function WorkspaceToolRail({
         return tr('Pen Bezier (P)', 'أداة القلم (P)');
       case 'calligraphy':
         return tr('Calligraphic Nib (Q)', 'قلم الخط العربي (Q)');
+      case 'width':
+        return tr('Width Tool (W)', 'أداة السماكة (W)');
       case 'shapes':
         return tr('Shapes & Nuqta (R)', 'الأشكال والنقطة (R)');
       case 'knife':
@@ -160,7 +162,7 @@ export function WorkspaceToolRail({
 
         <div className="w-px h-3.5 bg-[#434853] mx-0.5 shrink-0" aria-hidden="true" />
 
-        <StudioTooltip label={tr('Wireframe Contour Mode', 'وضع الخطوط الهيكلية Wireframe')} shortcut="W" side="bottom">
+        <StudioTooltip label={tr('Wireframe Contour Mode', 'وضع الخطوط الهيكلية Wireframe')} shortcut="Shift+W" side="bottom">
           <button
             type="button"
             data-testid="workspace-toggle-wireframe"

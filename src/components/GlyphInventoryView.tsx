@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type DragEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import {
   ArrowsClockwise,
   CheckCircle,
@@ -62,6 +62,7 @@ export function GlyphInventoryView({
   const [statusFilter, setStatusFilter] = useState<'all' | GlyphStatus>('all');
   const [search, setSearch] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+  const inventoryScrollRef = useRef<HTMLDivElement | null>(null);
   const [inspectorDrawerOpen, setInspectorDrawerOpen] = useState(false);
   const [dragOverGlyphId, setDragOverGlyphId] = useState<string | null>(null);
   const [batchDragOver, setBatchDragOver] = useState(false);
@@ -249,6 +250,7 @@ export function GlyphInventoryView({
         />
 
         <div
+          ref={inventoryScrollRef}
           className="flex-1 overflow-y-auto p-4 relative"
           data-testid="glyph-inventory-list"
           onDragOver={(e: DragEvent<HTMLDivElement>) => {
@@ -299,6 +301,8 @@ export function GlyphInventoryView({
             <InventoryGlyphGrid
               project={project}
               glyphs={filteredGlyphs}
+              scrollContainerRef={inventoryScrollRef}
+              filterResetKey={`${categoryFilter}|${statusFilter}|${search}|${viewMode}`}
               selectedGlyphId={selectedGlyph?.id ?? null}
               dragOverGlyphId={dragOverGlyphId}
               onSetDragOverGlyphId={setDragOverGlyphId}
@@ -315,6 +319,8 @@ export function GlyphInventoryView({
             <InventoryGlyphTable
               project={project}
               glyphs={filteredGlyphs}
+              scrollContainerRef={inventoryScrollRef}
+              filterResetKey={`${categoryFilter}|${statusFilter}|${search}|${viewMode}`}
               selectedGlyphId={selectedGlyph?.id ?? null}
               onSelectGlyph={onSelectGlyph}
               onOpenWorkspace={onOpenWorkspace}
