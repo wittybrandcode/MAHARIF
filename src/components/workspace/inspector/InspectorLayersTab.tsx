@@ -10,7 +10,6 @@ import {
   Compass,
   Copy,
   DotsSixVertical,
-  DotsThree,
   Eye,
   EyeSlash,
   FolderSimple,
@@ -183,7 +182,6 @@ export function InspectorLayersTab({
 
   const [renamingContourId, setRenamingContourId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
-  const [expandedContourId, setExpandedContourId] = useState<string | null>(null);
   const [draggedContourId, setDraggedContourId] = useState<string | null>(null);
   const [dropIndicator, setDropIndicator] = useState<{
     index: number;
@@ -382,7 +380,6 @@ export function InspectorLayersTab({
                 const winding = computeContourWindingInfo(contour);
                 const isSelectedContour = contour.nodes.some((n) => selectedNodeSet.has(n.id));
                 const isRenaming = renamingContourId === contour.id;
-                const isExpanded = expandedContourId === contour.id;
                 const isSoloActive =
                   contours.length > 1 &&
                   meta.visible &&
@@ -396,6 +393,9 @@ export function InspectorLayersTab({
                 const isDropAfter =
                   dropIndicator?.index === idx && dropIndicator.position === 'after';
                 const canDragReorder = contours.length > 1 && !isRenaming && Boolean(onMoveContourToIndex);
+                const windingLabel = !meta.exportable
+                  ? tr('Helper (no export)', 'مساعد (بلا تصدير)')
+                  : `${winding.role === 'fill' ? tr('Fill', 'ملء') : tr('Hole', 'تفريغ')} · ${winding.orientation.toUpperCase()}`;
 
                 return (
                   <div
@@ -419,8 +419,8 @@ export function InspectorLayersTab({
                             : 'hover:bg-[#252A34]'
                     }`}
                   >
-                    {/* Single clean main row */}
-                    <div className="px-2 py-1.5 flex items-center gap-1.5 min-w-0">
+                    {/* Single-line row with layer title and all control icons inline */}
+                    <div className="px-1.5 py-1 flex items-center gap-1 min-w-0 flex-nowrap">
                       {canDragReorder && (
                         <span
                           data-testid={`layer-contour-drag-${idx}`}
@@ -441,8 +441,8 @@ export function InspectorLayersTab({
                         }}
                         title={
                           meta.locked
-                            ? tr('Locked contour', 'مسار مقفل')
-                            : tr('Click to select · Double-click to rename', 'اضغط للتحديد · نقر مزدوج للتسمية')
+                            ? `${meta.name} · ${windingLabel} · ${contour.nodes.length}n (${tr('Locked', 'مقفل')})`
+                            : `${meta.name} · ${windingLabel} · ${contour.nodes.length}n — ${tr('Click to select · Double-click to rename', 'اضغط للتحديد · نقر مزدوج للتسمية')}`
                         }
                         className="flex items-center gap-1.5 min-w-0 flex-1 text-start cursor-pointer disabled:cursor-default"
                       >
@@ -488,95 +488,11 @@ export function InspectorLayersTab({
                         )}
                       </button>
 
-                      {meta.groupId && (
-                        <span
-                          data-testid={`layer-contour-group-tag-${idx}`}
-                          className="px-1 py-0.5 text-[9px] font-mono bg-[#2A2E37] border border-[#434853] text-[#B8BEC9] shrink-0 max-w-[60px] truncate"
-                          title={meta.groupName || tr('Group', 'مجموعة')}
+                      {!isRenaming && (
+                        <div
+                          data-testid={`layer-contour-actions-${idx}`}
+                          className="flex items-center gap-0 shrink-0 flex-nowrap"
                         >
-                          {meta.groupName || tr('Group', 'مجموعة')}
-                        </span>
-                      )}
-
-                      {!meta.exportable && (
-                        <span className="px-1 py-0.5 text-[9px] font-mono bg-[#38BDF8]/15 text-[#38BDF8] shrink-0">
-                          {tr('Helper', 'مساعد')}
-                        </span>
-                      )}
-
-                      <span
-                        dir="ltr"
-                        className="text-[10px] font-mono tabular-nums text-[#7C8391] shrink-0"
-                      >
-                        {contour.nodes.length}n
-                      </span>
-
-                      <div className="flex items-center gap-0.5 shrink-0">
-                        <button
-                          type="button"
-                          data-testid={`layer-contour-visible-${idx}`}
-                          aria-label={meta.visible ? tr('Hide contour', 'إخفاء المسار') : tr('Show contour', 'إظهار المسار')}
-                          title={meta.visible ? tr('Hide', 'إخفاء') : tr('Show', 'إظهار')}
-                          onClick={() => onUpdateContourMeta(contour.id, { visible: !meta.visible })}
-                          className={`p-1 rounded-none cursor-pointer ${
-                            meta.visible
-                              ? 'text-[#B8BEC9] hover:text-white'
-                              : 'text-[#6E7582] hover:text-[#DCE0E8]'
-                          }`}
-                        >
-                          {meta.visible ? <Eye className="w-3.5 h-3.5" /> : <EyeSlash className="w-3.5 h-3.5" />}
-                        </button>
-
-                        <button
-                          type="button"
-                          data-testid={`layer-contour-lock-${idx}`}
-                          aria-label={meta.locked ? tr('Unlock contour', 'فتح قفل المسار') : tr('Lock contour', 'قفل المسار')}
-                          title={meta.locked ? tr('Unlock', 'فتح القفل') : tr('Lock', 'قفل')}
-                          onClick={() => onUpdateContourMeta(contour.id, { locked: !meta.locked })}
-                          className={`p-1 rounded-none cursor-pointer ${
-                            meta.locked
-                              ? 'text-[#FBBF24] hover:text-[#FDE68A]'
-                              : 'text-[#6E7582] hover:text-[#DCE0E8]'
-                          }`}
-                        >
-                          {meta.locked ? (
-                            <Lock weight="fill" className="w-3.5 h-3.5" />
-                          ) : (
-                            <LockOpen className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-
-                        <button
-                          type="button"
-                          data-testid={`layer-contour-more-${idx}`}
-                          aria-label={tr('Contour options', 'خيارات المسار')}
-                          title={tr('More actions', 'خيارات إضافية')}
-                          onClick={() =>
-                            setExpandedContourId((prev) => (prev === contour.id ? null : contour.id))
-                          }
-                          className={`p-1 rounded-none cursor-pointer ${
-                            isExpanded
-                              ? 'text-[#8CC63F] bg-[#8CC63F]/15'
-                              : 'text-[#8E95A2] hover:text-[#DCE0E8]'
-                          }`}
-                        >
-                          <DotsThree weight="bold" className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Expandable compact action bar (shown only on demand via ⋯) */}
-                    {isExpanded && (
-                      <div
-                        data-testid={`layer-contour-actions-${idx}`}
-                        className="px-2 pb-1.5 pt-1 bg-[#181B22] border-t border-[#2E333D] flex items-center justify-between gap-1 text-[10px]"
-                      >
-                        <span className="font-mono text-[#8E95A2] truncate">
-                          {!meta.exportable
-                            ? tr('No export', 'بلا تصدير')
-                            : `${winding.role === 'fill' ? tr('Fill', 'ملء') : tr('Hole', 'تفريغ')} · ${winding.orientation.toUpperCase()}`}
-                        </span>
-                        <div className="flex items-center gap-0.5 shrink-0">
                           <button
                             type="button"
                             data-testid={`layer-contour-exportable-${idx}`}
@@ -588,25 +504,27 @@ export function InspectorLayersTab({
                             onClick={() =>
                               onUpdateContourMeta(contour.id, { exportable: !meta.exportable })
                             }
-                            className={`p-1 rounded-none cursor-pointer ${
+                            className={`w-[18px] h-5 inline-flex items-center justify-center rounded-none cursor-pointer ${
                               meta.exportable
                                 ? 'text-[#8E95A2] hover:text-[#38BDF8]'
                                 : 'text-[#38BDF8] bg-[#38BDF8]/15'
                             }`}
                           >
-                            <Compass weight={meta.exportable ? 'regular' : 'fill'} className="w-3.5 h-3.5" />
+                            <Compass weight={meta.exportable ? 'regular' : 'fill'} className="w-3 h-3" />
                           </button>
+
                           {meta.groupId && onUngroupContours && (
                             <button
                               type="button"
                               data-testid={`layer-contour-ungroup-${idx}`}
-                              title={tr('Ungroup', 'فك التجميع')}
+                              title={tr(`Ungroup (${meta.groupName || 'Group'})`, `فك التجميع (${meta.groupName || 'مجموعة'})`)}
                               onClick={() => onUngroupContours(meta.groupId!)}
-                              className="px-1 py-0.5 text-[10px] text-[#38BDF8] hover:text-white cursor-pointer"
+                              className="w-[18px] h-5 inline-flex items-center justify-center text-[#38BDF8] hover:text-white cursor-pointer"
                             >
-                              {tr('Ungroup', 'فك')}
+                              <FolderSimple className="w-3 h-3" />
                             </button>
                           )}
+
                           <button
                             type="button"
                             data-testid={`layer-contour-rename-btn-${idx}`}
@@ -615,10 +533,11 @@ export function InspectorLayersTab({
                               setRenamingContourId(contour.id);
                               setRenameDraft(meta.name);
                             }}
-                            className="p-1 text-[#8E95A2] hover:text-[#DCE0E8] cursor-pointer"
+                            className="w-[18px] h-5 inline-flex items-center justify-center text-[#8E95A2] hover:text-[#DCE0E8] cursor-pointer"
                           >
-                            <PencilSimple className="w-3.5 h-3.5" />
+                            <PencilSimple className="w-3 h-3" />
                           </button>
+
                           {contours.length > 1 && (
                             <>
                               <button
@@ -626,7 +545,7 @@ export function InspectorLayersTab({
                                 data-testid={`layer-contour-solo-${idx}`}
                                 title={tr('Solo / Isolate', 'عزل المسار')}
                                 onClick={() => onSoloContour(contour.id)}
-                                className={`px-1 py-0.5 font-mono font-bold cursor-pointer ${
+                                className={`w-[17px] h-5 inline-flex items-center justify-center text-[10px] font-mono font-bold cursor-pointer ${
                                   isSoloActive
                                     ? 'bg-[#8CC63F] text-[#14171C]'
                                     : 'text-[#8E95A2] hover:text-[#DCE0E8]'
@@ -640,9 +559,9 @@ export function InspectorLayersTab({
                                 disabled={idx === 0}
                                 title={tr('Move up', 'تحريك لأعلى')}
                                 onClick={() => onReorderContour(contour.id, -1)}
-                                className="p-1 text-[#8E95A2] hover:text-[#DCE0E8] disabled:opacity-30 cursor-pointer"
+                                className="w-[17px] h-5 inline-flex items-center justify-center text-[#8E95A2] hover:text-[#DCE0E8] disabled:opacity-30 cursor-pointer"
                               >
-                                <ArrowUp className="w-3.5 h-3.5" />
+                                <ArrowUp className="w-3 h-3" />
                               </button>
                               <button
                                 type="button"
@@ -650,42 +569,81 @@ export function InspectorLayersTab({
                                 disabled={idx === contours.length - 1}
                                 title={tr('Move down', 'تحريك لأسفل')}
                                 onClick={() => onReorderContour(contour.id, 1)}
-                                className="p-1 text-[#8E95A2] hover:text-[#DCE0E8] disabled:opacity-30 cursor-pointer"
+                                className="w-[17px] h-5 inline-flex items-center justify-center text-[#8E95A2] hover:text-[#DCE0E8] disabled:opacity-30 cursor-pointer"
                               >
-                                <ArrowDown className="w-3.5 h-3.5" />
+                                <ArrowDown className="w-3 h-3" />
                               </button>
                             </>
                           )}
+
                           <button
                             type="button"
                             data-testid={`layer-contour-reverse-${idx}`}
-                            title={tr('Reverse direction', 'عكس اتجاه المسار')}
+                            title={`${tr('Reverse direction', 'عكس اتجاه المسار')} (${windingLabel})`}
                             onClick={() => onReverseSingleContour(contour.id)}
-                            className="p-1 text-[#8E95A2] hover:text-[#DCE0E8] cursor-pointer"
+                            className="w-[18px] h-5 inline-flex items-center justify-center text-[#8E95A2] hover:text-[#DCE0E8] cursor-pointer"
                           >
-                            <ArrowsClockwise className="w-3.5 h-3.5" />
+                            <ArrowsClockwise className="w-3 h-3" />
                           </button>
+
                           <button
                             type="button"
                             data-testid={`layer-contour-duplicate-${idx}`}
                             title={tr('Duplicate', 'نسخ المسار')}
                             onClick={() => onDuplicateSingleContour(contour.id)}
-                            className="p-1 text-[#8E95A2] hover:text-[#DCE0E8] cursor-pointer"
+                            className="w-[18px] h-5 inline-flex items-center justify-center text-[#8E95A2] hover:text-[#DCE0E8] cursor-pointer"
                           >
-                            <Copy className="w-3.5 h-3.5" />
+                            <Copy className="w-3 h-3" />
                           </button>
+
+                          <span aria-hidden="true" className="w-px h-3 bg-[#343945] mx-0.5 shrink-0" />
+
+                          <button
+                            type="button"
+                            data-testid={`layer-contour-visible-${idx}`}
+                            aria-label={meta.visible ? tr('Hide contour', 'إخفاء المسار') : tr('Show contour', 'إظهار المسار')}
+                            title={meta.visible ? tr('Hide', 'إخفاء') : tr('Show', 'إظهار')}
+                            onClick={() => onUpdateContourMeta(contour.id, { visible: !meta.visible })}
+                            className={`w-[18px] h-5 inline-flex items-center justify-center rounded-none cursor-pointer ${
+                              meta.visible
+                                ? 'text-[#B8BEC9] hover:text-white'
+                                : 'text-[#6E7582] hover:text-[#DCE0E8]'
+                            }`}
+                          >
+                            {meta.visible ? <Eye className="w-3 h-3" /> : <EyeSlash className="w-3 h-3" />}
+                          </button>
+
+                          <button
+                            type="button"
+                            data-testid={`layer-contour-lock-${idx}`}
+                            aria-label={meta.locked ? tr('Unlock contour', 'فتح قفل المسار') : tr('Lock contour', 'قفل المسار')}
+                            title={meta.locked ? tr('Unlock', 'فتح القفل') : tr('Lock', 'قفل')}
+                            onClick={() => onUpdateContourMeta(contour.id, { locked: !meta.locked })}
+                            className={`w-[18px] h-5 inline-flex items-center justify-center rounded-none cursor-pointer ${
+                              meta.locked
+                                ? 'text-[#FBBF24] hover:text-[#FDE68A]'
+                                : 'text-[#6E7582] hover:text-[#DCE0E8]'
+                            }`}
+                          >
+                            {meta.locked ? (
+                              <Lock weight="fill" className="w-3 h-3" />
+                            ) : (
+                              <LockOpen className="w-3 h-3" />
+                            )}
+                          </button>
+
                           <button
                             type="button"
                             data-testid={`layer-contour-delete-${idx}`}
                             title={tr('Delete contour', 'حذف المسار')}
                             onClick={() => onDeleteSingleContour(contour.id)}
-                            className="p-1 text-[#8E95A2] hover:text-[#F87171] cursor-pointer"
+                            className="w-[18px] h-5 inline-flex items-center justify-center text-[#8E95A2] hover:text-[#F87171] cursor-pointer"
                           >
-                            <Trash className="w-3.5 h-3.5" />
+                            <Trash className="w-3 h-3" />
                           </button>
                         </div>
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
                 );
               })
