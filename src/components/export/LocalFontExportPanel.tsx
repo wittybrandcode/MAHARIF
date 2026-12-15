@@ -1,0 +1,431 @@
+import {
+  Archive,
+  ArrowSquareOut,
+  CheckCircle,
+  DownloadSimple,
+  Package,
+  Sparkle,
+  WarningCircle,
+} from '@phosphor-icons/react';
+import type {
+  LocalFontCompileOptions,
+  LocalFontCompileResult,
+  LocalFontFormat,
+} from '../../domain/localFontCompiler';
+import type { FontProject } from '../../domain/types';
+import type { WebfontKitOptions } from '../../domain/webfontKit';
+import { useUiLocale } from '../../i18n/uiLocale';
+import type { LocalFontProofState } from '../../services/localFontProof';
+import type { LocalHarfBuzzShapeResult } from '../../services/localHarfBuzzShaper';
+
+export interface LocalFontExportPanelProps {
+  project: FontProject;
+  outlinedGlyphCount: number;
+  totalGlyphCount: number;
+  blockingErrors: number;
+  localFormat: LocalFontFormat;
+  includeGpos: boolean;
+  includeLegacyKern: boolean;
+  includeEmptySlots: boolean;
+  removeOverlapsOnExport: boolean;
+  inlineProofText: string;
+  buildingLocalFont: boolean;
+  activeProofForProject: LocalFontProofState | null;
+  isLocalProofStale: boolean;
+  formatMatrix: {
+    otf: LocalFontCompileResult | null;
+    ttf: LocalFontCompileResult | null;
+    woff: LocalFontCompileResult | null;
+    woff2: LocalFontCompileResult | null;
+  };
+  localCompileOptions: LocalFontCompileOptions;
+  harfBuzzResult: LocalHarfBuzzShapeResult | null;
+  harfBuzzLoading: boolean;
+  isRemoteServerConnected: boolean;
+  formatBytes: (bytes: number) => string;
+  onSetLocalFormat: (format: LocalFontFormat) => void;
+  onSetIncludeGpos: (next: boolean) => void;
+  onSetIncludeLegacyKern: (next: boolean) => void;
+  onSetIncludeEmptySlots: (next: boolean) => void;
+  onSetRemoveOverlapsOnExport: (next: boolean) => void;
+  onSetInlineProofText: (text: string) => void;
+  onBuildAndDownloadLocalFont: (options?: LocalFontCompileOptions) => Promise<void>;
+  onBuildAndPreviewLocalFont: (options?: LocalFontCompileOptions) => Promise<void>;
+  onExportWebfontKit: (options?: WebfontKitOptions) => Promise<void>;
+  onExportProjectArchive: () => void;
+}
+
+const FORMAT_META: Array<{
+  id: LocalFontFormat;
+  label: string;
+  descEn: string;
+  descAr: string;
+}> = [
+  { id: 'otf', label: 'OTF', descEn: 'CFF cubic outlines · Desktop & print', descAr: 'منحنيات CFF · للطباعة والنظام' },
+  { id: 'ttf', label: 'TTF', descEn: 'TrueType quadratic · Cross-platform', descAr: 'منحنيات TrueType · توافق شامل' },
+  { id: 'woff', label: 'WOFF', descEn: 'Compressed webfont · Legacy web', descAr: 'خط ويب مضغوط · توافق واسع' },
+  { id: 'woff2', label: 'WOFF2', descEn: 'Brotli webfont · Modern browsers', descAr: 'ضغط Brotli · للويب الحديث' },
+];
+
+export function LocalFontExportPanel({
+  outlinedGlyphCount,
+  totalGlyphCount,
+  blockingErrors,
+  localFormat,
+  includeGpos,
+  includeLegacyKern,
+  includeEmptySlots,
+  removeOverlapsOnExport,
+  inlineProofText,
+  buildingLocalFont,
+  activeProofForProject,
+  isLocalProofStale,
+  formatMatrix,
+  localCompileOptions,
+  harfBuzzResult,
+  harfBuzzLoading,
+  isRemoteServerConnected,
+  formatBytes,
+  onSetLocalFormat,
+  onSetIncludeGpos,
+  onSetIncludeLegacyKern,
+  onSetIncludeEmptySlots,
+  onSetRemoveOverlapsOnExport,
+  onSetInlineProofText,
+  onBuildAndDownloadLocalFont,
+  onBuildAndPreviewLocalFont,
+  onExportWebfontKit,
+  onExportProjectArchive,
+}: LocalFontExportPanelProps) {
+  const { locale, tr } = useUiLocale();
+  const activeCompiled = formatMatrix[localFormat];
+  const canCompile = outlinedGlyphCount > 0 && !buildingLocalFont;
+
+  return (
+    <section
+      data-testid="local-otf-export-card"
+      className="border border-[#434853] bg-[#22252A] divide-y divide-[#3A3E47]"
+    >
+      {/* Card Header */}
+      <div className="px-3.5 py-2.5 bg-[#2A2E37] flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="text-xs font-semibold text-[#DCE0E8]">
+            {tr('Local Font Compiler', 'مُصرّف الخطوط المحلي')}
+          </h2>
+          <p className="text-[11px] text-[#8E95A2]">
+            {tr(
+              'Compiles OTF, TTF, WOFF, and WOFF2 directly in your browser with GSUB, GPOS, and GDEF.',
+              'يبني ملفات OTF وTTF وWOFF وWOFF2 محلياً داخل المتصفح مع جداول GSUB وGPOS وGDEF.',
+            )}
+          </p>
+        </div>
+        <span
+          dir="ltr"
+          className="text-[11px] font-mono tabular-nums text-[#8CC63F] bg-[#1D2817] border border-[#4A6B29] px-2 py-0.5"
+        >
+          {outlinedGlyphCount}/{totalGlyphCount}
+        </span>
+      </div>
+
+      {/* Format Selector Cards */}
+      <div className="p-3.5 space-y-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {FORMAT_META.map((fmt) => {
+            const selected = localFormat === fmt.id;
+            const compiled = formatMatrix[fmt.id];
+            return (
+              <button
+                key={fmt.id}
+                type="button"
+                data-testid={`build-format-card-${fmt.id}`}
+                onClick={() => onSetLocalFormat(fmt.id)}
+                className={`text-start p-2.5 border transition-colors cursor-pointer ${
+                  selected
+                    ? 'border-[#8CC63F] bg-[#1D2817] text-[#ECFCCB]'
+                    : 'border-[#3A3E47] bg-[#1B1E24] text-[#DCE0E8] hover:border-[#59606F]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span dir="ltr" className="text-xs font-bold font-mono">
+                    .{fmt.label}
+                  </span>
+                  <span dir="ltr" className="text-[10px] font-mono tabular-nums text-[#8E95A2]">
+                    {compiled ? formatBytes(compiled.bytes.byteLength) : '…'}
+                  </span>
+                </div>
+                <p className="mt-1 text-[10px] leading-snug text-[#8E95A2]">
+                  {locale === 'ar' ? fmt.descAr : fmt.descEn}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Compiler Switches */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-[11px]">
+          <label className="flex items-center gap-2 px-2.5 py-1.5 bg-[#1B1E24] border border-[#3A3E47] cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={removeOverlapsOnExport}
+              onChange={(e) => onSetRemoveOverlapsOnExport(e.target.checked)}
+              className="accent-[#8CC63F]"
+            />
+            <span className="text-[#DCE0E8]">
+              {tr('Remove overlaps & union contours', 'دمج المسارات وإزالة التداخلات')}
+            </span>
+          </label>
+          <label className="flex items-center gap-2 px-2.5 py-1.5 bg-[#1B1E24] border border-[#3A3E47] cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={includeGpos}
+              onChange={(e) => onSetIncludeGpos(e.target.checked)}
+              className="accent-[#8CC63F]"
+            />
+            <span className="text-[#DCE0E8]">
+              {tr('Include GPOS (kern, mark, mkmk, curs)', 'تضمين جدول GPOS (الربط والتشكيل)')}
+            </span>
+          </label>
+          <label className="flex items-center gap-2 px-2.5 py-1.5 bg-[#1B1E24] border border-[#3A3E47] cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={includeLegacyKern}
+              onChange={(e) => onSetIncludeLegacyKern(e.target.checked)}
+              className="accent-[#8CC63F]"
+            />
+            <span className="text-[#DCE0E8]">
+              {tr('Emit legacy Format 0 kern table', 'تضمين جدول kern التقليدي للتوافق')}
+            </span>
+          </label>
+          <label className="flex items-center gap-2 px-2.5 py-1.5 bg-[#1B1E24] border border-[#3A3E47] cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={includeEmptySlots}
+              onChange={(e) => onSetIncludeEmptySlots(e.target.checked)}
+              className="accent-[#8CC63F]"
+            />
+            <span className="text-[#DCE0E8]">
+              {tr('Include empty glyph slots', 'تضمين خانات المحارف الفارغة')}
+            </span>
+          </label>
+        </div>
+
+        {/* Primary Export Actions */}
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <button
+            type="button"
+            data-testid="local-otf-download-btn"
+            disabled={!canCompile}
+            onClick={() => void onBuildAndDownloadLocalFont(localCompileOptions)}
+            className="h-8 px-3.5 text-xs font-semibold bg-[#8CC63F] hover:bg-[#9BD34F] text-[#0E1706] disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer transition-colors"
+          >
+            <DownloadSimple weight="bold" className="w-3.5 h-3.5" />
+            <span>
+              {buildingLocalFont
+                ? tr('Compiling…', 'جارٍ التصدير…')
+                : tr(`Download .${localFormat.toUpperCase()}`, `تحميل .${localFormat.toUpperCase()}`)}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="local-otf-preview-btn"
+            disabled={!canCompile}
+            onClick={() => void onBuildAndPreviewLocalFont(localCompileOptions)}
+            className="studio-btn-elevated h-8 px-3 text-xs font-medium disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
+          >
+            <ArrowSquareOut className="w-3.5 h-3.5" />
+            <span>{tr('Load Live Proof', 'معاينة الخط مباشرة')}</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="local-webfont-kit-btn"
+            disabled={!canCompile}
+            onClick={() =>
+              void onExportWebfontKit({
+                includeGpos,
+                includeLegacyKern,
+                includeEmptySlots,
+                removeOverlapsOnExport,
+              })
+            }
+            className="studio-btn h-8 px-3 text-xs font-medium disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
+          >
+            <Package className="w-3.5 h-3.5" />
+            <span>{tr('Webfont Kit (.zip)', 'حزمة الويب (.zip)')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onExportProjectArchive}
+            className="studio-btn h-8 px-3 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+          >
+            <Archive className="w-3.5 h-3.5" />
+            <span>{tr('Save .mft', 'حفظ .mft')}</span>
+          </button>
+        </div>
+
+        {blockingErrors > 0 && (
+          <div className="px-2.5 py-1.5 bg-[#2A2217] border border-[#6E5324] text-[11px] text-[#E6C47A] flex items-center gap-2">
+            <WarningCircle className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {tr(
+                `${blockingErrors} validation error(s) detected. You can still export a local draft, or resolve them in the Validation panel.`,
+                `توجد ${blockingErrors} أخطاء فحص. يمكنك تصدير نسخة تجريبية محلياً أو معالجتها من لوحة الفحص.`,
+              )}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Format Output Matrix */}
+      <div data-testid="local-format-matrix" className="p-3.5 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[#B8BEC9]">
+            {tr('Compiled Format Matrix', 'مصفوفة الصيغ الجاهزة')}
+          </h3>
+          {activeCompiled && (
+            <span dir="ltr" className="text-[10px] font-mono tabular-nums text-[#8E95A2]">
+              {activeCompiled.glyphCount} glyphs
+            </span>
+          )}
+        </div>
+
+        <div className="border border-[#3A3E47] divide-y divide-[#313640] bg-[#1B1E24]">
+          {FORMAT_META.map((fmt) => {
+            const compiled = formatMatrix[fmt.id];
+            return (
+              <div
+                key={fmt.id}
+                data-testid={`format-matrix-row-${fmt.id}`}
+                className="px-2.5 py-2 flex items-center justify-between gap-2 text-[11px]"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    dir="ltr"
+                    className="w-14 font-mono font-semibold text-[#DCE0E8] shrink-0"
+                  >
+                    .{fmt.id}
+                  </span>
+                  <span dir="ltr" className="font-mono text-[10px] text-[#8E95A2] truncate">
+                    {compiled ? compiled.filename : tr('Compiling…', 'جارٍ البناء…')}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <span dir="ltr" className="font-mono tabular-nums text-[10px] text-[#B8BEC9]">
+                    {compiled ? formatBytes(compiled.bytes.byteLength) : '—'}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid={`format-matrix-download-${fmt.id}`}
+                    disabled={!compiled || buildingLocalFont}
+                    onClick={() =>
+                      void onBuildAndDownloadLocalFont({
+                        ...localCompileOptions,
+                        format: fmt.id,
+                      })
+                    }
+                    className="studio-btn h-6 px-2 text-[10px] font-medium disabled:opacity-40 cursor-pointer"
+                  >
+                    {tr('Download', 'تحميل')}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Inline @font-face Specimen + Live HarfBuzz WASM Shaping Run */}
+      <div data-testid="build-inline-fontface-specimen" className="p-3.5 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Sparkle className="w-3.5 h-3.5 text-[#8CC63F]" />
+            <h3 className="text-[11px] font-semibold text-[#DCE0E8]">
+              {tr('Live Shaping & Specimen Proof', 'اختبار الربط والمعاينة الفورية')}
+            </h3>
+          </div>
+          <span
+            data-testid="build-shaper-engine-indicator"
+            dir="ltr"
+            className="text-[10px] font-mono px-2 py-0.5 border border-[#4A6B29] bg-[#1D2817] text-[#8CC63F]"
+          >
+            {isRemoteServerConnected
+              ? 'HarfBuzz WASM + Server'
+              : harfBuzzResult
+                ? `HarfBuzz WASM ${harfBuzzResult.shaperVersion}`
+                : 'HarfBuzz WASM'}
+          </span>
+        </div>
+
+        <input
+          type="text"
+          dir="rtl"
+          value={inlineProofText}
+          onChange={(e) => onSetInlineProofText(e.target.value)}
+          className="w-full h-8 px-2.5 bg-[#16181D] border border-[#434853] text-xs text-[#DCE0E8] focus:outline-none focus:border-[#8CC63F]"
+          placeholder={tr('Type Arabic proof text…', 'اكتب نصاً عربياً للاختبار…')}
+        />
+
+        {activeProofForProject?.loaded ? (
+          <div className="p-3 bg-[#16181D] border border-[#3A3E47] space-y-1.5">
+            <div className="flex items-center justify-between text-[10px] text-[#8E95A2]">
+              <span className="flex items-center gap-1 text-[#8CC63F]">
+                <CheckCircle className="w-3 h-3" />
+                {tr('Loaded via @font-face', 'محمّل عبر @font-face')}
+              </span>
+              {isLocalProofStale && (
+                <span className="text-[#E6C47A]">
+                  {tr('Project changed since last load', 'تغيّر المشروع منذ آخر تحميل')}
+                </span>
+              )}
+            </div>
+            <p
+              dir="rtl"
+              style={{ fontFamily: `"${activeProofForProject.fontFamily}", sans-serif` }}
+              className="text-2xl leading-relaxed text-[#F3F5F8] break-words"
+            >
+              {inlineProofText}
+            </p>
+          </div>
+        ) : (
+          <div className="px-3 py-2 bg-[#16181D] border border-[#3A3E47] text-[11px] text-[#8E95A2]">
+            {tr(
+              'Click "Load Live Proof" to inspect the compiled binary directly in @font-face.',
+              'اضغط «معاينة الخط مباشرة» لاختبار الملف المصرّف داخل المتصفح.',
+            )}
+          </div>
+        )}
+
+        {/* HarfBuzz WASM Glyph Run */}
+        <div
+          data-testid="build-harfbuzz-run"
+          className="p-2.5 bg-[#16181D] border border-[#3A3E47] space-y-1.5"
+        >
+          <div className="flex items-center justify-between text-[10px] text-[#8E95A2]">
+            <span>{tr('HarfBuzz Shaped Glyph Run', 'تسلسل المحارف بعد التشكيل والربط')}</span>
+            <span dir="ltr" className="font-mono tabular-nums">
+              {harfBuzzLoading
+                ? tr('Shaping…', 'جارٍ الفحص…')
+                : harfBuzzResult
+                  ? `${harfBuzzResult.glyphs.length} glyphs · adv ${harfBuzzResult.totalAdvanceWidth}`
+                  : '—'}
+            </span>
+          </div>
+          {harfBuzzResult && harfBuzzResult.glyphs.length > 0 && (
+            <div dir="ltr" className="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
+              {harfBuzzResult.glyphs.slice(0, 64).map((g, idx) => (
+                <span
+                  key={`${g.glyphName}-${g.cluster}-${idx}`}
+                  className="px-1.5 py-0.5 text-[10px] font-mono bg-[#22252A] border border-[#3A3E47] text-[#DCE0E8]"
+                >
+                  {g.glyphName}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

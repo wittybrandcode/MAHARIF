@@ -46,9 +46,9 @@ import {
   type RemoteValidationResponse,
   type ShapeTestResponse,
 } from '../services/fontEngineClient';
-import { BuildValidationCard } from './build/BuildValidationCard';
-import { LocalFontExportPanel } from './build/LocalFontExportPanel';
-import { RemoteFontEnginePanel } from './build/RemoteFontEnginePanel';
+import { BuildValidationCard } from './export/BuildValidationCard';
+import { LocalFontExportPanel } from './export/LocalFontExportPanel';
+import { RemoteFontEnginePanel } from './export/RemoteFontEnginePanel';
 import { SplitPaneContainer } from './ui/SplitPaneContainer';
 
 interface BuildExportViewProps {
