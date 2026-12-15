@@ -15,12 +15,19 @@ import {
   GLOBAL_CONTEXT_MENU_TEST_ID,
   useGlobalAppContextMenu,
 } from './components/useGlobalAppContextMenu';
+import { WelcomeScreen } from './components/WelcomeScreen';
 import { isTypingTarget, resolveShortcutKey } from './domain/domUtils';
 import { stepGlyphInProject } from './domain/glyphTabs';
 import type { LocalFontCompileOptions } from './domain/localFontCompiler';
 import type { NavigationSection } from './domain/types';
 import { validateProject } from './domain/validation';
 import type { WebfontKitOptions } from './domain/webfontKit';
+import {
+  persistWelcomeStartupPreference,
+  readWelcomeStartupPreference,
+  resolveWelcomeTargetProject,
+  shouldShowWelcomeOnStartup,
+} from './domain/welcomeScreenModel';
 import { PwaStatusBar } from './components/pwa/PwaStatusBar';
 import { getActiveUiLocale, UiLocaleProvider, useUiLocale } from './i18n/uiLocale';
 import type { LocalFontProofState } from './services/localFontProof';
@@ -53,6 +60,16 @@ const ProjectSettingsView = lazy(() =>
 const GlyphPickerModal = lazy(() =>
   import('./components/GlyphPickerModal').then((m) => ({ default: m.GlyphPickerModal })),
 );
+const KeyboardShortcutsModal = lazy(() =>
+  import('./components/modals/KeyboardShortcutsModal').then((m) => ({
+    default: m.KeyboardShortcutsModal,
+  })),
+);
+const AboutReleaseModal = lazy(() =>
+  import('./components/modals/AboutReleaseModal').then((m) => ({
+    default: m.AboutReleaseModal,
+  })),
+);
 
 function StudioApp() {
   const { locale, setLocale, tr } = useUiLocale();
@@ -61,6 +78,8 @@ function StudioApp() {
   const [newProjectOpen, setNewProjectOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [glyphPickerOpen, setGlyphPickerOpen] = useState(false);
+  const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
+  const [aboutModalOpen, setAboutModalOpen] = useState(false);
   const [localFontProof, setLocalFontProof] = useState<LocalFontProofState | null>(null);
   const [buildingLocalFont, setBuildingLocalFont] = useState(false);
   const [importModalState, setImportModalState] = useState<{
@@ -79,6 +98,15 @@ function StudioApp() {
   const [snapshotsModalProjectId, setSnapshotsModalProjectId] = useState<string | null>(null);
   const [metricsSubTab, setMetricsSubTab] = useState<MetricsKerningSubTab>('metrics');
   const [lastWorkspaceGlyphId, setLastWorkspaceGlyphId] = useState<string | null>(null);
+  const [showWelcomeOnStartup, setShowWelcomeOnStartup] = useState<boolean>(() =>
+    readWelcomeStartupPreference(),
+  );
+  const [welcomeOpen, setWelcomeOpen] = useState<boolean>(() =>
+    shouldShowWelcomeOnStartup({
+      search: typeof window !== 'undefined' ? window.location.search : '',
+      storedPreference: readWelcomeStartupPreference() ? 'true' : 'false',
+    }),
+  );
 
   useEffect(() => {
     setLastWorkspaceGlyphId(null);
@@ -265,6 +293,20 @@ function StudioApp() {
     });
   }, []);
 
+  // Global "?" keyboard shortcut reference toggle (available across all studio screens)
+  useEffect(() => {
+    const onGlobalHelpKey = (e: KeyboardEvent) => {
+      if (isTypingTarget(e.target)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === '?' || e.key === '؟') {
+        e.preventDefault();
+        setShortcutsModalOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onGlobalHelpKey);
+    return () => window.removeEventListener('keydown', onGlobalHelpKey);
+  }, []);
+
   const hasActiveStudioProject = Boolean(store.activeProject) && store.activeSection !== 'projects';
 
   useEffect(() => {
@@ -323,8 +365,19 @@ function StudioApp() {
     return validateProject(store.activeProject).filter((i) => i.severity === 'error').length;
   }, [store.activeProject]);
 
+  const welcomeTargetProject = useMemo(
+    () => resolveWelcomeTargetProject(store.projects, store.activeProject?.id ?? null),
+    [store.activeProject?.id, store.projects],
+  );
+
+  const handleToggleWelcomeOnStartup = useCallback((next: boolean) => {
+    setShowWelcomeOnStartup(next);
+    persistWelcomeStartupPreference(next);
+  }, []);
+
   const navigateToSection = useCallback(
     (section: NavigationSection) => {
+      setWelcomeOpen(false);
       const s = storeRef.current;
       if (section === 'kerning') {
         setMetricsSubTab('kerning');
@@ -354,6 +407,34 @@ function StudioApp() {
     [],
   );
 
+  const handleWelcomeLaunchSection = useCallback(
+    (section: NavigationSection) => {
+      setWelcomeOpen(false);
+      if (section === 'projects') {
+        storeRef.current.setActiveSection('projects');
+        return;
+      }
+      if (!welcomeTargetProject) {
+        setNewProjectOpen(true);
+        return;
+      }
+      if (storeRef.current.activeProject?.id === welcomeTargetProject.id) {
+        navigateToSection(section);
+      } else {
+        if (section === 'kerning') {
+          setMetricsSubTab('kerning');
+        } else if (section === 'metrics') {
+          setMetricsSubTab('metrics');
+        }
+        void storeRef.current.openProject(
+          welcomeTargetProject.id,
+          section === 'kerning' ? 'metrics' : section,
+        );
+      }
+    },
+    [navigateToSection, welcomeTargetProject],
+  );
+
   const globalContextMenu = useGlobalAppContextMenu({
     activeProject: store.activeProject,
     activeSection: store.activeSection,
@@ -364,14 +445,25 @@ function StudioApp() {
     validationErrorCount,
     onNavigateSection: navigateToSection,
     onOpenWorkspaceGlyph: (glyphId) => {
+      setWelcomeOpen(false);
       setLastWorkspaceGlyphId(glyphId);
       store.openGlyphTab(glyphId, true);
     },
     onReopenLastClosedTab: store.reopenLastClosedTab,
-    onOpenCommandPalette: () => setGlyphPickerOpen(true),
-    onOpenExportModal: () => setExportModalOpen(true),
+    onOpenCommandPalette: () => {
+      setWelcomeOpen(false);
+      setGlyphPickerOpen(true);
+    },
+    onOpenExportModal: () => {
+      setWelcomeOpen(false);
+      setExportModalOpen(true);
+    },
     onExportArchive: () => void store.exportProjectArchive(),
-    onOpenNewProject: () => setNewProjectOpen(true),
+    onOpenNewProject: () => {
+      setWelcomeOpen(false);
+      setNewProjectOpen(true);
+    },
+    onOpenWelcome: () => setWelcomeOpen(true),
     onToggleLocale: () => setLocale(locale === 'ar' ? 'en' : 'ar'),
   });
 
@@ -395,6 +487,7 @@ function StudioApp() {
           recoveredCorruptedCount={store.recoveredCorruptedCount}
           onOpenProject={(id) => void store.openProject(id, 'inventory')}
           onCreateNew={() => setNewProjectOpen(true)}
+          onOpenSampleProject={() => void store.openSampleDemoProject('workspace')}
           onOpenFontImport={openFontImportModal}
           onOpenSnapshots={(project) => openSnapshotsModal(project.id)}
           onRenameProject={store.renameProject}
@@ -501,6 +594,7 @@ function StudioApp() {
             localFontProof={localFontProof}
             buildingLocalFont={buildingLocalFont}
             onUpdateExportConfig={store.updateExportConfig}
+            onUpdateValidationConfig={store.updateValidationConfig}
             onBuildAndDownloadLocalFont={(compileOptions) =>
               handleBuildLocalProof({ download: true, compileOptions })
             }
@@ -519,6 +613,7 @@ function StudioApp() {
             }}
             onOpenGlyph={(glyphId) => store.openGlyphInSection(glyphId, 'workspace')}
             onBatchAutoFix={store.batchAutoFixProject}
+            onApplyTargetedFix={store.applyTargetedValidationFix}
             onUpsertBuildJob={store.upsertBuildJob}
             onNotify={store.notify}
           />
@@ -556,6 +651,9 @@ function StudioApp() {
         onOpenExportModal={() => setExportModalOpen(true)}
         onExportArchive={() => void store.exportProjectArchive()}
         onOpenCommandPalette={() => setGlyphPickerOpen(true)}
+        onOpenWelcome={() => setWelcomeOpen(true)}
+        onOpenShortcuts={() => setShortcutsModalOpen(true)}
+        onOpenAbout={() => setAboutModalOpen(true)}
         topTabsBar={
           store.activeProject && store.activeSection !== 'projects' ? (
             <GlyphTabBar
@@ -665,6 +763,51 @@ function StudioApp() {
         onClose={globalContextMenu.closeMenu}
         testId={GLOBAL_CONTEXT_MENU_TEST_ID}
       />
+
+      {welcomeOpen && (
+        <WelcomeScreen
+          targetProject={welcomeTargetProject}
+          projectCount={store.projects.length}
+          isLoadingProjects={store.isLoading}
+          showOnStartup={showWelcomeOnStartup}
+          onToggleShowOnStartup={handleToggleWelcomeOnStartup}
+          onDismiss={() => setWelcomeOpen(false)}
+          onLaunchSection={handleWelcomeLaunchSection}
+          onCreateNewProject={() => {
+            setWelcomeOpen(false);
+            setNewProjectOpen(true);
+          }}
+          onImportFont={() => {
+            setWelcomeOpen(false);
+            openFontImportModal();
+          }}
+          onOpenSampleProject={() => {
+            setWelcomeOpen(false);
+            void store.openSampleDemoProject('workspace');
+          }}
+          onOpenAbout={() => setAboutModalOpen(true)}
+          onOpenShortcuts={() => setShortcutsModalOpen(true)}
+        />
+      )}
+
+      {shortcutsModalOpen && (
+        <Suspense fallback={null}>
+          <KeyboardShortcutsModal
+            open
+            onClose={() => setShortcutsModalOpen(false)}
+          />
+        </Suspense>
+      )}
+
+      {aboutModalOpen && (
+        <Suspense fallback={null}>
+          <AboutReleaseModal
+            open
+            onClose={() => setAboutModalOpen(false)}
+            onOpenShortcuts={() => setShortcutsModalOpen(true)}
+          />
+        </Suspense>
+      )}
 
       <PwaStatusBar
         updateAvailable={updateAvailable}

@@ -81,6 +81,25 @@ export function migrateProjectPayload(raw: unknown): {
           : {},
     },
     exportConfig: { removeOverlapsOnExport },
+    validationConfig:
+      record.validationConfig && typeof record.validationConfig === 'object'
+        ? {
+            profile:
+              (record.validationConfig as Record<string, unknown>).profile === 'draft' ||
+              (record.validationConfig as Record<string, unknown>).profile === 'strict'
+                ? ((record.validationConfig as Record<string, unknown>).profile as
+                    | 'draft'
+                    | 'strict')
+                : 'webfont',
+            mutedKeys: Array.isArray(
+              (record.validationConfig as Record<string, unknown>).mutedKeys,
+            )
+              ? ((record.validationConfig as Record<string, unknown>).mutedKeys as unknown[]).filter(
+                  (v): v is string => typeof v === 'string' && v.length > 0,
+                )
+              : [],
+          }
+        : { profile: 'webfont', mutedKeys: [] },
     kerningPairs: Array.isArray(record.kerningPairs) ? record.kerningPairs : [],
     kerningClasses: Array.isArray(record.kerningClasses) ? record.kerningClasses : [],
     glyphs: migratedGlyphs,

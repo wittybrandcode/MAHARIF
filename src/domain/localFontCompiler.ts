@@ -22,6 +22,7 @@ import {
   type TrueTypeGlyphInput,
 } from './sfntTableWriters';
 import { encodeWoff2FromSfnt } from './sfnt/woff2Codec';
+import { patchOs2AndHeadTables } from './sfnt/os2AndHeadPatcher';
 import { getExportableGlyphPathData } from './glyphLayers';
 import {
   buildGlyphLookupMap,
@@ -791,6 +792,16 @@ export function compileLocalFont(
   if (Object.keys(upsertTables).length > 0) {
     sfntBytes = new Uint8Array(rebuildSfntWithTables(sfntBytes, { upsert: upsertTables }));
   }
+
+  // Harden OS/2 (usWeightClass, fsSelection + USE_TYPO_METRICS, Win mark bounds) & head (fontRevision, macStyle)
+  sfntBytes = patchOs2AndHeadTables(sfntBytes, {
+    styleName: project.metadata.styleName,
+    version: project.metadata.version,
+    ascender,
+    descender,
+    topMarkMaxY: project.metrics.topMarkZoneTop,
+    bottomMarkMinY: project.metrics.bottomMarkZoneBottom,
+  });
 
   // Convert CFF SFNT to TrueType SFNT when compiling `.ttf` or `.woff` (with TTF flavor)
   const targetSfntMode: 'otf' | 'ttf' =

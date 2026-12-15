@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -8,6 +9,16 @@ import {
   Plus,
   Trash,
 } from '@phosphor-icons/react';
+import {
+  buildGridSubdivisionPreset,
+  clampGridSubdivisions,
+  getDefaultGridMajorSpacing,
+  GRID_SUBDIVISION_PRESETS,
+  resolveZoomAdaptiveGrid,
+  scaleIntegerGridSpacing,
+  snapGridSpacingToIntegerSubdivision,
+  type GridScaleAction,
+} from '../../../domain/fontUnits';
 import type { FontProject, Guide } from '../../../domain/types';
 import {
   CALLIGRAPHY_ANGLE_PRESETS,
@@ -27,6 +38,7 @@ interface InspectorGuidesSnapTabProps {
   project: FontProject;
   allGuides: Guide[];
   newGuideDraft: GuideDraft;
+  pixelsPerUnit?: number;
   onToggleMasterSnap: () => void;
   onUpdateSnapPreferences: (snapPreferences: FontProject['snapPreferences']) => void;
   onToggleSnapTarget: (target: keyof FontProject['snapPreferences']['targets']) => void;
@@ -41,6 +53,7 @@ export function InspectorGuidesSnapTab({
   project,
   allGuides,
   newGuideDraft,
+  pixelsPerUnit = 0.6,
   onToggleMasterSnap,
   onUpdateSnapPreferences,
   onToggleSnapTarget,
@@ -51,6 +64,61 @@ export function InspectorGuidesSnapTab({
   onDeleteGuide,
 }: InspectorGuidesSnapTabProps) {
   const { locale, tr } = useUiLocale();
+  const resolvedGrid = resolveZoomAdaptiveGrid(
+    project.snapPreferences.gridSpacing,
+    project.snapPreferences.gridSubdivisions,
+    pixelsPerUnit,
+  );
+  const defaultMajor = getDefaultGridMajorSpacing(project.metrics.unitsPerEm);
+  const maxMajorForSubs = Math.max(
+    resolvedGrid.subdivisions,
+    Math.floor(512 / resolvedGrid.subdivisions) * resolvedGrid.subdivisions,
+  );
+  const [majorDraft, setMajorDraft] = useState<string>(String(resolvedGrid.majorStep));
+
+  const applyScaleAction = (action: GridScaleAction) => {
+    const next = scaleIntegerGridSpacing(
+      resolvedGrid.majorStep,
+      resolvedGrid.subdivisions,
+      action,
+      project.metrics.unitsPerEm,
+      512,
+    );
+    onUpdateSnapPreferences({
+      ...project.snapPreferences,
+      showGrid: true,
+      gridSpacing: next.majorStep,
+      gridSubdivisions: next.subdivisions,
+    });
+  };
+
+  useEffect(() => {
+    setMajorDraft(String(resolvedGrid.majorStep));
+  }, [resolvedGrid.majorStep]);
+
+  const commitMajorSpacing = (rawValue: string) => {
+    const parsed = Number(rawValue);
+    if (!Number.isFinite(parsed) || rawValue.trim() === '') {
+      setMajorDraft(String(resolvedGrid.majorStep));
+      return;
+    }
+    const snappedMajor = snapGridSpacingToIntegerSubdivision(
+      parsed,
+      resolvedGrid.subdivisions,
+      512,
+    );
+    setMajorDraft(String(snappedMajor));
+    if (
+      snappedMajor !== project.snapPreferences.gridSpacing ||
+      resolvedGrid.subdivisions !== project.snapPreferences.gridSubdivisions
+    ) {
+      onUpdateSnapPreferences({
+        ...project.snapPreferences,
+        gridSpacing: snappedMajor,
+        gridSubdivisions: resolvedGrid.subdivisions,
+      });
+    }
+  };
 
   return (
     <>
@@ -86,7 +154,70 @@ export function InspectorGuidesSnapTab({
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-2 pt-1">
+        <div className="space-y-1.5 pt-1">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] text-[#8E95A2]">
+              {tr('Quick Subdivisions', 'تقسيمات سريعة')}
+            </span>
+            <span className="text-[10px] text-[#7A8291]">
+              {tr('Exact integer cells', 'وحدات صحيحة')}
+            </span>
+          </div>
+          <div
+            role="group"
+            aria-label={tr('Grid subdivision presets', 'قوالب تقسيم الشبكة')}
+            className="grid grid-cols-4 gap-1"
+          >
+            {GRID_SUBDIVISION_PRESETS.map((preset) => {
+              const metrics = buildGridSubdivisionPreset(
+                preset,
+                project.metrics.unitsPerEm,
+                resolvedGrid.majorStep,
+              );
+              const isActive = resolvedGrid.subdivisions === preset;
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  data-testid={`grid-preset-${preset}`}
+                  aria-pressed={isActive}
+                  aria-label={tr(
+                    `${preset} subdivisions (${metrics.minorStep}u per cell, ${metrics.majorStep}u major)`,
+                    `${preset} تقسيمات (${metrics.minorStep}u للمربع، ${metrics.majorStep}u رئيسي)`,
+                  )}
+                  title={`${metrics.majorStep}u ÷ ${preset} = ${metrics.minorStep}u`}
+                  onClick={() => {
+                    onUpdateSnapPreferences({
+                      ...project.snapPreferences,
+                      showGrid: true,
+                      gridSpacing: metrics.majorStep,
+                      gridSubdivisions: metrics.subdivisions,
+                    });
+                  }}
+                  className={`flex flex-col items-center justify-center py-1 px-1 rounded-none border transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-[#8CC63F]/15 border-[#8CC63F] text-[#DCE0E8]'
+                      : 'bg-[#16181D] border-[#3A3E47] text-[#B8BEC9] hover:border-[#59606F] hover:text-[#DCE0E8]'
+                  }`}
+                >
+                  <span dir="ltr" className="text-[11px] font-mono font-bold tabular-nums leading-tight">
+                    {preset}
+                  </span>
+                  <span
+                    dir="ltr"
+                    className={`text-[9px] font-mono tabular-nums leading-tight ${
+                      isActive ? 'text-[#8CC63F]' : 'text-[#7A8291]'
+                    }`}
+                  >
+                    {metrics.minorStep}u
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 pt-0.5">
           <div className="space-y-1">
             <label htmlFor="grid-spacing-u" className="block text-[11px] text-[#8E95A2]">
               {tr('Grid Major (u)', 'الشبكة الرئيسية (وحدة)')}
@@ -94,13 +225,35 @@ export function InspectorGuidesSnapTab({
             <StudioNumberInput
               id="grid-spacing-u"
               size="sm"
-              min={5}
-              max={500}
-              step={5}
-              value={project.snapPreferences.gridSpacing}
+              min={resolvedGrid.subdivisions}
+              max={maxMajorForSubs}
+              step={resolvedGrid.subdivisions}
+              stepperStep={resolvedGrid.subdivisions}
+              unit="u"
+              value={majorDraft}
               onChange={(e) => {
-                const v = Math.min(500, Math.max(5, Math.round(Number(e.target.value) || 50)));
-                onUpdateSnapPreferences({ ...project.snapPreferences, gridSpacing: v });
+                const raw = e.target.value;
+                setMajorDraft(raw);
+                const parsed = Number(raw);
+                if (
+                  raw.trim() !== '' &&
+                  Number.isFinite(parsed) &&
+                  parsed >= resolvedGrid.subdivisions &&
+                  parsed <= maxMajorForSubs &&
+                  parsed % resolvedGrid.subdivisions === 0
+                ) {
+                  onUpdateSnapPreferences({
+                    ...project.snapPreferences,
+                    gridSpacing: parsed,
+                    gridSubdivisions: resolvedGrid.subdivisions,
+                  });
+                }
+              }}
+              onBlur={() => commitMajorSpacing(majorDraft)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  commitMajorSpacing(majorDraft);
+                }
               }}
             />
           </div>
@@ -113,16 +266,116 @@ export function InspectorGuidesSnapTab({
               size="sm"
               min={1}
               max={16}
-              value={project.snapPreferences.gridSubdivisions}
+              value={resolvedGrid.subdivisions}
               onChange={(e) => {
-                const v = Math.min(16, Math.max(1, Math.round(Number(e.target.value) || 1)));
+                const nextSubs = clampGridSubdivisions(Number(e.target.value) || 1);
+                const nextMajor = snapGridSpacingToIntegerSubdivision(
+                  resolvedGrid.majorStep,
+                  nextSubs,
+                  512,
+                );
                 onUpdateSnapPreferences({
                   ...project.snapPreferences,
-                  gridSubdivisions: v,
+                  gridSpacing: nextMajor,
+                  gridSubdivisions: nextSubs,
                 });
               }}
             />
           </div>
+        </div>
+
+        <div
+          role="group"
+          aria-label={tr('Grid density scale', 'مقياس كثافة الشبكة')}
+          className="grid grid-cols-4 gap-1"
+        >
+          <button
+            type="button"
+            data-testid="grid-scale-halve"
+            disabled={resolvedGrid.minorStep <= 1}
+            onClick={() => applyScaleAction('halve')}
+            title={tr('Halve cell size (integer floor >= 1u)', 'تصغير حجم المربع للنصف (حتى 1u)')}
+            className="h-[24px] px-1.5 rounded-none border bg-[#16181D] border-[#3A3E47] text-[10.5px] font-mono text-[#B8BEC9] hover:border-[#59606F] hover:text-[#DCE0E8] disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+          >
+            <span dir="ltr">÷2</span>
+          </button>
+          <button
+            type="button"
+            data-testid="grid-scale-double"
+            disabled={resolvedGrid.majorStep * 2 > 512}
+            onClick={() => applyScaleAction('double')}
+            title={tr('Double cell size', 'مضاعفة حجم المربع')}
+            className="h-[24px] px-1.5 rounded-none border bg-[#16181D] border-[#3A3E47] text-[10.5px] font-mono text-[#B8BEC9] hover:border-[#59606F] hover:text-[#DCE0E8] disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+          >
+            <span dir="ltr">×2</span>
+          </button>
+          <button
+            type="button"
+            data-testid="grid-scale-unit"
+            aria-pressed={resolvedGrid.minorStep === 1}
+            onClick={() => applyScaleAction('unit')}
+            title={tr('Exact 1u OpenType unit grid', 'شبكة دقة 1u (أصغر وحدة صحيحة)')}
+            className={`h-[24px] px-1.5 rounded-none border text-[10.5px] font-mono font-semibold transition-colors cursor-pointer ${
+              resolvedGrid.minorStep === 1
+                ? 'bg-[#8CC63F]/15 border-[#8CC63F] text-[#8CC63F]'
+                : 'bg-[#16181D] border-[#3A3E47] text-[#B8BEC9] hover:border-[#59606F] hover:text-[#DCE0E8]'
+            }`}
+          >
+            <span dir="ltr">1u</span>
+          </button>
+          <button
+            type="button"
+            data-testid="grid-scale-reset"
+            disabled={resolvedGrid.majorStep === defaultMajor}
+            onClick={() => applyScaleAction('reset')}
+            title={tr(`Reset major to ${defaultMajor}u`, `استعادة الرئيسي إلى ${defaultMajor}u`)}
+            className="h-[24px] px-1.5 rounded-none border bg-[#16181D] border-[#3A3E47] text-[10px] text-[#B8BEC9] hover:border-[#59606F] hover:text-[#DCE0E8] disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer truncate"
+          >
+            {tr('Reset', 'افتراضي')}
+          </button>
+        </div>
+
+        <div
+          data-testid="grid-integer-summary"
+          className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-2 py-1 bg-[#16181D] border border-[#2B303A] text-[10px] font-mono tabular-nums"
+        >
+          <span className="text-[#8E95A2]">
+            {tr('Cell', 'المربع')}{' '}
+            <strong dir="ltr" className="text-[#DCE0E8] font-semibold">
+              {resolvedGrid.minorStep}u
+            </strong>
+          </span>
+          {resolvedGrid.hasExactCenter && resolvedGrid.centerOffset !== null ? (
+            <span className="text-[#8E95A2]">
+              {tr('Mid', 'الوسط')}{' '}
+              <strong dir="ltr" className="text-[#8CC63F] font-semibold">
+                {resolvedGrid.centerOffset}u
+              </strong>
+            </span>
+          ) : (
+            <span className="text-[#D4A24C]">
+              {tr('No center line', 'بلا خط وسط')}
+            </span>
+          )}
+          {resolvedGrid.microStep !== null ? (
+            <span
+              data-testid="grid-micro-active-badge"
+              className="text-[#8CC63F]"
+              title={tr(
+                'Zoom-adaptive micro-grid active (snapping automatically refined)',
+                'شبكة تفصيلية تلقائية نشطة مع التكبير (الالتقاط مُعدّل تلقائياً)',
+              )}
+            >
+              {tr('Micro', 'دقيق')}{' '}
+              <strong dir="ltr" className="font-bold">
+                {resolvedGrid.microStep}u
+              </strong>
+            </span>
+          ) : (
+            <span dir="ltr" className="text-[#7A8291]">
+              {resolvedGrid.majorStep}÷{resolvedGrid.subdivisions}
+            </span>
+          )}
         </div>
       </div>
 

@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
-import { GridFour, HardDrive, Magnet, SpinnerGap, WifiSlash } from '@phosphor-icons/react';
+import { GridFour, HardDrive, Keyboard, Magnet, SpinnerGap, WifiSlash } from '@phosphor-icons/react';
 import { buildGlyphLookupMap, glyphHasResolvedArtwork } from '../domain/componentResolver';
 import type { FontProject, NavigationSection, SaveState } from '../domain/types';
+import { APP_RELEASE_INFO } from '../domain/welcomeScreenModel';
 import { formatStatusSaveTime } from '../i18n/arabicFormatting';
 import { useUiLocale } from '../i18n/uiLocale';
 import { useOnlineStatus } from '../services/useOnlineStatus';
@@ -12,6 +13,8 @@ interface StudioStatusBarProps {
   activeSection: NavigationSection;
   saveState: SaveState;
   onOpenCommandPalette?: () => void;
+  onOpenShortcuts?: () => void;
+  onOpenAbout?: () => void;
 }
 
 export function StudioStatusBar({
@@ -19,6 +22,8 @@ export function StudioStatusBar({
   activeSection,
   saveState,
   onOpenCommandPalette,
+  onOpenShortcuts,
+  onOpenAbout,
 }: StudioStatusBarProps) {
   const { locale, tr } = useUiLocale();
   const isOnline = useOnlineStatus();
@@ -195,6 +200,34 @@ export function StudioStatusBar({
             className="hidden md:inline-flex items-center gap-1 h-[20px] px-2 studio-btn font-mono cursor-pointer"
           >
             <span>Ctrl+K</span>
+          </button>
+        )}
+
+        {onOpenShortcuts && (
+          <button
+            type="button"
+            data-testid="status-bar-shortcuts-btn"
+            onClick={onOpenShortcuts}
+            title={tr('Keyboard Shortcuts (?)', 'اختصارات لوحة المفاتيح (?)')}
+            aria-label={tr('Keyboard Shortcuts', 'اختصارات لوحة المفاتيح')}
+            dir="ltr"
+            className="inline-flex items-center gap-1 h-[20px] px-1.5 studio-btn font-mono cursor-pointer"
+          >
+            <Keyboard weight="fill" className="w-3 h-3 text-[#8CC63F]" />
+            <span>?</span>
+          </button>
+        )}
+
+        {onOpenAbout && (
+          <button
+            type="button"
+            data-testid="status-bar-version-btn"
+            onClick={onOpenAbout}
+            title={tr('About MAHARIF & Release Notes', 'حول محارف وملاحظات الإصدار')}
+            dir="ltr"
+            className="hidden sm:inline-flex items-center h-[20px] px-1.5 text-[10px] font-mono tabular-nums text-[#8E95A2] hover:text-[#8CC63F] transition-colors cursor-pointer"
+          >
+            {APP_RELEASE_INFO.releaseTag}
           </button>
         )}
       </div>

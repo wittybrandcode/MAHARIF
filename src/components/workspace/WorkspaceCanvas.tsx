@@ -97,8 +97,8 @@ interface WorkspaceCanvasProps {
   outlineScreenBox: { x: number; y: number; width: number; height: number } | null;
   handlePositions: Array<{ handle: ScaleHandle; cx: number; cy: number }>;
   gridLines: {
-    x: Array<{ pos: number; screen: number; major: boolean }>;
-    y: Array<{ pos: number; screen: number; major: boolean }>;
+    x: Array<{ pos: number; screen: number; major: boolean; tier: 'major' | 'mid' | 'minor' | 'micro' }>;
+    y: Array<{ pos: number; screen: number; major: boolean; tier: 'major' | 'mid' | 'minor' | 'micro' }>;
   };
   metricLines: MetricReferenceLine[];
   allGuides: Guide[];

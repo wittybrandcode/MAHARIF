@@ -133,6 +133,7 @@ export function encodeMftPackage(project: FontProject): MftEncodeResult {
     snapPreferences: project.snapPreferences,
     shapingConfig: project.shapingConfig,
     exportConfig: project.exportConfig ?? { removeOverlapsOnExport: true },
+    validationConfig: project.validationConfig ?? { profile: 'webfont', mutedKeys: [] },
     kerningPairs: project.kerningPairs,
     kerningClasses: project.kerningClasses ?? [],
     buildJobs: project.buildJobs,

@@ -172,6 +172,7 @@ export function localizeValidationCategory(
     shaping: { en: 'shaping', ar: 'الربط' },
     outline: { en: 'outline', ar: 'المسار' },
     anchors: { en: 'anchors', ar: 'الأنكورز' },
+    binary: { en: 'binary', ar: 'الملف المبني' },
   };
   return map[category][locale];
 }

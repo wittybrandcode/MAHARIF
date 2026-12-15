@@ -1,5 +1,5 @@
-import { Fragment, useMemo, useRef, useState } from 'react';
-import { LinkBreak, LinkSimple, PenNib, Sparkle, UsersThree } from '@phosphor-icons/react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LinkBreak, LinkSimple, PenNib, Scales, Sparkle, UsersThree } from '@phosphor-icons/react';
 import {
   buildMissingRecommendedAnchors,
   updateGlyphHorizontalMetric,
@@ -27,6 +27,8 @@ import { StudioTooltip } from '../StudioTooltip';
 import { StudioNumberInput } from '../ui/StudioNumberInput';
 import { StudioSearchInput } from '../ui/StudioSearchInput';
 import { StudioSelect } from '../ui/StudioSelect';
+import { FamilyOpticalBalancePanel } from './FamilyOpticalBalancePanel';
+import { SpacingRulerStage } from './SpacingRulerStage';
 
 export type AnchorReadinessFilter =
   | 'all'
@@ -62,6 +64,7 @@ interface GlyphAnchorsMatrixSectionProps {
   onBatchUpdateGlyphMetrics?: (
     updates: Array<{ glyphId: string; metrics: GlyphMetrics }>,
     toastMessage?: string,
+    snapshotLabel?: string,
   ) => void;
   onOpenWorkspace: (glyphId: string) => void;
 }
@@ -87,7 +90,69 @@ export function GlyphAnchorsMatrixSection({
 }: GlyphAnchorsMatrixSectionProps) {
   const { locale, tr } = useUiLocale();
   const [expandedLinkGlyphId, setExpandedLinkGlyphId] = useState<string | null>(null);
+  const [selectedGlyphId, setSelectedGlyphId] = useState<string | null>(null);
+  const [showOpticalBalance, setShowOpticalBalance] = useState(false);
   const tableScrollRef = useRef<HTMLDivElement | null>(null);
+
+  const activeGlyphIndex = useMemo(() => {
+    if (filteredRows.length === 0) return -1;
+    if (selectedGlyphId) {
+      const idx = filteredRows.findIndex((g) => g.id === selectedGlyphId);
+      if (idx >= 0) return idx;
+    }
+    return 0;
+  }, [filteredRows, selectedGlyphId]);
+
+  const activeGlyph = activeGlyphIndex >= 0 ? filteredRows[activeGlyphIndex] : null;
+
+  const handleSelectPrevGlyph = useCallback(() => {
+    if (filteredRows.length <= 1) return;
+    const prevIdx =
+      activeGlyphIndex <= 0 ? filteredRows.length - 1 : activeGlyphIndex - 1;
+    setSelectedGlyphId(filteredRows[prevIdx].id);
+  }, [activeGlyphIndex, filteredRows]);
+
+  const handleSelectNextGlyph = useCallback(() => {
+    if (filteredRows.length <= 1) return;
+    const nextIdx =
+      activeGlyphIndex >= filteredRows.length - 1 ? 0 : activeGlyphIndex + 1;
+    setSelectedGlyphId(filteredRows[nextIdx].id);
+  }, [activeGlyphIndex, filteredRows]);
+
+  // Global Alt+[ / Alt+] and safe ArrowUp/ArrowDown glyph stepping inside the metrics matrix
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey) return;
+      if (e.altKey) {
+        if (e.code === 'BracketLeft') {
+          e.preventDefault();
+          handleSelectPrevGlyph();
+        } else if (e.code === 'BracketRight') {
+          e.preventDefault();
+          handleSelectNextGlyph();
+        }
+        return;
+      }
+
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        const target = e.target as HTMLElement | null;
+        if (
+          target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.getAttribute('role') === 'slider')
+        ) {
+          return;
+        }
+        e.preventDefault();
+        if (e.key === 'ArrowUp') handleSelectPrevGlyph();
+        else handleSelectNextGlyph();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleSelectNextGlyph, handleSelectPrevGlyph]);
 
   const { range } = useVirtualWindow({
     scrollContainerRef: tableScrollRef,
@@ -225,17 +290,67 @@ export function GlyphAnchorsMatrixSection({
           </StudioSelect>
         </div>
 
-        <button
-          type="button"
-          data-testid="batch-auto-place-anchors"
-          disabled={pendingBatchUpdatesCount === 0}
-          onClick={onBatchAutoPlace}
-          className="studio-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-none cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
-        >
-          <Sparkle weight="fill" className="w-3.5 h-3.5" />
-          {tr('Auto-Place', 'وضع تلقائي')} ({pendingBatchUpdatesCount})
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            data-testid="toggle-family-optical-balance"
+            aria-expanded={showOpticalBalance}
+            onClick={() => setShowOpticalBalance((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-none cursor-pointer whitespace-nowrap ${
+              showOpticalBalance ? 'studio-btn-active' : 'studio-btn'
+            }`}
+          >
+            <Scales weight="bold" className="w-3.5 h-3.5" />
+            <span>{tr('Optical Balance', 'موازنة بصرية')}</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="batch-auto-place-anchors"
+            disabled={pendingBatchUpdatesCount === 0}
+            onClick={onBatchAutoPlace}
+            className="studio-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-none cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+          >
+            <Sparkle weight="fill" className="w-3.5 h-3.5" />
+            {tr('Auto-Place', 'وضع تلقائي')} ({pendingBatchUpdatesCount})
+          </button>
+        </div>
       </div>
+
+      {showOpticalBalance && (
+        <FamilyOpticalBalancePanel
+          metrics={metrics}
+          allGlyphs={allGlyphs}
+          filteredRows={filteredRows}
+          glyphsById={glyphsById}
+          onSelectGlyph={(glyphId) => setSelectedGlyphId(glyphId)}
+          onApplyBalance={(updates, toastMessage, snapshotLabel) => {
+            if (onBatchUpdateGlyphMetrics) {
+              onBatchUpdateGlyphMetrics(updates, toastMessage, snapshotLabel);
+            } else {
+              for (const u of updates) {
+                onUpdateGlyph(u.glyphId, { metrics: u.metrics });
+              }
+            }
+          }}
+          onClose={() => setShowOpticalBalance(false)}
+        />
+      )}
+
+      {activeGlyph && (
+        <SpacingRulerStage
+          metrics={metrics}
+          activeGlyph={activeGlyph}
+          allGlyphs={allGlyphs}
+          glyphsById={glyphsById}
+          activeIndex={activeGlyphIndex}
+          totalFilteredCount={filteredRows.length}
+          onSelectPrevGlyph={handleSelectPrevGlyph}
+          onSelectNextGlyph={handleSelectNextGlyph}
+          onUpdateGlyph={onUpdateGlyph}
+          onOpenWorkspace={onOpenWorkspace}
+        />
+      )}
 
       <div
         ref={tableScrollRef}
@@ -274,13 +389,22 @@ export function GlyphAnchorsMatrixSection({
               const rsbExpr = formatMetricLinkExpression(glyph.metrics.rsbLink, glyphsById);
               const hasAnyLink = Boolean(lsbExpr || rsbExpr);
               const isLinkEditorOpen = expandedLinkGlyphId === glyph.id;
+              const isSelectedRow = activeGlyph?.id === glyph.id;
               const familyMatch = findArabicMetricFamilyMatch(glyph, allGlyphs);
 
               return (
                 <Fragment key={glyph.id}>
                   <tr
                     data-testid={`metrics-row-${glyph.productionName}`}
-                    className={`hover:bg-[#2A2E37] ${isLinkEditorOpen ? 'bg-[#282D37]' : ''}`}
+                    data-selected={isSelectedRow ? 'true' : 'false'}
+                    onClick={() => setSelectedGlyphId(glyph.id)}
+                    className={`cursor-pointer transition-colors ${
+                      isSelectedRow
+                        ? 'bg-[#25301B]/65 hover:bg-[#29351E]/80'
+                        : isLinkEditorOpen
+                          ? 'bg-[#282D37] hover:bg-[#2A2E37]'
+                          : 'hover:bg-[#2A2E37]'
+                    }`}
                   >
                     <td className="py-2 px-3">
                       <div className="flex items-center gap-2.5">

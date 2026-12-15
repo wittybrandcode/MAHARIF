@@ -9,7 +9,10 @@ import {
   type WheelEvent as ReactWheelEvent,
 } from 'react';
 import { buildGlyphLookupMap } from '../../../domain/componentResolver';
-import { computeAdaptiveTickStep } from '../../../domain/fontUnits';
+import {
+  computeAdaptiveTickStep,
+  resolveZoomAdaptiveGrid,
+} from '../../../domain/fontUnits';
 import type { BoundingBox, FontProject, GlyphDefinition, Guide } from '../../../domain/types';
 import {
   computeFitGlyphViewport,
@@ -167,34 +170,67 @@ export function useWorkspaceViewport({
 
   const gridLines = useMemo(() => {
     if (!project.snapPreferences.showGrid) return { x: [], y: [] };
-    const major = Math.max(5, project.snapPreferences.gridSpacing);
-    const subs = Math.max(1, project.snapPreferences.gridSubdivisions);
-    const minor = major / subs;
+    const { majorStep: major, minorStep: minor, centerOffset, microStep } =
+      resolveZoomAdaptiveGrid(
+        project.snapPreferences.gridSpacing,
+        project.snapPreferences.gridSubdivisions,
+        viewport.pixelsPerUnit,
+      );
+    const microPx = microStep !== null ? microStep * viewport.pixelsPerUnit : 0;
     const minorPx = minor * viewport.pixelsPerUnit;
-    const step = minorPx >= 7 ? minor : major;
+    const midPx = centerOffset !== null ? centerOffset * viewport.pixelsPerUnit : 0;
+    const step =
+      microStep !== null && microPx >= 10
+        ? microStep
+        : minorPx >= 7
+          ? minor
+          : centerOffset !== null && midPx >= 7
+            ? centerOffset
+            : major;
 
-    const xLines: Array<{ pos: number; screen: number; major: boolean }> = [];
-    const yLines: Array<{ pos: number; screen: number; major: boolean }> = [];
+    const classifyTier = (pos: number): 'major' | 'mid' | 'minor' | 'micro' => {
+      const modMajor = ((pos % major) + major) % major;
+      if (modMajor === 0) return 'major';
+      if (centerOffset !== null && modMajor === centerOffset) return 'mid';
+      const modMinor = ((pos % minor) + minor) % minor;
+      if (modMinor === 0) return 'minor';
+      return 'micro';
+    };
+
+    const xLines: Array<{
+      pos: number;
+      screen: number;
+      major: boolean;
+      tier: 'major' | 'mid' | 'minor' | 'micro';
+    }> = [];
+    const yLines: Array<{
+      pos: number;
+      screen: number;
+      major: boolean;
+      tier: 'major' | 'mid' | 'minor' | 'micro';
+    }> = [];
 
     const sx = Math.floor(visMinX / step) * step;
     const ex = Math.ceil(visMaxX / step) * step;
-    for (let v = sx; v <= ex && xLines.length < 260; v += step) {
-      const r = Math.round(v * 1000) / 1000;
+    for (let v = sx; v <= ex && xLines.length < 320; v += step) {
+      const tier = classifyTier(v);
       xLines.push({
-        pos: r,
-        screen: fontToScreen(viewport, r, 0).x,
-        major: Math.abs(r % major) < 1e-4,
+        pos: v,
+        screen: fontToScreen(viewport, v, 0).x,
+        major: tier === 'major',
+        tier,
       });
     }
 
     const sy = Math.floor(visMinY / step) * step;
     const ey = Math.ceil(visMaxY / step) * step;
-    for (let v = sy; v <= ey && yLines.length < 260; v += step) {
-      const r = Math.round(v * 1000) / 1000;
+    for (let v = sy; v <= ey && yLines.length < 320; v += step) {
+      const tier = classifyTier(v);
       yLines.push({
-        pos: r,
-        screen: fontToScreen(viewport, 0, r).y,
-        major: Math.abs(r % major) < 1e-4,
+        pos: v,
+        screen: fontToScreen(viewport, 0, v).y,
+        major: tier === 'major',
+        tier,
       });
     }
 

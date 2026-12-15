@@ -506,6 +506,7 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
       onResetTracingImagePlacement={ws.handleResetTracingImagePlacement}
       onClearTracingImage={ws.handleClearTracingImage}
       onToggleGrid={ws.toggleGrid}
+      pixelsPerUnit={ws.viewport.pixelsPerUnit}
       onToggleDimensions={() => ws.setShowDimensions((prev) => !prev)}
       onToggleReferenceGhost={() => ws.setShowReferenceGhost((prev) => !prev)}
       onToggleContextPreview={() => ws.setShowContextPreview((prev) => !prev)}
@@ -542,6 +543,9 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
       <WorkspaceToolRail
         glyph={glyph}
         effectiveTool={ws.effectiveTool}
+        unitsPerEm={project.metrics.unitsPerEm}
+        gridSpacing={project.snapPreferences.gridSpacing}
+        gridSubdivisions={project.snapPreferences.gridSubdivisions}
         showGrid={project.snapPreferences.showGrid}
         snapEnabled={project.snapPreferences.enabled}
         altPressed={ws.altPressed}
@@ -556,6 +560,7 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
         inspectorCollapsed={inspectorCollapsed}
         inspectorDrawerOpen={inspectorDrawerOpen}
         onToggleGrid={ws.toggleGrid}
+        onApplyGridPreset={ws.applyGridSubdivisionPreset}
         onToggleSnap={ws.toggleMasterSnap}
         onToggleWireframe={() => ws.setWireframeMode((prev) => !prev)}
         onToggleDimensions={() => ws.setShowDimensions((prev) => !prev)}

@@ -20,6 +20,7 @@ import {
   localizeSectionTitle,
   useUiLocale,
 } from '../i18n/uiLocale';
+import { MaharifWordmark, MaharifWordmarkFilters } from './MaharifWordmark';
 import { StudioStatusBar } from './StudioStatusBar';
 import { StudioTooltip } from './StudioTooltip';
 import { PWAInstallButton } from './pwa/PWAInstallButton';
@@ -44,36 +45,6 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'build', labelEn: 'Build & Export', labelAr: 'البناء والتصدير', compactLabelEn: 'Export', compactLabelAr: 'التصدير', icon: Hammer, requiresProject: true, group: 'delivery' },
 ];
 
-function MaharifWordmark({ className = 'text-[24px]' }: { className?: string }) {
-  return (
-    <span
-      dir="rtl"
-      lang="ar"
-      className={`relative inline-block font-logo-kufi font-bold leading-[1.25] tracking-normal whitespace-nowrap select-none ${className}`}
-    >
-      <span
-        className="text-white"
-        style={{
-          clipPath: 'polygon(-8% -8%, 24% -8%, 24% 36.6%, 40% 36.6%, 40% -8%, 108% -8%, 108% 108%, -8% 108%)',
-          filter: 'url(#maharif-white-body-filter)',
-        }}
-      >
-        محارف
-      </span>
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 text-[#8CC63F]"
-        style={{
-          clipPath: 'polygon(24% -8%, 40% -8%, 40% 36.6%, 24% 36.6%)',
-          filter: 'url(#maharif-green-dot-filter)',
-        }}
-      >
-        محارف
-      </span>
-    </span>
-  );
-}
-
 interface StudioShellProps {
   activeSection: NavigationSection;
   onSelectSection: (section: NavigationSection) => void;
@@ -84,6 +55,9 @@ interface StudioShellProps {
   onOpenExportModal: () => void;
   onExportArchive: () => void;
   onOpenCommandPalette?: () => void;
+  onOpenWelcome?: () => void;
+  onOpenShortcuts?: () => void;
+  onOpenAbout?: () => void;
   topTabsBar?: ReactNode;
   children: ReactNode;
 }
@@ -98,6 +72,9 @@ export function StudioShell({
   onOpenExportModal,
   onExportArchive,
   onOpenCommandPalette,
+  onOpenWelcome,
+  onOpenShortcuts,
+  onOpenAbout,
   topTabsBar,
   children,
 }: StudioShellProps) {
@@ -217,7 +194,11 @@ export function StudioShell({
         <button
           type="button"
           onClick={() => {
-            onSelectSection('projects');
+            if (onOpenWelcome) {
+              onOpenWelcome();
+            } else {
+              onSelectSection('projects');
+            }
             setMobileMenuOpen(false);
           }}
           aria-label={STUDIO_BRAND.bilingual}
@@ -318,18 +299,7 @@ export function StudioShell({
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
       className="h-screen flex flex-col overflow-hidden bg-[#22252A] text-[#DCE0E8]"
     >
-      <svg aria-hidden="true" className="absolute w-0 h-0 overflow-hidden pointer-events-none">
-        <defs>
-          <filter id="maharif-white-body-filter" colorInterpolationFilters="sRGB">
-            <feFlood floodColor="#FFFFFF" floodOpacity="1" result="white" />
-            <feComposite in="white" in2="SourceAlpha" operator="in" />
-          </filter>
-          <filter id="maharif-green-dot-filter" colorInterpolationFilters="sRGB">
-            <feFlood floodColor="#8CC63F" floodOpacity="1" result="green" />
-            <feComposite in="green" in2="SourceAlpha" operator="in" />
-          </filter>
-        </defs>
-      </svg>
+      <MaharifWordmarkFilters />
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
@@ -358,10 +328,17 @@ export function StudioShell({
           </button>
 
           {/* Brand Logo — ALWAYS displays محارف in Reem Kufi Fun (white, frameless, green Feh dot) */}
-          <StudioTooltip label={STUDIO_BRAND.bilingual} side="bottom">
+          <StudioTooltip
+            label={
+              onOpenWelcome
+                ? tr(`${STUDIO_BRAND.bilingual} — Welcome Screen`, `${STUDIO_BRAND.bilingual} — الشاشة الترحيبية`)
+                : STUDIO_BRAND.bilingual
+            }
+            side="bottom"
+          >
             <button
               type="button"
-              onClick={() => onSelectSection('projects')}
+              onClick={() => (onOpenWelcome ? onOpenWelcome() : onSelectSection('projects'))}
               aria-label={STUDIO_BRAND.bilingual}
               data-testid="studio-brand-monogram"
               className="bg-transparent border-0 p-0 px-0.5 flex items-center justify-center cursor-pointer shrink-0 transition-opacity hover:opacity-90 focus-visible:outline-1 focus-visible:outline-[#8CC63F]"
@@ -546,6 +523,8 @@ export function StudioShell({
         activeSection={normalizedSection}
         saveState={saveState}
         onOpenCommandPalette={onOpenCommandPalette}
+        onOpenShortcuts={onOpenShortcuts}
+        onOpenAbout={onOpenAbout}
       />
     </div>
   );

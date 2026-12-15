@@ -1,0 +1,353 @@
+import { useMemo, useState } from 'react';
+import { Scales, ShieldCheck, X } from '@phosphor-icons/react';
+import { glyphHasResolvedArtwork } from '../../domain/componentResolver';
+import {
+  computeOpticalSidebearingBalance,
+  type OpticalBalanceGlyphProposal,
+  type OpticalBalanceScope,
+} from '../../domain/opticalSpacingAssist';
+import type { FontMetrics, GlyphDefinition, GlyphMetrics } from '../../domain/types';
+import { useUiLocale } from '../../i18n/uiLocale';
+import { StudioNumberInput } from '../ui/StudioNumberInput';
+
+interface FamilyOpticalBalancePanelProps {
+  metrics: FontMetrics;
+  allGlyphs: GlyphDefinition[];
+  filteredRows: GlyphDefinition[];
+  glyphsById: ReadonlyMap<string, GlyphDefinition>;
+  onSelectGlyph: (glyphId: string) => void;
+  onApplyBalance: (
+    updates: Array<{ glyphId: string; metrics: GlyphMetrics }>,
+    toastMessage: string,
+    snapshotLabel: string,
+  ) => void;
+  onClose: () => void;
+}
+
+export function FamilyOpticalBalancePanel({
+  metrics,
+  allGlyphs,
+  filteredRows,
+  glyphsById,
+  onSelectGlyph,
+  onApplyBalance,
+  onClose,
+}: FamilyOpticalBalancePanelProps) {
+  const { locale, tr } = useUiLocale();
+
+  const hasOutlinedGlyphs = useMemo(
+    () => allGlyphs.some((g) => glyphHasResolvedArtwork(g, glyphsById)),
+    [allGlyphs, glyphsById],
+  );
+
+  const [scope, setScope] = useState<OpticalBalanceScope>(
+    hasOutlinedGlyphs ? 'all_outlined' : 'arabic_isolated',
+  );
+  const [targetSidebearing, setTargetSidebearing] = useState<number>(60);
+  const [respectMetricLinks, setRespectMetricLinks] = useState<boolean>(true);
+
+  const candidateGlyphs = useMemo(() => {
+    if (scope === 'filtered') return filteredRows;
+    if (scope === 'arabic_isolated') {
+      return allGlyphs.filter(
+        (g) =>
+          g.category !== 'diacritics' &&
+          (g.form === 'isolated' || g.joiningType === 'right'),
+      );
+    }
+    const outlined = allGlyphs.filter((g) => glyphHasResolvedArtwork(g, glyphsById));
+    return outlined.length > 0 ? outlined : filteredRows;
+  }, [allGlyphs, filteredRows, glyphsById, scope]);
+
+  const plan = useMemo(
+    () =>
+      computeOpticalSidebearingBalance(candidateGlyphs, glyphsById, metrics, {
+        targetOpticalSidebearing: targetSidebearing,
+        minSidebearing: 15,
+        roundStep: 5,
+        respectMetricLinks,
+        scope,
+      }),
+    [candidateGlyphs, glyphsById, metrics, respectMetricLinks, scope, targetSidebearing],
+  );
+
+  const handleApply = () => {
+    if (plan.proposals.length === 0) return;
+    const updates = plan.proposals.map((p) => ({
+      glyphId: p.glyphId,
+      metrics: p.nextMetrics,
+    }));
+    const count = updates.length;
+    onApplyBalance(
+      updates,
+      tr(
+        `Optically balanced sidebearings for ${count} glyph${count === 1 ? '' : 's'} (auto backup snapshot saved).`,
+        `تمت موازنة الهوامش البصرية لـ ${count} محرف تلقائياً مع حفظ نسخة احتياطية.`,
+      ),
+      tr(
+        `Auto before family optical balance (${count} glyphs, ${targetSidebearing}u target)`,
+        `نسخة تلقائية قبل الموازنة البصرية للعائلة (${count} حرف، هدف ${targetSidebearing}u)`,
+      ),
+    );
+  };
+
+  return (
+    <div
+      dir={locale === 'ar' ? 'rtl' : 'ltr'}
+      data-testid="family-optical-balance-panel"
+      className="bg-[#20242C] border border-[#434853] rounded-none overflow-hidden"
+    >
+      {/* Header Bar */}
+      <div className="px-3.5 py-2 border-b border-[#3A3E47] bg-[#242830] flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <Scales weight="bold" className="w-4 h-4 text-[#8CC63F] shrink-0" />
+          <span className="text-xs font-bold text-[#ECEFF4] whitespace-nowrap">
+            {tr('Family Optical Balance', 'موازنة الهوامش البصرية للعائلة')}
+          </span>
+          <span className="hidden md:inline text-[11px] text-[#8E95A2]">
+            ·{' '}
+            {tr(
+              'Non-destructive — saves an automatic restore point before applying',
+              'غير إتلافي — ينشئ نقطة استعادة تلقائية قبل التطبيق',
+            )}
+          </span>
+        </div>
+
+        <button
+          type="button"
+          data-testid="optical-balance-close"
+          aria-label={tr('Close optical balance panel', 'إغلاق لوحة الموازنة البصرية')}
+          onClick={onClose}
+          className="studio-btn p-1 rounded-none cursor-pointer"
+        >
+          <X weight="bold" className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      {/* Controls Strip */}
+      <div className="px-3.5 py-2.5 border-b border-[#323741] bg-[#1B1E24] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Scope Selector */}
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] text-[#8E95A2] whitespace-nowrap">
+              {tr('Scope', 'النطاق')}
+            </span>
+            <div className="inline-flex border border-[#3A3E47] bg-[#16181D] p-0.5">
+              {(
+                [
+                  { id: 'arabic_isolated', label: tr('Isolated / Right', 'المنفصلة واليمين') },
+                  { id: 'filtered', label: tr('Filtered Rows', 'النتائج المصفّاة') },
+                  { id: 'all_outlined', label: tr('Outlined Only', 'المرسومة فقط') },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  data-testid={`optical-balance-scope-${opt.id}`}
+                  onClick={() => setScope(opt.id)}
+                  className={`px-2 py-0.5 text-[11px] rounded-none cursor-pointer whitespace-nowrap transition-colors ${
+                    scope === opt.id
+                      ? 'bg-[#2C313C] text-[#ECEFF4] font-semibold'
+                      : 'text-[#8E95A2] hover:text-[#DCE0E8]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Target Optical Sidebearing */}
+          <div className="flex items-center gap-1.5">
+            <label
+              htmlFor="optical-balance-target-input"
+              className="text-[11px] text-[#8E95A2] whitespace-nowrap"
+            >
+              {tr('Target Sidebearing', 'الهامش المستهدف')}
+            </label>
+            <div dir="ltr" className="flex items-center gap-1">
+              {[45, 60, 80].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  data-testid={`optical-balance-preset-${preset}`}
+                  onClick={() => setTargetSidebearing(preset)}
+                  className={`px-1.5 py-0.5 text-[10.5px] font-mono tabular-nums rounded-none border cursor-pointer ${
+                    targetSidebearing === preset
+                      ? 'bg-[#253118] border-[#8CC63F] text-[#A3D95B] font-bold'
+                      : 'bg-[#16181D] border-[#3A3E47] text-[#8E95A2] hover:text-[#DCE0E8]'
+                  }`}
+                >
+                  {preset}u
+                </button>
+              ))}
+              <StudioNumberInput
+                id="optical-balance-target-input"
+                size="sm"
+                min={15}
+                max={220}
+                step={5}
+                data-testid="optical-balance-target-input"
+                value={String(targetSidebearing)}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (Number.isFinite(v) && v >= 15 && v <= 220) {
+                    setTargetSidebearing(Math.round(v));
+                  }
+                }}
+                className="w-16"
+                inputClassName="text-center text-xs"
+              />
+            </div>
+          </div>
+
+          {/* Respect Links Toggle */}
+          <label className="inline-flex items-center gap-1.5 text-[11px] text-[#B8BEC9] cursor-pointer select-none whitespace-nowrap">
+            <input
+              type="checkbox"
+              data-testid="optical-balance-respect-links"
+              checked={respectMetricLinks}
+              onChange={(e) => setRespectMetricLinks(e.target.checked)}
+              className="accent-[#8CC63F] w-3.5 h-3.5 cursor-pointer"
+            />
+            <span>{tr('Preserve linked sides', 'حماية الهوامش المرتبطة')}</span>
+          </label>
+        </div>
+
+        {/* Apply CTA */}
+        <button
+          type="button"
+          data-testid="optical-balance-apply"
+          disabled={plan.proposals.length === 0}
+          onClick={handleApply}
+          className="studio-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-none cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+        >
+          <ShieldCheck weight="fill" className="w-3.5 h-3.5" />
+          <span>
+            {tr('Apply Optical Balance', 'تطبيق الموازنة البصرية')} ({plan.proposals.length})
+          </span>
+        </button>
+      </div>
+
+      {/* Live Preview Table */}
+      <div className="bg-[#16181D]">
+        <div className="px-3.5 py-1.5 border-b border-[#2B303A] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8E95A2]">
+          <span>
+            {tr('Affected glyphs:', 'المحارف المتأثرة:')}{' '}
+            <span dir="ltr" className="font-mono tabular-nums text-[#ECEFF4] font-semibold">
+              {plan.proposals.length}
+            </span>
+            {' · '}
+            {tr('Evaluated:', 'المفحوصة:')}{' '}
+            <span dir="ltr" className="font-mono tabular-nums text-[#B8BEC9]">
+              {plan.evaluatedCount}
+            </span>
+            {plan.skippedMarksCount > 0 && (
+              <>
+                {' · '}
+                {tr('Marks protected:', 'حركات محمية:')}{' '}
+                <span dir="ltr" className="font-mono tabular-nums text-[#B8BEC9]">
+                  {plan.skippedMarksCount}
+                </span>
+              </>
+            )}
+          </span>
+          {plan.usedEstimatedFallback && (
+            <span className="text-[10.5px] text-[#7D8596]">
+              {tr(
+                'Connecting Arabic seams stay untouched; undrawn slots harmonize directly to target',
+                'وصلات الحروف العربية تبقى ثابتة؛ الخانات الفارغة تُضبط مباشرة على الهدف',
+              )}
+            </span>
+          )}
+        </div>
+
+        {plan.proposals.length === 0 ? (
+          <div className="px-4 py-4 text-center text-xs text-[#8E95A2]">
+            {tr(
+              `All ${plan.evaluatedCount} evaluated glyphs already match the ${targetSidebearing}u optical target.`,
+              `جميع المحارف المفحوصة (${plan.evaluatedCount}) مطابقة بالفعل للهدف البصري ${targetSidebearing}u.`,
+            )}
+          </div>
+        ) : (
+          <div
+            data-testid="optical-balance-preview-list"
+            className="max-h-[196px] overflow-y-auto divide-y divide-[#232730]"
+          >
+            {plan.proposals.slice(0, 60).map((row: OpticalBalanceGlyphProposal) => (
+              <button
+                key={row.glyphId}
+                type="button"
+                data-testid={`optical-balance-row-${row.productionName}`}
+                onClick={() => onSelectGlyph(row.glyphId)}
+                className="w-full px-3.5 py-1.5 flex items-center justify-between gap-3 text-xs hover:bg-[#1E232C] transition-colors text-start cursor-pointer"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    dir="rtl"
+                    className="font-arabic-specimen text-base text-[#ECEFF4] w-7 text-center shrink-0"
+                  >
+                    {row.referenceDisplay}
+                  </span>
+                  <span dir="ltr" className="font-mono text-[11px] text-[#DCE0E8] truncate">
+                    {row.productionName}
+                  </span>
+                </div>
+
+                <div
+                  dir="ltr"
+                  className="flex items-center gap-4 font-mono tabular-nums text-[11px] shrink-0"
+                >
+                  <span className="text-[#8E95A2]">
+                    LSB{' '}
+                    <span className="text-[#7D8596]">{row.beforeLsb}</span>
+                    <span className="mx-1 text-[#565E6E]">→</span>
+                    <span
+                      className={
+                        row.afterLsb !== row.beforeLsb
+                          ? 'text-[#38BDF8] font-semibold'
+                          : 'text-[#8E95A2]'
+                      }
+                    >
+                      {row.afterLsb}
+                    </span>
+                  </span>
+
+                  <span className="text-[#8E95A2]">
+                    RSB{' '}
+                    <span className="text-[#7D8596]">{row.beforeRsb}</span>
+                    <span className="mx-1 text-[#565E6E]">→</span>
+                    <span
+                      className={
+                        row.afterRsb !== row.beforeRsb
+                          ? 'text-[#8CC63F] font-semibold'
+                          : 'text-[#8E95A2]'
+                      }
+                    >
+                      {row.afterRsb}
+                    </span>
+                  </span>
+
+                  <span className="hidden sm:inline text-[#8E95A2]">
+                    AW{' '}
+                    <span className="text-[#7D8596]">{row.beforeAw}</span>
+                    <span className="mx-1 text-[#565E6E]">→</span>
+                    <span className="text-[#ECEFF4] font-semibold">{row.afterAw}</span>
+                  </span>
+                </div>
+              </button>
+            ))}
+            {plan.proposals.length > 60 && (
+              <div className="px-3.5 py-1.5 text-center text-[11px] text-[#8E95A2]">
+                {tr(
+                  `+${plan.proposals.length - 60} more glyphs included when applied`,
+                  `+${plan.proposals.length - 60} محرف إضافي سيتم تضمينها عند التطبيق`,
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

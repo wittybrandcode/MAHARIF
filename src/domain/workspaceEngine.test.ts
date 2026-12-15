@@ -363,4 +363,49 @@ test('computeCenteredAnchorX aligns to transformed outline center or advance mid
   assert.equal(computeCenteredAnchorX(emptyGlyph), 260);
 });
 
+test('grid snapping always resolves to exact integer font units without fractions', () => {
+  const legacyNonDivisiblePrefs = {
+    ...createDefaultSnapPreferences(1000),
+    gridSpacing: 50,
+    gridSubdivisions: 6, // 50/6 = 8.333 -> resolves to exact 8u integer step
+    targets: {
+      grid: true,
+      guides: false,
+      metrics: false,
+      advance_width: false,
+      side_bearings: false,
+      glyph_bounds: false,
+      anchors: false,
+      nodes: false,
+      smart_alignment: false,
+    },
+  };
+
+  const snapped = snapCoordinate(
+    25.2,
+    'x',
+    { x: [], y: [] },
+    legacyNonDivisiblePrefs,
+    1.0,
+    false,
+  );
+  assert.equal(snapped.snapped, true);
+  assert.equal(snapped.target, 'grid');
+  assert.equal(snapped.value, 24);
+  assert.equal(Number.isInteger(snapped.value), true);
+
+  // At deep zoom (12 px/u), zoom-adaptive micro-grid automatically snaps to exact 1u integers
+  const unitZoomSnap = snapCoordinate(
+    253.7,
+    'x',
+    { x: [], y: [] },
+    { ...legacyNonDivisiblePrefs, gridSpacing: 120, gridSubdivisions: 6 },
+    12.0,
+    false,
+  );
+  assert.equal(unitZoomSnap.snapped, true);
+  assert.equal(unitZoomSnap.target, 'grid');
+  assert.equal(unitZoomSnap.value, 254);
+  assert.equal(Number.isInteger(unitZoomSnap.value), true);
+});
 

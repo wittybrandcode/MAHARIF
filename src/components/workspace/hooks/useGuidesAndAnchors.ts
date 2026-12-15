@@ -1,5 +1,11 @@
 import { useCallback, useMemo, useState } from 'react';
 import { computeMarkAttachmentPreview } from '../../../domain/anchorEngine';
+import {
+  buildGridSubdivisionPreset,
+  scaleIntegerGridSpacing,
+  type GridScaleAction,
+  type GridSubdivisionPreset,
+} from '../../../domain/fontUnits';
 import type {
   AnchorClass,
   FontProject,
@@ -205,6 +211,41 @@ export function useGuidesAndAnchors({
     });
   }, [onUpdateSnapPreferences, project.snapPreferences]);
 
+  const applyGridSubdivisionPreset = useCallback(
+    (preset: GridSubdivisionPreset) => {
+      const next = buildGridSubdivisionPreset(
+        preset,
+        project.metrics.unitsPerEm,
+        project.snapPreferences.gridSpacing,
+      );
+      onUpdateSnapPreferences({
+        ...project.snapPreferences,
+        showGrid: true,
+        gridSpacing: next.majorStep,
+        gridSubdivisions: next.subdivisions,
+      });
+    },
+    [onUpdateSnapPreferences, project.metrics.unitsPerEm, project.snapPreferences],
+  );
+
+  const scaleGridDensity = useCallback(
+    (action: GridScaleAction) => {
+      const next = scaleIntegerGridSpacing(
+        project.snapPreferences.gridSpacing,
+        project.snapPreferences.gridSubdivisions,
+        action,
+        project.metrics.unitsPerEm,
+      );
+      onUpdateSnapPreferences({
+        ...project.snapPreferences,
+        showGrid: true,
+        gridSpacing: next.majorStep,
+        gridSubdivisions: next.subdivisions,
+      });
+    },
+    [onUpdateSnapPreferences, project.metrics.unitsPerEm, project.snapPreferences],
+  );
+
   const toggleMasterSnap = useCallback(() => {
     onUpdateSnapPreferences({
       ...project.snapPreferences,
@@ -378,6 +419,8 @@ export function useGuidesAndAnchors({
     previewPartnerGlyph,
     markAttachmentPreview,
     toggleGrid,
+    applyGridSubdivisionPreset,
+    scaleGridDensity,
     toggleMasterSnap,
     handleToggleSnapTarget,
     handleMoveSnapPriority,

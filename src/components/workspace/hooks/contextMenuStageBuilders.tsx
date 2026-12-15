@@ -25,6 +25,14 @@ import {
 import type { ContextMenuEntry } from '../../StudioContextMenu';
 import type { CanvasSelectableObject } from '../../../domain/vector/canvasObjectSelection';
 import { ANCHOR_CLASS_META, createRecommendedAnchor } from '../../../domain/anchorEngine';
+import {
+  buildGridSubdivisionPreset,
+  getDefaultGridMajorSpacing,
+  GRID_SUBDIVISION_PRESETS,
+  resolveIntegerGridMetrics,
+  type GridScaleAction,
+  type GridSubdivisionPreset,
+} from '../../../domain/fontUnits';
 import type {
   AnchorClass,
   FontMetrics,
@@ -73,6 +81,8 @@ export interface StageContextMenuDeps {
   onUpdateUserGuides: (guides: Guide[]) => void;
   onOpenImportModal: (glyphId: string, initialFile?: File | null) => void;
   toggleGrid: () => void;
+  applyGridSubdivisionPreset?: (preset: GridSubdivisionPreset) => void;
+  scaleGridDensity?: (action: GridScaleAction) => void;
   toggleMasterSnap: () => void;
   handleFitGlyph: () => void;
   handleFitWidth: () => void;
@@ -194,6 +204,95 @@ export function buildRulerMenuEntries(
   return entries;
 }
 
+function buildGridSubdivisionsSubmenu(
+  id: string,
+  d: StageContextMenuDeps,
+): ContextMenuEntry {
+  const { tr, m, project, toggleGrid, applyGridSubdivisionPreset, scaleGridDensity } = d;
+  const resolved = resolveIntegerGridMetrics(
+    project.snapPreferences.gridSpacing,
+    project.snapPreferences.gridSubdivisions,
+  );
+  const defaultMajor = getDefaultGridMajorSpacing(m.unitsPerEm);
+  const presetLabels: Record<GridSubdivisionPreset, string> = {
+    4: tr('4×4 · Quarters', '4 تقسيمات (أرباع)'),
+    6: tr('6×6 · Halves & 3rds', '6 تقسيمات (نصف/ثلث)'),
+    8: tr('8×8 · Eighths', '8 تقسيمات (أثمان)'),
+    10: tr('10×10 · Decimal', '10 تقسيمات (عشري)'),
+  };
+
+  return {
+    type: 'submenu',
+    id,
+    label: tr('Grid Subdivisions', 'تقسيمات الشبكة'),
+    icon: <GridFour weight="fill" className="w-3.5 h-3.5" />,
+    items: [
+      {
+        type: 'header',
+        label: tr('Exact Integer Grid', 'شبكة بوحدات صحيحة'),
+        badge: `${resolved.minorStep}u · ${resolved.majorStep}÷${resolved.subdivisions}`,
+      },
+      ...GRID_SUBDIVISION_PRESETS.map((preset) => {
+        const metrics = buildGridSubdivisionPreset(preset, m.unitsPerEm, resolved.majorStep);
+        return {
+          type: 'item' as const,
+          id: `grid-preset-${preset}`,
+          label: presetLabels[preset],
+          rightValue: `${metrics.minorStep}u · ${metrics.majorStep}u`,
+          checked: project.snapPreferences.showGrid && resolved.subdivisions === preset,
+          disabled: !applyGridSubdivisionPreset,
+          onSelect: () => applyGridSubdivisionPreset?.(preset),
+        };
+      }),
+      { type: 'separator' },
+      {
+        type: 'item',
+        id: 'grid-scale-halve',
+        label: tr('Finer Grid', 'تصغير المربع'),
+        rightValue: '÷2',
+        disabled: !scaleGridDensity || resolved.minorStep <= 1,
+        onSelect: () => scaleGridDensity?.('halve'),
+      },
+      {
+        type: 'item',
+        id: 'grid-scale-double',
+        label: tr('Coarser Grid', 'تكبير المربع'),
+        rightValue: '×2',
+        disabled: !scaleGridDensity || resolved.majorStep * 2 > 512,
+        onSelect: () => scaleGridDensity?.('double'),
+      },
+      {
+        type: 'item',
+        id: 'grid-scale-unit',
+        label: tr('1u Precision Grid', 'شبكة دقة 1u'),
+        rightValue: `1u · ${resolved.subdivisions}u`,
+        checked: project.snapPreferences.showGrid && resolved.minorStep === 1,
+        disabled: !scaleGridDensity,
+        onSelect: () => scaleGridDensity?.('unit'),
+      },
+      {
+        type: 'item',
+        id: 'grid-scale-reset',
+        label: tr('Reset Default Grid', 'استعادة الافتراضي'),
+        rightValue: `${defaultMajor}u`,
+        disabled: !scaleGridDensity || resolved.majorStep === defaultMajor,
+        onSelect: () => scaleGridDensity?.('reset'),
+      },
+      { type: 'separator' },
+      {
+        type: 'item',
+        id: `${id}-toggle-grid`,
+        label: project.snapPreferences.showGrid
+          ? tr('Hide Grid', 'إخفاء الشبكة')
+          : tr('Show Grid', 'إظهار الشبكة'),
+        shortcut: 'G',
+        checked: project.snapPreferences.showGrid,
+        onSelect: toggleGrid,
+      },
+    ],
+  };
+}
+
 export function buildRulerCornerMenuEntries(d: StageContextMenuDeps): ContextMenuEntry[] {
   const { tr, m, showCrosshair, setShowCrosshair, project, toggleGrid, showDimensions, setShowDimensions, handleFitGlyph, handleZoomHundredPercent } = d;
   return [
@@ -216,6 +315,7 @@ export function buildRulerCornerMenuEntries(d: StageContextMenuDeps): ContextMen
       icon: <GridFour weight="fill" className="w-3.5 h-3.5" />,
       onSelect: toggleGrid,
     },
+    buildGridSubdivisionsSubmenu('corner-grid-subdivisions-sub', d),
     {
       type: 'item',
       id: 'corner-dimensions',
@@ -568,6 +668,7 @@ export function buildCanvasMenuEntries(
       },
     },
     { type: 'separator' },
+    buildGridSubdivisionsSubmenu('canvas-grid-subdivisions-sub', d),
     {
       type: 'submenu',
       id: 'canvas-overlays-sub',

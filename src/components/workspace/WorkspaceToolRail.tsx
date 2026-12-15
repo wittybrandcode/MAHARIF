@@ -17,7 +17,13 @@ import {
   UploadSimple,
   WaveSine,
 } from '@phosphor-icons/react';
-import type { GlyphDefinition } from '../../domain/types';
+import {
+  buildGridSubdivisionPreset,
+  GRID_SUBDIVISION_PRESETS,
+  resolveIntegerGridMetrics,
+  type GridSubdivisionPreset,
+} from '../../domain/fontUnits';
+import type { GlyphDefinition, UnitsPerEm } from '../../domain/types';
 import { useUiLocale } from '../../i18n/uiLocale';
 import { StudioTooltip } from '../StudioTooltip';
 import type { ActiveTool } from './workspaceTypes';
@@ -25,6 +31,9 @@ import type { ActiveTool } from './workspaceTypes';
 interface WorkspaceToolRailProps {
   glyph: GlyphDefinition;
   effectiveTool: ActiveTool;
+  unitsPerEm?: UnitsPerEm;
+  gridSpacing?: number;
+  gridSubdivisions?: number;
   showGrid: boolean;
   snapEnabled: boolean;
   altPressed: boolean;
@@ -39,6 +48,7 @@ interface WorkspaceToolRailProps {
   inspectorCollapsed?: boolean;
   inspectorDrawerOpen?: boolean;
   onToggleGrid: () => void;
+  onApplyGridPreset?: (preset: GridSubdivisionPreset) => void;
   onToggleSnap: () => void;
   onToggleWireframe: () => void;
   onToggleDimensions: () => void;
@@ -60,6 +70,9 @@ interface WorkspaceToolRailProps {
 export function WorkspaceToolRail({
   glyph,
   effectiveTool,
+  unitsPerEm = 1000,
+  gridSpacing = 120,
+  gridSubdivisions = 6,
   showGrid,
   snapEnabled,
   altPressed,
@@ -74,6 +87,7 @@ export function WorkspaceToolRail({
   inspectorCollapsed = false,
   inspectorDrawerOpen = false,
   onToggleGrid,
+  onApplyGridPreset,
   onToggleSnap,
   onToggleWireframe,
   onToggleDimensions,
@@ -92,6 +106,7 @@ export function WorkspaceToolRail({
   onGoToInventory,
 }: WorkspaceToolRailProps) {
   const { locale, tr } = useUiLocale();
+  const resolvedGrid = resolveIntegerGridMetrics(gridSpacing, gridSubdivisions);
 
   const toolLabel = (() => {
     switch (effectiveTool) {
@@ -145,6 +160,53 @@ export function WorkspaceToolRail({
             <GridFour weight="fill" className="w-3.5 h-3.5" />
           </button>
         </StudioTooltip>
+
+        {onApplyGridPreset && (
+          <div
+            dir="ltr"
+            role="group"
+            data-testid="toolbar-grid-presets"
+            aria-label={tr('Grid subdivision presets', 'تقسيمات الشبكة السريعة')}
+            className="h-[24px] flex items-stretch bg-[#16181D] border border-[#434853] divide-x divide-[#3A3E47] rounded-none overflow-hidden shrink-0"
+          >
+            {GRID_SUBDIVISION_PRESETS.map((preset) => {
+              const presetMetrics = buildGridSubdivisionPreset(
+                preset,
+                unitsPerEm,
+                resolvedGrid.majorStep,
+              );
+              const isActive = showGrid && resolvedGrid.subdivisions === preset;
+              return (
+                <StudioTooltip
+                  key={preset}
+                  label={tr(
+                    `Grid ${preset}×${preset} · ${presetMetrics.minorStep}u cell (${presetMetrics.majorStep}u major)`,
+                    `شبكة ${preset}×${preset} · ${presetMetrics.minorStep}u للمربع (${presetMetrics.majorStep}u رئيسي)`,
+                  )}
+                  side="bottom"
+                >
+                  <button
+                    type="button"
+                    data-testid={`toolbar-grid-preset-${preset}`}
+                    aria-pressed={isActive}
+                    aria-label={tr(
+                      `Grid ${preset} subdivisions (${presetMetrics.minorStep}u cell)`,
+                      `شبكة ${preset} تقسيمات (${presetMetrics.minorStep}u للمربع)`,
+                    )}
+                    onClick={() => onApplyGridPreset(preset)}
+                    className={`h-full min-w-[22px] px-1.5 text-[10.5px] font-mono tabular-nums transition-colors cursor-pointer flex items-center justify-center ${
+                      isActive
+                        ? 'bg-[#8CC63F]/20 text-[#8CC63F] font-bold'
+                        : 'text-[#B8BEC9] hover:bg-[#2C3038] hover:text-white'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                </StudioTooltip>
+              );
+            })}
+          </div>
+        )}
 
         <StudioTooltip label={tr('Toggle Snapping (Alt bypasses)', 'تفعيل الالتقاط (Alt للتجاوز)')} shortcut="S" side="bottom">
           <button

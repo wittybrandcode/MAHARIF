@@ -23,7 +23,7 @@ export function PwaStatusBar({
   return (
     <div
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
-      className="fixed bottom-8 start-4 z-40 flex flex-col gap-2 max-w-[360px]"
+      className="fixed bottom-11 start-4 z-50 flex flex-col gap-2 max-w-[360px]"
     >
       {!isOnline && (
         <div

@@ -29,6 +29,7 @@ interface MetricsAnchorsViewProps {
   onBatchUpdateGlyphMetrics?: (
     updates: Array<{ glyphId: string; metrics: GlyphMetrics }>,
     toastMessage?: string,
+    snapshotLabel?: string,
   ) => void;
   onOpenWorkspace: (glyphId: string) => void;
 }
@@ -166,9 +167,14 @@ export function MetricsAnchorsView({
 
         <GlobalMetricsEditorCard
           draftMetrics={draftMetrics}
+          glyphs={project.glyphs}
           metricErrors={metricErrors}
           metricsDirty={metricsDirty}
           onFieldChange={handleMetricFieldChange}
+          onApplyPresetMetrics={(nextMetrics) => {
+            setDraftMetrics(nextMetrics);
+            setMetricErrors({});
+          }}
           onResetDefaults={() => {
             setDraftMetrics(createDefaultFontMetrics(draftMetrics.unitsPerEm));
             setMetricErrors({});

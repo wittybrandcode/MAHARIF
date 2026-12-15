@@ -1,3 +1,4 @@
+import { resolveZoomAdaptiveGrid } from '../fontUnits';
 import type {
   BoundingBox,
   FontMetrics,
@@ -259,10 +260,12 @@ export function collectSnapCandidates(params: {
   return { x, y };
 }
 
-function getGridStep(snapPreferences: SnapPreferences): number {
-  const major = Math.max(1, snapPreferences.gridSpacing);
-  const subs = Math.max(1, snapPreferences.gridSubdivisions);
-  return major / subs;
+function getGridStep(snapPreferences: SnapPreferences, pixelsPerUnit: number): number {
+  return resolveZoomAdaptiveGrid(
+    snapPreferences.gridSpacing,
+    snapPreferences.gridSubdivisions,
+    pixelsPerUnit,
+  ).effectiveSnapStep;
 }
 
 export function snapCoordinate(
@@ -287,7 +290,7 @@ export function snapCoordinate(
 
   const thresholdFontUnits = snapPreferences.tolerancePx / Math.max(0.01, pixelsPerUnit);
   const axisCandidates = axis === 'x' ? candidates.x : candidates.y;
-  const gridStep = getGridStep(snapPreferences);
+  const gridStep = getGridStep(snapPreferences, pixelsPerUnit);
 
   for (const target of snapPreferences.priorityOrder) {
     if (!snapPreferences.targets[target]) continue;

@@ -1,11 +1,32 @@
-import { useMemo, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
-import { ArrowCounterClockwise, ArrowsLeftRight, Trash } from '@phosphor-icons/react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+} from 'react';
+import {
+  ArrowCounterClockwise,
+  ArrowsLeftRight,
+  Columns,
+  Ruler,
+  Trash,
+} from '@phosphor-icons/react';
 import type { ArabicShapingPreviewResult } from '../../domain/arabicShapingEngine';
 import {
   buildGlyphLookupMap,
   glyphHasResolvedArtwork,
   resolveGlyphComposite,
 } from '../../domain/componentResolver';
+import {
+  computeGlyphStageSidebearings,
+  computeKerningStageCaliper,
+  computeKerningStageViewport,
+  resolveKerningStageShortcut,
+  type KerningStageViewport,
+} from '../../domain/kerningStageEngine';
 import {
   resolvePreviewDisplayPaths,
   resolvePreviewDisplayPathsForGlyph,
@@ -16,6 +37,15 @@ import { StudioTooltip } from '../StudioTooltip';
 import { StudioNumberInput } from '../ui/StudioNumberInput';
 import { StudioSelect } from '../ui/StudioSelect';
 import { KerningContextStrip, type ContextSvgGeometry } from './KerningContextStrip';
+import {
+  KerningOpticalCaliperLayer,
+  KerningRulerOverlay,
+  KerningSidebearingGuidesLayer,
+} from './KerningRulerOverlay';
+
+const TOP_RULER_H = 24;
+const LEFT_RULER_W = 48;
+const STAGE_HEIGHT_PX = 348;
 
 function getGlyphLabel(glyph: GlyphDefinition, locale: UiLocale): string {
   const form = localizeGlyphForm(glyph.form, locale);
@@ -65,9 +95,10 @@ interface KerningStageCanvasProps {
   onCommitKernValue: (nextVal: number, immediate?: boolean) => void;
   onRemovePair: (pairId: string) => void;
   onSetContextWord: (word: string) => void;
-  onStartDragLeftGlyph: (e: ReactMouseEvent) => void;
-  onStartDragRightGlyph?: (e: ReactMouseEvent) => void;
-  onStartDragBridge?: (e: ReactMouseEvent) => void;
+  onStartDragLeftGlyph: (e: ReactMouseEvent, fontUnitsPerPx?: number) => void;
+  onStartDragRightGlyph?: (e: ReactMouseEvent, fontUnitsPerPx?: number) => void;
+  onStartDragBridge?: (e: ReactMouseEvent, fontUnitsPerPx?: number) => void;
+  onStepPair?: (direction: 1 | -1) => void;
   onOpenGlyph: (glyphId: string) => void;
   hideContextStrip?: boolean;
 }
@@ -91,7 +122,6 @@ export function KerningStageCanvas({
   draftValueText,
   contextWord,
   stageSvgRef,
-  stageGeometry,
   contextShaped,
   contextSvgGeometry,
   onSelectLeftName,
@@ -104,6 +134,7 @@ export function KerningStageCanvas({
   onStartDragLeftGlyph,
   onStartDragRightGlyph,
   onStartDragBridge,
+  onStepPair,
   onOpenGlyph,
   hideContextStrip = false,
 }: KerningStageCanvasProps) {
@@ -114,15 +145,117 @@ export function KerningStageCanvas({
     [project.glyphs],
   );
 
+  const [showCaliper, setShowCaliper] = useState(true);
+  const [showSidebearings, setShowSidebearings] = useState(true);
+  const [stageWidth, setStageWidth] = useState(820);
+  const [pointerFontX, setPointerFontX] = useState<number | null>(null);
+
+  const stageFocusRef = useRef<HTMLDivElement | null>(null);
+  const stagePlotContainerRef = useRef<HTMLDivElement | null>(null);
+  const lockedViewportRef = useRef<KerningStageViewport | null>(null);
+
+  useEffect(() => {
+    const el = stagePlotContainerRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = Math.floor(el.getBoundingClientRect().width);
+      if (w >= 300) setStageWidth(w);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const liveViewport = useMemo(
+    () =>
+      computeKerningStageViewport({
+        stageWidth,
+        stageHeight: STAGE_HEIGHT_PX,
+        leftRulerW: LEFT_RULER_W,
+        topRulerH: TOP_RULER_H,
+        metrics: m,
+        rightAw,
+        leftAw,
+        effectiveKern,
+      }),
+    [effectiveKern, leftAw, m, rightAw, stageWidth],
+  );
+
+  useEffect(() => {
+    if (!isDragging) {
+      lockedViewportRef.current = null;
+    }
+  }, [isDragging]);
+
+  const viewport: KerningStageViewport =
+    isDragging && lockedViewportRef.current
+      ? {
+          ...lockedViewportRef.current,
+          leftOriginX: -effectiveKern - leftAw,
+        }
+      : liveViewport;
+
+  const fontToPxX = (fx: number) => viewport.seamOriginPxX + fx * viewport.scale;
+  const fontToPxY = (fy: number) => viewport.baselinePxY - fy * viewport.scale;
+
+  const rightSpan = useMemo(
+    () => computeGlyphStageSidebearings(rightGlyph, viewport.rightOriginX, rightAw, glyphsById),
+    [glyphsById, rightAw, rightGlyph, viewport.rightOriginX],
+  );
+
+  const leftSpan = useMemo(
+    () => computeGlyphStageSidebearings(leftGlyph, viewport.leftOriginX, leftAw, glyphsById),
+    [glyphsById, leftAw, leftGlyph, viewport.leftOriginX],
+  );
+
+  const caliper = useMemo(
+    () =>
+      computeKerningStageCaliper({
+        rightGlyph,
+        leftGlyph,
+        rightAw,
+        leftAw,
+        effectiveKern,
+        glyphsById,
+        metrics: m,
+      }),
+    [effectiveKern, glyphsById, leftAw, leftGlyph, m, rightAw, rightGlyph],
+  );
+
+  const startDragWithLockedViewport = (
+    e: ReactMouseEvent,
+    cb?: (ev: ReactMouseEvent, fontUnitsPerPx?: number) => void,
+  ) => {
+    stageFocusRef.current?.focus({ preventScroll: true });
+    lockedViewportRef.current = liveViewport;
+    const fupp = liveViewport.scale > 0 ? 1 / liveViewport.scale : 1;
+    cb?.(e, fupp);
+  };
+
+  const handleStagePointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
+    const rect = stageSvgRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const sx = e.clientX - rect.left;
+    if (sx < viewport.leftRulerW) {
+      setPointerFontX(null);
+      return;
+    }
+    setPointerFontX(Math.round((sx - viewport.seamOriginPxX) / viewport.scale));
+  };
+
   const renderGlyphArtworkOrSpecimen = (
     glyph: GlyphDefinition | null,
-    originX: number,
+    originFontX: number,
     aw: number,
-    topFontY: number,
-    baselineSvgY: number,
     isLeftInteractive: boolean,
   ) => {
     const fill = isLeftInteractive ? '#8CC63F' : '#ECEFF4';
+    const originPxX = fontToPxX(originFontX);
+    const baselinePxY = viewport.baselinePxY;
+    const s = viewport.scale;
+
     if (glyph && glyphHasResolvedArtwork(glyph, glyphsById)) {
       const composite = resolveGlyphComposite(glyph, glyphsById);
       const own = resolvePreviewDisplayPathsForGlyph(glyph);
@@ -130,7 +263,7 @@ export function KerningStageCanvas({
         <g>
           {own.d && (
             <g
-              transform={`translate(${originX + glyph.metrics.offsetX}, ${topFontY - glyph.metrics.offsetY}) scale(${glyph.metrics.scaleX}, ${-glyph.metrics.scaleY})`}
+              transform={`translate(${originPxX + glyph.metrics.offsetX * s}, ${baselinePxY - glyph.metrics.offsetY * s}) scale(${glyph.metrics.scaleX * s}, ${-glyph.metrics.scaleY * s})`}
             >
               <path
                 d={own.d}
@@ -146,7 +279,7 @@ export function KerningStageCanvas({
             return (
               <g
                 key={layer.componentId}
-                transform={`translate(${originX}, ${topFontY}) scale(1, -1)`}
+                transform={`translate(${originPxX}, ${baselinePxY}) scale(${s}, ${-s})`}
               >
                 <path
                   d={resolved.d}
@@ -161,13 +294,14 @@ export function KerningStageCanvas({
     }
     return (
       <text
-        x={originX + aw / 2}
-        y={baselineSvgY}
+        x={fontToPxX(originFontX + aw / 2)}
+        y={baselinePxY}
         textAnchor="middle"
+        direction="rtl"
         fill={isLeftInteractive ? '#8CC63F' : '#B8BEC9'}
         fillOpacity={0.82}
-        fontSize={m.unitsPerEm * 0.56}
-        fontFamily="Noto Naskh Arabic, serif"
+        fontSize={Math.max(24, m.unitsPerEm * 0.56 * s)}
+        className="font-arabic-specimen"
       >
         {glyph?.referenceDisplay ?? '?'}
       </text>
@@ -210,12 +344,24 @@ export function KerningStageCanvas({
     </>
   );
 
-  const bridgeLeftX = Math.min(stageGeometry.rightOriginX, stageGeometry.leftOriginX + leftAw);
-  const bridgeWidth = Math.abs(stageGeometry.rightOriginX - (stageGeometry.leftOriginX + leftAw));
-  const seamCenterX = (stageGeometry.rightOriginX + (stageGeometry.leftOriginX + leftAw)) / 2;
-  const bridgeHitWidth = Math.max(58, bridgeWidth);
-  const bridgeHitX = seamCenterX - bridgeHitWidth / 2;
-  const stageBandHeight = Math.max(40, stageGeometry.descenderSvgY - stageGeometry.ascenderSvgY);
+  const ascPxY = fontToPxY(m.ascender);
+  const bodyPxY = fontToPxY(m.arabicBodyHeight);
+  const basePxY = fontToPxY(m.baseline);
+  const descPxY = fontToPxY(m.descender);
+  const stageBandHeightPx = Math.max(24, descPxY - ascPxY);
+
+  const rightBoxXPx = fontToPxX(viewport.rightOriginX);
+  const rightBoxWPx = rightAw * viewport.scale;
+  const leftBoxXPx = fontToPxX(viewport.leftOriginX);
+  const leftBoxWPx = leftAw * viewport.scale;
+
+  const seamRightPx = fontToPxX(viewport.rightOriginX);
+  const seamLeftPx = fontToPxX(viewport.leftOriginX + leftAw);
+  const bridgeLeftPx = Math.min(seamRightPx, seamLeftPx);
+  const bridgeWidthPx = Math.abs(seamRightPx - seamLeftPx);
+  const seamCenterPx = (seamRightPx + seamLeftPx) / 2;
+  const bridgeHitWidthPx = Math.max(26, bridgeWidthPx);
+  const bridgeHitXPx = seamCenterPx - bridgeHitWidthPx / 2;
 
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-y-auto p-3.5 gap-3">
@@ -270,19 +416,34 @@ export function KerningStageCanvas({
       </div>
 
       <div
+        ref={stageFocusRef}
         dir="ltr"
         tabIndex={0}
+        data-testid="kerning-stage-interactive"
+        data-pair-key={`${rightName}::${leftName}`}
         aria-label={tr(
-          'Interactive Arabic kerning stage. Use Left and Right arrow keys to adjust kerning.',
-          'منصة التقارب العربية التفاعلية. استخدم أسهم اليسار واليمين لضبط المسافة.',
+          'Interactive Arabic kerning stage. Use Left/Right arrows (1u), Shift+Arrows (10u), 0 to reset, and Tab for next pair.',
+          'منصة التقارب العربية التفاعلية. استخدم الأسهم (1u) وShift+الأسهم (10u) و0 لإعادة الضبط وTab للزوج التالي.',
         )}
         onKeyDown={(e) => {
-          if (e.key === 'ArrowRight') {
-            e.preventDefault();
-            onCommitKernValue(effectiveKern - (e.shiftKey ? 10 : 1), true);
-          } else if (e.key === 'ArrowLeft') {
-            e.preventDefault();
-            onCommitKernValue(effectiveKern + (e.shiftKey ? 10 : 1), true);
+          const target = e.target as HTMLElement | null;
+          if (
+            target &&
+            (target.tagName === 'INPUT' ||
+              target.tagName === 'TEXTAREA' ||
+              target.tagName === 'SELECT')
+          ) {
+            return;
+          }
+          const action = resolveKerningStageShortcut(e);
+          if (!action) return;
+          e.preventDefault();
+          if (action.type === 'adjust') {
+            onCommitKernValue(effectiveKern + action.delta, true);
+          } else if (action.type === 'reset_zero') {
+            onCommitKernValue(0, true);
+          } else if (action.type === 'step_pair') {
+            onStepPair?.(action.direction);
           }
         }}
         className={`bg-[#16181D] border focus:outline-none rounded-none overflow-hidden flex flex-col transition-colors ${
@@ -293,7 +454,7 @@ export function KerningStageCanvas({
       >
         <div
           dir={locale === 'ar' ? 'rtl' : 'ltr'}
-          className="px-3.5 py-1.5 border-b border-[#3A3E47] bg-[#242830] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8E95A2]"
+          className="px-3 py-1.5 border-b border-[#3A3E47] bg-[#242830] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8E95A2]"
         >
           <div className="flex flex-wrap items-center gap-2">
             <span>{tr('RTL Pair:', 'زوج RTL:')}</span>
@@ -307,17 +468,76 @@ export function KerningStageCanvas({
                 {tr('· inherited from class', '· موروث من الفئة')}
               </span>
             )}
-            <span className="hidden md:inline text-[10px] text-[#6E7582]">
-              · {tr('Drag glyphs/seam · Shift 10u · Alt fine', 'اسحب الحرف أو الفاصل · Shift 10u · Alt دقيق')}
+            <span className="hidden xl:inline text-[10px] text-[#6E7582]">
+              · {tr('←/→ 1u · Shift 10u · 0 reset · Tab next', '←/→ 1u · Shift 10u · 0 تصفير · Tab التالي')}
             </span>
           </div>
-          <div className="flex items-center gap-3">
-            <span dir="ltr" className="font-mono tabular-nums">
-              AW(R) {rightAw}u
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Optical Ink Caliper & Sidebearing Guides Toggles */}
+            <div className="inline-flex items-center border border-[#3A3E47] bg-[#16181D]">
+              <button
+                type="button"
+                data-testid="kern-toggle-caliper"
+                aria-pressed={showCaliper}
+                onClick={() => setShowCaliper((v) => !v)}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] cursor-pointer border-e border-[#2E333D] ${
+                  showCaliper
+                    ? caliper?.classification === 'collision'
+                      ? 'bg-[#36181C] text-[#FCA5A5] font-semibold'
+                      : 'bg-[#253118] text-[#A3D95B] font-semibold'
+                    : 'text-[#8E95A2] hover:text-[#DCE0E8]'
+                }`}
+              >
+                <Ruler weight="bold" className="w-3 h-3" />
+                <span>{tr('Caliper', 'مقياس الحبر')}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="kern-toggle-sidebearings"
+                aria-pressed={showSidebearings}
+                onClick={() => setShowSidebearings((v) => !v)}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] cursor-pointer ${
+                  showSidebearings
+                    ? 'bg-[#172838] text-[#7DD3FC] font-semibold'
+                    : 'text-[#8E95A2] hover:text-[#DCE0E8]'
+                }`}
+              >
+                <Columns weight="bold" className="w-3 h-3" />
+                <span>{tr('LSB/RSB', 'الهوامش')}</span>
+              </button>
+            </div>
+
+            <span aria-hidden="true" className="hidden sm:inline-block h-3.5 w-px bg-[#3A3E47]" />
+
+            {caliper && (
+              <span
+                data-testid="kern-caliper-header-readout"
+                className={`inline-flex items-center gap-1 font-semibold ${
+                  caliper.classification === 'collision'
+                    ? 'text-[#F87171]'
+                    : caliper.classification === 'tight'
+                      ? 'text-[#FBBF24]'
+                      : caliper.classification === 'loose'
+                        ? 'text-[#38BDF8]'
+                        : 'text-[#8CC63F]'
+                }`}
+              >
+                <span>
+                  {caliper.classification === 'collision'
+                    ? tr('Collision', 'تصادم')
+                    : tr('Gap', 'الفجوة')}
+                </span>
+                <span dir="ltr" className="font-mono tabular-nums">
+                  {caliper.minGapUnits}u
+                </span>
+              </span>
+            )}
+
+            <span dir="ltr" className="hidden md:inline font-mono tabular-nums text-[#7D8596]">
+              R {rightAw}u · L {leftAw}u
             </span>
-            <span dir="ltr" className="font-mono tabular-nums">
-              AW(L) {leftAw}u
-            </span>
+
             <span
               data-testid="kern-stage-readout"
               className={`inline-flex items-center gap-1 ${
@@ -334,240 +554,306 @@ export function KerningStageCanvas({
           </div>
         </div>
 
-        <div className="p-3 bg-[#16181D]">
+        <div
+          ref={stagePlotContainerRef}
+          dir="ltr"
+          className="relative w-full h-[348px] bg-[#16181D] overflow-hidden select-none"
+        >
           <svg
             ref={stageSvgRef}
+            direction="ltr"
             data-testid="kerning-stage-svg"
-            viewBox={`${stageGeometry.viewMinX} 0 ${stageGeometry.viewWidth} ${stageGeometry.viewHeight}`}
-            className="w-full h-[280px] block select-none"
+            width={stageWidth}
+            height={STAGE_HEIGHT_PX}
+            viewBox={`0 0 ${stageWidth} ${STAGE_HEIGHT_PX}`}
+            className="w-full h-full block select-none [direction:ltr]"
             role="img"
             aria-label={tr(
               `Kerning pair preview ${rightName} and ${leftName}`,
               `معاينة تقارب الزوج ${rightName} و ${leftName}`,
             )}
+            onPointerMove={handleStagePointerMove}
+            onPointerLeave={() => setPointerFontX(null)}
           >
-            <line
-              x1={stageGeometry.viewMinX}
-              y1={stageGeometry.ascenderSvgY}
-              x2={stageGeometry.viewMinX + stageGeometry.viewWidth}
-              y2={stageGeometry.ascenderSvgY}
-              stroke="#6E7582"
-              strokeOpacity={0.35}
-              strokeWidth={2}
-            />
-            <line
-              x1={stageGeometry.viewMinX}
-              y1={stageGeometry.bodySvgY}
-              x2={stageGeometry.viewMinX + stageGeometry.viewWidth}
-              y2={stageGeometry.bodySvgY}
-              stroke="#8CC63F"
-              strokeOpacity={0.32}
-              strokeDasharray="10 8"
-              strokeWidth={2}
-            />
-            <line
-              x1={stageGeometry.viewMinX}
-              y1={stageGeometry.baselineSvgY}
-              x2={stageGeometry.viewMinX + stageGeometry.viewWidth}
-              y2={stageGeometry.baselineSvgY}
-              stroke="#DCE0E8"
-              strokeOpacity={0.6}
-              strokeWidth={2.5}
-            />
-            <line
-              x1={stageGeometry.viewMinX}
-              y1={stageGeometry.descenderSvgY}
-              x2={stageGeometry.viewMinX + stageGeometry.viewWidth}
-              y2={stageGeometry.descenderSvgY}
-              stroke="#6E7582"
-              strokeOpacity={0.3}
-              strokeWidth={2}
+            <defs>
+              <clipPath id="kerning-stage-plot-clip">
+                <rect
+                  x={viewport.leftRulerW}
+                  y={viewport.topRulerH}
+                  width={viewport.plotW}
+                  height={viewport.plotH}
+                />
+              </clipPath>
+            </defs>
+
+            {/* Plot Background */}
+            <rect
+              x={viewport.leftRulerW}
+              y={viewport.topRulerH}
+              width={viewport.plotW}
+              height={viewport.plotH}
+              fill="#16181D"
             />
 
-            {effectiveKern !== 0 && (
-              <rect
-                x={bridgeLeftX}
-                y={stageGeometry.ascenderSvgY}
-                width={Math.max(2, bridgeWidth)}
-                height={stageBandHeight}
-                fill={
-                  effectiveKern < 0
-                    ? isDragging
-                      ? 'rgba(230, 196, 122, 0.24)'
-                      : 'rgba(230, 196, 122, 0.14)'
-                    : isDragging
-                      ? 'rgba(140, 198, 63, 0.24)'
-                      : 'rgba(140, 198, 63, 0.14)'
-                }
-                stroke={effectiveKern < 0 ? '#E6C47A' : '#8CC63F'}
-                strokeOpacity={isDragging ? 0.95 : 0.65}
-                strokeDasharray="8 6"
-                strokeWidth={isDragging ? 3 : 2}
-                pointerEvents="none"
-              />
-            )}
-
-            <g
-              data-testid="kerning-right-drag-handle"
-              onMouseDown={onStartDragRightGlyph}
-              className="cursor-ew-resize"
-            >
-              <rect
-                x={stageGeometry.rightOriginX}
-                y={stageGeometry.ascenderSvgY}
-                width={rightAw}
-                height={stageBandHeight}
-                fill={
-                  dragSource === 'right'
-                    ? 'rgba(236, 239, 244, 0.08)'
-                    : 'rgba(255, 255, 255, 0.02)'
-                }
-                stroke={dragSource === 'right' ? '#DCE0E8' : '#434853'}
-                strokeWidth={dragSource === 'right' ? 3 : 2}
-              />
-              {renderGlyphArtworkOrSpecimen(
-                rightGlyph,
-                stageGeometry.rightOriginX,
-                rightAw,
-                stageGeometry.topFontY,
-                stageGeometry.baselineSvgY,
-                false,
-              )}
-              <text
-                x={stageGeometry.rightOriginX + rightAw / 2}
-                y={stageGeometry.descenderSvgY + 46}
-                textAnchor="middle"
-                fill="#B8BEC9"
-                fontSize={30}
-                fontFamily="IBM Plex Mono, monospace"
-                className="cursor-pointer"
-                onMouseDown={(e) => e.stopPropagation()}
-                onClick={() => {
-                  if (rightGlyph) onOpenGlyph(rightGlyph.id);
-                }}
-              >
-                {rightName}
-              </text>
-            </g>
-
-            <g
-              data-testid="kerning-left-drag-handle"
-              onMouseDown={onStartDragLeftGlyph}
-              className="cursor-ew-resize"
-            >
-              <rect
-                x={stageGeometry.leftOriginX}
-                y={stageGeometry.ascenderSvgY}
-                width={leftAw}
-                height={stageBandHeight}
-                fill={
-                  dragSource === 'left'
-                    ? 'rgba(140, 198, 63, 0.13)'
-                    : 'rgba(140, 198, 63, 0.06)'
-                }
-                stroke="#8CC63F"
-                strokeOpacity={dragSource === 'left' ? 1 : 0.85}
-                strokeWidth={dragSource === 'left' ? 3.5 : 2.5}
-              />
-              {renderGlyphArtworkOrSpecimen(
-                leftGlyph,
-                stageGeometry.leftOriginX,
-                leftAw,
-                stageGeometry.topFontY,
-                stageGeometry.baselineSvgY,
-                true,
-              )}
-              <text
-                x={stageGeometry.leftOriginX + leftAw / 2}
-                y={stageGeometry.descenderSvgY + 46}
-                textAnchor="middle"
-                fill="#8CC63F"
-                fontSize={30}
-                fontFamily="IBM Plex Mono, monospace"
-              >
-                {leftName}
-              </text>
-            </g>
-
-            {/* Central Interactive Kerning Seam / Bridge Drag Handle */}
-            <g
-              data-testid="kerning-bridge-drag-handle"
-              onMouseDown={onStartDragBridge ?? onStartDragLeftGlyph}
-              className="cursor-ew-resize"
-            >
-              <rect
-                x={bridgeHitX}
-                y={stageGeometry.ascenderSvgY}
-                width={bridgeHitWidth}
-                height={stageBandHeight}
-                fill="transparent"
+            {/* Clipped Interactive Plot Area */}
+            <g clipPath="url(#kerning-stage-plot-clip)">
+              {/* Vertical Metric Guide Lines */}
+              <line
+                x1={viewport.leftRulerW}
+                y1={ascPxY}
+                x2={stageWidth}
+                y2={ascPxY}
+                stroke="#434B5B"
+                strokeOpacity={0.55}
+                strokeWidth={1}
+                strokeDasharray="3 4"
+                shapeRendering="crispEdges"
               />
               <line
-                x1={seamCenterX}
-                y1={stageGeometry.ascenderSvgY}
-                x2={seamCenterX}
-                y2={stageGeometry.descenderSvgY}
-                stroke={
-                  dragSource === 'bridge' || isDragging
-                    ? '#38BDF8'
-                    : effectiveKern < 0
-                      ? '#E6C47A'
-                      : '#8CC63F'
-                }
-                strokeOpacity={dragSource === 'bridge' || isDragging ? 0.95 : 0.55}
-                strokeWidth={dragSource === 'bridge' || isDragging ? 3 : 2}
+                x1={viewport.leftRulerW}
+                y1={bodyPxY}
+                x2={stageWidth}
+                y2={bodyPxY}
+                stroke="#8CC63F"
+                strokeOpacity={0.28}
+                strokeDasharray="4 4"
+                strokeWidth={1}
+                shapeRendering="crispEdges"
               />
-              <rect
-                x={seamCenterX - 24}
-                y={stageGeometry.ascenderSvgY - 14}
-                width={48}
-                height={28}
-                fill={isDragging ? '#8CC63F' : '#242830'}
-                stroke={isDragging ? '#8CC63F' : '#4A5160'}
-                strokeWidth={2}
+              <line
+                x1={viewport.leftRulerW}
+                y1={basePxY}
+                x2={stageWidth}
+                y2={basePxY}
+                stroke="#8E95A2"
+                strokeOpacity={0.55}
+                strokeWidth={1}
+                shapeRendering="crispEdges"
               />
-              <text
-                x={seamCenterX}
-                y={stageGeometry.ascenderSvgY + 7}
-                textAnchor="middle"
-                fill={isDragging ? '#14171C' : '#DCE0E8'}
-                fontSize={22}
-                fontWeight="bold"
-                fontFamily="IBM Plex Mono, monospace"
-              >
-                ↔
-              </text>
-            </g>
+              <line
+                x1={viewport.leftRulerW}
+                y1={descPxY}
+                x2={stageWidth}
+                y2={descPxY}
+                stroke="#434B5B"
+                strokeOpacity={0.45}
+                strokeWidth={1}
+                strokeDasharray="3 4"
+                shapeRendering="crispEdges"
+              />
 
-            {/* Live Floating Kerning Readout Badge during Active Visual Drag */}
-            {isDragging && (
-              <g data-testid="kerning-drag-badge" pointerEvents="none">
-                <rect
-                  x={seamCenterX - 135}
-                  y={stageGeometry.ascenderSvgY + 24}
-                  width={270}
-                  height={58}
-                  fill="#16181D"
-                  fillOpacity={0.96}
-                  stroke="#8CC63F"
-                  strokeWidth={2.5}
+              {/* Seam Origin 0u Reference Axis */}
+              <line
+                x1={seamRightPx}
+                y1={viewport.topRulerH}
+                x2={seamRightPx}
+                y2={STAGE_HEIGHT_PX}
+                stroke="#8CC63F"
+                strokeOpacity={0.35}
+                strokeWidth={1}
+                strokeDasharray="3 3"
+                shapeRendering="crispEdges"
+              />
+
+              {/* Optional LSB/RSB Sidebearing Bands */}
+              {showSidebearings && (
+                <KerningSidebearingGuidesLayer
+                  viewport={viewport}
+                  metrics={m}
+                  rightSpan={rightSpan}
+                  leftSpan={leftSpan}
                 />
+              )}
+
+              {/* Active Kerning Shift Band */}
+              {effectiveKern !== 0 && (
+                <rect
+                  x={bridgeLeftPx}
+                  y={ascPxY}
+                  width={Math.max(1.5, bridgeWidthPx)}
+                  height={stageBandHeightPx}
+                  fill={
+                    effectiveKern < 0
+                      ? isDragging
+                        ? 'rgba(245, 158, 11, 0.22)'
+                        : 'rgba(245, 158, 11, 0.13)'
+                      : isDragging
+                        ? 'rgba(140, 198, 63, 0.22)'
+                        : 'rgba(140, 198, 63, 0.12)'
+                  }
+                  stroke={effectiveKern < 0 ? '#F59E0B' : '#8CC63F'}
+                  strokeOpacity={isDragging ? 0.95 : 0.6}
+                  strokeDasharray="4 3"
+                  strokeWidth={isDragging ? 1.5 : 1}
+                  pointerEvents="none"
+                />
+              )}
+
+              {/* Right Glyph (1st RTL) Interactive Group */}
+              <g
+                data-testid="kerning-right-drag-handle"
+                onMouseDown={(e) => startDragWithLockedViewport(e, onStartDragRightGlyph)}
+                className="cursor-ew-resize"
+              >
+                <rect
+                  x={rightBoxXPx}
+                  y={ascPxY}
+                  width={rightBoxWPx}
+                  height={stageBandHeightPx}
+                  fill={
+                    dragSource === 'right'
+                      ? 'rgba(236, 239, 244, 0.08)'
+                      : 'rgba(255, 255, 255, 0.015)'
+                  }
+                  stroke={dragSource === 'right' ? '#DCE0E8' : '#3E4451'}
+                  strokeWidth={dragSource === 'right' ? 1.5 : 1}
+                />
+                {renderGlyphArtworkOrSpecimen(rightGlyph, viewport.rightOriginX, rightAw, false)}
                 <text
-                  x={seamCenterX}
-                  y={stageGeometry.ascenderSvgY + 64}
+                  x={rightBoxXPx + rightBoxWPx / 2}
+                  y={Math.min(STAGE_HEIGHT_PX - 8, descPxY + 16)}
                   textAnchor="middle"
-                  fill="#8CC63F"
-                  fontSize={34}
-                  fontWeight="bold"
-                  fontFamily="IBM Plex Mono, monospace"
+                  fill="#B8BEC9"
+                  fontSize={10.5}
+                  className="font-mono cursor-pointer"
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={() => {
+                    if (rightGlyph) onOpenGlyph(rightGlyph.id);
+                  }}
                 >
-                  {effectiveKern > 0 ? `+${effectiveKern}` : effectiveKern}u
-                  {dragDelta !== 0
-                    ? ` (Δ${dragDelta > 0 ? `+${dragDelta}` : dragDelta})`
-                    : ''}
+                  {rightName}
                 </text>
               </g>
-            )}
+
+              {/* Left Glyph (2nd RTL) Interactive Group */}
+              <g
+                data-testid="kerning-left-drag-handle"
+                onMouseDown={(e) => startDragWithLockedViewport(e, onStartDragLeftGlyph)}
+                className="cursor-ew-resize"
+              >
+                <rect
+                  x={leftBoxXPx}
+                  y={ascPxY}
+                  width={leftBoxWPx}
+                  height={stageBandHeightPx}
+                  fill={
+                    dragSource === 'left'
+                      ? 'rgba(140, 198, 63, 0.12)'
+                      : 'rgba(140, 198, 63, 0.045)'
+                  }
+                  stroke="#8CC63F"
+                  strokeOpacity={dragSource === 'left' ? 1 : 0.78}
+                  strokeWidth={dragSource === 'left' ? 1.75 : 1.25}
+                />
+                {renderGlyphArtworkOrSpecimen(leftGlyph, viewport.leftOriginX, leftAw, true)}
+                <text
+                  x={leftBoxXPx + leftBoxWPx / 2}
+                  y={Math.min(STAGE_HEIGHT_PX - 8, descPxY + 16)}
+                  textAnchor="middle"
+                  fill="#8CC63F"
+                  fontSize={10.5}
+                  className="font-mono"
+                >
+                  {leftName}
+                </text>
+              </g>
+
+              {/* Central Interactive Kerning Seam / Bridge Drag Handle */}
+              <g
+                data-testid="kerning-bridge-drag-handle"
+                onMouseDown={(e) =>
+                  startDragWithLockedViewport(e, onStartDragBridge ?? onStartDragLeftGlyph)
+                }
+                className="cursor-ew-resize"
+              >
+                <rect
+                  x={bridgeHitXPx}
+                  y={ascPxY}
+                  width={bridgeHitWidthPx}
+                  height={stageBandHeightPx}
+                  fill="transparent"
+                />
+                <line
+                  x1={seamCenterPx}
+                  y1={ascPxY}
+                  x2={seamCenterPx}
+                  y2={descPxY}
+                  stroke={
+                    dragSource === 'bridge' || isDragging
+                      ? '#38BDF8'
+                      : effectiveKern < 0
+                        ? '#F59E0B'
+                        : '#8CC63F'
+                  }
+                  strokeOpacity={dragSource === 'bridge' || isDragging ? 0.95 : 0.55}
+                  strokeWidth={dragSource === 'bridge' || isDragging ? 1.75 : 1.25}
+                />
+                <rect
+                  x={seamCenterPx - 14}
+                  y={Math.max(viewport.topRulerH + 4, ascPxY - 9)}
+                  width={28}
+                  height={18}
+                  fill={isDragging ? '#8CC63F' : '#242830'}
+                  stroke={isDragging ? '#8CC63F' : '#4A5160'}
+                  strokeWidth={1}
+                />
+                <text
+                  x={seamCenterPx}
+                  y={Math.max(viewport.topRulerH + 16, ascPxY + 3.5)}
+                  textAnchor="middle"
+                  fill={isDragging ? '#14171C' : '#DCE0E8'}
+                  fontSize={11}
+                  fontWeight={700}
+                  className="font-mono"
+                >
+                  ↔
+                </text>
+              </g>
+
+              {/* Live Optical Ink Caliper Overlay */}
+              {showCaliper && caliper && (
+                <KerningOpticalCaliperLayer viewport={viewport} caliper={caliper} />
+              )}
+
+              {/* Live Floating Kerning Readout Badge during Active Visual Drag */}
+              {isDragging && (
+                <g data-testid="kerning-drag-badge" pointerEvents="none">
+                  <rect
+                    x={viewport.leftRulerW + 10}
+                    y={STAGE_HEIGHT_PX - 30}
+                    width={dragDelta !== 0 ? 156 : 92}
+                    height={20}
+                    fill="#101318"
+                    fillOpacity={0.96}
+                    stroke="#8CC63F"
+                    strokeWidth={1}
+                  />
+                  <text
+                    x={viewport.leftRulerW + 18}
+                    y={STAGE_HEIGHT_PX - 16.5}
+                    textAnchor="start"
+                    fill="#8CC63F"
+                    fontSize={10.5}
+                    fontWeight={700}
+                    className="font-mono"
+                  >
+                    {effectiveKern > 0 ? `+${effectiveKern}` : effectiveKern}u
+                    {dragDelta !== 0
+                      ? ` (Δ${dragDelta > 0 ? `+${dragDelta}` : dragDelta})`
+                      : ''}
+                  </text>
+                </g>
+              )}
+            </g>
+
+            {/* Synchronized Horizontal (0u Seam) & Vertical UPM Rulers */}
+            <KerningRulerOverlay
+              viewport={viewport}
+              metrics={m}
+              effectiveKern={effectiveKern}
+              isDragging={isDragging}
+              pointerFontX={pointerFontX}
+            />
           </svg>
         </div>
 

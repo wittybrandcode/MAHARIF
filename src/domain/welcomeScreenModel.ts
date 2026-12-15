@@ -1,0 +1,214 @@
+import type { FontProject, NavigationSection } from './types';
+
+export const WELCOME_SHOW_ON_STARTUP_KEY = 'maharif_welcome_show_on_startup';
+
+export const APP_RELEASE_INFO = {
+  brandEn: 'MAHARIF',
+  brandAr: 'محارف',
+  version: '1.0.0',
+  releaseTag: 'v1.0.0',
+  releaseDate: '2026',
+  license: 'Apache-2.0',
+  editionEn: 'Arabic Type & OpenType Studio',
+  editionAr: 'استوديو تصميم وهندسة الخطوط العربية',
+  sloganEn:
+    'Craft Arabic typefaces with live variable spines, precise OpenType shaping, and direct font compilation.',
+  sloganAr:
+    'صمّم وهندس خطوطك العربية بدقة المتجهات والسبلاين الحي، مع تشكيل OpenType وتصدير مباشر للخطوط.',
+  githubUrl: 'https://github.com/wittybrandcode/MAHARIF',
+  githubRepoLabel: 'wittybrandcode/MAHARIF',
+} as const;
+
+export interface ReleaseNoteItem {
+  id: string;
+  tag: string;
+  titleEn: string;
+  titleAr: string;
+  summaryEn: string;
+  summaryAr: string;
+}
+
+export const APP_RELEASE_NOTES: readonly ReleaseNoteItem[] = [
+  {
+    id: 'vector-live-spine',
+    tag: 'VECTOR',
+    titleEn: 'Live Spine & Calligraphic Vector Engine',
+    titleAr: 'محرك السبلاين الحي والرسم المتجهي العربي',
+    summaryEn:
+      'Variable-width calligraphic strokes with Tarwis, Chisel, and Taper terminals, Bezier node editing, Boolean ops, Knife, and curve simplification.',
+    summaryAr:
+      'مسارات حية متغيرة السماكة بنهايات الترويس والقصبة والانسياب، مع تحرير نقاط بيزييه وعمليات Boolean وسكين القص وتبسيط المنحنيات.',
+  },
+  {
+    id: 'adaptive-precision-grid',
+    tag: 'GRID 1u',
+    titleEn: '4-Tier Zoom-Adaptive Integer Grid (down to 1u)',
+    titleAr: 'شبكة صحيحة متكيفة بأربع طبقات حتى دقة 1u',
+    summaryEn:
+      'Exact integer subdivisions (4 / 6 / 8 / 10), direct precision scaling (÷2 / ×2 / 1u), and automatic deep-zoom snapping.',
+    summaryAr:
+      'تقسيمات صحيحة دون كسور (4 / 6 / 8 / 10) مع تحكم مباشر بالدقة (÷2 / ×2 / 1u) والتقاط تلقائي متكيف مع التقريب العميق.',
+  },
+  {
+    id: 'arabic-shaping-harfbuzz',
+    tag: 'HARFBUZZ',
+    titleEn: 'Native Arabic Shaping, Anchors & Kerning',
+    titleAr: 'ربط عربي أصيل، نقاط إرساء وتقنين متكامل',
+    summaryEn:
+      'Joining-aware positional forms, Lam-Alef ligatures, composite dot components, GPOS mark/mkmk/curs anchors, class kerning, and live HarfBuzz proofing.',
+    summaryAr:
+      'أشكال موضعية ذكية، تراكيب لام ألف، مكونات نقط مركبة، نقاط إرساء للتشكيل والربط، تقنين فئوي ومعاينة حية بمحرك HarfBuzz.',
+  },
+  {
+    id: 'sfnt-offline-export',
+    tag: 'EXPORT',
+    titleEn: 'Offline OTF / TTF / WOFF / WOFF2 & .mft Packages',
+    titleAr: 'تصدير محلي لملفات OTF / TTF / WOFF2 وحزم .mft',
+    summaryEn:
+      'Production SFNT binary compilation with GSUB/GPOS/GDEF/OS2 compatibility, overlap removal, Webfont Kit ZIP, and local-first PWA storage.',
+    summaryAr:
+      'بناء ثنائي كامل لجداول الخطوط مع توافق الأنظمة وإزالة التداخلات وحزمة الويب الكاملة والعمل محلياً دون اتصال.',
+  },
+] as const;
+
+export type WelcomeShortcutActionId =
+  | 'workspace'
+  | 'inventory'
+  | 'metrics'
+  | 'preview'
+  | 'build'
+  | 'projects';
+
+export interface WelcomeShortcutItem {
+  id: WelcomeShortcutActionId;
+  section: NavigationSection;
+  requiresProject: boolean;
+  titleEn: string;
+  titleAr: string;
+  descriptionEn: string;
+  descriptionAr: string;
+  shortcutHint: string;
+}
+
+export const WELCOME_SHORTCUT_ITEMS: readonly WelcomeShortcutItem[] = [
+  {
+    id: 'workspace',
+    section: 'workspace',
+    requiresProject: true,
+    titleEn: 'Glyph Workspace',
+    titleAr: 'مساحة الرسم',
+    descriptionEn: 'Draw live variable spines, Bezier paths, and calligraphic terminals.',
+    descriptionAr: 'رسم المنحنيات المتجهية والسبلاين الحي ونهايات الخط العربي.',
+    shortcutHint: 'W / P / N',
+  },
+  {
+    id: 'inventory',
+    section: 'inventory',
+    requiresProject: true,
+    titleEn: 'Glyph Inventory',
+    titleAr: 'مخزون الحروف',
+    descriptionEn: 'Browse all Arabic positional forms, diacritics, and batch SVG imports.',
+    descriptionAr: 'تصفح جميع أشكال الحروف العربية والتشكيل والاستيراد المجمع.',
+    shortcutHint: '154+',
+  },
+  {
+    id: 'metrics',
+    section: 'metrics',
+    requiresProject: true,
+    titleEn: 'Metrics & Kerning',
+    titleAr: 'المقاييس والتقارب',
+    descriptionEn: 'Tune vertical metrics, mark anchors, sidebearings, and kerning pairs.',
+    descriptionAr: 'ضبط الخطوط المرجعية والأنكورز والهوامش الجانبية وأزواج التقارب.',
+    shortcutHint: 'GPOS',
+  },
+  {
+    id: 'preview',
+    section: 'preview',
+    requiresProject: true,
+    titleEn: 'Shaping & Preview',
+    titleAr: 'الربط والمعاينة',
+    descriptionEn: 'Verify real Arabic joining, ligatures, and mark positioning with HarfBuzz.',
+    descriptionAr: 'اختبار الربط العربي والتراكيب ومواضع التشكيل بمحرك HarfBuzz.',
+    shortcutHint: 'GSUB',
+  },
+  {
+    id: 'build',
+    section: 'build',
+    requiresProject: true,
+    titleEn: 'Build & Export',
+    titleAr: 'البناء والتصدير',
+    descriptionEn: 'Validate outlines and compile production OTF, TTF, and WOFF2 web kits.',
+    descriptionAr: 'فحص المسارات وتصدير ملفات OTF و TTF وحزم الويب WOFF2.',
+    shortcutHint: 'OTF / TTF',
+  },
+  {
+    id: 'projects',
+    section: 'projects',
+    requiresProject: false,
+    titleEn: 'Projects Library',
+    titleAr: 'مكتبة المشاريع',
+    descriptionEn: 'Switch font projects, restore snapshots, or import .mft archives.',
+    descriptionAr: 'إدارة مشاريع الخطوط واستعادة النسخ الاحتياطية وملفات MFT.',
+    shortcutHint: '.mft',
+  },
+] as const;
+
+/**
+ * Decides whether the welcome launch screen should appear on initial app open.
+ * Honors `?autostart=1` / `?skipWelcome=1` URL flags as well as the user's
+ * persisted startup preference.
+ */
+export function shouldShowWelcomeOnStartup(params: {
+  search?: string;
+  storedPreference?: string | null;
+}): boolean {
+  const search = params.search ?? '';
+  if (search) {
+    const query = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+    if (query.get('autostart') === '1' || query.get('skipWelcome') === '1') {
+      return false;
+    }
+    if (query.get('welcome') === '1') {
+      return true;
+    }
+  }
+  if (params.storedPreference === 'false') {
+    return false;
+  }
+  return true;
+}
+
+export function readWelcomeStartupPreference(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    return window.localStorage.getItem(WELCOME_SHOW_ON_STARTUP_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+export function persistWelcomeStartupPreference(showOnStartup: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(WELCOME_SHOW_ON_STARTUP_KEY, showOnStartup ? 'true' : 'false');
+  } catch {
+    // Ignore private-mode storage restrictions
+  }
+}
+
+/**
+ * Resolves the target project that quick-launch shortcuts from the Welcome Screen
+ * should open directly when the user clicks a project-scoped tab (e.g. Workspace).
+ */
+export function resolveWelcomeTargetProject(
+  projects: readonly FontProject[],
+  activeProjectId: string | null,
+): FontProject | null {
+  if (projects.length === 0) return null;
+  if (activeProjectId) {
+    const active = projects.find((p) => p.id === activeProjectId);
+    if (active) return active;
+  }
+  const firstActive = projects.find((p) => !p.archived);
+  return firstActive ?? projects[0] ?? null;
+}

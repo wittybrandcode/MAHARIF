@@ -642,6 +642,8 @@ export function useWorkspaceInteraction(props: GlyphWorkspaceViewProps) {
     onSetGlyphStatus,
     onOpenImportModal,
     toggleGrid: guidesAndAnchors.toggleGrid,
+    applyGridSubdivisionPreset: guidesAndAnchors.applyGridSubdivisionPreset,
+    scaleGridDensity: guidesAndAnchors.scaleGridDensity,
     toggleMasterSnap: guidesAndAnchors.toggleMasterSnap,
     handleFitGlyph: viewportApi.handleFitGlyph,
     handleFitWidth: viewportApi.handleFitWidth,

@@ -49,6 +49,60 @@ interface StudioContextMenuProps {
   testId?: string;
 }
 
+function SubmenuPanel({
+  entries,
+  onClose,
+  openSubmenuLeft,
+}: {
+  entries: ContextMenuEntry[];
+  onClose: () => void;
+  openSubmenuLeft: boolean;
+}) {
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const [topOffset, setTopOffset] = useState(0);
+
+  useLayoutEffect(() => {
+    const el = panelRef.current;
+    if (!el) return;
+    const parent = el.offsetParent as HTMLElement | null;
+    if (!parent) return;
+
+    const parentRect = parent.getBoundingClientRect();
+    const rect = el.getBoundingClientRect();
+    const padding = 8;
+    const maxBottom = window.innerHeight - padding;
+
+    let desiredTop = parentRect.top;
+    if (desiredTop + rect.height > maxBottom) {
+      desiredTop = maxBottom - rect.height;
+    }
+    if (desiredTop < padding) {
+      desiredTop = padding;
+    }
+
+    setTopOffset(Math.round(desiredTop - parentRect.top));
+  }, [entries]);
+
+  return (
+    <div
+      ref={panelRef}
+      data-testid="workspace-context-submenu"
+      style={{ top: `${topOffset}px` }}
+      className={`absolute z-[135] w-56 max-h-[calc(100vh-16px)] overflow-y-auto bg-[#1F232B] border border-[#494F5C] rounded-none shadow-2xl py-1 ${
+        openSubmenuLeft ? 'right-full mr-1' : 'left-full ml-1'
+      }`}
+    >
+      <MenuRows
+        entries={entries}
+        onClose={onClose}
+        openSubmenuId={null}
+        onOpenSubmenu={() => undefined}
+        openSubmenuLeft={openSubmenuLeft}
+      />
+    </div>
+  );
+}
+
 function MenuRows({
   entries,
   onClose,
@@ -127,20 +181,11 @@ function MenuRows({
               </button>
 
               {isSubOpen && (
-                <div
-                  data-testid="workspace-context-submenu"
-                  className={`absolute top-0 z-[135] w-56 bg-[#1F232B] border border-[#494F5C] rounded-none shadow-2xl py-1 ${
-                    openSubmenuLeft ? 'right-full mr-1' : 'left-full ml-1'
-                  }`}
-                >
-                  <MenuRows
-                    entries={entry.items}
-                    onClose={onClose}
-                    openSubmenuId={null}
-                    onOpenSubmenu={() => undefined}
-                    openSubmenuLeft={openSubmenuLeft}
-                  />
-                </div>
+                <SubmenuPanel
+                  entries={entry.items}
+                  onClose={onClose}
+                  openSubmenuLeft={openSubmenuLeft}
+                />
               )}
             </div>
           );

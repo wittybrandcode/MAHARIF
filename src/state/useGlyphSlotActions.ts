@@ -30,6 +30,10 @@ import {
   MAX_SNAPSHOTS_PER_PROJECT,
 } from '../domain/projectSnapshots';
 import { buildGlyphImportPatch, type SvgImportAnalysis } from '../domain/svgImporter';
+import {
+  applyTargetedValidationFix as applyTargetedValidationFixDomain,
+  type TargetedValidationFixResult,
+} from '../domain/validation';
 import type {
   Anchor,
   CoverageConfig,
@@ -47,8 +51,10 @@ import type {
   OpenTypeFeatureTag,
   ProjectExportConfig,
   ProjectSnapshot,
+  ProjectValidationConfig,
   ShapingConfig,
   SnapPreferences,
+  ValidationFixActionId,
 } from '../domain/types';
 import {
   createEmptyHistory,
@@ -171,11 +177,46 @@ export function useGlyphSlotActions({
     [updateActiveProject],
   );
 
-  const updateKerningPairs = useCallback(
-    (kerningPairs: KerningPair[], immediate = true) => {
-      updateActiveProject((project) => ({ ...project, kerningPairs }), immediate);
+  const updateValidationConfig = useCallback(
+    (validationConfig: ProjectValidationConfig) => {
+      updateActiveProject((project) => ({ ...project, validationConfig }), true);
     },
     [updateActiveProject],
+  );
+
+  const updateKerningPairs = useCallback(
+    (
+      kerningPairs: KerningPair[],
+      immediate = true,
+      batchOptions?: { snapshotLabel?: string; toastMessage?: string },
+    ) => {
+      if (batchOptions?.snapshotLabel) {
+        const currentProject = projectsRef.current.find(
+          (p) => p.id === activeProjectIdRef.current,
+        );
+        if (currentProject) {
+          const projectId = currentProject.id;
+          const safetySnap = createProjectSnapshotRecord(
+            currentProject,
+            batchOptions.snapshotLabel,
+            'auto_before_batch',
+          );
+          void repoRef.current
+            .saveSnapshot(safetySnap, MAX_SNAPSHOTS_PER_PROJECT)
+            .then((kept) => {
+              setSnapshotsByProject((prev) => ({ ...prev, [projectId]: kept }));
+            })
+            .catch(() => {
+              // Non-blocking safety snapshot
+            });
+        }
+      }
+      updateActiveProject((project) => ({ ...project, kerningPairs }), immediate);
+      if (batchOptions?.toastMessage) {
+        notify('success', batchOptions.toastMessage);
+      }
+    },
+    [activeProjectIdRef, notify, projectsRef, repoRef, setSnapshotsByProject, updateActiveProject],
   );
 
   const updateKerningClasses = useCallback(
@@ -712,8 +753,41 @@ export function useGlyphSlotActions({
   );
 
   const batchUpdateGlyphMetrics = useCallback(
-    (updates: Array<{ glyphId: string; metrics: GlyphMetrics }>, toastMessage?: string) => {
+    (
+      updates: Array<{ glyphId: string; metrics: GlyphMetrics }>,
+      toastMessage?: string,
+      snapshotLabel?: string,
+    ) => {
       if (updates.length === 0) return;
+
+      if (snapshotLabel || updates.length > 1) {
+        const currentProject = projectsRef.current.find(
+          (p) => p.id === activeProjectIdRef.current,
+        );
+        if (currentProject) {
+          const projectId = currentProject.id;
+          const label =
+            snapshotLabel ??
+            trStore(
+              `Auto before batch metrics update (${updates.length} glyphs)`,
+              `نسخة تلقائية قبل تعديل المقاييس الجماعي (${updates.length} حرف)`,
+            );
+          const safetySnap = createProjectSnapshotRecord(
+            currentProject,
+            label,
+            'auto_before_batch',
+          );
+          void repoRef.current
+            .saveSnapshot(safetySnap, MAX_SNAPSHOTS_PER_PROJECT)
+            .then((kept) => {
+              setSnapshotsByProject((prev) => ({ ...prev, [projectId]: kept }));
+            })
+            .catch(() => {
+              // Non-blocking safety snapshot
+            });
+        }
+      }
+
       const byId = new Map(updates.map((u) => [u.glyphId, u.metrics]));
       const now = new Date().toISOString();
       updateActiveProject((project) => {
@@ -731,7 +805,7 @@ export function useGlyphSlotActions({
         notify('success', toastMessage);
       }
     },
-    [notify, updateActiveProject],
+    [activeProjectIdRef, notify, projectsRef, repoRef, setSnapshotsByProject, updateActiveProject],
   );
 
   const batchAutoFixProject = useCallback((): BatchAutoFixReport | null => {
@@ -781,6 +855,54 @@ export function useGlyphSlotActions({
 
     return report;
   }, [activeProjectIdRef, notify, projectsRef, repoRef, setSnapshotsByProject, updateActiveProject]);
+
+  const applyTargetedValidationFix = useCallback(
+    (
+      fixAction: ValidationFixActionId,
+      targetGlyphIds?: string[],
+    ): TargetedValidationFixResult | null => {
+      const currentProject = projectsRef.current.find(
+        (p) => p.id === activeProjectIdRef.current,
+      );
+      if (!currentProject) return null;
+
+      const result = applyTargetedValidationFixDomain(
+        currentProject,
+        fixAction,
+        targetGlyphIds,
+      );
+
+      if (result.fixedCount > 0) {
+        if (result.fixedCount > 1) {
+          const projectId = currentProject.id;
+          const safetySnap = createProjectSnapshotRecord(
+            currentProject,
+            trStore(
+              `Auto before targeted QA fix (${result.fixedCount})`,
+              `نسخة تلقائية قبل الإصلاح الفوري (${result.fixedCount})`,
+            ),
+            'auto_before_batch',
+          );
+          void repoRef.current
+            .saveSnapshot(safetySnap, MAX_SNAPSHOTS_PER_PROJECT)
+            .then((kept) => {
+              setSnapshotsByProject((prev) => ({ ...prev, [projectId]: kept }));
+            })
+            .catch(() => {
+              // Non-blocking safety snapshot
+            });
+        }
+
+        updateActiveProject(() => result.nextProject, true);
+        notify('success', trStore(result.summaryEn, result.summaryAr));
+      } else {
+        notify('neutral', trStore(result.summaryEn, result.summaryAr));
+      }
+
+      return result;
+    },
+    [activeProjectIdRef, notify, projectsRef, repoRef, setSnapshotsByProject, updateActiveProject],
+  );
 
   const scaleProjectLiveSpinesWeight = useCallback(
     (multiplier: number): { updatedGlyphCount: number; updatedSpineCount: number } | null => {
@@ -845,6 +967,7 @@ export function useGlyphSlotActions({
     updateProjectCoverage,
     updateShapingConfig,
     updateExportConfig,
+    updateValidationConfig,
     updateKerningPairs,
     updateKerningClasses,
     updateGlyphSlot,
@@ -860,6 +983,7 @@ export function useGlyphSlotActions({
     batchUpdateGlyphAnchors,
     batchUpdateGlyphMetrics,
     batchAutoFixProject,
+    applyTargetedValidationFix,
     scaleProjectLiveSpinesWeight,
     importGlyphSvg,
     batchImportGlyphSvgs,

@@ -25,10 +25,15 @@ interface MetricsKerningViewProps {
   onBatchUpdateGlyphMetrics?: (
     updates: Array<{ glyphId: string; metrics: GlyphMetrics }>,
     toastMessage?: string,
+    snapshotLabel?: string,
   ) => void;
   onOpenWorkspace: (glyphId: string) => void;
   onGoToSettings: () => void;
-  onUpdateKerningPairs: (pairs: KerningPair[], immediate?: boolean) => void;
+  onUpdateKerningPairs: (
+    pairs: KerningPair[],
+    immediate?: boolean,
+    batchOptions?: { snapshotLabel?: string; toastMessage?: string },
+  ) => void;
   onUpdateKerningClasses: (classes: KerningClass[], immediate?: boolean) => void;
   onOpenPreview: () => void;
 }

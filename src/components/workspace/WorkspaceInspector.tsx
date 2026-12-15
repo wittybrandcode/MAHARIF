@@ -39,6 +39,7 @@ interface WorkspaceInspectorProps {
   glyph: GlyphDefinition;
   inspectorTab: InspectorTab;
   effectiveTool: ActiveTool;
+  pixelsPerUnit?: number;
   editableGraph: EditableGlyphGraph | null;
   selectedNodeIds: string[];
   transformedBounds: BoundingBox | null;
@@ -511,6 +512,7 @@ export function WorkspaceInspector(props: WorkspaceInspectorProps) {
             project={project}
             allGuides={allGuides}
             newGuideDraft={newGuideDraft}
+            pixelsPerUnit={props.pixelsPerUnit}
             onToggleMasterSnap={props.onToggleMasterSnap}
             onUpdateSnapPreferences={props.onUpdateSnapPreferences}
             onToggleSnapTarget={props.onToggleSnapTarget}

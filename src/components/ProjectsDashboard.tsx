@@ -4,6 +4,7 @@ import {
   FileText,
   Folder,
   Plus,
+  Sparkle,
   UploadSimple,
 } from '@phosphor-icons/react';
 import type { FontProject } from '../domain/types';
@@ -22,6 +23,7 @@ interface ProjectsDashboardProps {
   recoveredCorruptedCount: number;
   onOpenProject: (projectId: string) => void;
   onCreateNew: () => void;
+  onOpenSampleProject?: () => void;
   onOpenFontImport: (initialFile?: File | null) => void;
   onOpenSnapshots: (project: FontProject) => void;
   onRenameProject: (projectId: string, familyName: string, styleName: string) => Promise<void>;
@@ -39,6 +41,7 @@ export function ProjectsDashboard({
   recoveredCorruptedCount,
   onOpenProject,
   onCreateNew,
+  onOpenSampleProject,
   onOpenFontImport,
   onOpenSnapshots,
   onRenameProject,
@@ -251,6 +254,17 @@ export function ProjectsDashboard({
             <UploadSimple weight="fill" className="w-3.5 h-3.5 shrink-0" />
             <span>{tr('Open .mft Package', 'فتح حزمة .mft')}</span>
           </button>
+          {onOpenSampleProject && (
+            <button
+              type="button"
+              data-testid="dashboard-sample-project-btn"
+              onClick={onOpenSampleProject}
+              className="w-full h-[29px] px-2.5 flex items-center gap-2 text-[11px] font-medium studio-btn rounded-none cursor-pointer"
+            >
+              <Sparkle weight="fill" className="w-3.5 h-3.5 text-[#8CC63F] shrink-0" />
+              <span>{tr('Try Sample Font', 'جرّب الخط النموذجي')}</span>
+            </button>
+          )}
         </div>
 
         <div className="pt-3 border-t border-[#3A3E47] space-y-1.5">

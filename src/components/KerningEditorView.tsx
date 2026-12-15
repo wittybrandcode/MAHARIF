@@ -14,11 +14,20 @@ import {
   upsertKerningClass,
   upsertKerningPair,
 } from '../domain/kerningEngine';
+import {
+  selectAdjacentKerningPair,
+  type KerningPairTarget,
+} from '../domain/kerningStageEngine';
+import {
+  scanArabicKerningPairs,
+  type KerningAuditFinding,
+} from '../domain/opticalSpacingAssist';
 import type { FontProject, GlyphDefinition, KerningClass, KerningPair } from '../domain/types';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useUiLocale } from '../i18n/uiLocale';
 import { StudioTooltip } from './StudioTooltip';
 import { KerningClassesBuilder } from './kerning/KerningClassesBuilder';
+import { KerningCollisionScanner } from './kerning/KerningCollisionScanner';
 import { KerningContextStrip } from './kerning/KerningContextStrip';
 import { KerningPairsList } from './kerning/KerningPairsList';
 import { KerningStageCanvas } from './kerning/KerningStageCanvas';
@@ -26,7 +35,11 @@ import { SplitPaneContainer } from './ui/SplitPaneContainer';
 
 interface KerningEditorViewProps {
   project: FontProject;
-  onUpdateKerningPairs: (pairs: KerningPair[], immediate?: boolean) => void;
+  onUpdateKerningPairs: (
+    pairs: KerningPair[],
+    immediate?: boolean,
+    batchOptions?: { snapshotLabel?: string; toastMessage?: string },
+  ) => void;
   onUpdateKerningClasses: (classes: KerningClass[], immediate?: boolean) => void;
   onOpenGlyph: (glyphId: string) => void;
   onOpenPreview: () => void;
@@ -59,7 +72,8 @@ export function KerningEditorView({
   const [rightName, setRightName] = useState<string>(defaultRight);
   const [leftName, setLeftName] = useState<string>(defaultLeft);
   const [contextWord, setContextWord] = useState<string>('دار');
-  const [rightPanelTab, setRightPanelTab] = useState<'pairs' | 'classes'>('pairs');
+  const [rightPanelTab, setRightPanelTab] = useState<'pairs' | 'scanner' | 'classes'>('pairs');
+  const [scannerTargetGap, setScannerTargetGap] = useState<number>(60);
   const [pairsSearch, setPairsSearch] = useState('');
   const [copiedFea, setCopiedFea] = useState(false);
   const [newClassName, setNewClassName] = useState('');
@@ -282,15 +296,82 @@ export function KerningEditorView({
     }
   };
 
+  const pairNavSequence = useMemo<KerningPairTarget[]>(() => {
+    const templateContextMap = new Map<string, string>();
+    for (const t of templates) {
+      templateContextMap.set(
+        `${t.rightGlyph.productionName}::${t.leftGlyph.productionName}`,
+        t.template.contextWord,
+      );
+    }
+
+    if (pairsSearch.trim().length > 0 && filteredPairs.length > 0) {
+      return filteredPairs.map((p) => ({
+        rightName: p.rightGlyph,
+        leftName: p.leftGlyph,
+        contextWord: templateContextMap.get(`${p.rightGlyph}::${p.leftGlyph}`),
+      }));
+    }
+
+    const seen = new Set<string>();
+    const combined: KerningPairTarget[] = [];
+
+    for (const p of filteredPairs) {
+      const key = `${p.rightGlyph}::${p.leftGlyph}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      combined.push({
+        rightName: p.rightGlyph,
+        leftName: p.leftGlyph,
+        contextWord: templateContextMap.get(key),
+      });
+    }
+
+    for (const t of templates) {
+      const key = `${t.rightGlyph.productionName}::${t.leftGlyph.productionName}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      combined.push({
+        rightName: t.rightGlyph.productionName,
+        leftName: t.leftGlyph.productionName,
+        contextWord: t.template.contextWord,
+      });
+    }
+
+    return combined;
+  }, [filteredPairs, pairsSearch, templates]);
+
+  const handleStepPair = (direction: 1 | -1) => {
+    const next = selectAdjacentKerningPair(pairNavSequence, rightName, leftName, direction);
+    if (!next) return;
+    setRightName(next.rightName);
+    setLeftName(next.leftName);
+    if (next.contextWord) {
+      setContextWord(next.contextWord);
+    } else {
+      const rg = resolveSampleGlyph(next.rightName);
+      const lg = resolveSampleGlyph(next.leftName);
+      if (rg && lg) {
+        setContextWord(`${rg.baseChar}${lg.baseChar}`);
+      }
+    }
+  };
+
   const startVisualKernDrag = (
     e: React.MouseEvent,
     source: 'left' | 'right' | 'bridge',
+    fontUnitsPerPxOverride?: number,
   ) => {
     e.preventDefault();
     const svg = stageSvgRef.current;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
-    const fontUnitsPerPx = rect.width > 0 ? stageGeometry.viewWidth / rect.width : 1;
+    const fontUnitsPerPx =
+      fontUnitsPerPxOverride && Number.isFinite(fontUnitsPerPxOverride) && fontUnitsPerPxOverride > 0
+        ? fontUnitsPerPxOverride
+        : rect.width > 0
+          ? stageGeometry.viewWidth / rect.width
+          : 1;
     // Left glyph & seam handle: dragging right reduces gap (negative kern) -> -1
     // Right glyph: dragging left reduces gap (negative kern) -> +1
     const directionSign: 1 | -1 = source === 'right' ? 1 : -1;
@@ -304,15 +385,65 @@ export function KerningEditorView({
     });
   };
 
+  const scanResult = useMemo(
+    () =>
+      scanArabicKerningPairs(project, {
+        targetGapUnits: scannerTargetGap,
+        looseExcessThreshold: 80,
+      }),
+    [project, scannerTargetGap],
+  );
+
+  const handlePreviewScanFinding = (finding: KerningAuditFinding) => {
+    setRightName(finding.rightName);
+    setLeftName(finding.leftName);
+    setContextWord(finding.contextWord);
+  };
+
+  const handleApplyScanFinding = (finding: KerningAuditFinding) => {
+    setRightName(finding.rightName);
+    setLeftName(finding.leftName);
+    setContextWord(finding.contextWord);
+    onUpdateKerningPairs(
+      upsertKerningPair(pairs, finding.rightName, finding.leftName, finding.suggestedKern),
+      true,
+    );
+  };
+
+  const handleApplyAllScanFindings = (findings: KerningAuditFinding[]) => {
+    if (findings.length === 0) return;
+    let nextPairs = pairs;
+    for (const finding of findings) {
+      nextPairs = upsertKerningPair(
+        nextPairs,
+        finding.rightName,
+        finding.leftName,
+        finding.suggestedKern,
+      );
+    }
+    onUpdateKerningPairs(nextPairs, true, {
+      snapshotLabel: tr(
+        `Auto before kerning scanner apply (${findings.length} pairs)`,
+        `نسخة تلقائية قبل تطبيق مقترحات التقارب (${findings.length} زوج)`,
+      ),
+      toastMessage: tr(
+        `Applied ${findings.length} suggested kerning pair${findings.length === 1 ? '' : 's'} (safety snapshot saved).`,
+        `تم تطبيق ${findings.length} مقترح تقارب تلقائياً مع حفظ نسخة احتياطية.`,
+      ),
+    });
+  };
+
   const sidebarContent = (
     <aside
+      dir={locale === 'ar' ? 'rtl' : 'ltr'}
       className="h-full bg-[#242830] flex flex-col min-h-0 overflow-hidden"
     >
-      <div className="p-1.5 border-b border-[#3A3E47] grid grid-cols-2 gap-1 bg-[#1B1E24] shrink-0">
+      <div className="p-1.5 border-b border-[#3A3E47] grid grid-cols-3 gap-1 bg-[#1B1E24] shrink-0">
         <button
           type="button"
+          data-testid="kern-sidebar-tab-pairs"
           onClick={() => setRightPanelTab('pairs')}
-          className={`py-1 text-xs rounded-none cursor-pointer ${
+          className={`py-1 px-1 text-[11px] rounded-none cursor-pointer whitespace-nowrap truncate ${
             rightPanelTab === 'pairs' ? 'studio-btn-active' : 'studio-btn'
           }`}
         >
@@ -320,12 +451,27 @@ export function KerningEditorView({
         </button>
         <button
           type="button"
+          data-testid="kern-sidebar-tab-scanner"
+          onClick={() => setRightPanelTab('scanner')}
+          className={`py-1 px-1 text-[11px] rounded-none cursor-pointer whitespace-nowrap truncate ${
+            rightPanelTab === 'scanner'
+              ? 'studio-btn-active'
+              : scanResult.collisionCount > 0
+                ? 'studio-btn text-[#FCA5A5] border-[#6E2D35]'
+                : 'studio-btn'
+          }`}
+        >
+          {tr('Scanner', 'الماسح')} ({scanResult.findings.length})
+        </button>
+        <button
+          type="button"
+          data-testid="kern-sidebar-tab-classes"
           onClick={() => setRightPanelTab('classes')}
-          className={`py-1 text-xs rounded-none cursor-pointer ${
+          className={`py-1 px-1 text-[11px] rounded-none cursor-pointer whitespace-nowrap truncate ${
             rightPanelTab === 'classes' ? 'studio-btn-active' : 'studio-btn'
           }`}
         >
-          {tr('Classes & FEA', 'الفئات وFEA')} ({classes.length})
+          {tr('Classes', 'الفئات')} ({classes.length})
         </button>
       </div>
 
@@ -350,6 +496,17 @@ export function KerningEditorView({
           onRemovePair={(pairId) =>
             onUpdateKerningPairs(removeKerningPair(pairs, pairId), true)
           }
+        />
+      ) : rightPanelTab === 'scanner' ? (
+        <KerningCollisionScanner
+          scanResult={scanResult}
+          targetGapUnits={scannerTargetGap}
+          activeRightName={rightName}
+          activeLeftName={leftName}
+          onChangeTargetGap={setScannerTargetGap}
+          onPreviewFinding={handlePreviewScanFinding}
+          onApplyFinding={handleApplyScanFinding}
+          onApplyAllFindings={handleApplyAllScanFindings}
         />
       ) : (
         <KerningClassesBuilder
@@ -418,9 +575,10 @@ export function KerningEditorView({
       onCommitKernValue={commitKernValue}
       onRemovePair={(pairId) => onUpdateKerningPairs(removeKerningPair(pairs, pairId), true)}
       onSetContextWord={setContextWord}
-      onStartDragLeftGlyph={(e) => startVisualKernDrag(e, 'left')}
-      onStartDragRightGlyph={(e) => startVisualKernDrag(e, 'right')}
-      onStartDragBridge={(e) => startVisualKernDrag(e, 'bridge')}
+      onStartDragLeftGlyph={(e, fupp) => startVisualKernDrag(e, 'left', fupp)}
+      onStartDragRightGlyph={(e, fupp) => startVisualKernDrag(e, 'right', fupp)}
+      onStartDragBridge={(e, fupp) => startVisualKernDrag(e, 'bridge', fupp)}
+      onStepPair={handleStepPair}
       onOpenGlyph={onOpenGlyph}
     />
   );

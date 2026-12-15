@@ -6,6 +6,10 @@ import {
 } from 'react';
 import { createFontProject, duplicateFontProject } from '../domain/projectFactory';
 import {
+  SAMPLE_DEMO_FAMILY_NAME,
+  createSampleDemoFontProject,
+} from '../domain/starterSampleProject';
+import {
   resolveActiveGlyphForSession,
   type ProjectSessionMap,
 } from '../domain/projectSession';
@@ -471,9 +475,73 @@ export function useProjectCrudActions({
     [updateActiveProject],
   );
 
+  const openSampleDemoProject = useCallback(
+    async (destination: NavigationSection = 'workspace'): Promise<FontProject> => {
+      const existing = projectsRef.current.find(
+        (p) => !p.archived && p.metadata.familyName === SAMPLE_DEMO_FAMILY_NAME,
+      );
+      if (existing) {
+        await openProject(existing.id, destination);
+        return existing;
+      }
+
+      cancelAutosave();
+      const sample = createSampleDemoFontProject();
+      deletedProjectIdsRef.current.delete(sample.id);
+      await persistProjectImmediate(sample);
+      await syncMetaSafe(sample.id);
+
+      const preferredGlyph =
+        sample.glyphs.find((g) => g.productionName === 'alef') ??
+        sample.glyphs.find((g) => g.asset !== null) ??
+        sample.glyphs[0] ??
+        null;
+      const ligatureGlyph = sample.glyphs.find((g) => g.productionName === 'lam_alef') ?? null;
+      const initialTabs = [preferredGlyph?.id, ligatureGlyph?.id].filter(
+        (id): id is string => Boolean(id),
+      );
+
+      commitProjects((prev) => [sample, ...prev]);
+      commitActiveProjectId(sample.id);
+      setSelectedGlyphId(preferredGlyph?.id ?? null);
+      if (initialTabs.length > 0) {
+        setOpenTabsByProject((prev) => ({
+          ...prev,
+          [sample.id]: Array.from(new Set(initialTabs)),
+        }));
+      }
+      setActiveSection(destination);
+
+      const readyCount = sample.glyphs.filter((g) => g.asset !== null).length;
+      notify(
+        'success',
+        trStore(
+          `Opened "${sample.metadata.familyName}" sample typeface (${readyCount} Live Spine Arabic glyphs ready to edit & export).`,
+          `تم فتح الخط النموذجي "${sample.metadata.familyName}" (${readyCount} حرفاً عربياً بالسبلاين الحي جاهزة للتعديل والتصدير).`,
+        ),
+      );
+      return sample;
+    },
+    [
+      cancelAutosave,
+      commitActiveProjectId,
+      commitProjects,
+      deletedProjectIdsRef,
+      notify,
+      openProject,
+      persistProjectImmediate,
+      projectsRef,
+      setActiveSection,
+      setOpenTabsByProject,
+      setSelectedGlyphId,
+      syncMetaSafe,
+    ],
+  );
+
   return {
     openProject,
     createProject,
+    openSampleDemoProject,
     renameProject,
     duplicateProject,
     toggleArchiveProject,

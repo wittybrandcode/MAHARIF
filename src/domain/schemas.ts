@@ -266,11 +266,32 @@ const ValidationIssueSchema = z.object({
   id: z.string(),
   severity: z.enum(['error', 'warning', 'info']),
   code: z.string(),
-  category: z.enum(['metadata', 'metrics', 'inventory', 'outline', 'shaping', 'anchors']),
+  category: z.enum(['metadata', 'metrics', 'inventory', 'outline', 'shaping', 'anchors', 'binary']),
   message: z.string(),
   remediation: z.string(),
   glyphId: z.string().optional(),
   productionName: z.string().optional(),
+  ruleId: z.string().optional(),
+  fixAction: z
+    .enum([
+      'fix_winding',
+      'fix_evenodd',
+      'close_open_contours',
+      'round_coordinates',
+      'add_missing_extrema',
+      'remove_micro_contours',
+      'zero_mark_advance',
+      'clamp_negative_advance',
+      'auto_place_anchors',
+      'align_tatweel_baseline',
+      'clear_missing_metric_links',
+      'remove_orphan_kerning',
+      'enable_ligatures_coverage',
+      'remove_broken_ot_rules',
+    ])
+    .optional(),
+  fixLabel: z.string().optional(),
+  muteKey: z.string().optional(),
 });
 
 export const GlyphDefinitionSchema = z.object({
@@ -414,6 +435,11 @@ export const ExportConfigSchema = z.object({
   removeOverlapsOnExport: z.boolean(),
 });
 
+export const ValidationConfigSchema = z.object({
+  profile: z.enum(['draft', 'webfont', 'strict']).default('webfont'),
+  mutedKeys: z.array(z.string().min(1).max(160)).max(500).default([]),
+});
+
 export const KerningPairSchema = z.object({
   id: z.string().min(1),
   rightGlyph: z.string().trim().min(1),
@@ -506,6 +532,10 @@ export const FontProjectSchema = z.object({
   snapPreferences: SnapPreferencesSchema,
   shapingConfig: ShapingConfigSchema,
   exportConfig: ExportConfigSchema.optional().default({ removeOverlapsOnExport: true }),
+  validationConfig: ValidationConfigSchema.optional().default({
+    profile: 'webfont',
+    mutedKeys: [],
+  }),
   kerningPairs: z.array(KerningPairSchema).default([]),
   kerningClasses: z.array(KerningClassSchema).optional().default([]),
   buildJobs: z.array(BuildJobSchema),

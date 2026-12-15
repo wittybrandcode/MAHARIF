@@ -405,15 +405,51 @@ export interface KerningClass {
 
 export type ValidationSeverity = 'error' | 'warning' | 'info';
 
+export type ValidationProfileId = 'draft' | 'webfont' | 'strict';
+
+export type ValidationCategory =
+  | 'metadata'
+  | 'metrics'
+  | 'inventory'
+  | 'outline'
+  | 'shaping'
+  | 'anchors'
+  | 'binary';
+
+export type ValidationFixActionId =
+  | 'fix_winding'
+  | 'fix_evenodd'
+  | 'close_open_contours'
+  | 'round_coordinates'
+  | 'add_missing_extrema'
+  | 'remove_micro_contours'
+  | 'zero_mark_advance'
+  | 'clamp_negative_advance'
+  | 'auto_place_anchors'
+  | 'align_tatweel_baseline'
+  | 'clear_missing_metric_links'
+  | 'remove_orphan_kerning'
+  | 'enable_ligatures_coverage'
+  | 'remove_broken_ot_rules';
+
+export interface ProjectValidationConfig {
+  profile: ValidationProfileId;
+  mutedKeys: string[];
+}
+
 export interface ValidationIssue {
   id: string;
   severity: ValidationSeverity;
   code: string;
-  category: 'metadata' | 'metrics' | 'inventory' | 'outline' | 'shaping' | 'anchors';
+  category: ValidationCategory;
   message: string;
   remediation: string;
   glyphId?: string;
   productionName?: string;
+  ruleId?: string;
+  fixAction?: ValidationFixActionId;
+  fixLabel?: string;
+  muteKey?: string;
 }
 
 export interface GlyphDefinition {
@@ -501,6 +537,7 @@ export interface FontProject {
   snapPreferences: SnapPreferences;
   shapingConfig: ShapingConfig;
   exportConfig?: ProjectExportConfig;
+  validationConfig?: ProjectValidationConfig;
   kerningPairs: KerningPair[];
   kerningClasses?: KerningClass[];
   buildJobs: BuildJob[];

@@ -8,6 +8,7 @@ import {
   glyphHasResolvedArtwork,
   resolveGlyphComposite,
 } from '../../../domain/componentResolver';
+import { resolveZoomAdaptiveGrid } from '../../../domain/fontUnits';
 import type { FontProject, GlyphDefinition } from '../../../domain/types';
 import {
   cloneWorkspaceSnapshot,
@@ -33,8 +34,8 @@ interface CanvasGridAndMetricsLayerProps {
   showReferenceGhost: boolean;
   showContextPreview: boolean;
   gridLines: {
-    x: Array<{ pos: number; screen: number; major: boolean }>;
-    y: Array<{ pos: number; screen: number; major: boolean }>;
+    x: Array<{ pos: number; screen: number; major: boolean; tier: 'major' | 'mid' | 'minor' | 'micro' }>;
+    y: Array<{ pos: number; screen: number; major: boolean; tier: 'major' | 'mid' | 'minor' | 'micro' }>;
   };
   metricLines: MetricReferenceLine[];
   originScreen: { x: number; y: number };
@@ -84,6 +85,19 @@ export function CanvasGridAndMetricsLayer({
   onOpenContextMenu,
 }: CanvasGridAndMetricsLayerProps) {
   const m = project.metrics;
+  const resolvedGrid = useMemo(
+    () =>
+      resolveZoomAdaptiveGrid(
+        project.snapPreferences.gridSpacing,
+        project.snapPreferences.gridSubdivisions,
+        viewport.pixelsPerUnit,
+      ),
+    [
+      project.snapPreferences.gridSpacing,
+      project.snapPreferences.gridSubdivisions,
+      viewport.pixelsPerUnit,
+    ],
+  );
   const glyphsById = useMemo(
     () => buildGlyphLookupMap(project.glyphs),
     [project.glyphs],
@@ -154,28 +168,53 @@ export function CanvasGridAndMetricsLayer({
 
   return (
     <>
-      {/* 1. Major / Minor Grid */}
+      {/* 1. Major / Midpoint / Minor / Zoom-Adaptive Micro Grid */}
       {project.snapPreferences.showGrid && (
-        <g data-testid="workspace-grid">
+        <g
+          data-testid="workspace-grid"
+          data-major-step={resolvedGrid.majorStep}
+          data-minor-step={resolvedGrid.minorStep}
+          data-subdivisions={resolvedGrid.subdivisions}
+          data-micro-step={resolvedGrid.microStep ?? ''}
+          data-effective-step={resolvedGrid.effectiveSnapStep}
+        >
           {gridLines.x.map((lx) => (
             <line
               key={`gx_${lx.pos}`}
+              data-tier={lx.tier}
               x1={lx.screen}
               y1={0}
               x2={lx.screen}
               y2={canvasSize.height}
-              stroke={lx.major ? '#262B34' : '#1E222A'}
+              stroke={
+                lx.tier === 'major'
+                  ? '#2E3543'
+                  : lx.tier === 'mid'
+                    ? '#252B37'
+                    : lx.tier === 'minor'
+                      ? '#1E232D'
+                      : '#191D25'
+              }
               strokeWidth={1}
             />
           ))}
           {gridLines.y.map((ly) => (
             <line
               key={`gy_${ly.pos}`}
+              data-tier={ly.tier}
               x1={0}
               y1={ly.screen}
               x2={canvasSize.width}
               y2={ly.screen}
-              stroke={ly.major ? '#262B34' : '#1E222A'}
+              stroke={
+                ly.tier === 'major'
+                  ? '#2E3543'
+                  : ly.tier === 'mid'
+                    ? '#252B37'
+                    : ly.tier === 'minor'
+                      ? '#1E232D'
+                      : '#191D25'
+              }
               strokeWidth={1}
             />
           ))}

@@ -9,9 +9,19 @@ import type {
   FontProject,
   NavigationSection,
   ProjectExportConfig,
+  ProjectValidationConfig,
+  ValidationFixActionId,
+  ValidationProfileId,
   ValidationSeverity,
 } from '../domain/types';
-import { validateProject } from '../domain/validation';
+import {
+  buildValidationReportJson,
+  buildValidationReportMarkdown,
+  evaluateProjectReadiness,
+  runBinaryAndHarfBuzzSmokeAudit,
+  type BinarySmokeReport,
+  type TargetedValidationFixResult,
+} from '../domain/validation';
 import {
   getCachedCompiledLocalFormats,
   setCachedCompiledLocalFormats,
@@ -46,6 +56,7 @@ interface BuildExportViewProps {
   localFontProof: LocalFontProofState | null;
   buildingLocalFont: boolean;
   onUpdateExportConfig: (exportConfig: ProjectExportConfig) => void;
+  onUpdateValidationConfig?: (validationConfig: ProjectValidationConfig) => void;
   onBuildAndDownloadLocalFont: (options?: LocalFontCompileOptions) => Promise<void>;
   onBuildAndPreviewLocalFont: (options?: LocalFontCompileOptions) => Promise<void>;
   onExportWebfontKit: (options?: WebfontKitOptions) => Promise<void>;
@@ -53,6 +64,10 @@ interface BuildExportViewProps {
   onNavigate: (section: NavigationSection) => void;
   onOpenGlyph: (glyphId: string) => void;
   onBatchAutoFix?: () => BatchAutoFixReport | null;
+  onApplyTargetedFix?: (
+    fixAction: ValidationFixActionId,
+    targetGlyphIds?: string[],
+  ) => TargetedValidationFixResult | null;
   onUpsertBuildJob: (job: BuildJob) => void;
   onNotify: (tone: 'neutral' | 'success' | 'warning' | 'error', message: string) => void;
 }
@@ -70,6 +85,7 @@ export function BuildExportView({
   localFontProof,
   buildingLocalFont,
   onUpdateExportConfig,
+  onUpdateValidationConfig,
   onBuildAndDownloadLocalFont,
   onBuildAndPreviewLocalFont,
   onExportWebfontKit,
@@ -77,6 +93,7 @@ export function BuildExportView({
   onNavigate,
   onOpenGlyph,
   onBatchAutoFix,
+  onApplyTargetedFix,
   onUpsertBuildJob,
   onNotify,
 }: BuildExportViewProps) {
@@ -127,22 +144,30 @@ export function BuildExportView({
   const [shapeTestError, setShapeTestError] = useState<string | null>(null);
   const [harfBuzzResult, setHarfBuzzResult] = useState<LocalHarfBuzzShapeResult | null>(null);
   const [harfBuzzLoading, setHarfBuzzLoading] = useState(false);
+  const [binarySmokeReport, setBinarySmokeReport] = useState<BinarySmokeReport | null>(null);
+  const [binarySmokeRunning, setBinarySmokeRunning] = useState(false);
+  const [smokeRunNonce, setSmokeRunNonce] = useState(0);
 
   const progress = useMemo(() => computeProjectProgress(project), [project]);
-  const issues = useMemo(() => validateProject(project, locale), [locale, project]);
-  const validationCounts = useMemo(
-    () => ({
-      error: issues.filter((i) => i.severity === 'error').length,
-      warning: issues.filter((i) => i.severity === 'warning').length,
-      info: issues.filter((i) => i.severity === 'info').length,
-    }),
-    [issues],
+  const activeValidationConfig: ProjectValidationConfig = useMemo(
+    () =>
+      project.validationConfig ?? {
+        profile: 'webfont',
+        mutedKeys: [],
+      },
+    [project.validationConfig],
   );
-  const blockingErrors = validationCounts.error;
-  const visibleValidationIssues = useMemo(
-    () => issues.filter((issue) => severityFilter === 'all' || issue.severity === severityFilter),
-    [issues, severityFilter],
+  const readiness = useMemo(
+    () =>
+      evaluateProjectReadiness(project, {
+        locale,
+        profile: activeValidationConfig.profile,
+        mutedKeys: activeValidationConfig.mutedKeys,
+        binarySmokeReport,
+      }),
+    [activeValidationConfig.mutedKeys, activeValidationConfig.profile, binarySmokeReport, locale, project],
   );
+  const blockingErrors = readiness.counts.error;
   const outlinedGlyphCount = useMemo(() => {
     const glyphsById = buildGlyphLookupMap(project.glyphs);
     return project.glyphs.filter((g) => glyphHasResolvedArtwork(g, glyphsById)).length;
@@ -245,6 +270,117 @@ export function BuildExportView({
       window.clearTimeout(timer);
     };
   }, [activeCompiledBinary, inlineProofText]);
+
+  // Automated Post-Compile SFNT + HarfBuzz Smoke Gate
+  useEffect(() => {
+    if (!activeCompiledBinary) {
+      setBinarySmokeReport(null);
+      setBinarySmokeRunning(false);
+      return;
+    }
+
+    let cancelled = false;
+    setBinarySmokeRunning(true);
+    const formatLabel = localFormat.toUpperCase();
+    const timer = window.setTimeout(() => {
+      runBinaryAndHarfBuzzSmokeAudit(
+        activeCompiledBinary.bytes,
+        project,
+        (bytes, text) => shapeTextWithLocalHarfBuzz(bytes, text),
+        { locale, formatLabel },
+      )
+        .then((report) => {
+          if (!cancelled) {
+            setBinarySmokeReport(report);
+            setBinarySmokeRunning(false);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setBinarySmokeRunning(false);
+          }
+        });
+    }, 120);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [activeCompiledBinary, localFormat, locale, project, smokeRunNonce]);
+
+  const handleSelectProfile = useCallback(
+    (nextProfile: ValidationProfileId) => {
+      if (!onUpdateValidationConfig) return;
+      onUpdateValidationConfig({
+        ...activeValidationConfig,
+        profile: nextProfile,
+      });
+    },
+    [activeValidationConfig, onUpdateValidationConfig],
+  );
+
+  const handleMuteKey = useCallback(
+    (key: string) => {
+      if (!onUpdateValidationConfig) return;
+      if (activeValidationConfig.mutedKeys.includes(key)) return;
+      onUpdateValidationConfig({
+        ...activeValidationConfig,
+        mutedKeys: [...activeValidationConfig.mutedKeys, key],
+      });
+    },
+    [activeValidationConfig, onUpdateValidationConfig],
+  );
+
+  const handleUnmuteKey = useCallback(
+    (key: string) => {
+      if (!onUpdateValidationConfig) return;
+      onUpdateValidationConfig({
+        ...activeValidationConfig,
+        mutedKeys: activeValidationConfig.mutedKeys.filter((k) => k !== key),
+      });
+    },
+    [activeValidationConfig, onUpdateValidationConfig],
+  );
+
+  const handleUnmuteAll = useCallback(() => {
+    if (!onUpdateValidationConfig) return;
+    onUpdateValidationConfig({
+      ...activeValidationConfig,
+      mutedKeys: [],
+    });
+  }, [activeValidationConfig, onUpdateValidationConfig]);
+
+  const handleExportQaReport = useCallback(
+    (format: 'json' | 'md') => {
+      const content =
+        format === 'json'
+          ? buildValidationReportJson(project, readiness, binarySmokeReport)
+          : buildValidationReportMarkdown(project, readiness, binarySmokeReport, locale);
+      const mime = format === 'json' ? 'application/json;charset=utf-8' : 'text/markdown;charset=utf-8';
+      const slug = (project.metadata.familyName || 'maharif-font')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
+      const filename = `${slug || 'maharif-font'}-qa-report.${format}`;
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      onNotify(
+        'success',
+        tr(
+          `Exported QA readiness report (${filename}).`,
+          `تم تصدير تقرير فحص الجاهزية (${filename}).`,
+        ),
+      );
+    },
+    [binarySmokeReport, locale, onNotify, project, readiness, tr],
+  );
 
   const selectedFormats = useMemo<Array<'otf' | 'ttf'>>(() => {
     const out: Array<'otf' | 'ttf'> = [];
@@ -471,12 +607,21 @@ export function BuildExportView({
   const secondaryValidationColumn = (
     <div className="min-w-0 xl:h-full xl:overflow-y-auto p-3.5 space-y-3 bg-[#22252A] border-t xl:border-t-0">
       <BuildValidationCard
-        issues={issues}
-        visibleIssues={visibleValidationIssues}
-        counts={validationCounts}
+        readiness={readiness}
+        mutedKeys={activeValidationConfig.mutedKeys}
         severityFilter={severityFilter}
         validationExpanded={validationExpanded}
         lastAutoFixReport={lastAutoFixReport}
+        binarySmokeReport={binarySmokeReport}
+        binarySmokeRunning={binarySmokeRunning}
+        canRunBinarySmoke={Boolean(activeCompiledBinary)}
+        onRerunBinarySmoke={() => setSmokeRunNonce((n) => n + 1)}
+        onSelectProfile={onUpdateValidationConfig ? handleSelectProfile : undefined}
+        onMuteKey={onUpdateValidationConfig ? handleMuteKey : undefined}
+        onUnmuteKey={onUpdateValidationConfig ? handleUnmuteKey : undefined}
+        onUnmuteAll={onUpdateValidationConfig ? handleUnmuteAll : undefined}
+        onApplyTargetedFix={onApplyTargetedFix}
+        onExportReport={handleExportQaReport}
         onBatchAutoFix={
           onBatchAutoFix
             ? () => {

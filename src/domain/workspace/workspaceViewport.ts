@@ -22,7 +22,7 @@ export function getReferencePixelsPerUnit(unitsPerEm: UnitsPerEm): number {
 export function clampPixelsPerUnit(ppu: number, unitsPerEm: UnitsPerEm): number {
   const factor = 1000 / unitsPerEm;
   const min = 0.04 * factor;
-  const max = 16 * factor;
+  const max = Math.max(16, 24 * factor);
   return Math.min(max, Math.max(min, ppu));
 }
 

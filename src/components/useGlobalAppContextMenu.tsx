@@ -9,6 +9,7 @@ import {
   GearSix,
   Globe,
   Hammer,
+  House,
   PenNib,
   Plus,
   Ruler,
@@ -42,6 +43,7 @@ interface UseGlobalAppContextMenuParams {
   onOpenExportModal: () => void;
   onExportArchive: () => void;
   onOpenNewProject: () => void;
+  onOpenWelcome?: () => void;
   onToggleLocale: () => void;
 }
 
@@ -67,6 +69,7 @@ export function useGlobalAppContextMenu({
   onOpenExportModal,
   onExportArchive,
   onOpenNewProject,
+  onOpenWelcome,
   onToggleLocale,
 }: UseGlobalAppContextMenuParams) {
   const { locale, tr } = useUiLocale();
@@ -325,6 +328,17 @@ export function useGlobalAppContextMenu({
         icon: <Plus weight="bold" className="w-3.5 h-3.5" />,
         onSelect: onOpenNewProject,
       },
+      ...(onOpenWelcome
+        ? [
+            {
+              type: 'item' as const,
+              id: 'app-open-welcome',
+              label: tr('Welcome Screen', 'الشاشة الترحيبية'),
+              icon: <House weight="fill" className="w-3.5 h-3.5" />,
+              onSelect: onOpenWelcome,
+            },
+          ]
+        : []),
       { type: 'separator' },
       {
         type: 'item',
@@ -348,6 +362,7 @@ export function useGlobalAppContextMenu({
     onOpenCommandPalette,
     onOpenExportModal,
     onOpenNewProject,
+    onOpenWelcome,
     onOpenWorkspaceGlyph,
     onReopenLastClosedTab,
     onToggleLocale,

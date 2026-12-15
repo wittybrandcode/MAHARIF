@@ -22,7 +22,33 @@ playwright-cli run-code "async (page) => {
     if (!cond) throw new Error('E2E assertion failed: ' + msg);
   };
 
-  // 1. Verify global context menu on Projects dashboard
+  // 0. Verify Welcome Screen opens on startup with logo, slogan, version, GitHub link, and quick shortcuts
+  const welcome = page.getByTestId('welcome-screen');
+  await welcome.waitFor({ state: 'visible', timeout: 8000 });
+  const versionText = await page.getByTestId('welcome-version-info').innerText();
+  assert(versionText.includes('0.2.0'), 'Expected version 0.2.0 on welcome screen, got: ' + versionText);
+  const githubHref = await page.getByTestId('welcome-github-link').getAttribute('href');
+  assert(githubHref && githubHref.startsWith('https://github.com/'), 'Expected GitHub URL on welcome screen');
+
+  // Switch to Arabic on welcome screen and verify RTL, then switch back to English for consistent checks
+  await page.getByTestId('welcome-locale-ar').click();
+  await page.waitForTimeout(150);
+  const welcomeDirAr = await welcome.getAttribute('dir');
+  assert(welcomeDirAr === 'rtl', 'Expected welcome screen dir=rtl in Arabic mode');
+  if ('${SHOT_PREFIX}') {
+    await page.screenshot({ path: '.playwright-cli/${SHOT_PREFIX}-welcome-ar.png' });
+  }
+  await page.getByTestId('welcome-locale-en').click();
+  await page.waitForTimeout(150);
+  if ('${SHOT_PREFIX}') {
+    await page.screenshot({ path: '.playwright-cli/${SHOT_PREFIX}-welcome-en.png' });
+  }
+
+  // Quick-launch directly into Inventory via Welcome Screen shortcut
+  await page.getByTestId('welcome-shortcut-inventory').click();
+  await welcome.waitFor({ state: 'hidden', timeout: 4000 });
+
+  // 1. Verify global context menu on studio header
   const header = page.locator('header').first();
   const hBox = await header.boundingBox();
   assert(hBox && hBox.width > 100, 'Header must be visible');
@@ -32,14 +58,7 @@ playwright-cli run-code "async (page) => {
   await page.keyboard.press('Escape');
   await globalMenu.waitFor({ state: 'hidden', timeout: 4000 });
 
-  // 2. Open first project into Inventory and verify Grid virtualization
-  const openBtn = page.getByRole('button', { name: /Open Project|فتح المشروع/i }).first();
-  if (await openBtn.isVisible().catch(() => false)) {
-    await openBtn.click();
-  } else {
-    await page.getByRole('button', { name: /Inventory|المخزون/i }).first().click();
-  }
-
+  // 2. Verify Inventory Grid virtualization
   const grid = page.getByTestId('inventory-glyph-grid');
   await grid.waitFor({ state: 'visible', timeout: 8000 });
   await page.waitForTimeout(250);
