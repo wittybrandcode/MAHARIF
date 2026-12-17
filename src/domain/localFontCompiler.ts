@@ -30,7 +30,7 @@ import {
   glyphHasResolvedArtwork,
   resolveCompositeFontUnitPathsNonZero,
 } from './componentResolver';
-import type { FontProject, GlyphDefinition } from './types';
+import type { FontProject, GlyphDefinition, KerningPair } from './types';
 
 // Support both ESM namespace default and direct named exports across Vite and tsx/Node
 const opentype: typeof opentypeNamespace =
@@ -260,41 +260,56 @@ function expandLegacyKernPairs(
   }
 
   const resolvedMap = new Map<string, CompiledKernPair>();
-  const addPair = (rightName: string, leftName: string, value: number, overwrite: boolean) => {
+  const setOrClearPair = (rightName: string, leftName: string, value: number) => {
     const rId = glyphIdByName.get(rightName);
     const lId = glyphIdByName.get(leftName);
-    if (!rId || !lId || value === 0) return;
+    if (!rId || !lId) return;
     const key = `${rId}:${lId}`;
-    if (!overwrite && resolvedMap.has(key)) return;
+    if (value === 0) {
+      resolvedMap.delete(key);
+      return;
+    }
+    if (!resolvedMap.has(key) && resolvedMap.size >= 8000) return;
     resolvedMap.set(key, { rightGlyphId: rId, leftGlyphId: lId, value });
   };
 
-  // Class-based pairs first (lower precedence)
-  for (const pair of project.kerningPairs ?? []) {
-    if (pair.value === 0) continue;
-    if (!pair.rightGlyph.startsWith('@') && !pair.leftGlyph.startsWith('@')) continue;
-    const rights = pair.rightGlyph.startsWith('@')
-      ? (classMap.get(pair.rightGlyph) ?? [])
-      : [pair.rightGlyph];
-    const lefts = pair.leftGlyph.startsWith('@')
-      ? (classMap.get(pair.leftGlyph) ?? [])
-      : [pair.leftGlyph];
+  const pairs = project.kerningPairs ?? [];
+  const tier1: KerningPair[] = [];
+  const tier2: KerningPair[] = [];
+  const tier3: KerningPair[] = [];
+  const tier4: KerningPair[] = [];
 
-    for (const r of rights) {
-      for (const l of lefts) {
-        addPair(r, l, pair.value, false);
-        if (resolvedMap.size >= 8000) break;
+  for (const pair of pairs) {
+    const rCls = pair.rightGlyph.startsWith('@');
+    const lCls = pair.leftGlyph.startsWith('@');
+    if (!rCls && !lCls) tier1.push(pair);
+    else if (!rCls && lCls) tier2.push(pair);
+    else if (rCls && !lCls) tier3.push(pair);
+    else tier4.push(pair);
+  }
+
+  const expandTier = (tierPairs: KerningPair[], reverseForFirstMatch: boolean) => {
+    const list = reverseForFirstMatch ? [...tierPairs].reverse() : tierPairs;
+    for (const pair of list) {
+      const rights = pair.rightGlyph.startsWith('@')
+        ? (classMap.get(pair.rightGlyph) ?? [])
+        : [pair.rightGlyph];
+      const lefts = pair.leftGlyph.startsWith('@')
+        ? (classMap.get(pair.leftGlyph) ?? [])
+        : [pair.leftGlyph];
+      for (const r of rights) {
+        for (const l of lefts) {
+          setOrClearPair(r, l, pair.value);
+        }
       }
-      if (resolvedMap.size >= 8000) break;
     }
-  }
+  };
 
-  // Exact glyph-to-glyph pairs overwrite class pairs
-  for (const pair of project.kerningPairs ?? []) {
-    if (pair.value === 0) continue;
-    if (pair.rightGlyph.startsWith('@') || pair.leftGlyph.startsWith('@')) continue;
-    addPair(pair.rightGlyph, pair.leftGlyph, pair.value, true);
-  }
+  // Apply ascending precedence: Tier 4 (@class+@class) < Tier 3 (@class+exact) < Tier 2 (exact+@class) < Tier 1 (exact+exact)
+  expandTier(tier4, true);
+  expandTier(tier3, true);
+  expandTier(tier2, true);
+  expandTier(tier1, false);
 
   return Array.from(resolvedMap.values());
 }
@@ -333,7 +348,7 @@ export function compileLocalFont(
   const nominalByBaseChar = new Map<string, GlyphDefinition>();
   const nominalByUnicode = new Map<string, GlyphDefinition>();
   for (const g of project.glyphs) {
-    if (g.unicode !== null && g.category !== 'alternates') {
+    if (g.unicode !== null) {
       nominalByUnicode.set(g.unicode, g);
       if (g.baseChar) nominalByBaseChar.set(g.baseChar, g);
     }
@@ -365,16 +380,24 @@ export function compileLocalFont(
     }
   }
 
-  // Ensure glyphs referenced by active custom ligatures & contextual rules are included
-  // when their replacement glyph has resolved artwork
+  // Ensure glyphs referenced by active custom ligatures & contextual rules (plus their nominal
+  // base Unicode glyphs so `cmap` can reach positional forms) are included when artwork exists
+  const includeSlotWithNominalBase = (slot: GlyphDefinition | undefined) => {
+    if (!slot) return;
+    includedIds.add(slot.id);
+    if (slot.baseUnicode && nominalByUnicode.has(slot.baseUnicode)) {
+      includedIds.add(nominalByUnicode.get(slot.baseUnicode)!.id);
+    } else if (slot.baseChar && nominalByBaseChar.has(slot.baseChar)) {
+      includedIds.add(nominalByBaseChar.get(slot.baseChar)!.id);
+    }
+  };
   for (const lig of project.shapingConfig.customLigatures ?? []) {
     if (!lig.enabled) continue;
     const repl = slotByProductionName.get(lig.replacementGlyphName);
     if (repl && (includeEmptySlots || glyphHasResolvedArtwork(repl, glyphsById))) {
       includedIds.add(repl.id);
       for (const compName of lig.components) {
-        const compSlot = slotByProductionName.get(compName);
-        if (compSlot) includedIds.add(compSlot.id);
+        includeSlotWithNominalBase(slotByProductionName.get(compName));
       }
     }
   }
@@ -384,8 +407,7 @@ export function compileLocalFont(
     if (repl && (includeEmptySlots || glyphHasResolvedArtwork(repl, glyphsById))) {
       includedIds.add(repl.id);
       for (const name of [...ctx.backtrack, ctx.targetGlyphName, ...ctx.lookahead]) {
-        const refSlot = slotByProductionName.get(name);
-        if (refSlot) includedIds.add(refSlot.id);
+        includeSlotWithNominalBase(slotByProductionName.get(name));
       }
     }
   }
@@ -585,7 +607,7 @@ export function compileLocalFont(
       }
       if (
         slot.form === 'isolated' &&
-        slot.category === 'arabic_letters' &&
+        (slot.category === 'arabic_letters' || slot.category === 'hamza_forms') &&
         glyphHasResolvedArtwork(slot, glyphsById)
       ) {
         const gid = glyphIndexByName.get(slot.productionName);
@@ -686,16 +708,32 @@ export function compileLocalFont(
     addContextualRule(ctx.featureTag, backtrackIds, targetId, lookaheadIds, replId);
   }
 
-  // Alternate slots (`salt` and explicit `ss01`..`ss05` alternate slots)
+  // Alternate slots (`salt` and standalone `ss01`..`ss05` alternate slots)
+  // Exclude `calt` alternates and `ss01..ss05` alternates that are driven by contextual rules
+  const contextualSsReplacements = new Set<string>();
+  for (const ctx of sc.contextualRules ?? []) {
+    if (ctx.enabled && ctx.featureTag.startsWith('ss')) {
+      contextualSsReplacements.add(`${ctx.featureTag}|${ctx.replacementGlyphName}`);
+    }
+  }
   for (const slot of exportedSlots) {
-    if (slot.category !== 'alternates') continue;
+    if (slot.category !== 'alternates' || slot.unicode !== null) continue;
     const isStylisticSet =
       slot.openTypeFeature === 'ss01' ||
       slot.openTypeFeature === 'ss02' ||
       slot.openTypeFeature === 'ss03' ||
       slot.openTypeFeature === 'ss04' ||
       slot.openTypeFeature === 'ss05';
-    if (!isStylisticSet && !sc.enableStylisticAlternates) continue;
+    const isSaltAlternate = !slot.openTypeFeature || slot.openTypeFeature === 'salt';
+    if (!isStylisticSet && !isSaltAlternate) continue;
+    if (isSaltAlternate && !sc.enableStylisticAlternates) continue;
+    if (
+      isStylisticSet &&
+      slot.openTypeFeature &&
+      contextualSsReplacements.has(`${slot.openTypeFeature}|${slot.productionName}`)
+    ) {
+      continue;
+    }
 
     const altIdx = glyphIndexByName.get(slot.productionName);
     const targetSlot = project.glyphs.find(
@@ -793,7 +831,7 @@ export function compileLocalFont(
     sfntBytes = new Uint8Array(rebuildSfntWithTables(sfntBytes, { upsert: upsertTables }));
   }
 
-  // Harden OS/2 (usWeightClass, fsSelection + USE_TYPO_METRICS, Win mark bounds) & head (fontRevision, macStyle)
+  // Harden OS/2 (usWeightClass, fsSelection + USE_TYPO_METRICS, ulUnicodeRange/CodePageRange, sxHeight/sCapHeight, Win mark bounds), hhea & head
   sfntBytes = patchOs2AndHeadTables(sfntBytes, {
     styleName: project.metadata.styleName,
     version: project.metadata.version,
@@ -801,6 +839,9 @@ export function compileLocalFont(
     descender,
     topMarkMaxY: project.metrics.topMarkZoneTop,
     bottomMarkMinY: project.metrics.bottomMarkZoneBottom,
+    xHeight: project.metrics.xHeight,
+    capHeight: project.metrics.capHeight,
+    codePoints: seenCodePoints,
   });
 
   // Convert CFF SFNT to TrueType SFNT when compiling `.ttf` or `.woff` (with TTF flavor)

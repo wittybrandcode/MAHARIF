@@ -72,10 +72,10 @@ export function InventorySlotInspector({
 
   const renderInspectorBody = (isDrawer: boolean) => (
     <>
-      <div className="p-4 border-b border-[#434853] bg-[#2A2E37] flex items-start justify-between gap-3">
+      <div className="p-3 border-b border-[#434853] bg-[#2A2E37] flex items-start justify-between gap-2.5">
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <div className="text-[11px] text-[#8E95A2]">
+            <div className="text-[10.5px] text-[#8E95A2]">
               {localizeGlyphCategory(selectedGlyph.category, locale)} ·{' '}
               {localizeGlyphForm(selectedGlyph.form, locale)}
             </div>
@@ -85,23 +85,23 @@ export function InventorySlotInspector({
                 data-testid="inventory-inspector-drawer-close"
                 aria-label={tr('Close inspector drawer', 'إغلاق لوحة المفتش')}
                 onClick={onCloseDrawer}
-                className="p-1 studio-btn rounded-none cursor-pointer"
+                className="w-6 h-6 inline-flex items-center justify-center studio-btn rounded-none cursor-pointer"
               >
-                <X weight="fill" className="w-4 h-4" />
+                <X weight="bold" className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
-          <h2 className="text-base font-semibold text-[#DCE0E8] truncate mt-0.5">
+          <h2 className="text-sm font-semibold text-[#DCE0E8] truncate mt-0.5">
             {selectedGlyph.transliteration}{' '}
             <span className="font-normal text-[#B8BEC9]" dir="rtl">
               {selectedGlyph.arabicName}
             </span>
           </h2>
-          <div dir="ltr" className="text-xs font-mono text-[#8CC63F] mt-0.5 text-start">
+          <div dir="ltr" className="text-[11px] font-mono text-[#8CC63F] mt-0.5 text-start">
             {selectedGlyph.productionName}
           </div>
         </div>
-        <div className="w-14 h-14 bg-[#16181D] border border-[#3A3E47] rounded-none flex items-center justify-center shrink-0 overflow-hidden">
+        <div className="w-12 h-12 bg-[#16181D] border border-[#3A3E47] rounded-none flex items-center justify-center shrink-0 overflow-hidden">
           {hasResolvedArtwork ? (
             <GlyphOutlineThumb
               glyph={selectedGlyph}
@@ -110,18 +110,18 @@ export function InventorySlotInspector({
               className="w-full h-full p-1"
             />
           ) : (
-            <span dir="rtl" className="font-arabic-specimen text-3xl text-[#DCE0E8] leading-none">
+            <span dir="rtl" className="font-arabic-specimen text-2xl text-[#DCE0E8] leading-none">
               {selectedGlyph.referenceDisplay}
             </span>
           )}
         </div>
       </div>
 
-      <div className="p-4 space-y-4 text-xs flex-1">
+      <div className="p-3 space-y-3 text-xs flex-1">
         <button
           type="button"
           onClick={() => onOpenWorkspace(selectedGlyph.id)}
-          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs studio-btn-primary rounded-none cursor-pointer"
+          className="w-full h-7 inline-flex items-center justify-center gap-1.5 px-3 text-[11px] studio-btn-primary rounded-none cursor-pointer"
         >
           <PenNib weight="fill" className="w-3.5 h-3.5" />
           {tr('Open in Workspace', 'فتح في مساحة الرسم')}
@@ -216,7 +216,7 @@ export function InventorySlotInspector({
                 </div>
               )}
 
-              <div className="grid grid-cols-3 gap-1">
+              <div className="studio-segmented w-full h-6">
                 {(
                   [
                     ['imported', tr('Imported', 'مستورد')],
@@ -230,8 +230,10 @@ export function InventorySlotInspector({
                       key={st}
                       type="button"
                       onClick={() => onSetGlyphStatus(selectedGlyph.id, st)}
-                      className={`py-1 text-[11px] font-medium rounded-none transition-colors cursor-pointer ${
-                        isActive ? 'studio-btn-active' : 'studio-btn text-[#B8BEC9]'
+                      className={`flex-1 h-full text-[10.5px] font-medium transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-[#8CC63F]/20 text-[#8CC63F] font-semibold'
+                          : 'text-[#B8BEC9] hover:bg-[#232731] hover:text-[#FFFFFF]'
                       }`}
                     >
                       {lbl}
@@ -319,7 +321,7 @@ export function InventorySlotInspector({
               </div>
 
               {hasResolvedArtwork && (
-                <div className="grid grid-cols-3 gap-1">
+                <div className="studio-segmented w-full h-6">
                   {(
                     [
                       ['imported', tr('Imported', 'مستورد')],
@@ -331,8 +333,10 @@ export function InventorySlotInspector({
                       key={st}
                       type="button"
                       onClick={() => onSetGlyphStatus(selectedGlyph.id, st)}
-                      className={`py-1 text-[11px] font-medium rounded-none transition-colors cursor-pointer ${
-                        selectedGlyph.status === st ? 'studio-btn-active' : 'studio-btn text-[#B8BEC9]'
+                      className={`flex-1 h-full text-[10.5px] font-medium transition-colors cursor-pointer ${
+                        selectedGlyph.status === st
+                          ? 'bg-[#8CC63F]/20 text-[#8CC63F] font-semibold'
+                          : 'text-[#B8BEC9] hover:bg-[#232731] hover:text-[#FFFFFF]'
                       }`}
                     >
                       {lbl}
@@ -405,16 +409,17 @@ export function InventorySlotInspector({
           </dl>
         </div>
 
-        <div className="space-y-2 pt-4 border-t border-[#3A3E47]">
+        <div className="space-y-1.5 pt-3 border-t border-[#3A3E47]">
           <h3 className="text-[11px] font-semibold text-[#B8BEC9]">
             {tr('Metrics', 'المقاييس')}{' '}
             <span className="font-mono text-[#8E95A2]">({project.metrics.unitsPerEm})</span>
           </h3>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-1.5">
             <NumericScrubberInput
               id="inspector-aw"
               label={tr('Advance', 'العرض')}
               layout="stacked"
+              size="xs"
               min={0}
               step={10}
               value={selectedGlyph.metrics.advanceWidth}
@@ -424,6 +429,7 @@ export function InventorySlotInspector({
               id="inspector-lsb"
               label="LSB"
               layout="stacked"
+              size="xs"
               step={5}
               value={selectedGlyph.metrics.leftSideBearing}
               onValueChange={(raw) => onNumericMetricChange(selectedGlyph, 'leftSideBearing', raw)}
@@ -432,6 +438,7 @@ export function InventorySlotInspector({
               id="inspector-rsb"
               label="RSB"
               layout="stacked"
+              size="xs"
               step={5}
               value={selectedGlyph.metrics.rightSideBearing}
               onValueChange={(raw) => onNumericMetricChange(selectedGlyph, 'rightSideBearing', raw)}

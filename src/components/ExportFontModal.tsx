@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
 import {
   ArrowRight,
   DownloadSimple,
@@ -48,7 +49,10 @@ export function ExportFontModal({
   onOpenBuildWorkspace,
 }: ExportFontModalProps) {
   const { locale, tr } = useUiLocale();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const removeOverlapsOnExport = project.exportConfig?.removeOverlapsOnExport ?? true;
+
+  useModalFocusTrap(dialogRef, open);
 
   const matrixBaseOptions = useMemo(
     () => ({
@@ -131,6 +135,7 @@ export function ExportFontModal({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="export-modal-title"
@@ -145,8 +150,12 @@ export function ExportFontModal({
               {tr('Export Font & Packages', 'تصدير الخط وحزم المشروع')}
             </h2>
             <p className="text-xs text-[#8E95A2] mt-1 font-mono tabular-nums">
-              {project.metadata.familyName} {project.metadata.styleName} · v{project.metadata.version} ·{' '}
-              {overview.outlinedCount}/{overview.totalCount} {tr('glyphs drawn', 'حرف مرسوم')}
+              {project.metadata.familyName} {project.metadata.styleName} ·{' '}
+              <span dir="ltr">v{project.metadata.version}</span> ·{' '}
+              <span dir="ltr">
+                {overview.outlinedCount}/{overview.totalCount}
+              </span>{' '}
+              {tr('glyphs drawn', 'حرف مرسوم')}
             </p>
           </div>
           <button

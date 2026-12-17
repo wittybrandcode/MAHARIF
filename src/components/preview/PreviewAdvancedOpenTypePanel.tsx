@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { ArrowSquareOut, Plus, Trash } from '@phosphor-icons/react';
+import { ArrowSquareOut, Plus, Sparkle, Trash } from '@phosphor-icons/react';
+import { resolveArabicTextToLigaturePlan } from '../../domain/arabicLigatureHelper';
 import { KASHIDA_CHAR, insertKashidaIntoArabicText, stripKashidaFromText } from '../../domain/arabicShapingEngine';
 import { buildGlyphLookupMap, computeCompositeBounds, glyphHasResolvedArtwork } from '../../domain/componentResolver';
 import type {
@@ -83,10 +84,16 @@ export function PreviewAdvancedOpenTypePanel({
   const [ctxError, setCtxError] = useState<string | null>(null);
 
   // Multi-Glyph Ligature Builder State
-  const [ligFeature, setLigFeature] = useState<'dlig' | 'liga' | 'rlig'>('dlig');
+  const [quickArabicLigText, setQuickArabicLigText] = useState('لم');
+  const [ligFeature, setLigFeature] = useState<'dlig' | 'liga' | 'rlig'>('liga');
   const [ligComponentsRaw, setLigComponentsRaw] = useState('lam.init + lam.medi + heh.fina');
   const [ligReplacement, setLigReplacement] = useState('allah');
   const [ligError, setLigError] = useState<string | null>(null);
+
+  const quickArabicPlan = useMemo(
+    () => resolveArabicTextToLigaturePlan(quickArabicLigText, project),
+    [quickArabicLigText, project],
+  );
 
   const tatweelSlot = useMemo(
     () => project.glyphs.find((g) => g.productionName === 'tatweel' || g.unicode === 'U+0640') ?? null,
@@ -229,6 +236,75 @@ export function PreviewAdvancedOpenTypePanel({
     });
     onEnablePreviewFeature?.(ligFeature);
     setLigError(null);
+  };
+
+  const handleQuickCreateArabicLigature = () => {
+    if (!quickArabicPlan.ok) {
+      setLigError(tr(quickArabicPlan.errorEn ?? 'Invalid Arabic text.', quickArabicPlan.errorAr ?? 'نص عربي غير صالح.'));
+      return;
+    }
+
+    const comps = quickArabicPlan.componentGlyphNames;
+    let targetName = quickArabicPlan.suggestedProductionName;
+    let createdGlyphId: string | null = null;
+
+    if (onAddCustomGlyphSlot) {
+      const created = onAddCustomGlyphSlot({
+        productionName: targetName,
+        kind: 'ligature',
+        openTypeFeature: ligFeature,
+        baseChar: quickArabicPlan.arabicInput,
+        arabicName: `تركيبة ${quickArabicPlan.arabicInput}`,
+        transliteration: targetName.replace(/\.liga$/, ''),
+        componentSourceNames: comps,
+      });
+      if (created) {
+        targetName = created.productionName;
+        createdGlyphId = created.id;
+      }
+    }
+
+    const existingRules = sc.customLigatures ?? [];
+    const compKey = comps.join('+');
+    const alreadyExists = existingRules.some(
+      (r) =>
+        r.featureTag === ligFeature &&
+        r.components.join('+') === compKey &&
+        r.replacementGlyphName === targetName,
+    );
+
+    const nextRules = alreadyExists
+      ? existingRules.map((r) =>
+          r.featureTag === ligFeature &&
+          r.components.join('+') === compKey &&
+          r.replacementGlyphName === targetName
+            ? { ...r, enabled: true }
+            : r,
+        )
+      : [
+          ...existingRules,
+          {
+            id: `lig_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+            featureTag: ligFeature,
+            components: comps,
+            replacementGlyphName: targetName,
+            enabled: true,
+          } satisfies CustomLigatureRule,
+        ];
+
+    onUpdateShaping({
+      ...sc,
+      enableDiscretionaryLigatures:
+        ligFeature === 'dlig' ? true : (sc.enableDiscretionaryLigatures ?? true),
+      customLigatures: nextRules,
+    });
+    onEnablePreviewFeature?.(ligFeature);
+    setLigComponentsRaw(comps.join(' + '));
+    setLigReplacement(targetName);
+    setLigError(null);
+    if (createdGlyphId) {
+      onOpenGlyph(createdGlyphId);
+    }
   };
 
   const contextualRules = sc.contextualRules ?? [];
@@ -481,6 +557,59 @@ export function PreviewAdvancedOpenTypePanel({
             <span dir="ltr" className="text-[11px] font-mono tabular-nums text-[#8E95A2] shrink-0">
               {customLigatures.length}
             </span>
+          </div>
+
+          {/* Visual Quick Arabic Ligature Strip */}
+          <div
+            data-testid="quick-arabic-ligature-builder"
+            className="p-2.5 bg-[#16181D] border border-[#3B4C28] space-y-2"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#C8F08D]">
+                <Sparkle weight="fill" className="w-3.5 h-3.5 text-[#8CC63F]" />
+                <span>{tr('Quick Arabic Ligature (Type Arabic)', 'تركيبة سريعة بالكتابة العربية')}</span>
+              </span>
+              {quickArabicPlan.ok && (
+                <span dir="ltr" className="font-mono text-[10px] text-[#9BA2B0] truncate">
+                  {quickArabicPlan.componentGlyphNames.join(' + ')} →{' '}
+                  <span className="text-[#8CC63F]">{quickArabicPlan.suggestedProductionName}</span>
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                dir="rtl"
+                data-testid="quick-arabic-ligature-input"
+                value={quickArabicLigText}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setQuickArabicLigText(val);
+                  const plan = resolveArabicTextToLigaturePlan(val, project);
+                  if (plan.ok) {
+                    setLigComponentsRaw(plan.componentGlyphNames.join(' + '));
+                    setLigReplacement(plan.suggestedProductionName);
+                  }
+                }}
+                placeholder={tr('Type 2–4 Arabic letters (e.g. لم, لله)', 'اكتب 2–4 حروف عربية (مثل: لم، لله، صلى)')}
+                className={`flex-1 min-w-[140px] px-2.5 py-1 text-right text-base font-arabic-specimen ${STUDIO_TEXT_INPUT_BASE}`}
+              />
+              <button
+                type="button"
+                data-testid="quick-arabic-ligature-create-btn"
+                disabled={!quickArabicPlan.ok}
+                onClick={handleQuickCreateArabicLigature}
+                className="studio-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] rounded-none cursor-pointer disabled:opacity-40 whitespace-nowrap"
+              >
+                <Sparkle weight="fill" className="w-3.5 h-3.5" />
+                <span>{tr('Create & Draw Ligature', 'إنشاء وفتح التركيب للرسم')}</span>
+              </button>
+            </div>
+            {!quickArabicPlan.ok && quickArabicLigText.trim().length > 0 && (
+              <p className="text-[10.5px] text-[#E6C47A]">
+                {tr(quickArabicPlan.errorEn ?? '', quickArabicPlan.errorAr ?? '')}
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 @[420px]:grid-cols-3 gap-2">

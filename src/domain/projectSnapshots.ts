@@ -1,4 +1,6 @@
+import { buildGlyphLookupMap, glyphHasResolvedArtwork } from './componentResolver';
 import { ProjectSnapshotSchema } from './schemas';
+import { migrateProjectPayload } from './serialization';
 import type { FontProject, ProjectSnapshot, ProjectSnapshotReason } from './types';
 
 export const MAX_SNAPSHOTS_PER_PROJECT = 10;
@@ -22,9 +24,8 @@ export function createProjectSnapshotRecord(
       glyph.asset.rawSvg = '';
     }
   }
-  const outlinedCount = cloned.glyphs.filter(
-    (g) => g.asset !== null && g.asset.normalizedPathData.length > 0,
-  ).length;
+  const glyphsById = buildGlyphLookupMap(cloned.glyphs);
+  const outlinedCount = cloned.glyphs.filter((g) => glyphHasResolvedArtwork(g, glyphsById)).length;
 
   return {
     id: generateSnapshotId(),
@@ -57,6 +58,20 @@ export function buildRestoreProjectFromSnapshot(snapshot: ProjectSnapshot): Font
 }
 
 export function validateStoredSnapshot(raw: unknown): ProjectSnapshot | null {
-  const parsed = ProjectSnapshotSchema.safeParse(raw);
+  if (!raw || typeof raw !== 'object') return null;
+  const record = raw as Record<string, unknown>;
+  let candidate: unknown = raw;
+  if (record.project && typeof record.project === 'object') {
+    try {
+      const { migrated } = migrateProjectPayload(record.project);
+      candidate = {
+        ...record,
+        project: migrated,
+      };
+    } catch {
+      return null;
+    }
+  }
+  const parsed = ProjectSnapshotSchema.safeParse(candidate);
   return parsed.success ? (parsed.data as ProjectSnapshot) : null;
 }

@@ -10,6 +10,7 @@ import {
 import { reconcileGlyphInventory } from '../domain/arabicInventory';
 import {
   applySmartDotComponentsToProject,
+  realignDependentSmartDots,
   type ApplySmartDotsOptions,
   type ApplySmartDotsResult,
 } from '../domain/arabicSmartTools';
@@ -19,10 +20,20 @@ import {
   syncDependentGlyphMetrics,
 } from '../domain/componentResolver';
 import {
+  generateArabicSiblingsFromRoots,
+  type GenerateArabicSiblingsOptions,
+  type GenerateArabicSiblingsResult,
+} from '../domain/arabicRootBuilder';
+import {
   runBatchAutoFixOnProject,
   type BatchAutoFixReport,
 } from '../domain/batchAutoFix';
-import { scaleProjectLiveSpinesWeight as scaleProjectLiveSpinesWeightDomain } from '../domain/vector/liveSpineSync';
+import type { LatinCompanionMergeResult } from '../domain/fontImport/latinCompanionMerger';
+import {
+  scaleProjectLiveSpinesWeight as scaleProjectLiveSpinesWeightDomain,
+  syncProjectLiveSpineStyle as syncProjectLiveSpineStyleDomain,
+  type ProjectLiveSpineStylePatch,
+} from '../domain/vector/liveSpineSync';
 import { createDefaultGlyphMetrics } from '../domain/fontUnits';
 import { propagateLinkedMetrics } from '../domain/metricsLinking';
 import {
@@ -84,7 +95,11 @@ interface UseGlyphSlotActionsParams {
     updater: (current: FontProject) => FontProject,
     immediate?: boolean,
   ) => void;
-  notify: (tone: StudioToast['tone'], message: string) => void;
+  notify: (
+    tone: StudioToast['tone'],
+    message: string,
+    action?: StudioToast['action'],
+  ) => void;
 }
 
 export function useGlyphSlotActions({
@@ -245,9 +260,10 @@ export function useGlyphSlotActions({
         }
         const synced = syncDependentGlyphMetrics(mapped, [glyphId]);
         const propagated = propagateLinkedMetrics(synced);
+        const realigned = realignDependentSmartDots(propagated.glyphs, [glyphId], project.metrics);
         return {
           ...project,
-          glyphs: propagated.glyphs,
+          glyphs: realigned,
         };
       }, immediate);
     },
@@ -398,9 +414,10 @@ export function useGlyphSlotActions({
           g.id === glyphId ? { ...g, ...patch } : g,
         );
         const synced = syncDependentGlyphMetrics(nextGlyphs, [glyphId]);
+        const propagated = propagateLinkedMetrics(synced).glyphs;
         return {
           ...project,
-          glyphs: propagateLinkedMetrics(synced).glyphs,
+          glyphs: realignDependentSmartDots(propagated, [glyphId], project.metrics),
         };
       }, true);
 
@@ -483,13 +500,12 @@ export function useGlyphSlotActions({
           );
           return { ...glyph, ...patch };
         });
-        const synced = syncDependentGlyphMetrics(
-          nextGlyphs,
-          matchedGlyphs.map((g) => g.id),
-        );
+        const importedIds = matchedGlyphs.map((g) => g.id);
+        const synced = syncDependentGlyphMetrics(nextGlyphs, importedIds);
+        const propagated = propagateLinkedMetrics(synced).glyphs;
         return {
           ...project,
-          glyphs: propagateLinkedMetrics(synced).glyphs,
+          glyphs: realignDependentSmartDots(propagated, importedIds, project.metrics),
         };
       }, true);
 
@@ -524,9 +540,10 @@ export function useGlyphSlotActions({
           g.id === glyphId ? removeOwnArtworkFromGlyph(g, glyphsById, now) : g,
         );
         const synced = syncDependentGlyphMetrics(nextGlyphs, [glyphId]);
+        const propagated = propagateLinkedMetrics(synced).glyphs;
         return {
           ...project,
-          glyphs: propagateLinkedMetrics(synced).glyphs,
+          glyphs: realignDependentSmartDots(propagated, [glyphId], project.metrics),
         };
       }, true);
 
@@ -754,7 +771,11 @@ export function useGlyphSlotActions({
 
   const batchUpdateGlyphMetrics = useCallback(
     (
-      updates: Array<{ glyphId: string; metrics: GlyphMetrics }>,
+      updates: Array<{
+        glyphId: string;
+        metrics: GlyphMetrics;
+        components?: GlyphComponentRef[];
+      }>,
       toastMessage?: string,
       snapshotLabel?: string,
     ) => {
@@ -788,12 +809,18 @@ export function useGlyphSlotActions({
         }
       }
 
-      const byId = new Map(updates.map((u) => [u.glyphId, u.metrics]));
+      const byId = new Map(updates.map((u) => [u.glyphId, u]));
       const now = new Date().toISOString();
       updateActiveProject((project) => {
         const mapped = project.glyphs.map((g) => {
-          const nextMetrics = byId.get(g.id);
-          return nextMetrics ? { ...g, metrics: nextMetrics, updatedAt: now } : g;
+          const patch = byId.get(g.id);
+          if (!patch) return g;
+          return {
+            ...g,
+            metrics: patch.metrics,
+            ...(patch.components ? { components: patch.components } : {}),
+            updatedAt: now,
+          };
         });
         const propagated = propagateLinkedMetrics(mapped);
         return {
@@ -836,12 +863,26 @@ export function useGlyphSlotActions({
         });
 
       updateActiveProject(() => nextProject, true);
+      const restoreSnapshotProject = currentProject;
       notify(
         'success',
         trStore(
           `Batch Auto-Fix cleaned ${report.fixedGlyphCount} glyph${report.fixedGlyphCount === 1 ? '' : 's'}.`,
           `تم إصلاح ${report.fixedGlyphCount} محرف تلقائياً في المشروع.`,
         ),
+        {
+          label: trStore('Undo', 'تراجع'),
+          onClick: () => {
+            updateActiveProject(() => restoreSnapshotProject, true);
+            notify(
+              'neutral',
+              trStore(
+                'Restored project backup from before Batch Auto-Fix.',
+                'تم استرجاع النسخة الاحتياطية لما قبل الإصلاح الشامل.',
+              ),
+            );
+          },
+        },
       );
     } else {
       notify(
@@ -938,12 +979,26 @@ export function useGlyphSlotActions({
           });
 
         updateActiveProject(() => nextProject, true);
+        const restoreSnapshotProject = currentProject;
         notify(
           'success',
           trStore(
             `Scaled ${updatedSpineCount} live spine${updatedSpineCount === 1 ? '' : 's'} across ${updatedGlyphCount} glyph${updatedGlyphCount === 1 ? '' : 's'} (${factorLabel}).`,
             `تم تعديل سماكة ${updatedSpineCount} سبلاين حي عبر ${updatedGlyphCount} حرف (${factorLabel}).`,
           ),
+          {
+            label: trStore('Undo', 'تراجع'),
+            onClick: () => {
+              updateActiveProject(() => restoreSnapshotProject, true);
+              notify(
+                'neutral',
+                trStore(
+                  'Restored project backup from before spine weight scaling.',
+                  'تم استرجاع النسخة الاحتياطية لما قبل تعديل سماكة السبلاين.',
+                ),
+              );
+            },
+          },
         );
       } else {
         notify(
@@ -956,6 +1011,192 @@ export function useGlyphSlotActions({
       }
 
       return { updatedGlyphCount, updatedSpineCount };
+    },
+    [activeProjectIdRef, notify, projectsRef, repoRef, setSnapshotsByProject, updateActiveProject],
+  );
+
+  const generateArabicSiblings = useCallback(
+    (options?: GenerateArabicSiblingsOptions): GenerateArabicSiblingsResult | null => {
+      const currentProject = projectsRef.current.find(
+        (p) => p.id === activeProjectIdRef.current,
+      );
+      if (!currentProject) return null;
+
+      const result = generateArabicSiblingsFromRoots(currentProject, options);
+      if (result.generatedGlyphIds.length > 0) {
+        const projectId = currentProject.id;
+        const safetySnap = createProjectSnapshotRecord(
+          currentProject,
+          trStore(
+            `Auto before 18-root sibling generation (${result.generatedGlyphIds.length} glyphs)`,
+            `نسخة تلقائية قبل توليد الحروف الشقيقة (${result.generatedGlyphIds.length} حرف)`,
+          ),
+          'auto_before_batch',
+        );
+        void repoRef.current
+          .saveSnapshot(safetySnap, MAX_SNAPSHOTS_PER_PROJECT)
+          .then((kept) => {
+            setSnapshotsByProject((prev) => ({ ...prev, [projectId]: kept }));
+          })
+          .catch(() => {
+            // Non-blocking safety snapshot
+          });
+
+        updateActiveProject(() => result.nextProject, true);
+        const restoreSnapshotProject = currentProject;
+        notify(
+          'success',
+          trStore(
+            `Generated ${result.generatedGlyphIds.length} Arabic sibling glyph${result.generatedGlyphIds.length === 1 ? '' : 's'} from your roots (${result.dottedGlyphCount} with Smart Dots).`,
+            `تم توليد ${result.generatedGlyphIds.length} حرف عربي شقيق من الجذور المرسومة (${result.dottedGlyphCount} مع نقاط ذكية).`,
+          ),
+          {
+            label: trStore('Undo', 'تراجع'),
+            onClick: () => {
+              updateActiveProject(() => restoreSnapshotProject, true);
+              notify(
+                'neutral',
+                trStore(
+                  'Restored project backup from before sibling generation.',
+                  'تم استرجاع النسخة الاحتياطية لما قبل توليد الحروف الشقيقة.',
+                ),
+              );
+            },
+          },
+        );
+      } else {
+        notify(
+          'neutral',
+          trStore(
+            'Draw at least one core root glyph (e.g. Beh, Hah, Seen, Dal) with empty siblings first.',
+            'ارسم جذراً أساسياً واحداً على الأقل (مثل الباء أو الحاء أو السين) لتوليد الحروف الشقيقة الفارغة.',
+          ),
+        );
+      }
+
+      return result;
+    },
+    [activeProjectIdRef, notify, projectsRef, repoRef, setSnapshotsByProject, updateActiveProject],
+  );
+
+  const syncProjectQalamStyle = useCallback(
+    (
+      stylePatch: ProjectLiveSpineStylePatch,
+    ): { updatedGlyphCount: number; updatedSpineCount: number } | null => {
+      const currentProject = projectsRef.current.find(
+        (p) => p.id === activeProjectIdRef.current,
+      );
+      if (!currentProject) return null;
+
+      const {
+        project: nextProject,
+        affectedGlyphCount: updatedGlyphCount,
+        totalSpineCount: updatedSpineCount,
+      } = syncProjectLiveSpineStyleDomain(currentProject, stylePatch);
+
+      if (updatedSpineCount > 0) {
+        const projectId = currentProject.id;
+        const safetySnap = createProjectSnapshotRecord(
+          currentProject,
+          trStore(
+            `Auto before global Qalam style sync (${updatedGlyphCount} glyphs)`,
+            `نسخة تلقائية قبل توحيد إعدادات القلم (${updatedGlyphCount} حرف)`,
+          ),
+          'auto_before_batch',
+        );
+        void repoRef.current
+          .saveSnapshot(safetySnap, MAX_SNAPSHOTS_PER_PROJECT)
+          .then((kept) => {
+            setSnapshotsByProject((prev) => ({ ...prev, [projectId]: kept }));
+          })
+          .catch(() => {
+            // Non-blocking safety snapshot
+          });
+
+        updateActiveProject(() => nextProject, true);
+        const restoreSnapshotProject = currentProject;
+        notify(
+          'success',
+          trStore(
+            `Synced Qalam style across ${updatedSpineCount} live spine${updatedSpineCount === 1 ? '' : 's'} in ${updatedGlyphCount} glyph${updatedGlyphCount === 1 ? '' : 's'}.`,
+            `تم توحيد إعدادات القلم على ${updatedSpineCount} سبلاين حي عبر ${updatedGlyphCount} حرف.`,
+          ),
+          {
+            label: trStore('Undo', 'تراجع'),
+            onClick: () => {
+              updateActiveProject(() => restoreSnapshotProject, true);
+              notify(
+                'neutral',
+                trStore(
+                  'Restored project backup from before Qalam style sync.',
+                  'تم استرجاع النسخة الاحتياطية لما قبل توحيد إعدادات القلم.',
+                ),
+              );
+            },
+          },
+        );
+      } else {
+        notify(
+          'neutral',
+          trStore(
+            'No live spines found in this project to sync.',
+            'لا توجد مسارات سبلاين حية في هذا المشروع لتوحيدها.',
+          ),
+        );
+      }
+
+      return { updatedGlyphCount, updatedSpineCount };
+    },
+    [activeProjectIdRef, notify, projectsRef, repoRef, setSnapshotsByProject, updateActiveProject],
+  );
+
+  const mergeLatinCompanionIntoActiveProject = useCallback(
+    (result: LatinCompanionMergeResult) => {
+      const currentProject = projectsRef.current.find(
+        (p) => p.id === activeProjectIdRef.current,
+      );
+      if (!currentProject || !result.ok || result.importedCount === 0) return;
+
+      const projectId = currentProject.id;
+      const safetySnap = createProjectSnapshotRecord(
+        currentProject,
+        trStore(
+          `Auto before Latin companion merge (${result.importedCount} glyphs)`,
+          `نسخة تلقائية قبل دمج الحروف اللاتينية والأرقام (${result.importedCount} حرف)`,
+        ),
+        'auto_before_batch',
+      );
+      void repoRef.current
+        .saveSnapshot(safetySnap, MAX_SNAPSHOTS_PER_PROJECT)
+        .then((kept) => {
+          setSnapshotsByProject((prev) => ({ ...prev, [projectId]: kept }));
+        })
+        .catch(() => {
+          // Non-blocking safety snapshot
+        });
+
+      updateActiveProject(() => result.nextProject, true);
+      const restoreSnapshotProject = currentProject;
+      notify(
+        'success',
+        trStore(
+          `Merged ${result.importedCount} Latin/numeral glyph${result.importedCount === 1 ? '' : 's'} from "${result.sourceFamilyName}" (scale ${Math.round(result.appliedScaleFactor * 100)}%).`,
+          `تم دمج ${result.importedCount} حرفاً/رقماً لاتينياً من "${result.sourceFamilyName}" (بمقياس ${Math.round(result.appliedScaleFactor * 100)}%).`,
+        ),
+        {
+          label: trStore('Undo', 'تراجع'),
+          onClick: () => {
+            updateActiveProject(() => restoreSnapshotProject, true);
+            notify(
+              'neutral',
+              trStore(
+                'Restored project backup from before Latin companion merge.',
+                'تم استرجاع النسخة الاحتياطية لما قبل دمج الحروف اللاتينية.',
+              ),
+            );
+          },
+        },
+      );
     },
     [activeProjectIdRef, notify, projectsRef, repoRef, setSnapshotsByProject, updateActiveProject],
   );
@@ -973,6 +1214,7 @@ export function useGlyphSlotActions({
     updateGlyphSlot,
     addCustomGlyphSlot,
     applySmartDotComponents,
+    generateArabicSiblings,
     updateUserGuides,
     updateSnapPreferences,
     applyWorkspaceSnapshot,
@@ -985,6 +1227,8 @@ export function useGlyphSlotActions({
     batchAutoFixProject,
     applyTargetedValidationFix,
     scaleProjectLiveSpinesWeight,
+    syncProjectQalamStyle,
+    mergeLatinCompanionIntoActiveProject,
     importGlyphSvg,
     batchImportGlyphSvgs,
     removeGlyphArtwork,

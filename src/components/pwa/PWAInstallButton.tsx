@@ -20,7 +20,7 @@ export function PWAInstallButton() {
           type="button"
           data-testid="pwa-install-btn"
           onClick={() => void install()}
-          className="h-[28px] px-2.5 inline-flex items-center gap-1.5 text-[11px] font-semibold studio-btn cursor-pointer whitespace-nowrap shrink-0"
+          className="h-6 px-2 inline-flex items-center gap-1 text-[11px] font-semibold studio-btn cursor-pointer whitespace-nowrap shrink-0"
         >
           <DownloadSimple weight="fill" className="w-3.5 h-3.5 text-[#8CC63F] shrink-0" />
           <span className="hidden xl:inline">{tr('Install App', 'تثبيت التطبيق')}</span>
@@ -36,7 +36,7 @@ export function PWAInstallButton() {
           type="button"
           data-testid="pwa-ios-install-btn"
           onClick={() => setShowIOSGuide(true)}
-          className="h-[28px] px-2.5 inline-flex items-center gap-1.5 text-[11px] font-semibold studio-btn cursor-pointer whitespace-nowrap shrink-0"
+          className="h-6 px-2 inline-flex items-center gap-1 text-[11px] font-semibold studio-btn cursor-pointer whitespace-nowrap shrink-0"
         >
           <DownloadSimple weight="fill" className="w-3.5 h-3.5 text-[#8CC63F] shrink-0" />
           <span>{tr('Install', 'تثبيت')}</span>

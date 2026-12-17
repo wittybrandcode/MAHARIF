@@ -22,13 +22,24 @@ import type {
   ValidationRuleRunner,
 } from './types';
 
+import type { GlyphGeometryReport } from './geometryInspector';
+
 const windingReportCache = new WeakMap<string[], GlyphWindingReport>();
+const geometryReportCache = new WeakMap<string[], GlyphGeometryReport>();
 
 function getCachedWindingReport(pathData: string[]): GlyphWindingReport {
   const cached = windingReportCache.get(pathData);
   if (cached) return cached;
   const computed = analyzeGlyphWinding(pathData);
   windingReportCache.set(pathData, computed);
+  return computed;
+}
+
+function getCachedGeometryReport(pathData: string[]): GlyphGeometryReport {
+  const cached = geometryReportCache.get(pathData);
+  if (cached) return cached;
+  const computed = analyzeGlyphGeometry(pathData);
+  geometryReportCache.set(pathData, computed);
   return computed;
 }
 
@@ -286,7 +297,7 @@ export function evaluateProjectReadiness(
     glyphsByName,
     seenNames,
     getWindingReport: getCachedWindingReport,
-    getGeometryReport: analyzeGlyphGeometry,
+    getGeometryReport: getCachedGeometryReport,
   };
 
   const rawIssues: ValidationIssue[] = [];

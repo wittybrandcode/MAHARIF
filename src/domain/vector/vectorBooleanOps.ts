@@ -173,8 +173,10 @@ function splitCubicAtRange(
   t0: number,
   t1: number,
 ): [Point2D, Point2D, Point2D, Point2D] {
-  const clamped0 = Math.max(0, Math.min(1, t0));
-  const clamped1 = Math.max(0, Math.min(1, t1));
+  const raw0 = Number.isFinite(t0) ? t0 : 0;
+  const raw1 = Number.isFinite(t1) ? t1 : 1;
+  const clamped0 = Math.max(0, Math.min(1, Math.min(raw0, raw1)));
+  const clamped1 = Math.max(0, Math.min(1, Math.max(raw0, raw1)));
   if (clamped0 <= 1e-4 && clamped1 >= 1 - 1e-4) {
     return [p0, p1, p2, p3];
   }
@@ -798,8 +800,16 @@ function reconstructContourFromCycle(
   if (simplified.length < (hasCurve ? 2 : 3)) return null;
 
   for (let idx = 0; idx < simplified.length; idx += 1) {
-    simplified[idx].id = `${contourId}_n${idx}`;
-    simplified[idx].nodeType = inferNodeType(simplified[idx]);
+    const nd = simplified[idx];
+    if (!Number.isFinite(nd.x) || !Number.isFinite(nd.y)) return null;
+    if (nd.handleIn && (!Number.isFinite(nd.handleIn.x) || !Number.isFinite(nd.handleIn.y))) {
+      nd.handleIn = null;
+    }
+    if (nd.handleOut && (!Number.isFinite(nd.handleOut.x) || !Number.isFinite(nd.handleOut.y))) {
+      nd.handleOut = null;
+    }
+    nd.id = `${contourId}_n${idx}`;
+    nd.nodeType = inferNodeType(nd);
   }
 
   const contour: EditableContour = {
@@ -811,7 +821,7 @@ function reconstructContourFromCycle(
   };
 
   const area = computePolygonSignedArea(sampleContourPolyline(contour, 0.25));
-  return Math.abs(area) <= AREA_EPSILON ? null : contour;
+  return !Number.isFinite(area) || Math.abs(area) <= AREA_EPSILON ? null : contour;
 }
 
 function alignContoursWindingByStrictNesting(contours: EditableContour[]): {
@@ -917,17 +927,34 @@ function booleanOpGlyphGraphContours(
   const workingRaw: EditableContour[] = [];
 
   for (const contour of graph.contours) {
-    const hasCurve = contour.nodes.some((n) => Boolean(n.handleIn || n.handleOut));
+    const cloned = cloneNodeContour(contour);
+    let hasNonFiniteAnchor = false;
+    for (const nd of cloned.nodes) {
+      if (!Number.isFinite(nd.x) || !Number.isFinite(nd.y)) {
+        hasNonFiniteAnchor = true;
+        break;
+      }
+      if (nd.handleIn && (!Number.isFinite(nd.handleIn.x) || !Number.isFinite(nd.handleIn.y))) {
+        nd.handleIn = null;
+      }
+      if (nd.handleOut && (!Number.isFinite(nd.handleOut.x) || !Number.isFinite(nd.handleOut.y))) {
+        nd.handleOut = null;
+      }
+    }
+    if (hasNonFiniteAnchor) {
+      continue;
+    }
+    const hasCurve = cloned.nodes.some((n) => Boolean(n.handleIn || n.handleOut));
     const minNodes = hasCurve ? 2 : 3;
     if (
-      !targetIds.has(contour.id) ||
-      !isContourEditable(contour) ||
-      !contour.closed ||
-      contour.nodes.length < minNodes
+      !targetIds.has(cloned.id) ||
+      !isContourEditable(cloned) ||
+      !cloned.closed ||
+      cloned.nodes.length < minNodes
     ) {
-      untouchedContours.push(cloneNodeContour(contour));
+      untouchedContours.push(cloned);
     } else {
-      workingRaw.push(cloneNodeContour(contour));
+      workingRaw.push(cloned);
     }
   }
 
@@ -946,7 +973,7 @@ function booleanOpGlyphGraphContours(
   }
 
   // Classify roles using strict geometric containment (never misclassifying partial overlaps as counters)
-  const polyEntries = workingRaw.map((c) => {
+  const rawPolyEntries = workingRaw.map((c) => {
     const poly = sampleContourPolyline(c, 0.25);
     return {
       contour: c,
@@ -956,6 +983,48 @@ function booleanOpGlyphGraphContours(
       hasSelfIntersection: detectPolygonSelfIntersection(poly),
     };
   });
+
+  // Drop degenerate zero-area non-self-intersecting slivers so they cannot poison planar subdivision
+  const validIndices: number[] = [];
+  for (let i = 0; i < rawPolyEntries.length; i += 1) {
+    const e = rawPolyEntries[i];
+    if (e.poly.length >= 3 && (Math.abs(e.area) > AREA_EPSILON || e.hasSelfIntersection)) {
+      validIndices.push(i);
+    }
+  }
+  const droppedDegenerateCount = workingRaw.length - validIndices.length;
+  const polyEntries = validIndices.map((idx) => rawPolyEntries[idx]);
+  const activeWorking = validIndices.map((idx) => workingRaw[idx]);
+  workingRaw.length = 0;
+  workingRaw.push(...activeWorking);
+
+  if (workingRaw.length === 0 || (requiresPair && workingRaw.length < 2)) {
+    if (droppedDegenerateCount > 0 && !requiresPair && untouchedContours.length > 0) {
+      return {
+        graph: {
+          contours: untouchedContours,
+          pathEntryCount: Math.max(graph.pathEntryCount, untouchedContours.length),
+        },
+        changed: true,
+        beforeContourCount,
+        afterContourCount: untouchedContours.length,
+        beforeNodeCount,
+        afterNodeCount: countGraphNodes(untouchedContours),
+        intersectionCount: 0,
+        operation: operationLabel,
+      };
+    }
+    return {
+      graph: cloneGraph(graph),
+      changed: false,
+      beforeContourCount,
+      afterContourCount: beforeContourCount,
+      beforeNodeCount,
+      afterNodeCount: beforeNodeCount,
+      intersectionCount: 0,
+      operation: operationLabel,
+    };
+  }
 
   const depths = polyEntries.map(() => 0);
   for (let i = 0; i < polyEntries.length; i += 1) {
@@ -1066,7 +1135,7 @@ function booleanOpGlyphGraphContours(
   const canUseNonOverlapFastPath = rule === 'union' || rule === 'evenodd';
   if (canUseNonOverlapFastPath && !hasAnyOverlapOrSelf) {
     const { contours: aligned, reversedCount } = alignContoursWindingByStrictNesting(workingRaw);
-    if (reversedCount === 0) {
+    if (reversedCount === 0 && droppedDegenerateCount === 0) {
       return {
         graph: cloneGraph(graph),
         changed: false,
@@ -1237,13 +1306,13 @@ function booleanOpGlyphGraphContours(
           }
         }
       } else {
-        // Collinear or overlapping parallel segments
+        // Collinear or overlapping parallel segments (aligned with WELD_TOLERANCE)
         const perpDist = Math.abs((s2.a.x - s1.a.x) * dy1 - (s2.a.y - s1.a.y) * dx1) / len1;
-        if (perpDist <= 1e-3) {
-          const tA = checkPointNearSegment(s2.a, s1.a, s1.b, len1, 1e-3);
-          const tB = checkPointNearSegment(s2.b, s1.a, s1.b, len1, 1e-3);
-          const uA = checkPointNearSegment(s1.a, s2.a, s2.b, len2, 1e-3);
-          const uB = checkPointNearSegment(s1.b, s2.a, s2.b, len2, 1e-3);
+        if (perpDist <= WELD_TOLERANCE) {
+          const tA = checkPointNearSegment(s2.a, s1.a, s1.b, len1, WELD_TOLERANCE);
+          const tB = checkPointNearSegment(s2.b, s1.a, s1.b, len1, WELD_TOLERANCE);
+          const uA = checkPointNearSegment(s1.a, s2.a, s2.b, len2, WELD_TOLERANCE);
+          const uB = checkPointNearSegment(s1.b, s2.a, s2.b, len2, WELD_TOLERANCE);
           if (tA !== null && recordUniqueSplit(segSplits[i], tA, len1)) {
             recordIntersectionCoord(s2.a);
           }
@@ -1259,21 +1328,21 @@ function booleanOpGlyphGraphContours(
         }
       }
 
-      // Endpoint T-junction safety check
+      // Endpoint T-junction safety check (aligned with WELD_TOLERANCE)
       if (s1.contourIdx !== s2.contourIdx) {
-        const t1 = checkPointNearSegment(s2.a, s1.a, s1.b, len1, 1e-3);
+        const t1 = checkPointNearSegment(s2.a, s1.a, s1.b, len1, WELD_TOLERANCE);
         if (t1 !== null && recordUniqueSplit(segSplits[i], t1, len1)) {
           recordIntersectionCoord(s2.a);
         }
-        const t2 = checkPointNearSegment(s2.b, s1.a, s1.b, len1, 1e-3);
+        const t2 = checkPointNearSegment(s2.b, s1.a, s1.b, len1, WELD_TOLERANCE);
         if (t2 !== null && recordUniqueSplit(segSplits[i], t2, len1)) {
           recordIntersectionCoord(s2.b);
         }
-        const u1 = checkPointNearSegment(s1.a, s2.a, s2.b, len2, 1e-3);
+        const u1 = checkPointNearSegment(s1.a, s2.a, s2.b, len2, WELD_TOLERANCE);
         if (u1 !== null && recordUniqueSplit(segSplits[j], u1, len2)) {
           recordIntersectionCoord(s1.a);
         }
-        const u2 = checkPointNearSegment(s1.b, s2.a, s2.b, len2, 1e-3);
+        const u2 = checkPointNearSegment(s1.b, s2.a, s2.b, len2, WELD_TOLERANCE);
         if (u2 !== null && recordUniqueSplit(segSplits[j], u2, len2)) {
           recordIntersectionCoord(s1.b);
         }

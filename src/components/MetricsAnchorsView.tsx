@@ -11,6 +11,7 @@ import type {
   FontMetrics,
   FontProject,
   GlyphCategory,
+  GlyphComponentRef,
   GlyphDefinition,
   GlyphMetrics,
 } from '../domain/types';
@@ -27,7 +28,11 @@ interface MetricsAnchorsViewProps {
   onUpdateGlyph: (glyphId: string, patch: Partial<GlyphDefinition>) => void;
   onBatchUpdateGlyphAnchors: (updates: Array<{ glyphId: string; anchors: Anchor[] }>) => void;
   onBatchUpdateGlyphMetrics?: (
-    updates: Array<{ glyphId: string; metrics: GlyphMetrics }>,
+    updates: Array<{
+      glyphId: string;
+      metrics: GlyphMetrics;
+      components?: GlyphComponentRef[];
+    }>,
     toastMessage?: string,
     snapshotLabel?: string,
   ) => void;

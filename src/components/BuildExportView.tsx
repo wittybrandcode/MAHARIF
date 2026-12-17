@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { SlidersHorizontal } from '@phosphor-icons/react';
 import type { BatchAutoFixReport } from '../domain/batchAutoFix';
 import { buildGlyphLookupMap, glyphHasResolvedArtwork } from '../domain/componentResolver';
 import type { LocalFontCompileOptions, LocalFontCompileResult, LocalFontFormat } from '../domain/localFontCompiler';
 import { computeProjectProgress } from '../domain/projectFactory';
+import { WEIGHT_VARIANT_PRESETS } from '../domain/vector/liveSpineSync';
 import type {
   BuildArtifact,
   BuildJob,
@@ -68,6 +70,11 @@ interface BuildExportViewProps {
     fixAction: ValidationFixActionId,
     targetGlyphIds?: string[],
   ) => TargetedValidationFixResult | null;
+  onCreateWeightVariant?: (options: {
+    styleName: string;
+    weightMultiplier: number;
+    openAfterCreate?: boolean;
+  }) => Promise<FontProject | null>;
   onUpsertBuildJob: (job: BuildJob) => void;
   onNotify: (tone: 'neutral' | 'success' | 'warning' | 'error', message: string) => void;
 }
@@ -94,11 +101,14 @@ export function BuildExportView({
   onOpenGlyph,
   onBatchAutoFix,
   onApplyTargetedFix,
+  onCreateWeightVariant,
   onUpsertBuildJob,
   onNotify,
 }: BuildExportViewProps) {
   const { locale, tr } = useUiLocale();
   const isDesktopXl = useMediaQuery('(min-width: 1280px)');
+  const [creatingWeightId, setCreatingWeightId] = useState<string | null>(null);
+  const [openVariantAfterCreate, setOpenVariantAfterCreate] = useState(false);
   const [serviceStatus, setServiceStatus] = useState<FontEngineServiceStatus | null>(null);
   const [lastAutoFixReport, setLastAutoFixReport] = useState<BatchAutoFixReport | null>(null);
   const [checkingStatus, setCheckingStatus] = useState(false);
@@ -172,6 +182,10 @@ export function BuildExportView({
     const glyphsById = buildGlyphLookupMap(project.glyphs);
     return project.glyphs.filter((g) => glyphHasResolvedArtwork(g, glyphsById)).length;
   }, [project.glyphs]);
+  const liveSpineGlyphCount = useMemo(
+    () => project.glyphs.filter((g) => (g.asset?.liveSpines?.length ?? 0) > 0).length,
+    [project.glyphs],
+  );
   const activeProofForProject =
     localFontProof && localFontProof.projectId === project.id ? localFontProof : null;
   const isLocalProofStale =
@@ -601,6 +615,80 @@ export function BuildExportView({
         onExportWebfontKit={onExportWebfontKit}
         onExportProjectArchive={onExportProjectArchive}
       />
+
+      {/* Weight Family Generator from Live Variable Spines */}
+      {onCreateWeightVariant && (
+        <section
+          data-testid="build-weight-family-generator"
+          className="bg-[#242830] border border-[#434853] p-3.5 space-y-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <SlidersHorizontal weight="bold" className="w-4 h-4 text-[#8CC63F]" />
+              <div>
+                <h2 className="text-xs font-semibold text-[#DCE0E8]">
+                  {tr('Weight Family Generator (Live Spines)', 'مولّد أوزان العائلة (من السبلاين الحي)')}
+                </h2>
+                <p className="text-[11px] text-[#8E95A2]">
+                  {liveSpineGlyphCount > 0
+                    ? tr(
+                        `Clone this project into new Light, Medium, Bold, or Black weights with auto-rebalanced spacing (${liveSpineGlyphCount} live-spine glyphs).`,
+                        `أنشئ أوزان خفيف، متوسط، عريض، أو سميك بنقرة واحدة مع ضبط تلقائي للمسافات (${liveSpineGlyphCount} حرفاً بالسبلاين الحي).`,
+                      )
+                    : tr(
+                        'Draw strokes with the Live Variable Spine tool to generate Light/Bold weight variants in 1 click.',
+                        'ارسم الحروف بأداة السبلاين الحي المتغير لتتمكن من توليد أوزان خفيف وعريض تلقائياً بنقرة واحدة.',
+                      )}
+                </p>
+              </div>
+            </div>
+            <label className="inline-flex items-center gap-1.5 text-[11px] text-[#B8BEC9] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={openVariantAfterCreate}
+                onChange={(e) => setOpenVariantAfterCreate(e.target.checked)}
+                className="accent-[#8CC63F]"
+              />
+              <span>{tr('Open immediately', 'فتح الوزن فوراً')}</span>
+            </label>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {WEIGHT_VARIANT_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                data-testid={`generate-weight-${preset.id}`}
+                disabled={liveSpineGlyphCount === 0 || creatingWeightId !== null}
+                onClick={async () => {
+                  setCreatingWeightId(preset.id);
+                  try {
+                    await onCreateWeightVariant({
+                      styleName: preset.styleName,
+                      weightMultiplier: preset.multiplier,
+                      openAfterCreate: openVariantAfterCreate,
+                    });
+                  } finally {
+                    setCreatingWeightId(null);
+                  }
+                }}
+                className="studio-btn-elevated py-2 px-2.5 text-start flex flex-col gap-0.5 rounded-none cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:border-[#8CC63F]"
+              >
+                <span className="text-xs font-semibold text-[#DCE0E8]">
+                  {creatingWeightId === preset.id
+                    ? tr('Creating…', 'جارٍ الإنشاء…')
+                    : locale === 'ar'
+                      ? preset.labelAr
+                      : preset.styleName}
+                </span>
+                <span dir="ltr" className="text-[10px] font-mono text-[#8CC63F] tabular-nums">
+                  ×{preset.multiplier}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 

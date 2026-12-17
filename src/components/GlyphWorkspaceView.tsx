@@ -535,6 +535,7 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
       onDeleteLiveSpine={ws.handleDeleteLiveSpine}
       onConvertOpenContourToLiveSpine={ws.handleConvertOpenContourToLiveSpine}
       onScaleProjectLiveSpinesWeight={props.onScaleProjectLiveSpinesWeight}
+      onSyncProjectQalamStyle={props.onSyncProjectQalamStyle}
     />
   );
 
@@ -556,6 +557,19 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
         showReferenceGhost={ws.showReferenceGhost}
         showContextPreview={ws.showContextPreview}
         showMarkCloud={ws.showMarkCloud}
+        contourCount={ws.outlineTopologyStats?.contourCount ?? 0}
+        selectedNodeCount={ws.selectedNodeIds.length}
+        hasWindingIssues={Boolean(ws.windingReport?.hasWindingIssues)}
+        hasOverlapOrSelfIntersection={Boolean(ws.windingReport?.hasOverlapOrSelfIntersection)}
+        simplifyActive={ws.simplifyActive}
+        expandStrokeActive={ws.expandStrokeActive}
+        penDrawMode={ws.penDrawMode}
+        shapePrimitiveKind={ws.shapePrimitiveKind}
+        activeSpine={
+          ws.fontLiveSpines.find((s) => s.id === ws.selectedSpineId) ??
+          ws.fontLiveSpines[0] ??
+          null
+        }
         zoomPercent={ws.zoomPercent}
         inspectorCollapsed={inspectorCollapsed}
         inspectorDrawerOpen={inspectorDrawerOpen}
@@ -569,6 +583,30 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
         onToggleReferenceGhost={() => ws.setShowReferenceGhost((prev) => !prev)}
         onToggleContextPreview={() => ws.setShowContextPreview((prev) => !prev)}
         onToggleMarkCloud={() => ws.setShowMarkCloud((prev) => !prev)}
+        onGeometryTransform={ws.handleGeometryTransform}
+        onDuplicateSelection={ws.handleDuplicateSelection}
+        onAlignOutline={ws.handleAlignOutline}
+        onBooleanOp={ws.handleBooleanOp}
+        onReverseContour={ws.handleReverseContour}
+        onAutoFixWinding={ws.handleAutoFixWinding}
+        onAddExtrema={ws.handleAddExtrema}
+        onRoundCoordinates={ws.handleRoundCoordinates}
+        onToggleSimplify={ws.handleToggleSimplify}
+        onToggleExpandStroke={ws.handleToggleExpandStroke}
+        onConvertNodesType={ws.handleConvertNodesType}
+        onAlignSelectedNodes={ws.handleAlignSelectedNodesAction}
+        onBalanceHandles={() => ws.handleBalanceHandlesAction()}
+        onRetractHandles={ws.handleRetractHandles}
+        onDeleteSelectedNodes={ws.handleDeleteNodesAction}
+        onSetPenDrawMode={ws.setPenDrawMode}
+        onSelectShapePrimitiveKind={ws.setShapePrimitiveKind}
+        onUpdateLiveSpine={ws.handleUpdateLiveSpine}
+        onFlipSpineProfile={ws.handleFlipSpineProfile}
+        onContinueLiveSpine={ws.handleContinueLiveSpine}
+        onToggleBackgroundVisible={ws.handleToggleBackgroundVisible}
+        onCopyForegroundToBackground={ws.handleCopyForegroundToBackground}
+        onSwapForegroundAndBackground={ws.handleSwapForegroundAndBackground}
+        onSetGlyphStatus={onSetGlyphStatus}
         onZoomByFactor={ws.handleZoomByFactor}
         onFitGlyph={ws.handleFitGlyph}
         onFitWidth={ws.handleFitWidth}

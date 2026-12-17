@@ -6,6 +6,7 @@ import {
   syncDependentGlyphMetrics,
 } from '../componentResolver';
 import { calculateRightSideBearing } from '../fontUnits';
+import { propagateLinkedMetrics } from '../metricsLinking';
 import {
   parseSubpaths,
   prepareNormalizedPathsForFontExport,
@@ -290,13 +291,23 @@ export function applyTargetedValidationFix(
             ? converted.normalizedPathData
             : glyph.asset.normalizedPathData;
         fixedCount += 1;
+        const updated = recomputeBoundsAndBearings(glyph, paths);
         return {
-          ...recomputeBoundsAndBearings(glyph, paths),
-          asset: {
-            ...glyph.asset,
-            normalizedPathData: paths,
-            fillRule: 'nonzero' as const,
-          },
+          ...updated,
+          asset: updated.asset
+            ? {
+                ...updated.asset,
+                fillRule: 'nonzero' as const,
+                warnings: updated.asset.warnings.filter(
+                  (w) => !/evenodd|winding|open contour/i.test(w),
+                ),
+              }
+            : null,
+          validationIssues: glyph.validationIssues.filter(
+            (vi) =>
+              vi.code !== 'FONT_BINARY_IMPORT_WARNING' ||
+              !/evenodd|winding|open contour/i.test(vi.message),
+          ),
           updatedAt: now,
         };
       }
@@ -311,8 +322,22 @@ export function applyTargetedValidationFix(
             : prepared.closedOpenCount > 0;
         if (!changed || prepared.normalizedPathData.length === 0) return glyph;
         fixedCount += 1;
+        const updated = recomputeBoundsAndBearings(glyph, prepared.normalizedPathData);
         return {
-          ...recomputeBoundsAndBearings(glyph, prepared.normalizedPathData),
+          ...updated,
+          asset: updated.asset
+            ? {
+                ...updated.asset,
+                warnings: updated.asset.warnings.filter(
+                  (w) => !/winding|open contour/i.test(w),
+                ),
+              }
+            : null,
+          validationIssues: glyph.validationIssues.filter(
+            (vi) =>
+              vi.code !== 'FONT_BINARY_IMPORT_WARNING' ||
+              !/winding|open contour/i.test(vi.message),
+          ),
           updatedAt: now,
         };
       }
@@ -463,7 +488,7 @@ export function applyTargetedValidationFix(
     };
   }
 
-  const syncedGlyphs = syncDependentGlyphMetrics(nextGlyphs);
+  const syncedGlyphs = propagateLinkedMetrics(syncDependentGlyphMetrics(nextGlyphs)).glyphs;
   return {
     nextProject: {
       ...project,

@@ -1,4 +1,12 @@
 import { getCoveragePresetConfig } from './arabicInventory';
+import { computePathDataBounds } from './componentResolver';
+import {
+  analyzeGlyphWinding,
+  parseSubpaths,
+  prepareNormalizedPathsForFontExport,
+  serializeSubpaths,
+  type PathSegment,
+} from './pathGeometry';
 import { createFontProject } from './projectFactory';
 import type {
   Anchor,
@@ -8,7 +16,12 @@ import type {
   LiveSpineStroke,
   SpineCapStyle,
 } from './types';
+import {
+  insertMissingExtremaOnPaths,
+  removeMicroContoursFromPaths,
+} from './validation/geometryInspector';
 import { syncGlyphAssetLiveSpines } from './vector/liveSpineSync';
+import { unionNormalizedPaths } from './vector/vectorBooleanOps';
 
 export const SAMPLE_DEMO_FAMILY_NAME = 'Maharif Starter';
 export const SAMPLE_DEMO_STYLE_NAME = 'Regular';
@@ -61,7 +74,7 @@ function buildLiveSpine(
   index: number,
   spec: SampleStrokeSpec,
 ): LiveSpineStroke {
-  const nodes: LiveSpineNode[] = spec.pts.map((p, idx) => ({
+  const rawNodes: LiveSpineNode[] = spec.pts.map((p, idx) => ({
     id: `${glyphKey}_sp${index}_n${idx}`,
     x: p.x,
     y: p.y,
@@ -69,6 +82,20 @@ function buildLiveSpine(
     handleOut: p.ho ? { x: p.ho[0], y: p.ho[1] } : null,
     nodeType: p.type ?? (p.hi || p.ho ? 'smooth' : 'corner'),
   }));
+
+  // Collapse coincident closing node on closed loops so no zero-length degenerate closing segment is produced
+  const nodes = [...rawNodes];
+  if (spec.closed && nodes.length >= 3) {
+    const first = nodes[0];
+    const last = nodes[nodes.length - 1];
+    if (Math.hypot(last.x - first.x, last.y - first.y) < 1e-3) {
+      nodes[0] = {
+        ...first,
+        handleIn: first.handleIn ?? last.handleIn,
+      };
+      nodes.pop();
+    }
+  }
 
   const width = spec.width ?? 68;
   const half = Math.round(width / 2);
@@ -1082,22 +1109,22 @@ const SAMPLE_GLYPH_BLUEPRINTS: Record<string, SampleGlyphBlueprint> = {
       },
       {
         pts: [
-          { x: 210, y: 44, ho: [280, 64], type: 'smooth' },
-          { x: 210, y: 245, hi: [280, 235], ho: [140, 235], type: 'smooth' },
-          { x: 210, y: 44, hi: [140, 64], type: 'smooth' },
+          { x: 210, y: 46, ho: [305, 66], type: 'smooth' },
+          { x: 210, y: 255, hi: [305, 240], ho: [115, 240], type: 'smooth' },
+          { x: 210, y: 46, hi: [115, 66], type: 'smooth' },
         ],
-        width: 50,
+        width: 44,
         closed: true,
         startCap: 'round',
         endCap: 'round',
       },
       {
         pts: [
-          { x: 210, y: 28, ho: [270, -10], type: 'smooth' },
-          { x: 210, y: -140, hi: [270, -130], ho: [150, -130], type: 'smooth' },
-          { x: 210, y: 28, hi: [150, -10], type: 'smooth' },
+          { x: 210, y: 26, ho: [295, -10], type: 'smooth' },
+          { x: 210, y: -150, hi: [295, -138], ho: [125, -138], type: 'smooth' },
+          { x: 210, y: 26, hi: [125, -10], type: 'smooth' },
         ],
-        width: 48,
+        width: 42,
         closed: true,
         startCap: 'round',
         endCap: 'round',
@@ -1425,6 +1452,80 @@ const SAMPLE_GLYPH_BLUEPRINTS: Record<string, SampleGlyphBlueprint> = {
   },
 };
 
+function roundExpandedPathsToIntegers(paths: string[]): string[] {
+  return paths.map((d) => {
+    const parsed = parseSubpaths(d);
+    if (parsed.length === 0) return d;
+    const rounded = parsed.map((sp) => ({
+      startX: Math.round(sp.startX),
+      startY: Math.round(sp.startY),
+      closed: sp.closed,
+      segments: sp.segments.map((seg): PathSegment => {
+        if (seg.type === 'L') return { type: 'L', x: Math.round(seg.x), y: Math.round(seg.y) };
+        if (seg.type === 'Q') {
+          return {
+            type: 'Q',
+            cx: Math.round(seg.cx),
+            cy: Math.round(seg.cy),
+            x: Math.round(seg.x),
+            y: Math.round(seg.y),
+          };
+        }
+        return {
+          type: 'C',
+          x1: Math.round(seg.x1),
+          y1: Math.round(seg.y1),
+          x2: Math.round(seg.x2),
+          y2: Math.round(seg.y2),
+          x: Math.round(seg.x),
+          y: Math.round(seg.y),
+        };
+      }),
+    }));
+    return serializeSubpaths(rounded);
+  });
+}
+
+function polishStarterExpandedOutline(paths: string[]): string[] {
+  if (paths.length === 0) return paths;
+  let working = paths;
+
+  // Merge overlapping multi-stroke contours cleanly while preserving liveSpines for non-destructive editing
+  const windingBefore = analyzeGlyphWinding(working);
+  const overlapBefore = windingBefore.overlappingContourCount + windingBefore.selfIntersectingCount;
+  if (overlapBefore > 0) {
+    const merged = unionNormalizedPaths(working);
+    if (merged.normalizedPathData.length > 0) {
+      const windingAfter = analyzeGlyphWinding(merged.normalizedPathData);
+      const overlapAfter = windingAfter.overlappingContourCount + windingAfter.selfIntersectingCount;
+      if (overlapAfter < overlapBefore) {
+        working = merged.normalizedPathData;
+      }
+    }
+  }
+
+  const microRemoved = removeMicroContoursFromPaths(working);
+  if (microRemoved.removedCount > 0 && microRemoved.normalizedPathData.length > 0) {
+    working = microRemoved.normalizedPathData;
+  }
+
+  for (let pass = 0; pass < 2; pass += 1) {
+    const extrema = insertMissingExtremaOnPaths(working);
+    if (extrema.addedExtremaCount > 0 && extrema.normalizedPathData.length > 0) {
+      working = roundExpandedPathsToIntegers(extrema.normalizedPathData);
+    } else {
+      working = roundExpandedPathsToIntegers(working);
+      break;
+    }
+  }
+
+  const prepared = prepareNormalizedPathsForFontExport(working);
+  if (prepared.normalizedPathData.length > 0) {
+    working = roundExpandedPathsToIntegers(prepared.normalizedPathData);
+  }
+  return working;
+}
+
 function applyBlueprintToGlyph(glyph: GlyphDefinition, bp: SampleGlyphBlueprint): GlyphDefinition {
   const spines = bp.strokes.map((spec, idx) => buildLiveSpine(glyph.productionName, idx, spec));
   const synced = syncGlyphAssetLiveSpines(glyph, spines);
@@ -1458,18 +1559,34 @@ function applyBlueprintToGlyph(glyph: GlyphDefinition, bp: SampleGlyphBlueprint)
     });
   }
 
+  let polishedAsset = synced.asset;
+  let nextLsb = synced.metrics.leftSideBearing;
+  let nextRsb = synced.metrics.rightSideBearing;
+
+  if (polishedAsset && polishedAsset.normalizedPathData.length > 0) {
+    const cleanPaths = polishStarterExpandedOutline(polishedAsset.normalizedPathData);
+    const cleanBounds = computePathDataBounds(cleanPaths) ?? polishedAsset.boundsInFontUnits;
+    polishedAsset = {
+      ...polishedAsset,
+      normalizedPathData: cleanPaths,
+      fillRule: 'nonzero',
+      boundsInFontUnits: cleanBounds,
+      warnings: [],
+    };
+    nextLsb = Math.round(cleanBounds.minX);
+    nextRsb = Math.round(bp.advanceWidth - cleanBounds.maxX);
+  }
+
   return {
     ...glyph,
+    required: true,
     status: 'ready',
-    asset: synced.asset,
+    asset: polishedAsset,
     metrics: {
       ...synced.metrics,
       advanceWidth: bp.advanceWidth,
-      leftSideBearing: synced.metrics.leftSideBearing,
-      rightSideBearing:
-        synced.asset?.boundsInFontUnits
-          ? Math.round(bp.advanceWidth - synced.asset.boundsInFontUnits.maxX)
-          : synced.metrics.rightSideBearing,
+      leftSideBearing: nextLsb,
+      rightSideBearing: nextRsb,
     },
     anchors,
     updatedAt: new Date().toISOString(),
@@ -1508,11 +1625,16 @@ export function createSampleDemoFontProject(): FontProject {
       if (glyph.productionName === 'space') {
         return {
           ...glyph,
+          required: true,
           status: 'ready',
           metrics: { ...glyph.metrics, advanceWidth: 260 },
         };
       }
-      return glyph;
+      // Keep undrawn showcase slots open for 1-Click Sibling Generation without blocking starter export
+      return {
+        ...glyph,
+        required: false,
+      };
     }
     return applyBlueprintToGlyph(glyph, bp);
   });

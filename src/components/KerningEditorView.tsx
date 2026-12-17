@@ -153,7 +153,7 @@ export function KerningEditorView({
 
   useEffect(() => {
     if (!isDragging) return;
-    const onMove = (e: MouseEvent) => {
+    const onMove = (e: MouseEvent | PointerEvent) => {
       const active = dragStateRef.current;
       if (!active) return;
       const dxPx = e.clientX - active.startClientX;
@@ -170,17 +170,23 @@ export function KerningEditorView({
     };
     const onUp = () => {
       const active = dragStateRef.current;
+      if (!active) return;
+      dragStateRef.current = null;
       setDragState(null);
-      if (active) {
-        onUpdateKerningPairs(
-          upsertKerningPair(pairsRef.current, rightName, leftName, active.currentValue),
-          true,
-        );
-      }
+      onUpdateKerningPairs(
+        upsertKerningPair(pairsRef.current, rightName, leftName, active.currentValue),
+        true,
+      );
     };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
     return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', onUp);
     };

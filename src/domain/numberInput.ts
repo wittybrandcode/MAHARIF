@@ -5,6 +5,19 @@ export interface NumericStepOptions {
   min?: number;
   max?: number;
   coarse?: boolean;
+  fine?: boolean;
+}
+
+export interface NumericScrubOptions {
+  startValue: number;
+  deltaPx: number;
+  pixelsPerStep?: number;
+  step?: number;
+  min?: number;
+  max?: number;
+  coarse?: boolean;
+  fine?: boolean;
+  decimals?: number;
 }
 
 function getDecimalPlaces(num: number): number {
@@ -46,6 +59,7 @@ export function stepNumericValue({
   min,
   max,
   coarse = false,
+  fine = false,
 }: NumericStepOptions): number {
   const safeStep = Number.isFinite(step) && step > 0 ? step : 1;
   const parsed = parseInputNumber(currentValue);
@@ -55,13 +69,49 @@ export function stepNumericValue({
       ? min
       : 0;
 
-  const multiplier = coarse ? 10 : 1;
+  const multiplier = coarse ? 10 : fine ? 0.1 : 1;
   const delta = safeStep * multiplier * direction;
-  const decimals = Math.max(getDecimalPlaces(base), getDecimalPlaces(safeStep));
+  const extraFineDecimal = fine ? 1 : 0;
+  const decimals = Math.max(
+    getDecimalPlaces(base),
+    getDecimalPlaces(safeStep) + extraFineDecimal,
+  );
   const factor = Math.pow(10, Math.min(6, decimals));
   const rounded = Math.round((base + delta) * factor) / factor;
 
   return clampNumericValue(rounded, min, max);
+}
+
+export function scrubNumericValue({
+  startValue,
+  deltaPx,
+  pixelsPerStep = 3,
+  step = 1,
+  min,
+  max,
+  coarse = false,
+  fine = false,
+  decimals,
+}: NumericScrubOptions): number {
+  const safeStart = Number.isFinite(startValue) ? startValue : 0;
+  const safeStep = Number.isFinite(step) && step > 0 ? step : 1;
+  const safePps = Number.isFinite(pixelsPerStep) && pixelsPerStep > 0 ? pixelsPerStep : 3;
+  const multiplier = coarse ? 10 : fine ? 0.1 : 1;
+  const steps = Math.trunc(deltaPx / safePps);
+  const rawNext = safeStart + steps * safeStep * multiplier;
+  const resolvedDecimals =
+    typeof decimals === 'number' && Number.isFinite(decimals)
+      ? Math.max(0, Math.min(6, decimals))
+      : Math.min(6, Math.max(getDecimalPlaces(safeStart), getDecimalPlaces(safeStep) + (fine ? 1 : 0)));
+  const factor = Math.pow(10, resolvedDecimals);
+  const rounded = Math.round(rawNext * factor) / factor;
+
+  return clampNumericValue(rounded, min, max);
+}
+
+export function getWheelStepDirection(deltaY: number): 1 | -1 | 0 {
+  if (!Number.isFinite(deltaY) || deltaY === 0) return 0;
+  return deltaY < 0 ? 1 : -1;
 }
 
 export function canStepNumericValue(

@@ -13,7 +13,7 @@ export const StudioCheckbox = forwardRef<HTMLInputElement, StudioCheckboxProps>(
   ) {
     return (
       <span
-        className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${wrapperClassName}`}
+        className={`relative inline-flex items-center justify-center w-3.5 h-3.5 shrink-0 ${wrapperClassName}`}
       >
         <input
           {...rest}
@@ -25,15 +25,15 @@ export const StudioCheckbox = forwardRef<HTMLInputElement, StudioCheckboxProps>(
         />
         <span
           aria-hidden="true"
-          className={`w-4 h-4 rounded-none border flex items-center justify-center transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[#8CC63F]/45 peer-focus-visible:border-[#8CC63F] ${
+          className={`w-3.5 h-3.5 rounded-none border flex items-center justify-center transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[#8CC63F]/45 peer-focus-visible:border-[#8CC63F] ${
             checked
               ? 'bg-[#8CC63F] border-[#B5E472] text-[#0E1706]'
-              : 'bg-[#16181D] border-[#434853] peer-hover:border-[#59606F] text-transparent'
+              : 'bg-[#16181D] border-[#434853] peer-hover:border-[#5D6575] text-transparent'
           } ${disabled ? 'opacity-45' : ''}`}
         >
           <Check
             weight="bold"
-            className={`w-3 h-3 transition-transform duration-150 ${
+            className={`w-2.5 h-2.5 transition-transform duration-120 ${
               checked ? 'scale-100' : 'scale-75'
             }`}
           />

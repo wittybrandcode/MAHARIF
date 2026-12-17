@@ -16,6 +16,7 @@
   --studio-header: #2A2E37;
   --studio-popover: #202328;
   --studio-input: #16181D;
+  --studio-hairline: #313640;
   --studio-border-subtle: #3A3E47;
   --studio-border: #434853;
   --studio-border-strong: #494F5C;
@@ -27,6 +28,9 @@
   --studio-green-ink: #0E1706;
   --studio-green-soft: #1D2817;
   --studio-green-border: #4A6B29;
+  --studio-h-2xs: 22px;
+  --studio-h-xs: 24px;
+  --studio-h-sm: 28px;
 }
 
 @layer base {
@@ -95,11 +99,11 @@
     border: 1px solid #434853;
     color: #DCE0E8;
     border-radius: 0px;
-    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
   }
 
   .studio-btn:not(:disabled):hover {
-    background-color: #3A404B;
+    background-color: #373D48;
     border-color: #59606F;
     color: #FFFFFF;
   }
@@ -109,7 +113,7 @@
     border: 1px solid #4F5665;
     color: #ECEFF4;
     border-radius: 0px;
-    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
   }
 
   .studio-btn-elevated:not(:disabled):hover {
@@ -124,7 +128,7 @@
     color: #0E1706;
     font-weight: 700;
     border-radius: 0px;
-    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
   }
 
   .studio-btn-primary:not(:disabled):hover {
@@ -134,25 +138,91 @@
   }
 
   .studio-btn-active {
-    background-color: #8CC63F;
-    border: 1px solid #B5E472;
-    color: #0E1706;
+    background-color: #1E2B16;
+    border: 1px solid #4B6E2A;
+    color: #A3E052;
     font-weight: 600;
     border-radius: 0px;
+    box-shadow: inset 0 -1.5px 0 #8CC63F;
+    transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease;
+  }
+
+  .studio-btn-active:not(:disabled):hover {
+    background-color: #25361B;
+    border-color: #5E8A35;
+    color: #C2F07D;
+  }
+
+  /* Borderless-at-rest compact surface chip (reduces border noise inside inspectors & tool strips) */
+  .studio-chip {
+    background-color: #232730;
+    border: 1px solid transparent;
+    color: #B8BEC9;
+    border-radius: 0px;
+    transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease;
+  }
+
+  .studio-chip:not(:disabled):hover {
+    background-color: #2D323E;
+    border-color: #434853;
+    color: #FFFFFF;
   }
 
   .studio-btn-danger {
-    background-color: #522026;
-    border: 1px solid #7F2D36;
-    color: #FECACA;
+    background-color: #3D1B20;
+    border: 1px solid #6E2932;
+    color: #FCA5A5;
     border-radius: 0px;
-    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
   }
 
   .studio-btn-danger:not(:disabled):hover {
-    background-color: #B91C1C;
+    background-color: #991B1B;
     border-color: #EF4444;
     color: #FFFFFF;
+  }
+
+  /* Compact Pro ghost/hairline icon button */
+  .studio-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: transparent;
+    border: 1px solid transparent;
+    color: #9FA6B4;
+    border-radius: 0px;
+    transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease;
+  }
+
+  .studio-icon-btn:not(:disabled):hover {
+    background-color: #2E333E;
+    border-color: #434853;
+    color: #FFFFFF;
+  }
+
+  .studio-icon-btn[aria-pressed="true"],
+  .studio-icon-btn[data-active="true"] {
+    background-color: #1E2B16;
+    border-color: #4B6E2A;
+    color: #9BE048;
+  }
+
+  /* Compact Pro joined segmented button bar */
+  .studio-segmented {
+    display: inline-flex;
+    align-items: stretch;
+    border: 1px solid #343944;
+    background-color: #1B1E24;
+    border-radius: 0px;
+  }
+
+  .studio-segmented > button {
+    border-radius: 0px;
+    transition: background-color 110ms ease, color 110ms ease;
+  }
+
+  .studio-segmented > button + button {
+    border-inline-start: 1px solid #2A2E38;
   }
 }
 
@@ -174,7 +244,7 @@
 input[type="range"].studio-range {
   -webkit-appearance: none;
   appearance: none;
-  height: 4px;
+  height: 3px;
   background: #353A45;
   border-radius: 0px;
   cursor: pointer;
@@ -188,12 +258,12 @@ input[type="range"].studio-range:focus-visible {
 input[type="range"].studio-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   border-radius: 0px;
   background: #8CC63F;
   border: 1.5px solid #ECFCCB;
-  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), background-color 120ms ease;
 }
 
 input[type="range"].studio-range::-webkit-slider-thumb:hover {
@@ -202,12 +272,12 @@ input[type="range"].studio-range::-webkit-slider-thumb:hover {
 }
 
 input[type="range"].studio-range::-moz-range-thumb {
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   border-radius: 0px;
   background: #8CC63F;
   border: 1.5px solid #ECFCCB;
-  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), background-color 120ms ease;
 }
 
 .tabular-nums {
@@ -239,4 +309,3 @@ input[type="range"].studio-range::-moz-range-thumb {
 [dir="rtl"] [class*="tracking-["]:not([dir="ltr"]) {
   letter-spacing: 0;
 }
-

@@ -332,14 +332,37 @@ export function buildKerningFeaturesSnippet(
   }
   if (lines.length > 0) lines.push('');
 
-  const nonZero = kerningPairs.filter((p) => p.value !== 0);
+  const tier1: KerningPair[] = [];
+  const tier2: KerningPair[] = [];
+  const tier3: KerningPair[] = [];
+  const tier4: KerningPair[] = [];
+
+  for (const p of kerningPairs) {
+    const rCls = p.rightGlyph.startsWith('@');
+    const lCls = p.leftGlyph.startsWith('@');
+    if (!rCls && !lCls) tier1.push(p);
+    else if (!rCls && lCls) tier2.push(p);
+    else if (rCls && !lCls) tier3.push(p);
+    else tier4.push(p);
+  }
+
+  // Fallback resolver excluding Tier 1 so we know whether an explicit 0u exact pair cancels a class rule
+  const lowerTierResolver = buildKerningLookup([...tier2, ...tier3, ...tier4], kerningClasses);
+
+  const orderedRules: KerningPair[] = [
+    ...tier1.filter((p) => p.value !== 0 || lowerTierResolver(p.rightGlyph, p.leftGlyph) !== 0),
+    ...tier2.filter((p) => p.value !== 0),
+    ...tier3.filter((p) => p.value !== 0),
+    ...tier4.filter((p) => p.value !== 0),
+  ];
+
   lines.push('feature kern {');
   lines.push('  script arab;');
   lines.push('  lookup arab_kern {');
-  if (nonZero.length === 0) {
+  if (orderedRules.length === 0) {
     lines.push('    # No non-zero Arabic kerning pairs defined yet');
   } else {
-    for (const pair of nonZero) {
+    for (const pair of orderedRules) {
       lines.push(`    pos ${pair.rightGlyph} ${pair.leftGlyph} ${pair.value};`);
     }
   }

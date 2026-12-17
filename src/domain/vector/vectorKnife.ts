@@ -204,7 +204,13 @@ export function sliceGraphWithLine(
   intersectionCount: number;
   splitContourCount: number;
 } {
-  if (dist(p1, p2) < 2) {
+  if (
+    !Number.isFinite(p1.x) ||
+    !Number.isFinite(p1.y) ||
+    !Number.isFinite(p2.x) ||
+    !Number.isFinite(p2.y) ||
+    dist(p1, p2) < 2
+  ) {
     return { graph, intersectionCount: 0, splitContourCount: 0 };
   }
 
@@ -458,7 +464,11 @@ export function sliceGraphWithLine(
         p = (p + 1) % loop.length;
       }
 
-      if (loop1.length >= 3 && loop2.length >= 3) {
+      const hasCurve = (lp: EditableNode[]) =>
+        lp.some((nd) => Boolean(nd.handleIn || nd.handleOut));
+      const minLoop1 = hasCurve(loop1) ? 2 : 3;
+      const minLoop2 = hasCurve(loop2) ? 2 : 3;
+      if (loop1.length >= minLoop1 && loop2.length >= minLoop2) {
         activeLoops.splice(loopIdx, 1, loop1, loop2);
         cutsAppliedOnContour += 1;
       }

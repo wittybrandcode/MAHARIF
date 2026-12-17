@@ -5,6 +5,8 @@ import type {
   RemoteValidationResponse,
   ShapeTestResponse,
 } from '../../services/fontEngineClient';
+import { StudioCheckbox } from '../ui/StudioCheckbox';
+import { StudioSelect } from '../ui/StudioSelect';
 
 export interface RemoteFontEnginePanelProps {
   shouldShowServerSection: boolean;
@@ -147,22 +149,18 @@ export function RemoteFontEnginePanel({
           </span>
           <div className="flex items-center gap-3">
             <label className="flex items-center gap-1.5 cursor-pointer text-[#DCE0E8]">
-              <input
-                type="checkbox"
+              <StudioCheckbox
                 checked={formatOtf}
                 onChange={(e) => onSetFormatOtf(e.target.checked)}
-                className="accent-[#8CC63F]"
               />
               <span dir="ltr" className="font-mono">
                 OTF
               </span>
             </label>
             <label className="flex items-center gap-1.5 cursor-pointer text-[#DCE0E8]">
-              <input
-                type="checkbox"
+              <StudioCheckbox
                 checked={formatTtf}
                 onChange={(e) => onSetFormatTtf(e.target.checked)}
-                className="accent-[#8CC63F]"
               />
               <span dir="ltr" className="font-mono">
                 TTF
@@ -211,23 +209,24 @@ export function RemoteFontEnginePanel({
 
         {realArtifacts.length > 0 && (
           <div className="pt-1 space-y-2 border-t border-[#313640]">
-            <div className="flex items-center gap-2">
-              <select
+            <div className="flex items-center gap-1.5">
+              <StudioSelect
+                size="xs"
+                wrapperClassName="flex-1 min-w-0"
                 value={selectedArtifactId}
                 onChange={(e) => onSetSelectedArtifactId(e.target.value)}
-                className="flex-1 h-7 px-2 bg-[#16181D] border border-[#434853] text-[11px] text-[#DCE0E8]"
               >
                 {realArtifacts.map((art) => (
                   <option key={art.id} value={art.id}>
                     {art.filename}
                   </option>
                 ))}
-              </select>
+              </StudioSelect>
               <button
                 type="button"
                 disabled={!selectedArtifactId || runningShapeTest}
                 onClick={onRunShapeTest}
-                className="studio-btn h-7 px-2.5 text-[10px] disabled:opacity-40 cursor-pointer"
+                className="studio-btn h-6 px-2.5 text-[10px] disabled:opacity-40 cursor-pointer shrink-0"
               >
                 {runningShapeTest ? tr('Shaping…', 'جارٍ الاختبار…') : tr('Shape Test', 'اختبار الربط')}
               </button>

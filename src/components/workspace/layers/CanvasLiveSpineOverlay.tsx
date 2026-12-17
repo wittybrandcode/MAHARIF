@@ -17,6 +17,7 @@ import {
   type WorkspaceViewport,
 } from '../../../domain/workspaceEngine';
 import { useUiLocale } from '../../../i18n/uiLocale';
+import { StudioNumberInput } from '../../ui/StudioNumberInput';
 import type { ActiveTool, DragInteraction } from '../workspaceTypes';
 
 interface CanvasLiveSpineOverlayProps {
@@ -646,29 +647,31 @@ export function SpineWidthStopPopover({
       data-testid="spine-width-stop-popover"
       onMouseDown={(e) => e.stopPropagation()}
       style={{ left: `${clampedLeft}px`, top: `${clampedTop}px` }}
-      className="absolute z-30 w-[224px] bg-[#1B1E24] border border-[#8CC63F] shadow-2xl p-2.5 space-y-2 text-[11px] text-[#DCE0E8]"
+      className="absolute z-30 w-[232px] bg-[#1B1E24] border border-[#8CC63F] shadow-2xl p-2 space-y-2 text-[11px] text-[#DCE0E8]"
     >
       <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#3A3E47]">
-        <span className="font-semibold text-[#8CC63F] text-[10.5px] uppercase tracking-wide">
+        <span className="font-semibold text-[#8CC63F] text-[10px] uppercase tracking-wide font-mono tabular-nums">
           {tr('Width Stop', 'نقطة السماكة')} · {Math.round(stop.position * 100)}%
         </span>
         <button
           type="button"
           onClick={onClose}
           aria-label={tr('Close width stop editor', 'إغلاق محرر نقطة السماكة')}
-          className="p-0.5 studio-btn rounded-none cursor-pointer"
+          className="w-5 h-5 inline-flex items-center justify-center studio-btn rounded-none cursor-pointer"
         >
-          <X weight="bold" className="w-3 h-3" />
+          <X weight="bold" className="w-2.5 h-2.5" />
         </button>
       </div>
 
       <div className="grid grid-cols-2 gap-1.5">
-        <label className="space-y-0.5">
-          <span className="block text-[9.5px] text-[#8E95A2]">{tr('Total (u)', 'الإجمالي (u)')}</span>
-          <input
-            type="number"
-            dir="ltr"
+        <div className="space-y-0.5">
+          <span className="block text-[9.5px] text-[#8E95A2]">{tr('Total', 'الإجمالي')}</span>
+          <StudioNumberInput
+            size="2xs"
+            prefix="W"
+            unit="u"
             data-testid="stop-popover-total"
+            aria-label={tr('Total width (u)', 'الإجمالي (u)')}
             min={0}
             max={800}
             step={2}
@@ -679,15 +682,16 @@ export function SpineWidthStopPopover({
               const half = Math.max(0, Math.min(400, v / 2));
               onUpdateStop(spine.id, stop.id, { widthLeft: half, widthRight: half });
             }}
-            className="w-full px-1.5 py-1 bg-[#14171C] border border-[#434853] font-mono text-[11px] text-[#DCE0E8] focus:outline-none focus:border-[#8CC63F]"
           />
-        </label>
-        <label className="space-y-0.5">
-          <span className="block text-[9.5px] text-[#8E95A2]">{tr('Position %', 'الموضع %')}</span>
-          <input
-            type="number"
-            dir="ltr"
+        </div>
+        <div className="space-y-0.5">
+          <span className="block text-[9.5px] text-[#8E95A2]">{tr('Position', 'الموضع')}</span>
+          <StudioNumberInput
+            size="2xs"
+            prefix="T"
+            unit="%"
             data-testid="stop-popover-position"
+            aria-label={tr('Position %', 'الموضع %')}
             min={0}
             max={100}
             step={1}
@@ -699,15 +703,16 @@ export function SpineWidthStopPopover({
                 position: Math.max(0, Math.min(1, v / 100)),
               });
             }}
-            className="w-full px-1.5 py-1 bg-[#14171C] border border-[#434853] font-mono text-[11px] text-[#DCE0E8] focus:outline-none focus:border-[#8CC63F]"
           />
-        </label>
-        <label className="space-y-0.5">
-          <span className="block text-[9.5px] text-[#8E95A2]">{tr('Left (u)', 'يسار (u)')}</span>
-          <input
-            type="number"
-            dir="ltr"
+        </div>
+        <div className="space-y-0.5">
+          <span className="block text-[9.5px] text-[#8E95A2]">{tr('Left', 'يسار')}</span>
+          <StudioNumberInput
+            size="2xs"
+            prefix="L"
+            unit="u"
             data-testid="stop-popover-left"
+            aria-label={tr('Left width (u)', 'يسار (u)')}
             min={0}
             max={400}
             step={1}
@@ -717,15 +722,16 @@ export function SpineWidthStopPopover({
               if (!Number.isFinite(v)) return;
               onUpdateStop(spine.id, stop.id, { widthLeft: Math.max(0, Math.min(400, v)) });
             }}
-            className="w-full px-1.5 py-1 bg-[#14171C] border border-[#434853] font-mono text-[11px] text-[#DCE0E8] focus:outline-none focus:border-[#8CC63F]"
           />
-        </label>
-        <label className="space-y-0.5">
-          <span className="block text-[9.5px] text-[#8E95A2]">{tr('Right (u)', 'يمين (u)')}</span>
-          <input
-            type="number"
-            dir="ltr"
+        </div>
+        <div className="space-y-0.5">
+          <span className="block text-[9.5px] text-[#8E95A2]">{tr('Right', 'يمين')}</span>
+          <StudioNumberInput
+            size="2xs"
+            prefix="R"
+            unit="u"
             data-testid="stop-popover-right"
+            aria-label={tr('Right width (u)', 'يمين (u)')}
             min={0}
             max={400}
             step={1}
@@ -735,20 +741,21 @@ export function SpineWidthStopPopover({
               if (!Number.isFinite(v)) return;
               onUpdateStop(spine.id, stop.id, { widthRight: Math.max(0, Math.min(400, v)) });
             }}
-            className="w-full px-1.5 py-1 bg-[#14171C] border border-[#434853] font-mono text-[11px] text-[#DCE0E8] focus:outline-none focus:border-[#8CC63F]"
           />
-        </label>
+        </div>
       </div>
 
       {spine.mode === 'calligraphic' && (
-        <label className="block space-y-0.5">
+        <div className="space-y-0.5">
           <span className="block text-[9.5px] text-[#8E95A2]">
-            {tr('Local Nib Angle (°)', 'زاوية القلم الموضعية (°)')}
+            {tr('Local Nib Angle', 'زاوية القلم الموضعية')}
           </span>
-          <input
-            type="number"
-            dir="ltr"
+          <StudioNumberInput
+            size="2xs"
+            prefix="∠"
+            unit="°"
             data-testid="stop-popover-angle"
+            aria-label={tr('Local Nib Angle (°)', 'زاوية القلم الموضعية (°)')}
             min={0}
             max={180}
             step={1}
@@ -758,9 +765,8 @@ export function SpineWidthStopPopover({
               if (!Number.isFinite(v)) return;
               onUpdateStop(spine.id, stop.id, { angleDeg: ((v % 180) + 180) % 180 });
             }}
-            className="w-full px-1.5 py-1 bg-[#14171C] border border-[#434853] font-mono text-[11px] text-[#DCE0E8] focus:outline-none focus:border-[#8CC63F]"
           />
-        </label>
+        </div>
       )}
 
       {canDelete && (
@@ -771,9 +777,9 @@ export function SpineWidthStopPopover({
             onDeleteStop(spine.id, stop.id);
             onClose();
           }}
-          className="w-full py-1 inline-flex items-center justify-center gap-1 studio-btn-danger rounded-none text-[10.5px] cursor-pointer"
+          className="w-full h-6 inline-flex items-center justify-center gap-1 studio-btn-danger rounded-none text-[10.5px] cursor-pointer"
         >
-          <Trash weight="fill" className="w-3 h-3" />
+          <Trash weight="regular" className="w-3 h-3" />
           <span>{tr('Delete Stop', 'حذف النقطة')}</span>
         </button>
       )}

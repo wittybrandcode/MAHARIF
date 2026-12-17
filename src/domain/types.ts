@@ -277,6 +277,8 @@ export interface GlyphComponentRef {
   order: number;
   locked?: boolean;
   visible?: boolean;
+  /** When true, skips `comp_smartdot_*` child components inside the referenced source glyph during resolution. */
+  excludeSmartDots?: boolean;
 }
 
 export type AnchorClass =
@@ -540,6 +542,7 @@ export interface FontProject {
   validationConfig?: ProjectValidationConfig;
   kerningPairs: KerningPair[];
   kerningClasses?: KerningClass[];
+  pinnedPartIds?: string[];
   buildJobs: BuildJob[];
 }
 

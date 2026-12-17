@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { X } from '@phosphor-icons/react';
+import type { LatinCompanionMergeResult } from '../domain/fontImport/latinCompanionMerger';
 import type { LocalFontCompileOptions } from '../domain/localFontCompiler';
 import type { NewProjectInput } from '../domain/schemas';
 import type { SvgImportAnalysis } from '../domain/svgImporter';
@@ -38,9 +39,10 @@ interface StudioAppModalsProps {
   newProjectOpen: boolean;
   onCloseNewProject: () => void;
   onCreateProject: (input: NewProjectInput) => Promise<FontProject>;
-  fontImportState: { open: boolean; initialFile: File | null };
+  fontImportState: { open: boolean; initialFile: File | null; mode?: 'new_project' | 'merge_latin' };
   onCloseFontImport: () => void;
   onImportCompiledFont: (project: FontProject) => Promise<FontProject>;
+  onMergeLatinCompanion: (result: LatinCompanionMergeResult) => void;
   importModalState: { open: boolean; glyphId: string | null; initialFile: File | null };
   importTargetGlyph: GlyphDefinition | null;
   onCloseImportModal: () => void;
@@ -84,6 +86,7 @@ export function StudioAppModals({
   fontImportState,
   onCloseFontImport,
   onImportCompiledFont,
+  onMergeLatinCompanion,
   importModalState,
   importTargetGlyph,
   onCloseImportModal,
@@ -129,10 +132,15 @@ export function StudioAppModals({
         <Suspense fallback={null}>
           <FontImportModal
             open
+            activeProject={activeProject}
+            initialMode={fontImportState.mode ?? 'new_project'}
             initialFile={fontImportState.initialFile}
             onClose={onCloseFontImport}
             onCreateProject={async (project) => {
               await onImportCompiledFont(project);
+            }}
+            onMergeLatinCompanion={(result) => {
+              onMergeLatinCompanion(result);
             }}
           />
         </Suspense>
@@ -211,6 +219,18 @@ export function StudioAppModals({
           }`}
         >
           <span>{toast.message}</span>
+          {toast.action && (
+            <button
+              type="button"
+              data-testid="toast-action-btn"
+              onClick={() => {
+                toast.action?.onClick();
+              }}
+              className="px-2 py-1 text-[11px] font-semibold bg-[#10141A] border border-[#8CC63F] text-[#C8F08D] hover:bg-[#1E2B16] hover:text-white rounded-none whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            >
+              {toast.action.label}
+            </button>
+          )}
           <button
             type="button"
             onClick={onDismissToast}

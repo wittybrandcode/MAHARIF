@@ -94,6 +94,9 @@ function openDatabase(): Promise<IDBDatabase> {
   return sharedDbPromise;
 }
 
+export const QUOTA_EXCEEDED_USER_MESSAGE =
+  'Browser storage quota exceeded (QuotaExceededError). Export your project as .mft or remove unused projects/snapshots to free space.';
+
 export function isQuotaExceededError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
   const candidate = error as { name?: string; code?: number };
@@ -105,7 +108,7 @@ export function isQuotaExceededError(error: unknown): boolean {
   );
 }
 
-class IndexedDbProjectRepository implements ProjectRepository {
+export class IndexedDbProjectRepository implements ProjectRepository {
   async loadAll(): Promise<ProjectLoadResult> {
     const db = await openDatabase();
     const rawProjects = await new Promise<unknown[]>((resolve, reject) => {
@@ -150,13 +153,41 @@ class IndexedDbProjectRepository implements ProjectRepository {
 
   async saveProject(project: FontProject): Promise<void> {
     const db = await openDatabase();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_PROJECTS, 'readwrite');
-      tx.objectStore(STORE_PROJECTS).put(project);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
-    });
+    const writeProject = async (): Promise<void> => {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_PROJECTS, 'readwrite');
+        tx.objectStore(STORE_PROJECTS).put(project);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+      });
+    };
+
+    try {
+      await writeProject();
+    } catch (error) {
+      if (!isQuotaExceededError(error)) {
+        throw error;
+      }
+
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction(STORE_SNAPSHOTS, 'readwrite');
+          tx.objectStore(STORE_SNAPSHOTS).clear();
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+          tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+        });
+        await writeProject();
+        return;
+      } catch (retryError) {
+        if (!isQuotaExceededError(retryError)) {
+          throw retryError;
+        }
+      }
+
+      throw new Error(QUOTA_EXCEEDED_USER_MESSAGE);
+    }
   }
 
   async deleteProject(projectId: string): Promise<void> {
@@ -227,17 +258,24 @@ class IndexedDbProjectRepository implements ProjectRepository {
     const keptIds = new Set(kept.map((s) => s.id));
     const toDelete = merged.filter((s) => !keptIds.has(s.id));
 
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_SNAPSHOTS, 'readwrite');
-      const store = tx.objectStore(STORE_SNAPSHOTS);
-      store.put(snapshot);
-      for (const stale of toDelete) {
-        store.delete(stale.id);
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_SNAPSHOTS, 'readwrite');
+        const store = tx.objectStore(STORE_SNAPSHOTS);
+        store.put(snapshot);
+        for (const stale of toDelete) {
+          store.delete(stale.id);
+        }
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+      });
+    } catch (error) {
+      if (isQuotaExceededError(error)) {
+        throw new Error(QUOTA_EXCEEDED_USER_MESSAGE);
       }
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
-    });
+      throw error;
+    }
 
     return kept;
   }
@@ -291,9 +329,7 @@ export class LocalStorageFallbackRepository implements ProjectRepository {
         }
       }
 
-      throw new Error(
-        'Browser storage quota exceeded (QuotaExceededError). Export your project as .mft or remove unused projects/snapshots to free space.',
-      );
+      throw new Error(QUOTA_EXCEEDED_USER_MESSAGE);
     }
   }
 

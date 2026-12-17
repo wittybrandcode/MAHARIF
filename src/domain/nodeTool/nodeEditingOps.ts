@@ -22,7 +22,14 @@ export function moveSelectedNodes(
   dx: number,
   dy: number,
 ): EditableGlyphGraph {
-  if (selectedNodeIds.size === 0 || (dx === 0 && dy === 0)) return graph;
+  if (
+    selectedNodeIds.size === 0 ||
+    !Number.isFinite(dx) ||
+    !Number.isFinite(dy) ||
+    (dx === 0 && dy === 0)
+  ) {
+    return graph;
+  }
   const next = cloneGraph(graph);
   for (const contour of next.contours) {
     for (const node of contour.nodes) {
@@ -55,6 +62,7 @@ export function moveNodeHandle(
   targetPos: Point2D,
   breakSymmetry = false,
 ): EditableGlyphGraph {
+  if (!Number.isFinite(targetPos.x) || !Number.isFinite(targetPos.y)) return graph;
   const next = cloneGraph(graph);
   for (const contour of next.contours) {
     const node = contour.nodes.find((n) => n.id === nodeId);
@@ -710,7 +718,14 @@ export function adjustCubicSegmentCurve(
   deltaY: number,
   lockDirections = false,
 ): EditableGlyphGraph {
-  if (deltaX === 0 && deltaY === 0) return graph;
+  if (
+    !Number.isFinite(t) ||
+    !Number.isFinite(deltaX) ||
+    !Number.isFinite(deltaY) ||
+    (deltaX === 0 && deltaY === 0)
+  ) {
+    return graph;
+  }
   const next = cloneGraph(graph);
   const contour = next.contours.find((c) => c.id === contourId);
   if (!contour || contour.nodes.length < 2) return graph;
@@ -762,8 +777,11 @@ export function adjustCubicSegmentCurve(
         s2 = (proj2 * clampedT) / denom;
       }
 
-      const nextLen1 = Math.max(HANDLE_EPSILON * 2, l1 + s1);
-      const nextLen2 = Math.max(HANDLE_EPSILON * 2, l2 + s2);
+      const maxHandleLen = Math.max(l1, l2, dist(a, b) * 4, 2000);
+      const safeS1 = Number.isFinite(s1) ? s1 : 0;
+      const safeS2 = Number.isFinite(s2) ? s2 : 0;
+      const nextLen1 = Math.max(HANDLE_EPSILON * 2, Math.min(maxHandleLen, l1 + safeS1));
+      const nextLen2 = Math.max(HANDLE_EPSILON * 2, Math.min(maxHandleLen, l2 + safeS2));
       p1 = { x: a.x + u1x * nextLen1, y: a.y + u1y * nextLen1 };
       p2 = { x: b.x + u2x * nextLen2, y: b.y + u2y * nextLen2 };
 
@@ -1041,6 +1059,8 @@ export function deleteSelectedNodesSmart(
           const fitted = fitCubicAcrossSubchain(nodes[startIdx], spanRemoved, nodes[endIdx]);
           nodes[startIdx].handleOut = fitted.handleOut;
           nodes[endIdx].handleIn = fitted.handleIn;
+          nodes[startIdx].nodeType = inferHandleTypePreserveZero(nodes[startIdx]);
+          nodes[endIdx].nodeType = inferHandleTypePreserveZero(nodes[endIdx]);
         }
       }
     } else {
@@ -1056,6 +1076,8 @@ export function deleteSelectedNodesSmart(
           const fitted = fitCubicAcrossSubchain(nodes[startIdx], spanRemoved, nodes[endIdx]);
           nodes[startIdx].handleOut = fitted.handleOut;
           nodes[endIdx].handleIn = fitted.handleIn;
+          nodes[startIdx].nodeType = inferHandleTypePreserveZero(nodes[startIdx]);
+          nodes[endIdx].nodeType = inferHandleTypePreserveZero(nodes[endIdx]);
         }
       }
       // Clear outer handles if open endpoints were trimmed

@@ -136,16 +136,16 @@ export function InspectorGuidesSnapTab({
         </label>
 
         <div className="flex items-center justify-between gap-2">
-          <label htmlFor="snap-tolerance-px" className="text-[#8E95A2]">
-            {tr('Snap Tolerance (screen px)', 'حساسية الالتقاط (بكسل)')}
+          <label htmlFor="snap-tolerance-px" className="text-[11px] text-[#8E95A2]">
+            {tr('Snap Tolerance (px)', 'حساسية الالتقاط (بكسل)')}
           </label>
           <StudioNumberInput
             id="snap-tolerance-px"
-            size="sm"
+            size="xs"
             min={1}
             max={40}
             unit="px"
-            className="w-24"
+            className="w-20"
             value={project.snapPreferences.tolerancePx}
             onChange={(e) => {
               const v = Math.min(40, Math.max(1, Math.round(Number(e.target.value) || 8)));
@@ -217,14 +217,14 @@ export function InspectorGuidesSnapTab({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 pt-0.5">
-          <div className="space-y-1">
-            <label htmlFor="grid-spacing-u" className="block text-[11px] text-[#8E95A2]">
-              {tr('Grid Major (u)', 'الشبكة الرئيسية (وحدة)')}
+        <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+          <div className="space-y-0.5">
+            <label htmlFor="grid-spacing-u" className="block text-[10px] text-[#8E95A2]">
+              {tr('Grid Major', 'الشبكة الرئيسية')}
             </label>
             <StudioNumberInput
               id="grid-spacing-u"
-              size="sm"
+              size="xs"
               min={resolvedGrid.subdivisions}
               max={maxMajorForSubs}
               step={resolvedGrid.subdivisions}
@@ -257,13 +257,13 @@ export function InspectorGuidesSnapTab({
               }}
             />
           </div>
-          <div className="space-y-1">
-            <label htmlFor="grid-subdiv" className="block text-[11px] text-[#8E95A2]">
+          <div className="space-y-0.5">
+            <label htmlFor="grid-subdiv" className="block text-[10px] text-[#8E95A2]">
               {tr('Subdivisions', 'التقسيمات الفرعية')}
             </label>
             <StudioNumberInput
               id="grid-subdiv"
-              size="sm"
+              size="xs"
               min={1}
               max={16}
               value={resolvedGrid.subdivisions}
@@ -287,7 +287,7 @@ export function InspectorGuidesSnapTab({
         <div
           role="group"
           aria-label={tr('Grid density scale', 'مقياس كثافة الشبكة')}
-          className="grid grid-cols-4 gap-1"
+          className="studio-segmented w-full h-6"
         >
           <button
             type="button"
@@ -295,7 +295,7 @@ export function InspectorGuidesSnapTab({
             disabled={resolvedGrid.minorStep <= 1}
             onClick={() => applyScaleAction('halve')}
             title={tr('Halve cell size (integer floor >= 1u)', 'تصغير حجم المربع للنصف (حتى 1u)')}
-            className="h-[24px] px-1.5 rounded-none border bg-[#16181D] border-[#3A3E47] text-[10.5px] font-mono text-[#B8BEC9] hover:border-[#59606F] hover:text-[#DCE0E8] disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+            className="flex-1 h-full px-1 text-[10.5px] font-mono text-[#B8BEC9] hover:bg-[#232731] hover:text-[#FFFFFF] disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
           >
             <span dir="ltr">÷2</span>
           </button>
@@ -305,7 +305,7 @@ export function InspectorGuidesSnapTab({
             disabled={resolvedGrid.majorStep * 2 > 512}
             onClick={() => applyScaleAction('double')}
             title={tr('Double cell size', 'مضاعفة حجم المربع')}
-            className="h-[24px] px-1.5 rounded-none border bg-[#16181D] border-[#3A3E47] text-[10.5px] font-mono text-[#B8BEC9] hover:border-[#59606F] hover:text-[#DCE0E8] disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+            className="flex-1 h-full px-1 text-[10.5px] font-mono text-[#B8BEC9] hover:bg-[#232731] hover:text-[#FFFFFF] disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
           >
             <span dir="ltr">×2</span>
           </button>
@@ -315,10 +315,10 @@ export function InspectorGuidesSnapTab({
             aria-pressed={resolvedGrid.minorStep === 1}
             onClick={() => applyScaleAction('unit')}
             title={tr('Exact 1u OpenType unit grid', 'شبكة دقة 1u (أصغر وحدة صحيحة)')}
-            className={`h-[24px] px-1.5 rounded-none border text-[10.5px] font-mono font-semibold transition-colors cursor-pointer ${
+            className={`flex-1 h-full px-1 text-[10.5px] font-mono font-semibold transition-colors cursor-pointer ${
               resolvedGrid.minorStep === 1
-                ? 'bg-[#8CC63F]/15 border-[#8CC63F] text-[#8CC63F]'
-                : 'bg-[#16181D] border-[#3A3E47] text-[#B8BEC9] hover:border-[#59606F] hover:text-[#DCE0E8]'
+                ? 'bg-[#8CC63F]/15 text-[#8CC63F]'
+                : 'text-[#B8BEC9] hover:bg-[#232731] hover:text-[#FFFFFF]'
             }`}
           >
             <span dir="ltr">1u</span>
@@ -329,7 +329,7 @@ export function InspectorGuidesSnapTab({
             disabled={resolvedGrid.majorStep === defaultMajor}
             onClick={() => applyScaleAction('reset')}
             title={tr(`Reset major to ${defaultMajor}u`, `استعادة الرئيسي إلى ${defaultMajor}u`)}
-            className="h-[24px] px-1.5 rounded-none border bg-[#16181D] border-[#3A3E47] text-[10px] text-[#B8BEC9] hover:border-[#59606F] hover:text-[#DCE0E8] disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer truncate"
+            className="flex-1 h-full px-1 text-[10px] text-[#B8BEC9] hover:bg-[#232731] hover:text-[#FFFFFF] disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer truncate"
           >
             {tr('Reset', 'افتراضي')}
           </button>
@@ -392,7 +392,7 @@ export function InspectorGuidesSnapTab({
             <div
               key={target}
               data-testid={`snap-target-row-${target}`}
-              className="px-2.5 py-1.5 flex items-center justify-between gap-2"
+              className="px-2 py-1 flex items-center justify-between gap-2"
             >
               <label className="flex items-center gap-2 cursor-pointer min-w-0">
                 <StudioCheckbox
@@ -403,7 +403,7 @@ export function InspectorGuidesSnapTab({
                   {idx + 1}. {localizeSnapTarget(target, locale)}
                 </span>
               </label>
-              <div className="flex items-center gap-0.5 shrink-0">
+              <div className="studio-segmented h-5 shrink-0">
                 <StudioTooltip label={tr('Move priority up', 'رفع الأولوية')} side="left">
                   <button
                     type="button"
@@ -413,9 +413,9 @@ export function InspectorGuidesSnapTab({
                       `Increase priority for ${localizeSnapTarget(target, locale)}`,
                       `رفع أولوية ${localizeSnapTarget(target, locale)}`,
                     )}
-                    className="studio-btn p-1 rounded-none disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                    className="w-5 h-full inline-flex items-center justify-center text-[#9AA2B1] hover:bg-[#232731] hover:text-[#FFFFFF] disabled:opacity-25 cursor-pointer disabled:cursor-not-allowed transition-colors"
                   >
-                    <ArrowUp weight="fill" className="w-3 h-3" />
+                    <ArrowUp weight="bold" className="w-2.5 h-2.5" />
                   </button>
                 </StudioTooltip>
                 <StudioTooltip label={tr('Move priority down', 'خفض الأولوية')} side="left">
@@ -427,9 +427,9 @@ export function InspectorGuidesSnapTab({
                       `Decrease priority for ${localizeSnapTarget(target, locale)}`,
                       `خفض أولوية ${localizeSnapTarget(target, locale)}`,
                     )}
-                    className="studio-btn p-1 rounded-none disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                    className="w-5 h-full inline-flex items-center justify-center text-[#9AA2B1] hover:bg-[#232731] hover:text-[#FFFFFF] disabled:opacity-25 cursor-pointer disabled:cursor-not-allowed transition-colors"
                   >
-                    <ArrowDown weight="fill" className="w-3 h-3" />
+                    <ArrowDown weight="bold" className="w-2.5 h-2.5" />
                   </button>
                 </StudioTooltip>
               </div>
@@ -581,15 +581,15 @@ export function InspectorGuidesSnapTab({
               onChange={(e) =>
                 onSetNewGuideDraft((prev) => ({ ...prev, label: e.target.value }))
               }
-              className={`flex-1 min-w-0 px-2 py-1 text-[11px] ${STUDIO_TEXT_INPUT_BASE}`}
+              className={`flex-1 min-w-0 h-6 px-2 text-[11px] ${STUDIO_TEXT_INPUT_BASE}`}
             />
             <button
               type="button"
               data-testid="guide-add-btn"
               onClick={onAddGuideManual}
-              className="studio-btn-primary inline-flex items-center gap-1 px-2.5 py-1 text-[11px] rounded-none cursor-pointer whitespace-nowrap"
+              className="studio-btn-primary h-6 inline-flex items-center gap-1 px-2 text-[11px] rounded-none cursor-pointer whitespace-nowrap"
             >
-              <Plus weight="fill" className="w-3 h-3" />
+              <Plus weight="bold" className="w-3 h-3" />
               {tr('Add', 'إضافة')}
             </button>
           </div>
@@ -600,17 +600,17 @@ export function InspectorGuidesSnapTab({
             {tr('No guides · drag from rulers', 'لا توجد أدلة · اسحب من المساطر')}
           </p>
         ) : (
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             {allGuides.map((g) => (
               <div
                 key={g.id}
                 data-testid={`guide-item-${g.id}`}
-                className="bg-[#16181D] border border-[#3A3E47] rounded-none px-2 py-1.5 flex items-center justify-between gap-1.5"
+                className="bg-[#16181D] border border-[#3A3E47] rounded-none px-1.5 py-1 flex items-center justify-between gap-1"
               >
-                <div className="min-w-0 flex-1 flex items-center gap-1.5">
+                <div className="min-w-0 flex-1 flex items-center gap-1">
                   <span
                     dir="ltr"
-                    className={`text-[10px] font-mono font-bold uppercase shrink-0 ${
+                    className={`w-3 text-center text-[10px] font-mono font-bold uppercase shrink-0 ${
                       g.orientation === 'angled'
                         ? 'text-[#38BDF8]'
                         : g.scope === 'project'
@@ -628,7 +628,8 @@ export function InspectorGuidesSnapTab({
                   {g.orientation === 'angled' ? (
                     <>
                       <StudioNumberInput
-                        size="xs"
+                        size="2xs"
+                        prefix="∠"
                         data-testid={`guide-item-angle-${g.id}`}
                         step={1}
                         min={0}
@@ -636,7 +637,7 @@ export function InspectorGuidesSnapTab({
                         unit="°"
                         disabled={g.locked}
                         value={getAngledGuideAngleDeg(g)}
-                        className="w-[60px]"
+                        className="w-[68px]"
                         aria-label={tr(`Angle for ${g.label}`, `زاوية الدليل ${g.label}`)}
                         onChange={(e) => {
                           const val = Number(e.target.value);
@@ -646,11 +647,12 @@ export function InspectorGuidesSnapTab({
                         }}
                       />
                       <StudioNumberInput
-                        size="xs"
+                        size="2xs"
+                        prefix="X"
                         step={10}
                         disabled={g.locked}
                         value={g.position}
-                        className="w-[52px]"
+                        className="w-[62px]"
                         aria-label={tr(`Anchor X for ${g.label}`, `موضع X للدليل ${g.label}`)}
                         onChange={(e) => {
                           const val = Number(e.target.value);
@@ -662,11 +664,11 @@ export function InspectorGuidesSnapTab({
                     </>
                   ) : (
                     <StudioNumberInput
-                      size="xs"
+                      size="2xs"
                       step={5}
                       disabled={g.locked}
                       value={g.position}
-                      className="w-20"
+                      className="w-[74px]"
                       aria-label={tr(`Position for ${g.label}`, `موضع الدليل ${g.label}`)}
                       onChange={(e) => {
                         const val = Number(e.target.value);
@@ -687,14 +689,14 @@ export function InspectorGuidesSnapTab({
                           scope: g.scope === 'project' ? 'glyph' : 'project',
                         })
                       }
-                      className="studio-btn px-1.5 py-0.5 text-[10px] rounded-none cursor-pointer truncate"
+                      className="studio-btn h-[22px] px-1.5 text-[10px] rounded-none cursor-pointer truncate"
                     >
                       {g.scope === 'project' ? tr('Proj', 'مشروع') : tr('Glyph', 'حرف')}
                     </button>
                   </StudioTooltip>
                 </div>
 
-                <div className="flex items-center gap-0.5 shrink-0">
+                <div className="studio-segmented h-[22px] shrink-0">
                   <StudioTooltip
                     label={g.visible ? tr('Hide guide', 'إخفاء الدليل') : tr('Show guide', 'إظهار الدليل')}
                     side="left"
@@ -705,12 +707,12 @@ export function InspectorGuidesSnapTab({
                       aria-label={
                         g.visible ? tr('Hide guide', 'إخفاء الدليل') : tr('Show guide', 'إظهار الدليل')
                       }
-                      className="studio-btn p-1 rounded-none cursor-pointer"
+                      className="w-[22px] h-full inline-flex items-center justify-center hover:bg-[#232731] cursor-pointer transition-colors"
                     >
                       {g.visible ? (
-                        <Eye weight="fill" className="w-3 h-3 text-[#8CC63F]" />
+                        <Eye weight="regular" className="w-3 h-3 text-[#8CC63F]" />
                       ) : (
-                        <EyeSlash weight="fill" className="w-3 h-3 text-[#6E7582]" />
+                        <EyeSlash weight="regular" className="w-3 h-3 text-[#6E7582]" />
                       )}
                     </button>
                   </StudioTooltip>
@@ -724,12 +726,12 @@ export function InspectorGuidesSnapTab({
                       aria-label={
                         g.locked ? tr('Unlock guide', 'فتح قفل الدليل') : tr('Lock guide', 'قفل الدليل')
                       }
-                      className="studio-btn p-1 rounded-none cursor-pointer"
+                      className="w-[22px] h-full inline-flex items-center justify-center hover:bg-[#232731] cursor-pointer transition-colors"
                     >
                       {g.locked ? (
                         <Lock weight="fill" className="w-3 h-3 text-[#E6C47A]" />
                       ) : (
-                        <LockOpen weight="fill" className="w-3 h-3" />
+                        <LockOpen weight="regular" className="w-3 h-3 text-[#8E95A2]" />
                       )}
                     </button>
                   </StudioTooltip>
@@ -738,9 +740,9 @@ export function InspectorGuidesSnapTab({
                       type="button"
                       onClick={() => onDeleteGuide(g)}
                       aria-label={tr('Delete guide', 'حذف الدليل')}
-                      className="studio-btn p-1 hover:bg-[#522026] hover:text-[#FECACA] rounded-none cursor-pointer"
+                      className="w-[22px] h-full inline-flex items-center justify-center text-[#8E95A2] hover:bg-[#522026] hover:text-[#FECACA] cursor-pointer transition-colors"
                     >
-                      <Trash weight="fill" className="w-3 h-3" />
+                      <Trash weight="regular" className="w-3 h-3" />
                     </button>
                   </StudioTooltip>
                 </div>

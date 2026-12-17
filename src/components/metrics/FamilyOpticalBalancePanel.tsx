@@ -6,8 +6,14 @@ import {
   type OpticalBalanceGlyphProposal,
   type OpticalBalanceScope,
 } from '../../domain/opticalSpacingAssist';
-import type { FontMetrics, GlyphDefinition, GlyphMetrics } from '../../domain/types';
+import type {
+  FontMetrics,
+  GlyphComponentRef,
+  GlyphDefinition,
+  GlyphMetrics,
+} from '../../domain/types';
 import { useUiLocale } from '../../i18n/uiLocale';
+import { StudioCheckbox } from '../ui/StudioCheckbox';
 import { StudioNumberInput } from '../ui/StudioNumberInput';
 
 interface FamilyOpticalBalancePanelProps {
@@ -17,7 +23,11 @@ interface FamilyOpticalBalancePanelProps {
   glyphsById: ReadonlyMap<string, GlyphDefinition>;
   onSelectGlyph: (glyphId: string) => void;
   onApplyBalance: (
-    updates: Array<{ glyphId: string; metrics: GlyphMetrics }>,
+    updates: Array<{
+      glyphId: string;
+      metrics: GlyphMetrics;
+      components?: GlyphComponentRef[];
+    }>,
     toastMessage: string,
     snapshotLabel: string,
   ) => void;
@@ -76,6 +86,7 @@ export function FamilyOpticalBalancePanel({
     const updates = plan.proposals.map((p) => ({
       glyphId: p.glyphId,
       metrics: p.nextMetrics,
+      ...(p.nextComponents ? { components: p.nextComponents } : {}),
     }));
     const count = updates.length;
     onApplyBalance(
@@ -98,13 +109,13 @@ export function FamilyOpticalBalancePanel({
       className="bg-[#20242C] border border-[#434853] rounded-none overflow-hidden"
     >
       {/* Header Bar */}
-      <div className="px-3.5 py-2 border-b border-[#3A3E47] bg-[#242830] flex flex-wrap items-center justify-between gap-2">
+      <div className="px-3 py-1.5 border-b border-[#3A3E47] bg-[#242830] flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <Scales weight="bold" className="w-4 h-4 text-[#8CC63F] shrink-0" />
+          <Scales weight="bold" className="w-3.5 h-3.5 text-[#8CC63F] shrink-0" />
           <span className="text-xs font-bold text-[#ECEFF4] whitespace-nowrap">
             {tr('Family Optical Balance', 'موازنة الهوامش البصرية للعائلة')}
           </span>
-          <span className="hidden md:inline text-[11px] text-[#8E95A2]">
+          <span className="hidden md:inline text-[10.5px] text-[#8E95A2]">
             ·{' '}
             {tr(
               'Non-destructive — saves an automatic restore point before applying',
@@ -118,21 +129,21 @@ export function FamilyOpticalBalancePanel({
           data-testid="optical-balance-close"
           aria-label={tr('Close optical balance panel', 'إغلاق لوحة الموازنة البصرية')}
           onClick={onClose}
-          className="studio-btn p-1 rounded-none cursor-pointer"
+          className="studio-btn w-6 h-6 inline-flex items-center justify-center rounded-none cursor-pointer"
         >
-          <X weight="bold" className="w-3.5 h-3.5" />
+          <X weight="bold" className="w-3 h-3" />
         </button>
       </div>
 
       {/* Controls Strip */}
-      <div className="px-3.5 py-2.5 border-b border-[#323741] bg-[#1B1E24] flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="px-3 py-2 border-b border-[#323741] bg-[#1B1E24] flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           {/* Scope Selector */}
           <div className="flex items-center gap-1.5">
-            <span className="text-[11px] text-[#8E95A2] whitespace-nowrap">
+            <span className="text-[10.5px] text-[#8E95A2] whitespace-nowrap">
               {tr('Scope', 'النطاق')}
             </span>
-            <div className="inline-flex border border-[#3A3E47] bg-[#16181D] p-0.5">
+            <div className="studio-segmented h-6">
               {(
                 [
                   { id: 'arabic_isolated', label: tr('Isolated / Right', 'المنفصلة واليمين') },
@@ -145,10 +156,10 @@ export function FamilyOpticalBalancePanel({
                   type="button"
                   data-testid={`optical-balance-scope-${opt.id}`}
                   onClick={() => setScope(opt.id)}
-                  className={`px-2 py-0.5 text-[11px] rounded-none cursor-pointer whitespace-nowrap transition-colors ${
+                  className={`h-full px-2 text-[10.5px] cursor-pointer whitespace-nowrap transition-colors ${
                     scope === opt.id
                       ? 'bg-[#2C313C] text-[#ECEFF4] font-semibold'
-                      : 'text-[#8E95A2] hover:text-[#DCE0E8]'
+                      : 'text-[#8E95A2] hover:bg-[#232731] hover:text-[#DCE0E8]'
                   }`}
                 >
                   {opt.label}
@@ -161,29 +172,32 @@ export function FamilyOpticalBalancePanel({
           <div className="flex items-center gap-1.5">
             <label
               htmlFor="optical-balance-target-input"
-              className="text-[11px] text-[#8E95A2] whitespace-nowrap"
+              className="text-[10.5px] text-[#8E95A2] whitespace-nowrap"
             >
               {tr('Target Sidebearing', 'الهامش المستهدف')}
             </label>
-            <div dir="ltr" className="flex items-center gap-1">
-              {[45, 60, 80].map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  data-testid={`optical-balance-preset-${preset}`}
-                  onClick={() => setTargetSidebearing(preset)}
-                  className={`px-1.5 py-0.5 text-[10.5px] font-mono tabular-nums rounded-none border cursor-pointer ${
-                    targetSidebearing === preset
-                      ? 'bg-[#253118] border-[#8CC63F] text-[#A3D95B] font-bold'
-                      : 'bg-[#16181D] border-[#3A3E47] text-[#8E95A2] hover:text-[#DCE0E8]'
-                  }`}
-                >
-                  {preset}u
-                </button>
-              ))}
+            <div dir="ltr" className="flex items-center gap-1.5">
+              <div className="studio-segmented h-6">
+                {[45, 60, 80].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    data-testid={`optical-balance-preset-${preset}`}
+                    onClick={() => setTargetSidebearing(preset)}
+                    className={`h-full px-1.5 text-[10.5px] font-mono tabular-nums cursor-pointer transition-colors ${
+                      targetSidebearing === preset
+                        ? 'bg-[#8CC63F]/20 text-[#8CC63F] font-bold'
+                        : 'text-[#8E95A2] hover:bg-[#232731] hover:text-[#DCE0E8]'
+                    }`}
+                  >
+                    {preset}u
+                  </button>
+                ))}
+              </div>
               <StudioNumberInput
                 id="optical-balance-target-input"
-                size="sm"
+                size="xs"
+                unit="u"
                 min={15}
                 max={220}
                 step={5}
@@ -195,20 +209,17 @@ export function FamilyOpticalBalancePanel({
                     setTargetSidebearing(Math.round(v));
                   }
                 }}
-                className="w-16"
-                inputClassName="text-center text-xs"
+                className="w-[74px]"
               />
             </div>
           </div>
 
           {/* Respect Links Toggle */}
           <label className="inline-flex items-center gap-1.5 text-[11px] text-[#B8BEC9] cursor-pointer select-none whitespace-nowrap">
-            <input
-              type="checkbox"
+            <StudioCheckbox
               data-testid="optical-balance-respect-links"
               checked={respectMetricLinks}
               onChange={(e) => setRespectMetricLinks(e.target.checked)}
-              className="accent-[#8CC63F] w-3.5 h-3.5 cursor-pointer"
             />
             <span>{tr('Preserve linked sides', 'حماية الهوامش المرتبطة')}</span>
           </label>
@@ -220,7 +231,7 @@ export function FamilyOpticalBalancePanel({
           data-testid="optical-balance-apply"
           disabled={plan.proposals.length === 0}
           onClick={handleApply}
-          className="studio-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-none cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+          className="studio-btn-primary h-6 inline-flex items-center gap-1.5 px-2.5 text-[11px] rounded-none cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
         >
           <ShieldCheck weight="fill" className="w-3.5 h-3.5" />
           <span>
@@ -280,7 +291,7 @@ export function FamilyOpticalBalancePanel({
                 type="button"
                 data-testid={`optical-balance-row-${row.productionName}`}
                 onClick={() => onSelectGlyph(row.glyphId)}
-                className="w-full px-3.5 py-1.5 flex items-center justify-between gap-3 text-xs hover:bg-[#1E232C] transition-colors text-start cursor-pointer"
+                className="w-full px-3 py-1 flex items-center justify-between gap-3 text-xs hover:bg-[#1E232C] transition-colors text-start cursor-pointer"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span

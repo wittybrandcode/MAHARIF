@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
 import {
   ArrowCounterClockwise,
   ClockCounterClockwise,
@@ -39,6 +40,9 @@ export function ProjectSnapshotsModal({
   const [createSafetyBackup, setCreateSafetyBackup] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useModalFocusTrap(dialogRef, open && Boolean(project));
 
   useEffect(() => {
     if (!open) return;
@@ -94,12 +98,16 @@ export function ProjectSnapshotsModal({
 
   return (
     <div
+      ref={dialogRef}
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="snapshots-modal-title"
       data-testid="project-snapshots-modal"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div className="w-full max-w-2xl bg-[#242830] border border-[#494F5C] rounded-none shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
         <div className="flex items-center justify-between px-5 py-3.5 bg-[#2A2E37] border-b border-[#434853]">
@@ -117,11 +125,11 @@ export function ProjectSnapshotsModal({
               </p>
             </div>
           </div>
-          <StudioTooltip label={tr('Close', 'إغلاق')} side="left">
+          <StudioTooltip label={tr('Close', 'إغلاق')} side={locale === 'ar' ? 'right' : 'left'}>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close snapshots modal"
+              aria-label={tr('Close snapshots modal', 'إغلاق نافذة نقاط الاسترجاع')}
               className="studio-btn p-1.5 rounded-none cursor-pointer"
             >
               <X weight="fill" className="w-4 h-4" />
@@ -143,7 +151,7 @@ export function ProjectSnapshotsModal({
               'Snapshot note (e.g. Before adjusting Kaf)…',
               'وصف اللقطة (مثال: قبل تعديل حرف الكاف)…',
             )}
-            aria-label="Snapshot label"
+            aria-label={tr('Snapshot label', 'وصف نقطة الاسترجاع')}
             className={`flex-1 min-w-[200px] px-3 py-1.5 text-xs ${STUDIO_TEXT_INPUT_BASE}`}
           />
           <button
@@ -169,7 +177,7 @@ export function ProjectSnapshotsModal({
               {tr('Safety backup before restore', 'نسخة احتياطية قبل الاستعادة')}
             </span>
           </label>
-          <span className="font-mono tabular-nums text-[#8E95A2]">
+          <span dir="ltr" className="font-mono tabular-nums text-[#8E95A2]">
             {snapshots.length} / 10
           </span>
         </div>

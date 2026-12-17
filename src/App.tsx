@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GlyphTabBar } from './components/GlyphTabBar';
 import type { MetricsKerningSubTab } from './components/MetricsKerningView';
@@ -16,7 +16,12 @@ import {
   useGlobalAppContextMenu,
 } from './components/useGlobalAppContextMenu';
 import { WelcomeScreen } from './components/WelcomeScreen';
-import { isTypingTarget, resolveShortcutKey } from './domain/domUtils';
+import {
+  hasOpenModalDialog,
+  isShortcutsHelpKey,
+  isTypingTarget,
+  resolveShortcutKey,
+} from './domain/domUtils';
 import { stepGlyphInProject } from './domain/glyphTabs';
 import type { LocalFontCompileOptions } from './domain/localFontCompiler';
 import type { NavigationSection } from './domain/types';
@@ -71,7 +76,7 @@ const AboutReleaseModal = lazy(() =>
   })),
 );
 
-function StudioApp() {
+function StudioApp({ skipWelcomeOnMount = false }: { skipWelcomeOnMount?: boolean }) {
   const { locale, setLocale, tr } = useUiLocale();
   const store = useStudioStore();
   const { updateAvailable, applyUpdate, dismissUpdate } = usePwaRegistration();
@@ -94,7 +99,8 @@ function StudioApp() {
   const [fontImportState, setFontImportState] = useState<{
     open: boolean;
     initialFile: File | null;
-  }>({ open: false, initialFile: null });
+    mode?: 'new_project' | 'merge_latin';
+  }>({ open: false, initialFile: null, mode: 'new_project' });
   const [snapshotsModalProjectId, setSnapshotsModalProjectId] = useState<string | null>(null);
   const [metricsSubTab, setMetricsSubTab] = useState<MetricsKerningSubTab>('metrics');
   const [lastWorkspaceGlyphId, setLastWorkspaceGlyphId] = useState<string | null>(null);
@@ -102,10 +108,12 @@ function StudioApp() {
     readWelcomeStartupPreference(),
   );
   const [welcomeOpen, setWelcomeOpen] = useState<boolean>(() =>
-    shouldShowWelcomeOnStartup({
-      search: typeof window !== 'undefined' ? window.location.search : '',
-      storedPreference: readWelcomeStartupPreference() ? 'true' : 'false',
-    }),
+    skipWelcomeOnMount
+      ? false
+      : shouldShowWelcomeOnStartup({
+          search: typeof window !== 'undefined' ? window.location.search : '',
+          storedPreference: readWelcomeStartupPreference() ? 'true' : 'false',
+        }),
   );
 
   useEffect(() => {
@@ -123,12 +131,15 @@ function StudioApp() {
     void store.loadSnapshotsForProject(projectId);
   };
 
-  const openFontImportModal = (initialFile: File | null = null) => {
-    setFontImportState({ open: true, initialFile });
+  const openFontImportModal = (
+    initialFile: File | null = null,
+    mode: 'new_project' | 'merge_latin' = 'new_project',
+  ) => {
+    setFontImportState({ open: true, initialFile, mode });
   };
 
   const closeFontImportModal = () => {
-    setFontImportState({ open: false, initialFile: null });
+    setFontImportState({ open: false, initialFile: null, mode: 'new_project' });
   };
 
   const openImportModal = (glyphId: string, initialFile: File | null = null) => {
@@ -297,15 +308,14 @@ function StudioApp() {
   useEffect(() => {
     const onGlobalHelpKey = (e: KeyboardEvent) => {
       if (isTypingTarget(e.target)) return;
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === '?' || e.key === '؟') {
-        e.preventDefault();
-        setShortcutsModalOpen((prev) => !prev);
-      }
+      if (!isShortcutsHelpKey(e)) return;
+      if (!shortcutsModalOpen && hasOpenModalDialog()) return;
+      e.preventDefault();
+      setShortcutsModalOpen((prev) => !prev);
     };
     window.addEventListener('keydown', onGlobalHelpKey);
     return () => window.removeEventListener('keydown', onGlobalHelpKey);
-  }, []);
+  }, [shortcutsModalOpen]);
 
   const hasActiveStudioProject = Boolean(store.activeProject) && store.activeSection !== 'projects';
 
@@ -319,10 +329,13 @@ function StudioApp() {
 
       // Quick Glyph Tab Picker (Ctrl/Cmd + K)
       if ((e.ctrlKey || e.metaKey) && !e.altKey && lower === 'k') {
+        if (!glyphPickerOpen && hasOpenModalDialog()) return;
         e.preventDefault();
         setGlyphPickerOpen((prev) => !prev);
         return;
       }
+
+      if (hasOpenModalDialog()) return;
 
       // Close Active Glyph Tab (Alt + W)
       if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && lower === 'w') {
@@ -353,17 +366,19 @@ function StudioApp() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [hasActiveStudioProject]);
+  }, [glyphPickerOpen, hasActiveStudioProject]);
 
   const importTargetGlyph = useMemo(() => {
     if (!store.activeProject || !importModalState.glyphId) return null;
     return store.activeProject.glyphs.find((g) => g.id === importModalState.glyphId) ?? null;
   }, [store.activeProject, importModalState.glyphId]);
 
+  const deferredProjectForBadge = useDeferredValue(store.activeProject);
+
   const validationErrorCount = useMemo(() => {
-    if (!store.activeProject) return 0;
-    return validateProject(store.activeProject).filter((i) => i.severity === 'error').length;
-  }, [store.activeProject]);
+    if (!deferredProjectForBadge) return 0;
+    return validateProject(deferredProjectForBadge).filter((i) => i.severity === 'error').length;
+  }, [deferredProjectForBadge]);
 
   const welcomeTargetProject = useMemo(
     () => resolveWelcomeTargetProject(store.projects, store.activeProject?.id ?? null),
@@ -516,6 +531,9 @@ function StudioApp() {
             onOpenBatchImportModal={openBatchImportModal}
             onRemoveArtwork={store.removeGlyphArtwork}
             onSetGlyphStatus={store.setGlyphStatus}
+            onGenerateArabicSiblings={store.generateArabicSiblings}
+            onBatchAutoFix={store.batchAutoFixProject}
+            onOpenMergeLatinModal={() => openFontImportModal(null, 'merge_latin')}
           />
         );
       case 'workspace':
@@ -529,6 +547,7 @@ function StudioApp() {
             onUpdateGlyph={store.updateGlyphSlot}
             onApplySmartDotComponents={store.applySmartDotComponents}
             onScaleProjectLiveSpinesWeight={store.scaleProjectLiveSpinesWeight}
+            onSyncProjectQalamStyle={store.syncProjectQalamStyle}
             onUpdateUserGuides={store.updateUserGuides}
             onUpdateSnapPreferences={store.updateSnapPreferences}
             onApplyWorkspaceSnapshot={store.applyWorkspaceSnapshot}
@@ -614,6 +633,7 @@ function StudioApp() {
             onOpenGlyph={(glyphId) => store.openGlyphInSection(glyphId, 'workspace')}
             onBatchAutoFix={store.batchAutoFixProject}
             onApplyTargetedFix={store.applyTargetedValidationFix}
+            onCreateWeightVariant={store.createWeightVariant}
             onUpsertBuildJob={store.upsertBuildJob}
             onNotify={store.notify}
           />
@@ -709,6 +729,7 @@ function StudioApp() {
         fontImportState={fontImportState}
         onCloseFontImport={closeFontImportModal}
         onImportCompiledFont={store.importCompiledFontProject}
+        onMergeLatinCompanion={store.mergeLatinCompanionIntoActiveProject}
         importModalState={importModalState}
         importTargetGlyph={importTargetGlyph}
         onCloseImportModal={closeImportModal}
@@ -819,11 +840,16 @@ function StudioApp() {
 }
 
 export default function App() {
+  const [safeResetCount, setSafeResetCount] = useState(0);
+  const handleSafeReset = useCallback(() => {
+    setSafeResetCount((count) => count + 1);
+  }, []);
+
   return (
-    <ErrorBoundary>
+    <ErrorBoundary onSafeReset={handleSafeReset}>
       <UiLocaleProvider>
         <StudioStatusProvider>
-          <StudioApp />
+          <StudioApp skipWelcomeOnMount={safeResetCount > 0} />
         </StudioStatusProvider>
       </UiLocaleProvider>
     </ErrorBoundary>

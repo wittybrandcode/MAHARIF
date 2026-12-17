@@ -290,7 +290,9 @@ export function computeHorizontalSpacingBands(
 
   if (rawBounds) {
     const liveOutlineShiftX = draftMetrics
-      ? Number((draftMetrics.offsetX - glyph.metrics.offsetX).toFixed(2))
+      ? glyph.asset
+        ? Number((draftMetrics.offsetX - glyph.metrics.offsetX).toFixed(2))
+        : Number((draftMetrics.leftSideBearing - Math.round(rawBounds.minX)).toFixed(2))
       : 0;
     const inkMinX = Math.round(rawBounds.minX + liveOutlineShiftX);
     const inkMaxX = Math.round(rawBounds.maxX + liveOutlineShiftX);
@@ -582,7 +584,9 @@ export function applySpacingDragDelta(params: {
   }
 
   // Right handle (`rsb` / `advanceWidth` boundary at x = advanceWidth)
-  const clampedAw = Math.max(0, Math.min(maxAdvanceWidth, snappedX));
+  const isMark = glyph.category === 'diacritics' || glyph.form === 'mark';
+  const minAw = isMark ? 0 : 1;
+  const clampedAw = Math.max(minAw, Math.min(maxAdvanceWidth, snappedX));
   if (bounds) {
     return updateGlyphHorizontalMetric(glyph, 'advanceWidth', clampedAw, glyphsById);
   }

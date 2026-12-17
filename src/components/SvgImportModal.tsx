@@ -14,6 +14,7 @@ import {
 } from '../domain/svgImporter';
 import type { FontMetrics, GlyphDefinition } from '../domain/types';
 import { localizeGlyphForm, useUiLocale } from '../i18n/uiLocale';
+import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
 import { SvgImportPreviewPane } from './modals/SvgImportPreviewPane';
 
 interface SvgImportModalProps {
@@ -47,7 +48,10 @@ export function SvgImportModal({
   const [convertEvenOddToNonZero, setConvertEvenOddToNonZero] = useState(true);
   const [expandStrokes, setExpandStrokes] = useState(true);
   const [isDragging, setIsDragging] = useState(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useModalFocusTrap(dialogRef, open && Boolean(targetGlyph));
 
   const loadFile = async (file: File) => {
     setFileError(null);
@@ -178,10 +182,14 @@ export function SvgImportModal({
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="svg-import-modal-title"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
         dir={locale === 'ar' ? 'rtl' : 'ltr'}

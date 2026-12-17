@@ -139,6 +139,16 @@ export const SpineWidthStopSchema = z.object({
   contrast: z.number().finite().min(0.05).max(1).optional(),
 });
 
+export const SpineTerminalConfigSchema = z.object({
+  angleDeg: z.number().finite().min(-360).max(360).optional(),
+  angleMode: z.enum(['relative', 'absolute']).optional(),
+  length: z.number().finite().min(0.1).max(6).optional(),
+  tipWidth: z.number().finite().min(0).max(1).optional(),
+  curve: z.number().finite().min(-1.5).max(1.5).optional(),
+  bias: z.number().finite().min(-1.5).max(1.5).optional(),
+  cornerSoftness: z.number().finite().min(0).max(1).optional(),
+});
+
 export const LiveSpineStrokeSchema = z.object({
   id: z.string().min(1),
   name: z.string().max(80),
@@ -148,8 +158,10 @@ export const LiveSpineStrokeSchema = z.object({
   baseWidth: z.number().finite().min(2).max(600),
   baseAngleDeg: z.number().finite().min(-360).max(360),
   baseContrast: z.number().finite().min(0.05).max(1),
-  startCap: z.enum(['flat', 'round', 'chisel', 'taper']),
-  endCap: z.enum(['flat', 'round', 'chisel', 'taper']),
+  startCap: z.enum(['flat', 'round', 'chisel', 'taper', 'tarwis', 'teardrop']),
+  endCap: z.enum(['flat', 'round', 'chisel', 'taper', 'tarwis', 'teardrop']),
+  startCapConfig: SpineTerminalConfigSchema.optional(),
+  endCapConfig: SpineTerminalConfigSchema.optional(),
   widthStops: z.array(SpineWidthStopSchema),
   fitTolerance: z.number().finite().min(0.3).max(20),
   visible: z.boolean(),
@@ -222,6 +234,7 @@ export const GlyphComponentRefSchema = z.object({
   order: z.number().int().nonnegative(),
   locked: z.boolean().optional(),
   visible: z.boolean().optional(),
+  excludeSmartDots: z.boolean().optional(),
 });
 
 const AnchorSchema = z.object({
@@ -538,6 +551,7 @@ export const FontProjectSchema = z.object({
   }),
   kerningPairs: z.array(KerningPairSchema).default([]),
   kerningClasses: z.array(KerningClassSchema).optional().default([]),
+  pinnedPartIds: z.array(z.string().min(1)).max(50).optional().default([]),
   buildJobs: z.array(BuildJobSchema),
 });
 

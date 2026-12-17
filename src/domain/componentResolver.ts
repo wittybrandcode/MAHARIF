@@ -8,6 +8,7 @@ import {
 } from './pathGeometry';
 import type {
   BoundingBox,
+  ContourLayerMeta,
   GlyphDefinition,
   GlyphMetrics,
   GlyphStatus,
@@ -16,6 +17,7 @@ import { getExportableGlyphPathData } from './glyphLayers';
 import { convertEvenOddPathsToNonZero } from './vector/vectorBooleanOps';
 
 const MAX_COMPONENT_DEPTH = 8;
+const SMART_DOT_COMP_PREFIX = 'comp_smartdot_';
 
 export interface ResolvedComponentLayer {
   componentId: string;
@@ -72,22 +74,31 @@ export function glyphHasResolvedArtwork(
   glyphsById?: ReadonlyMap<string, GlyphDefinition>,
 ): boolean {
   if (!glyph) return false;
-  if (glyphHasOwnArtwork(glyph)) return true;
-  const comps = glyph.components ?? [];
-  if (comps.length === 0) return false;
+  if (glyphHasOwnArtwork(glyph) && getExportableGlyphPathData(glyph).length > 0) return true;
+  const visibleComps = (glyph.components ?? []).filter((c) => c.visible !== false);
+  if (visibleComps.length === 0) return false;
   if (!glyphsById) return true;
 
   const visited = new Set<string>([glyph.id]);
-  const stack = [...comps.map((c) => c.sourceGlyphId)];
+  const stack: Array<{ id: string; excludeSmartDots: boolean }> = visibleComps.map((c) => ({
+    id: c.sourceGlyphId,
+    excludeSmartDots: Boolean(c.excludeSmartDots),
+  }));
   while (stack.length > 0) {
-    const srcId = stack.pop()!;
-    if (visited.has(srcId)) continue;
-    visited.add(srcId);
-    const src = glyphsById.get(srcId);
+    const item = stack.pop()!;
+    const visitKey = `${item.id}:${item.excludeSmartDots ? '1' : '0'}`;
+    if (visited.has(visitKey) || item.id === glyph.id) continue;
+    visited.add(visitKey);
+    const src = glyphsById.get(item.id);
     if (!src) continue;
-    if (glyphHasOwnArtwork(src)) return true;
+    if (glyphHasOwnArtwork(src) && getExportableGlyphPathData(src).length > 0) return true;
     for (const child of src.components ?? []) {
-      stack.push(child.sourceGlyphId);
+      if (child.visible === false) continue;
+      if (item.excludeSmartDots && child.id.startsWith(SMART_DOT_COMP_PREFIX)) continue;
+      stack.push({
+        id: child.sourceGlyphId,
+        excludeSmartDots: item.excludeSmartDots || Boolean(child.excludeSmartDots),
+      });
     }
   }
   return false;
@@ -246,6 +257,7 @@ export function computePathDataBounds(normalizedPathData: readonly string[]): Bo
     for (const sp of subpaths) {
       const pts = evalSubpathPoints(sp);
       for (const p of pts) {
+        if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
         hasAny = true;
         if (p.x < minX) minX = p.x;
         if (p.y < minY) minY = p.y;
@@ -314,16 +326,21 @@ export function transformPathDataAffine(
   options: PathAffineTransformOptions,
 ): string[] {
   if (pathData.length === 0) return [];
-  const {
-    offsetX,
-    offsetY,
-    scaleX,
-    scaleY,
-    rotationDeg = 0,
-    pivotX = 0,
-    pivotY = 0,
-    preserveWindingOnNegativeDet = true,
-  } = options;
+  const offsetX = Number.isFinite(options.offsetX) ? options.offsetX : 0;
+  const offsetY = Number.isFinite(options.offsetY) ? options.offsetY : 0;
+  const scaleX =
+    Number.isFinite(options.scaleX) && Math.abs(options.scaleX) >= 1e-6 ? options.scaleX : 1;
+  const scaleY =
+    Number.isFinite(options.scaleY) && Math.abs(options.scaleY) >= 1e-6 ? options.scaleY : 1;
+  const rotationDeg =
+    options.rotationDeg !== undefined && Number.isFinite(options.rotationDeg)
+      ? options.rotationDeg
+      : 0;
+  const pivotX =
+    options.pivotX !== undefined && Number.isFinite(options.pivotX) ? options.pivotX : 0;
+  const pivotY =
+    options.pivotY !== undefined && Number.isFinite(options.pivotY) ? options.pivotY : 0;
+  const preserveWindingOnNegativeDet = options.preserveWindingOnNegativeDet ?? true;
 
   const isIdentity =
     offsetX === 0 &&
@@ -408,6 +425,7 @@ function resolveGlyphFlatFontUnitPiecesInternal(
   glyphsById: ReadonlyMap<string, GlyphDefinition>,
   ancestors: Set<string>,
   depth: number,
+  excludeSmartDots = false,
 ): {
   pieces: Array<{ pathData: string[]; fillRule: 'nonzero' | 'evenodd' }>;
   hasBrokenSource: boolean;
@@ -433,6 +451,9 @@ function resolveGlyphFlatFontUnitPiecesInternal(
   }
 
   for (const comp of orderedComponents) {
+    if (comp.visible === false) continue;
+    if (excludeSmartDots && comp.id.startsWith(SMART_DOT_COMP_PREFIX)) continue;
+
     if (ancestors.has(comp.sourceGlyphId) || depth >= MAX_COMPONENT_DEPTH) {
       hasCycle = true;
       continue;
@@ -452,6 +473,7 @@ function resolveGlyphFlatFontUnitPiecesInternal(
       glyphsById,
       nextAncestors,
       depth + 1,
+      excludeSmartDots || Boolean(comp.excludeSmartDots),
     );
     if (srcResolved.hasBrokenSource) hasBrokenSource = true;
     if (srcResolved.hasCycle) hasCycle = true;
@@ -542,13 +564,20 @@ export function resolveGlyphComposite(
       continue;
     }
 
+    const isVisible = comp.visible !== false;
     const ancestors = new Set<string>([glyph.id, src.id]);
-    const srcRes = resolveGlyphFlatFontUnitPiecesInternal(src, glyphsById, ancestors, 1);
+    const srcRes = resolveGlyphFlatFontUnitPiecesInternal(
+      src,
+      glyphsById,
+      ancestors,
+      1,
+      Boolean(comp.excludeSmartDots),
+    );
     if (srcRes.hasCycle) hasCycle = true;
 
     const srcAllPaths = srcRes.pieces.flatMap((p) => p.pathData);
     if (srcAllPaths.length === 0) {
-      hasBrokenSource = true;
+      if (isVisible) hasBrokenSource = true;
       layers.push({
         componentId: comp.id,
         sourceGlyphId: comp.sourceGlyphId,
@@ -557,7 +586,7 @@ export function resolveGlyphComposite(
         pathData: [],
         bounds: null,
         locked: Boolean(comp.locked),
-        visible: comp.visible !== false,
+        visible: isVisible,
         order: comp.order,
         brokenSource: true,
         cycleBlocked: srcRes.hasCycle,
@@ -565,7 +594,7 @@ export function resolveGlyphComposite(
       continue;
     }
 
-    if (srcRes.hasBrokenSource) hasBrokenSource = true;
+    if (isVisible && srcRes.hasBrokenSource) hasBrokenSource = true;
 
     const srcBounds = computePathDataBounds(srcAllPaths);
     const pivotX = srcBounds ? (srcBounds.minX + srcBounds.maxX) / 2 : 0;
@@ -573,7 +602,7 @@ export function resolveGlyphComposite(
 
     // Normalize any mixed evenodd pieces cleanly when nested
     const hasMixedRules = srcRes.pieces.some((p) => p.fillRule === 'evenodd');
-    if (hasMixedRules) hasEvenOddLayer = true;
+    if (isVisible && hasMixedRules) hasEvenOddLayer = true;
 
     const layerPaths = srcRes.pieces.flatMap((piece) => {
       const piecePaths =
@@ -593,7 +622,9 @@ export function resolveGlyphComposite(
     });
 
     const layerBounds = computePathDataBounds(layerPaths);
-    allFontUnitPaths.push(...layerPaths);
+    if (isVisible) {
+      allFontUnitPaths.push(...layerPaths);
+    }
 
     layers.push({
       componentId: comp.id,
@@ -603,7 +634,7 @@ export function resolveGlyphComposite(
       pathData: layerPaths,
       bounds: layerBounds,
       locked: Boolean(comp.locked),
-      visible: comp.visible !== false,
+      visible: isVisible,
       order: comp.order,
       brokenSource: srcRes.hasBrokenSource,
       cycleBlocked: srcRes.hasCycle,
@@ -641,7 +672,7 @@ export function resolveCompositeFontUnitPathsNonZero(
   }
 
   for (const layer of res.layers) {
-    if (!layer.cycleBlocked && layer.pathData.length > 0) {
+    if (layer.visible && !layer.cycleBlocked && layer.pathData.length > 0) {
       out.push(...layer.pathData);
     }
   }
@@ -651,28 +682,42 @@ export function resolveCompositeFontUnitPathsNonZero(
 
 /**
  * Computes the accurate Y-up font-unit BoundingBox covering both the glyph's
- * transformed own artwork and all resolved component layers.
+ * transformed own artwork and all resolved visible component layers.
  */
 export function computeCompositeBounds(
   glyph: GlyphDefinition,
   glyphsById?: ReadonlyMap<string, GlyphDefinition>,
 ): BoundingBox | null {
   let ownBounds: BoundingBox | null = null;
-  if (glyph.asset) {
-    const b = glyph.asset.boundsInFontUnits;
-    const { scaleX, scaleY, offsetX, offsetY } = glyph.metrics;
-    const minX = b.minX * scaleX + offsetX;
-    const maxX = b.maxX * scaleX + offsetX;
-    const minY = b.minY * scaleY + offsetY;
-    const maxY = b.maxY * scaleY + offsetY;
-    ownBounds = {
-      minX: Math.min(minX, maxX),
-      maxX: Math.max(minX, maxX),
-      minY: Math.min(minY, maxY),
-      maxY: Math.max(minY, maxY),
-      width: Math.abs(maxX - minX),
-      height: Math.abs(maxY - minY),
-    };
+  if (glyph.asset && glyph.asset.normalizedPathData.length > 0) {
+    const hasFilteredOwnContours = Boolean(
+      glyph.asset.contourMetadata?.some((m) => m.exportable === false),
+    );
+    if (hasFilteredOwnContours) {
+      ownBounds = computePathDataBounds(resolveGlyphOwnFontUnitPaths(glyph));
+    } else {
+      const b = glyph.asset.boundsInFontUnits;
+      const { scaleX, scaleY, offsetX, offsetY } = glyph.metrics;
+      const minX = b.minX * scaleX + offsetX;
+      const maxX = b.maxX * scaleX + offsetX;
+      const minY = b.minY * scaleY + offsetY;
+      const maxY = b.maxY * scaleY + offsetY;
+      if (
+        Number.isFinite(minX) &&
+        Number.isFinite(maxX) &&
+        Number.isFinite(minY) &&
+        Number.isFinite(maxY)
+      ) {
+        ownBounds = {
+          minX: Math.min(minX, maxX),
+          maxX: Math.max(minX, maxX),
+          minY: Math.min(minY, maxY),
+          maxY: Math.max(minY, maxY),
+          width: Math.abs(maxX - minX),
+          height: Math.abs(maxY - minY),
+        };
+      }
+    }
   }
 
   const comps = glyph.components ?? [];
@@ -681,7 +726,10 @@ export function computeCompositeBounds(
   }
 
   const composite = resolveGlyphComposite(glyph, glyphsById);
-  return mergeBoundingBoxes([ownBounds, ...composite.layers.map((l) => l.bounds)]);
+  return mergeBoundingBoxes([
+    ownBounds,
+    ...composite.layers.filter((l) => l.visible).map((l) => l.bounds),
+  ]);
 }
 
 /**
@@ -763,7 +811,51 @@ export function decomposeGlyphComponentsToPatch(
   const comps = glyph.components ?? [];
   if (comps.length === 0) return null;
 
-  const bakedPaths = resolveCompositeFontUnitPathsNonZero(glyph, glyphsById);
+  const composite = resolveGlyphComposite(glyph, glyphsById);
+  const bakedPaths: string[] = [];
+  const contourMetadata: ContourLayerMeta[] = [];
+  const stamp = Date.now().toString(36);
+
+  if (composite.ownFontUnitPaths.length > 0) {
+    const ownBaked =
+      composite.ownFillRule === 'evenodd'
+        ? convertEvenOddPathsToNonZero(composite.ownFontUnitPaths).normalizedPathData
+        : composite.ownFontUnitPaths;
+    const existingMeta = glyph.asset?.contourMetadata ?? [];
+    const exportableExistingNames = (glyph.asset?.normalizedPathData ?? [])
+      .map((_, idx) => existingMeta[idx])
+      .filter((meta) => !meta || (meta.visible !== false && meta.exportable !== false))
+      .map((meta) => meta?.name);
+
+    ownBaked.forEach((pathD, idx) => {
+      bakedPaths.push(pathD);
+      contourMetadata.push({
+        id: `decomp_own_${stamp}_${idx}`,
+        name: exportableExistingNames[idx] || `${glyph.productionName} #${idx + 1}`,
+        visible: true,
+        locked: false,
+        exportable: true,
+      });
+    });
+  }
+
+  for (const layer of composite.layers) {
+    if (!layer.visible || layer.cycleBlocked || layer.pathData.length === 0) continue;
+    layer.pathData.forEach((pathD, idx) => {
+      bakedPaths.push(pathD);
+      contourMetadata.push({
+        id: `decomp_${layer.componentId}_${stamp}_${idx}`,
+        name:
+          layer.pathData.length > 1
+            ? `${layer.sourceProductionName} #${idx + 1}`
+            : layer.sourceProductionName,
+        visible: true,
+        locked: false,
+        exportable: true,
+      });
+    });
+  }
+
   const now = new Date().toISOString();
 
   if (bakedPaths.length === 0) {
@@ -793,7 +885,7 @@ export function decomposeGlyphComponentsToPatch(
 
   return {
     asset: {
-      id: glyph.asset?.id ?? `decomposed_${glyph.id}_${Date.now().toString(36)}`,
+      id: glyph.asset?.id ?? `decomposed_${glyph.id}_${stamp}`,
       originalFilename: glyph.asset?.originalFilename || `${glyph.productionName}-decomposed.svg`,
       importedAt: now,
       rawSvg: '',
@@ -807,6 +899,8 @@ export function decomposeGlyphComponentsToPatch(
       },
       boundsInFontUnits: bounds,
       warnings: [],
+      contourMetadata,
+      liveSpines: [],
     },
     components: [],
     status: glyph.status === 'empty' ? 'imported' : glyph.status,
@@ -828,4 +922,121 @@ export function createComponentRefId(): string {
     return `comp_${crypto.randomUUID().slice(0, 8)}`;
   }
   return `comp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+}
+
+/**
+ * Resolves `sourceGlyph`'s artwork into standalone font-unit paths and appends them
+ * directly into `targetGlyph`'s own `normalizedPathData` (without creating a live
+ * component link), preserving `targetGlyph`'s existing outlines and live spines.
+ */
+export function appendDetachedGlyphCopyToPatch(
+  targetGlyph: GlyphDefinition,
+  sourceGlyph: GlyphDefinition,
+  glyphsById: ReadonlyMap<string, GlyphDefinition>,
+  offset: { x: number; y: number } = { x: 0, y: 0 },
+): Partial<GlyphDefinition> | null {
+  const sourcePaths = resolveCompositeFontUnitPathsNonZero(sourceGlyph, glyphsById);
+  if (sourcePaths.length === 0) return null;
+
+  const shiftedSourcePaths =
+    offset.x !== 0 || offset.y !== 0
+      ? transformPathDataAffine(sourcePaths, {
+          offsetX: offset.x,
+          offsetY: offset.y,
+          scaleX: 1,
+          scaleY: 1,
+          rotationDeg: 0,
+        })
+      : sourcePaths;
+
+  // Map font-unit paths back into targetGlyph's raw outline space if target has non-identity transform
+  const sx =
+    Number.isFinite(targetGlyph.metrics.scaleX) && Math.abs(targetGlyph.metrics.scaleX) > 1e-6
+      ? targetGlyph.metrics.scaleX
+      : 1;
+  const sy =
+    Number.isFinite(targetGlyph.metrics.scaleY) && Math.abs(targetGlyph.metrics.scaleY) > 1e-6
+      ? targetGlyph.metrics.scaleY
+      : 1;
+  const ox = Number.isFinite(targetGlyph.metrics.offsetX) ? targetGlyph.metrics.offsetX : 0;
+  const oy = Number.isFinite(targetGlyph.metrics.offsetY) ? targetGlyph.metrics.offsetY : 0;
+
+  const isIdentityTarget =
+    Math.abs(sx - 1) < 1e-6 &&
+    Math.abs(sy - 1) < 1e-6 &&
+    Math.abs(ox) < 1e-6 &&
+    Math.abs(oy) < 1e-6;
+
+  const rawPathsToAppend = isIdentityTarget
+    ? shiftedSourcePaths
+    : transformPathDataAffine(shiftedSourcePaths, {
+        offsetX: -ox / sx,
+        offsetY: -oy / sy,
+        scaleX: 1 / sx,
+        scaleY: 1 / sy,
+        rotationDeg: 0,
+      });
+
+  const existingPaths = targetGlyph.asset?.normalizedPathData ?? [];
+  const combinedPaths = [...existingPaths, ...rawPathsToAppend];
+  const bounds = computePathDataBounds(combinedPaths) ?? {
+    minX: 0,
+    minY: 0,
+    maxX: 0,
+    maxY: 0,
+    width: 0,
+    height: 0,
+  };
+
+  const now = new Date().toISOString();
+  const nextContourMetadata = targetGlyph.asset?.contourMetadata
+    ? [
+        ...targetGlyph.asset.contourMetadata,
+        ...rawPathsToAppend.map((_, idx) => ({
+          id: `copy_${sourceGlyph.productionName}_${Date.now().toString(36)}_${idx}`,
+          name: `${sourceGlyph.productionName} copy${rawPathsToAppend.length > 1 ? ` ${idx + 1}` : ''}`,
+          visible: true,
+          locked: false,
+          exportable: true,
+        })),
+      ]
+    : undefined;
+
+  const leftSideBearing = Math.round(bounds.minX * sx + ox);
+  const scaledWidth = bounds.width * Math.abs(sx);
+  const rightSideBearing = calculateRightSideBearing(
+    targetGlyph.metrics.advanceWidth,
+    leftSideBearing,
+    scaledWidth,
+  );
+
+  return {
+    asset: {
+      id: targetGlyph.asset?.id ?? `copy_${targetGlyph.id}_${Date.now().toString(36)}`,
+      originalFilename:
+        targetGlyph.asset?.originalFilename || `${targetGlyph.productionName}-copy.svg`,
+      importedAt: now,
+      rawSvg: targetGlyph.asset?.rawSvg ?? '',
+      normalizedPathData: combinedPaths,
+      fillRule: 'nonzero',
+      viewBox: targetGlyph.asset?.viewBox ?? {
+        x: Math.round(bounds.minX),
+        y: 0,
+        width: Math.max(1, Math.round(bounds.width)),
+        height: Math.max(1, Math.round(bounds.height)),
+      },
+      boundsInFontUnits: bounds,
+      warnings: targetGlyph.asset?.warnings ?? [],
+      cornerNodeKeys: targetGlyph.asset?.cornerNodeKeys,
+      contourMetadata: nextContourMetadata,
+      liveSpines: targetGlyph.asset?.liveSpines,
+    },
+    status: targetGlyph.status === 'empty' ? 'imported' : targetGlyph.status,
+    metrics: {
+      ...targetGlyph.metrics,
+      leftSideBearing,
+      rightSideBearing,
+    },
+    updatedAt: now,
+  };
 }

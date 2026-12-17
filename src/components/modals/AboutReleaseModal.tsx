@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { GithubLogo, Keyboard, Sparkle, X } from '@phosphor-icons/react';
 import { APP_RELEASE_INFO, APP_RELEASE_NOTES } from '../../domain/welcomeScreenModel';
+import { useModalFocusTrap } from '../../hooks/useModalFocusTrap';
 import { useUiLocale } from '../../i18n/uiLocale';
 import { MaharifWordmark } from '../MaharifWordmark';
 
@@ -25,6 +26,9 @@ export function AboutReleaseModal({
 }: AboutReleaseModalProps) {
   const { locale, tr } = useUiLocale();
   const isRtl = locale === 'ar';
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useModalFocusTrap(dialogRef, open);
 
   useEffect(() => {
     if (!open) return;
@@ -43,6 +47,7 @@ export function AboutReleaseModal({
 
   return (
     <div
+      ref={dialogRef}
       dir={isRtl ? 'rtl' : 'ltr'}
       role="dialog"
       aria-modal="true"

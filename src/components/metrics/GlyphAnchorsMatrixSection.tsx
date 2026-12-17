@@ -1,8 +1,8 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LinkBreak, LinkSimple, PenNib, Scales, Sparkle, UsersThree } from '@phosphor-icons/react';
 import {
+  buildHorizontalMetricGlyphPatch,
   buildMissingRecommendedAnchors,
-  updateGlyphHorizontalMetric,
 } from '../../domain/anchorEngine';
 import { GLYPH_CATEGORY_LABELS } from '../../domain/arabicInventory';
 import { glyphHasResolvedArtwork } from '../../domain/componentResolver';
@@ -17,6 +17,7 @@ import type {
   Anchor,
   FontMetrics,
   GlyphCategory,
+  GlyphComponentRef,
   GlyphDefinition,
   GlyphMetrics,
 } from '../../domain/types';
@@ -62,7 +63,11 @@ interface GlyphAnchorsMatrixSectionProps {
   onBatchAutoPlace: () => void;
   onUpdateGlyph: (glyphId: string, patch: Partial<GlyphDefinition>) => void;
   onBatchUpdateGlyphMetrics?: (
-    updates: Array<{ glyphId: string; metrics: GlyphMetrics }>,
+    updates: Array<{
+      glyphId: string;
+      metrics: GlyphMetrics;
+      components?: GlyphComponentRef[];
+    }>,
     toastMessage?: string,
     snapshotLabel?: string,
   ) => void;
@@ -329,7 +334,10 @@ export function GlyphAnchorsMatrixSection({
               onBatchUpdateGlyphMetrics(updates, toastMessage, snapshotLabel);
             } else {
               for (const u of updates) {
-                onUpdateGlyph(u.glyphId, { metrics: u.metrics });
+                onUpdateGlyph(u.glyphId, {
+                  metrics: u.metrics,
+                  ...(u.components ? { components: u.components } : {}),
+                });
               }
             }
           }}
@@ -455,14 +463,15 @@ export function GlyphAnchorsMatrixSection({
                         onChange={(e) => {
                           const v = Number(e.target.value);
                           if (!Number.isFinite(v)) return;
-                          onUpdateGlyph(glyph.id, {
-                            metrics: updateGlyphHorizontalMetric(
+                          onUpdateGlyph(
+                            glyph.id,
+                            buildHorizontalMetricGlyphPatch(
                               glyph,
                               'advanceWidth',
                               v,
                               glyphsById,
                             ),
-                          });
+                          );
                         }}
                       />
                     </td>
@@ -483,14 +492,15 @@ export function GlyphAnchorsMatrixSection({
                           onChange={(e) => {
                             const v = Number(e.target.value);
                             if (!Number.isFinite(v)) return;
-                            onUpdateGlyph(glyph.id, {
-                              metrics: updateGlyphHorizontalMetric(
+                            onUpdateGlyph(
+                              glyph.id,
+                              buildHorizontalMetricGlyphPatch(
                                 glyph,
                                 'leftSideBearing',
                                 v,
                                 glyphsById,
                               ),
-                            });
+                            );
                           }}
                         />
                         {lsbExpr && (
@@ -525,14 +535,15 @@ export function GlyphAnchorsMatrixSection({
                           onChange={(e) => {
                             const v = Number(e.target.value);
                             if (!Number.isFinite(v)) return;
-                            onUpdateGlyph(glyph.id, {
-                              metrics: updateGlyphHorizontalMetric(
+                            onUpdateGlyph(
+                              glyph.id,
+                              buildHorizontalMetricGlyphPatch(
                                 glyph,
                                 'rightSideBearing',
                                 v,
                                 glyphsById,
                               ),
-                            });
+                            );
                           }}
                         />
                         {rsbExpr && (

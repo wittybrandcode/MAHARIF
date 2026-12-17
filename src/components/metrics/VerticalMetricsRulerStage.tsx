@@ -676,10 +676,11 @@ export function VerticalMetricsRulerStage({
       >
         <svg
           data-testid="global-metrics-diagram"
+          direction="ltr"
           width={stageSize.width}
           height={stageSize.height}
           viewBox={`0 0 ${stageSize.width} ${stageSize.height}`}
-          className="block w-full h-full"
+          className="block w-full h-full touch-none [direction:ltr]"
           role="img"
           aria-label={tr(
             'Interactive Arabic vertical metrics ruler stage',

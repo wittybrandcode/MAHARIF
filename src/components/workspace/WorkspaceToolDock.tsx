@@ -42,24 +42,34 @@ export function WorkspaceToolDock({
   const { locale, tr } = useUiLocale();
   const tooltipSide = locale === 'ar' ? 'left' : 'right';
 
+  const activeEdgeShadow =
+    locale === 'ar'
+      ? 'shadow-[inset_-2px_0_0_#8CC63F]'
+      : 'shadow-[inset_2px_0_0_#8CC63F]';
+
+  const toolBtnClass = (active: boolean) =>
+    `w-[30px] h-[30px] flex items-center justify-center rounded-none cursor-pointer transition-colors ${
+      active
+        ? `bg-[#1E2B16] border border-[#446326] text-[#9BE048] ${activeEdgeShadow}`
+        : 'bg-transparent border border-transparent text-[#9FA6B4] hover:bg-[#2C313C] hover:text-white'
+    }`;
+
   return (
     <aside
       aria-label={tr('CAD drawing tools dock', 'شريط أدوات الرسم الجانبي')}
       data-testid="workspace-tool-dock"
-      className="w-[48px] shrink-0 bg-[#242830] border-e border-[#434853] py-2 flex flex-col items-center justify-between gap-2 select-none"
+      className="w-[38px] shrink-0 bg-[#1F232B] border-e border-[#343944] py-1.5 flex flex-col items-center justify-between gap-1.5 select-none"
     >
-      <div className="flex flex-col items-center gap-1.5">
+      <div className="flex flex-col items-center gap-0.5">
         <StudioTooltip label={tr('Select & Transform', 'تحديد وتحويل')} shortcut="V" side={tooltipSide}>
           <button
             type="button"
             onClick={() => onSelectTool('select')}
             aria-label="Select tool"
             aria-pressed={effectiveTool === 'select'}
-            className={`w-[36px] h-[36px] flex items-center justify-center rounded-none cursor-pointer ${
-              effectiveTool === 'select' ? 'studio-btn-active' : 'studio-btn'
-            }`}
+            className={toolBtnClass(effectiveTool === 'select')}
           >
-            <Cursor weight="fill" className="w-5 h-5" />
+            <Cursor weight={effectiveTool === 'select' ? 'fill' : 'regular'} className="w-4 h-4" />
           </button>
         </StudioTooltip>
 
@@ -70,15 +80,15 @@ export function WorkspaceToolDock({
             onClick={onToggleNodes}
             aria-label="Node editing tool"
             aria-pressed={effectiveTool === 'nodes' || showNodes}
-            className={`w-[36px] h-[36px] flex items-center justify-center rounded-none cursor-pointer ${
+            className={`w-[30px] h-[30px] flex items-center justify-center rounded-none cursor-pointer transition-colors ${
               effectiveTool === 'nodes'
-                ? 'studio-btn-active'
+                ? `bg-[#1E2B16] border border-[#446326] text-[#9BE048] ${activeEdgeShadow}`
                 : showNodes
-                  ? 'bg-[#1D2817] border border-[#4A6B29] text-[#8CC63F]'
-                  : 'studio-btn'
+                  ? 'bg-[#1A2414] border border-[#364F20] text-[#8CC63F]'
+                  : 'bg-transparent border border-transparent text-[#9FA6B4] hover:bg-[#2C313C] hover:text-white'
             }`}
           >
-            <BezierCurve weight="fill" className="w-5 h-5" />
+            <BezierCurve weight={effectiveTool === 'nodes' || showNodes ? 'fill' : 'regular'} className="w-4 h-4" />
           </button>
         </StudioTooltip>
 
@@ -89,11 +99,9 @@ export function WorkspaceToolDock({
             onClick={() => onSelectTool('pen')}
             aria-label="Pen drawing tool"
             aria-pressed={effectiveTool === 'pen'}
-            className={`w-[36px] h-[36px] flex items-center justify-center rounded-none cursor-pointer ${
-              effectiveTool === 'pen' ? 'studio-btn-active' : 'studio-btn'
-            }`}
+            className={toolBtnClass(effectiveTool === 'pen')}
           >
-            <PenNib weight="fill" className="w-5 h-5" />
+            <PenNib weight={effectiveTool === 'pen' ? 'fill' : 'regular'} className="w-4 h-4" />
           </button>
         </StudioTooltip>
 
@@ -104,11 +112,9 @@ export function WorkspaceToolDock({
             onClick={() => onSelectTool('calligraphy')}
             aria-label={tr('Calligraphic nib tool', 'أداة قلم الخط العربي')}
             aria-pressed={effectiveTool === 'calligraphy'}
-            className={`w-[36px] h-[36px] flex items-center justify-center rounded-none cursor-pointer ${
-              effectiveTool === 'calligraphy' ? 'studio-btn-active' : 'studio-btn'
-            }`}
+            className={toolBtnClass(effectiveTool === 'calligraphy')}
           >
-            <Feather weight="fill" className="w-5 h-5" />
+            <Feather weight={effectiveTool === 'calligraphy' ? 'fill' : 'regular'} className="w-4 h-4" />
           </button>
         </StudioTooltip>
 
@@ -119,11 +125,9 @@ export function WorkspaceToolDock({
             onClick={() => onSelectTool('width')}
             aria-label={tr('Variable width tool', 'أداة السماكة المتغيرة')}
             aria-pressed={effectiveTool === 'width'}
-            className={`w-[36px] h-[36px] flex items-center justify-center rounded-none cursor-pointer ${
-              effectiveTool === 'width' ? 'studio-btn-active' : 'studio-btn'
-            }`}
+            className={toolBtnClass(effectiveTool === 'width')}
           >
-            <ArrowsOutLineHorizontal weight="bold" className="w-5 h-5" />
+            <ArrowsOutLineHorizontal weight={effectiveTool === 'width' ? 'bold' : 'regular'} className="w-4 h-4" />
           </button>
         </StudioTooltip>
 
@@ -134,11 +138,9 @@ export function WorkspaceToolDock({
             onClick={() => onSelectTool('shapes')}
             aria-label="Shape primitives tool"
             aria-pressed={effectiveTool === 'shapes'}
-            className={`w-[36px] h-[36px] flex items-center justify-center rounded-none cursor-pointer ${
-              effectiveTool === 'shapes' ? 'studio-btn-active' : 'studio-btn'
-            }`}
+            className={toolBtnClass(effectiveTool === 'shapes')}
           >
-            <Shapes weight="fill" className="w-5 h-5" />
+            <Shapes weight={effectiveTool === 'shapes' ? 'fill' : 'regular'} className="w-4 h-4" />
           </button>
         </StudioTooltip>
 
@@ -149,15 +151,13 @@ export function WorkspaceToolDock({
             onClick={() => onSelectTool('knife')}
             aria-label="Knife slice tool"
             aria-pressed={effectiveTool === 'knife'}
-            className={`w-[36px] h-[36px] flex items-center justify-center rounded-none cursor-pointer ${
-              effectiveTool === 'knife' ? 'studio-btn-active' : 'studio-btn'
-            }`}
+            className={toolBtnClass(effectiveTool === 'knife')}
           >
-            <Scissors weight="fill" className="w-5 h-5" />
+            <Scissors weight={effectiveTool === 'knife' ? 'fill' : 'regular'} className="w-4 h-4" />
           </button>
         </StudioTooltip>
 
-        <div className="w-6 h-px bg-[#434853] my-0.5" aria-hidden="true" />
+        <div className="w-5 h-px bg-[#3A3E47] my-1" aria-hidden="true" />
 
         <StudioTooltip label={tr('Place & Edit Anchors', 'تحديد وتعديل نقاط الربط Anchors')} shortcut="A" side={tooltipSide}>
           <button
@@ -166,11 +166,9 @@ export function WorkspaceToolDock({
             onClick={onSelectAnchorTool}
             aria-label="Anchor tool"
             aria-pressed={effectiveTool === 'anchor'}
-            className={`w-[36px] h-[36px] flex items-center justify-center rounded-none cursor-pointer ${
-              effectiveTool === 'anchor' ? 'studio-btn-active' : 'studio-btn'
-            }`}
+            className={toolBtnClass(effectiveTool === 'anchor')}
           >
-            <Crosshair weight="fill" className="w-5 h-5" />
+            <Crosshair weight={effectiveTool === 'anchor' ? 'fill' : 'regular'} className="w-4 h-4" />
           </button>
         </StudioTooltip>
 
@@ -181,11 +179,9 @@ export function WorkspaceToolDock({
             onClick={() => onSelectTool('measure')}
             aria-label="Measure caliper tool"
             aria-pressed={effectiveTool === 'measure'}
-            className={`w-[36px] h-[36px] flex items-center justify-center rounded-none cursor-pointer ${
-              effectiveTool === 'measure' ? 'studio-btn-active' : 'studio-btn'
-            }`}
+            className={toolBtnClass(effectiveTool === 'measure')}
           >
-            <Ruler weight="fill" className="w-5 h-5" />
+            <Ruler weight={effectiveTool === 'measure' ? 'fill' : 'regular'} className="w-4 h-4" />
           </button>
         </StudioTooltip>
 
@@ -195,26 +191,24 @@ export function WorkspaceToolDock({
             onClick={() => onSelectTool('pan')}
             aria-label="Pan tool"
             aria-pressed={effectiveTool === 'pan'}
-            className={`w-[36px] h-[36px] flex items-center justify-center rounded-none cursor-pointer ${
-              effectiveTool === 'pan' ? 'studio-btn-active' : 'studio-btn'
-            }`}
+            className={toolBtnClass(effectiveTool === 'pan')}
           >
-            <Hand weight="fill" className="w-5 h-5" />
+            <Hand weight={effectiveTool === 'pan' ? 'fill' : 'regular'} className="w-4 h-4" />
           </button>
         </StudioTooltip>
       </div>
 
       {/* Bottom History Stack */}
-      <div className="flex flex-col items-center gap-1.5 pt-2 border-t border-[#434853]">
+      <div className="flex flex-col items-center gap-0.5 pt-1.5 border-t border-[#3A3E47]">
         <StudioTooltip label={tr('Undo', 'تراجع')} shortcut="Ctrl+Z" side={tooltipSide}>
           <button
             type="button"
             onClick={onUndo}
             disabled={!canUndo}
             aria-label="Undo workspace edit"
-            className="w-[36px] h-[32px] flex items-center justify-center studio-btn rounded-none disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+            className="w-[30px] h-[26px] flex items-center justify-center studio-icon-btn rounded-none disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
           >
-            <ArrowUUpLeft weight="fill" className="w-[18px] h-[18px]" />
+            <ArrowUUpLeft weight="bold" className="w-3.5 h-3.5" />
           </button>
         </StudioTooltip>
 
@@ -224,9 +218,9 @@ export function WorkspaceToolDock({
             onClick={onRedo}
             disabled={!canRedo}
             aria-label="Redo workspace edit"
-            className="w-[36px] h-[32px] flex items-center justify-center studio-btn rounded-none disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+            className="w-[30px] h-[26px] flex items-center justify-center studio-icon-btn rounded-none disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
           >
-            <ArrowUUpRight weight="fill" className="w-[18px] h-[18px]" />
+            <ArrowUUpRight weight="bold" className="w-3.5 h-3.5" />
           </button>
         </StudioTooltip>
       </div>

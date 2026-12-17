@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import {
   glyphHasComponents,
   glyphHasOwnArtwork,
@@ -25,7 +25,7 @@ interface GlyphOutlineThumbProps {
  * Renders an imported or component-linked glyph's font-unit vector outline cleanly inside
  * a compact thumbnail viewport using the canonical Y-up -> Y-down transform.
  */
-export function GlyphOutlineThumb({
+export const GlyphOutlineThumb = memo(function GlyphOutlineThumb({
   glyph,
   fontMetrics,
   glyphsById,
@@ -38,24 +38,34 @@ export function GlyphOutlineThumb({
 
   const compositeLayers = useMemo(() => {
     if (!hasComponents || !glyphsById) return [];
-    return resolveGlyphComposite(glyph, glyphsById).layers.filter(
-      (layer) => !layer.cycleBlocked && layer.pathData.length > 0,
-    );
+    return resolveGlyphComposite(glyph, glyphsById)
+      .layers.filter((layer) => !layer.cycleBlocked && layer.pathData.length > 0)
+      .map((layer) => ({
+        componentId: layer.componentId,
+        bounds: layer.bounds,
+        resolved: resolvePreviewDisplayPaths(layer.pathData, layer.fillRule),
+      }));
   }, [glyph, glyphsById, hasComponents]);
 
-  if (!hasOwn && compositeLayers.length === 0) {
+  const ownDisplay = useMemo(
+    () => (hasOwn ? resolvePreviewDisplayPathsForGlyph(glyph) : null),
+    [glyph, hasOwn],
+  );
+
+  const bounds = useMemo(
+    () =>
+      getTransformedGlyphBounds(glyph, glyphsById) ??
+      glyph.asset?.boundsInFontUnits ??
+      compositeLayers[0]?.bounds ??
+      null,
+    [compositeLayers, glyph, glyphsById],
+  );
+
+  if ((!hasOwn && compositeLayers.length === 0) || !bounds) {
     return null;
   }
 
   const m = fontMetrics;
-  const bounds =
-    getTransformedGlyphBounds(glyph, glyphsById) ??
-    glyph.asset?.boundsInFontUnits ??
-    compositeLayers[0]?.bounds;
-  if (!bounds) {
-    return null;
-  }
-
   const topFontY = Math.max(m.ascender, m.topMarkZoneTop, bounds.maxY) + m.unitsPerEm * 0.14;
   const bottomFontY =
     Math.min(m.descender, m.bottomMarkZoneBottom, bounds.minY) - m.unitsPerEm * 0.12;
@@ -88,34 +98,29 @@ export function GlyphOutlineThumb({
       />
 
       {/* Own SVG outline transformed from SVG coords to SVG Y-down */}
-      {hasOwn && (() => {
-        const own = resolvePreviewDisplayPathsForGlyph(glyph);
-        if (!own.d) return null;
-        return (
-          <g
-            transform={`translate(${glyph.metrics.offsetX}, ${topFontY - glyph.metrics.offsetY}) scale(${glyph.metrics.scaleX}, ${-glyph.metrics.scaleY})`}
-          >
-            <path
-              d={own.d}
-              fill={fillColor}
-              fillRule={own.fillRule}
-            />
-          </g>
-        );
-      })()}
+      {ownDisplay?.d && (
+        <g
+          transform={`translate(${glyph.metrics.offsetX}, ${topFontY - glyph.metrics.offsetY}) scale(${glyph.metrics.scaleX}, ${-glyph.metrics.scaleY})`}
+        >
+          <path
+            d={ownDisplay.d}
+            fill={fillColor}
+            fillRule={ownDisplay.fillRule}
+          />
+        </g>
+      )}
 
       {/* Linked component layers already resolved in Y-up font units */}
       {compositeLayers.length > 0 && (
         <g transform={`translate(0, ${topFontY}) scale(1, -1)`}>
           {compositeLayers.map((layer) => {
-            const resolved = resolvePreviewDisplayPaths(layer.pathData, layer.fillRule);
-            if (!resolved.d) return null;
+            if (!layer.resolved.d) return null;
             return (
               <path
                 key={layer.componentId}
-                d={resolved.d}
+                d={layer.resolved.d}
                 fill={fillColor}
-                fillRule={resolved.fillRule}
+                fillRule={layer.resolved.fillRule}
               />
             );
           })}
@@ -123,4 +128,4 @@ export function GlyphOutlineThumb({
       )}
     </svg>
   );
-}
+});

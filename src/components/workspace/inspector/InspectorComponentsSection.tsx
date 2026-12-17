@@ -11,6 +11,7 @@ import {
   Lock,
   LockOpen,
   Plus,
+  PushPin,
   Sparkle,
   Stack,
   Trash,
@@ -26,6 +27,7 @@ import {
   type SmartDotStyle,
 } from '../../../domain/arabicSmartTools';
 import {
+  appendDetachedGlyphCopyToPatch,
   buildGlyphLookupMap,
   computeCompositeBounds,
   createComponentRefId,
@@ -133,6 +135,87 @@ export function InspectorComponentsSection({
     [glyph.id, project.glyphs],
   );
 
+  const pinnedStorageKey = `maharif-pinned-parts-${project.id}`;
+  const [pinnedPartIds, setPinnedPartIds] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(pinnedStorageKey);
+      if (!raw) return project.pinnedPartIds ?? [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed)
+        ? parsed.filter((id): id is string => typeof id === 'string')
+        : (project.pinnedPartIds ?? []);
+    } catch {
+      return project.pinnedPartIds ?? [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(pinnedStorageKey);
+      if (!raw) {
+        setPinnedPartIds(project.pinnedPartIds ?? []);
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      setPinnedPartIds(
+        Array.isArray(parsed)
+          ? parsed.filter((id): id is string => typeof id === 'string')
+          : (project.pinnedPartIds ?? []),
+      );
+    } catch {
+      setPinnedPartIds(project.pinnedPartIds ?? []);
+    }
+  }, [pinnedStorageKey, project.pinnedPartIds]);
+
+  const togglePinCurrentGlyph = () => {
+    setPinnedPartIds((prev) => {
+      const exists = prev.includes(glyph.id);
+      const next = exists ? prev.filter((id) => id !== glyph.id) : [glyph.id, ...prev].slice(0, 14);
+      try {
+        window.localStorage.setItem(pinnedStorageKey, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const isCurrentPinned = pinnedPartIds.includes(glyph.id);
+  const currentHasArt = glyphHasResolvedArtwork(glyph, glyphsById);
+
+  const quickReusableParts = useMemo(() => {
+    const COMMON_PART_NAMES = [
+      'nuqta1',
+      'nuqta2',
+      'nuqta3',
+      'hamza',
+      'maddahAbove',
+      'fatha',
+      'kasra',
+      'damma',
+      'shadda',
+      'sukun',
+      'tatweel',
+    ];
+    const seen = new Set<string>();
+    const out: GlyphDefinition[] = [];
+    for (const id of pinnedPartIds) {
+      const g = glyphsById.get(id);
+      if (g && g.id !== glyph.id && glyphHasResolvedArtwork(g, glyphsById) && !seen.has(g.id)) {
+        seen.add(g.id);
+        out.push(g);
+      }
+    }
+    for (const name of COMMON_PART_NAMES) {
+      const g = project.glyphs.find((item) => item.productionName === name);
+      if (g && g.id !== glyph.id && glyphHasResolvedArtwork(g, glyphsById) && !seen.has(g.id)) {
+        seen.add(g.id);
+        out.push(g);
+      }
+    }
+    return out.slice(0, 12);
+  }, [glyph.id, glyphsById, pinnedPartIds, project.glyphs]);
+
   const candidateGlyphs = useMemo(() => {
     const q = pickerQuery.trim().toLowerCase();
     return project.glyphs
@@ -189,6 +272,15 @@ export function InspectorComponentsSection({
     onSelectComponentId(newComp.id);
     setPickerOpen(false);
     setPickerQuery('');
+  };
+
+  const [quickPartMode, setQuickPartMode] = useState<'link' | 'copy'>('link');
+
+  const handleInsertDetachedCopy = (sourceGlyph: GlyphDefinition) => {
+    const patch = appendDetachedGlyphCopyToPatch(glyph, sourceGlyph, glyphsById);
+    if (!patch) return;
+    onRecordHistoryPoint();
+    onUpdateGlyph(glyph.id, patch, true);
   };
 
   const handleUpdateComponent = (
@@ -294,6 +386,115 @@ export function InspectorComponentsSection({
           </button>
         </div>
       </div>
+
+      {/* Reusable Parts Quick-Insert Bar */}
+      {(quickReusableParts.length > 0 || currentHasArt) && (
+        <div
+          data-testid="reusable-parts-quickbar"
+          className="p-2 bg-[#16181D] border border-[#2F3440] space-y-1.5"
+        >
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#8E95A2]">
+              {tr('Quick Parts', 'أجزاء سريعة')}
+            </span>
+            <div className="flex items-center gap-1">
+              <div
+                className="inline-flex border border-[#343A46] bg-[#12151B]"
+                role="group"
+                aria-label={tr('Quick part insert mode', 'وضع إدراج القطعة السريعة')}
+              >
+                <button
+                  type="button"
+                  data-testid="quick-parts-mode-link"
+                  aria-pressed={quickPartMode === 'link'}
+                  onClick={() => setQuickPartMode('link')}
+                  className={`px-1.5 py-0.5 text-[9px] font-semibold rounded-none cursor-pointer ${
+                    quickPartMode === 'link'
+                      ? 'bg-[#1E2B16] text-[#C8F08D]'
+                      : 'text-[#8E95A2] hover:text-white'
+                  }`}
+                >
+                  {tr('Link', 'ربط')}
+                </button>
+                <button
+                  type="button"
+                  data-testid="quick-parts-mode-copy"
+                  aria-pressed={quickPartMode === 'copy'}
+                  onClick={() => setQuickPartMode('copy')}
+                  className={`px-1.5 py-0.5 text-[9px] font-semibold rounded-none cursor-pointer ${
+                    quickPartMode === 'copy'
+                      ? 'bg-[#1E2B16] text-[#C8F08D]'
+                      : 'text-[#8E95A2] hover:text-white'
+                  }`}
+                >
+                  {tr('Copy', 'نسخ')}
+                </button>
+              </div>
+              {currentHasArt && (
+                <button
+                  type="button"
+                  data-testid="reusable-parts-pin-current"
+                  onClick={togglePinCurrentGlyph}
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[9.5px] rounded-none cursor-pointer ${
+                    isCurrentPinned ? 'studio-btn-active' : 'studio-chip text-[#A4ABB8] hover:text-white'
+                  }`}
+                >
+                  <PushPin weight={isCurrentPinned ? 'fill' : 'regular'} className="w-2.5 h-2.5" />
+                  <span>{isCurrentPinned ? tr('Pinned', 'مثبّت') : tr('Pin', 'تثبيت')}</span>
+                </button>
+              )}
+            </div>
+          </div>
+          {quickReusableParts.length > 0 ? (
+            <div className="flex flex-wrap gap-1">
+              {quickReusableParts.map((part) => {
+                const blocked =
+                  quickPartMode === 'link' && detectComponentCycle(glyphsById, glyph.id, part.id);
+                return (
+                  <button
+                    key={part.id}
+                    type="button"
+                    disabled={blocked}
+                    data-testid={`quick-part-insert-${part.productionName}`}
+                    onClick={() =>
+                      quickPartMode === 'copy'
+                        ? handleInsertDetachedCopy(part)
+                        : handleAddComponent(part)
+                    }
+                    title={
+                      quickPartMode === 'copy'
+                        ? tr(
+                            `Insert ${part.productionName} as detached editable outline copy`,
+                            `إدراج ${part.productionName} كنسخة مسار مستقلة قابلة للتعديل`,
+                          )
+                        : tr(
+                            `Insert ${part.productionName} as linked component`,
+                            `إدراج ${part.productionName} كمكون مرتبط`,
+                          )
+                    }
+                    className="studio-chip inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] text-[#DCE0E8] hover:border-[#8CC63F] hover:text-[#A3E052] disabled:opacity-35 rounded-none cursor-pointer"
+                  >
+                    <Plus weight="bold" className="w-2.5 h-2.5 text-[#8CC63F]" />
+                    <span dir="rtl" className="font-arabic-specimen text-xs leading-none">
+                      {part.referenceDisplay}
+                    </span>
+                    <span dir="ltr" className="font-mono text-[9.5px] text-[#9BA2B0]">
+                      {part.productionName}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-[10px] text-[#7D8593]">
+              {tr(
+                'Pin this glyph or draw dots/Hamza to insert them here in 1 click.',
+                'ثبّت هذا الحرف أو ارسم النقاط والهمزة لإدراجها هنا بنقرة واحدة.',
+              )}
+            </p>
+          )}
+        </div>
+      )}
 
       {smartDotsOpen && onApplySmartDotComponents && (
         <div

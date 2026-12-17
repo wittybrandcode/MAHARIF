@@ -1,30 +1,35 @@
 import { useEffect, useRef, useState } from 'react';
+import { scrubNumericValue } from '../../domain/numberInput';
 import { StudioNumberInput } from './StudioNumberInput';
 
 interface NumericScrubberInputProps {
   id: string;
   label: string;
+  prefix?: string;
   value: number;
   step?: number;
   min?: number;
   max?: number;
   unit?: string;
   decimals?: number;
+  size?: '2xs' | 'xs' | 'sm';
   onValueChange: (rawString: string) => void;
   className?: string;
   inputWidthClass?: string;
-  layout?: 'row' | 'stacked';
+  layout?: 'row' | 'stacked' | 'inline';
 }
 
 export function NumericScrubberInput({
   id,
   label,
+  prefix,
   value,
   step = 1,
   min,
   max,
   unit,
   decimals = 0,
+  size = 'xs',
   onValueChange,
   className = '',
   inputWidthClass = 'w-24',
@@ -40,17 +45,20 @@ export function NumericScrubberInput({
   useEffect(() => {
     if (!scrubbing) return;
 
-    const handleMove = (e: MouseEvent) => {
+    const handleMove = (e: PointerEvent) => {
       const state = dragStateRef.current;
       if (!state) return;
-      const dx = e.clientX - state.startX;
-      const multiplier = e.shiftKey ? 10 : e.altKey ? 0.1 : 1;
-      const deltaUnits = Math.round(dx / 3) * step * multiplier;
-      let next = state.startValue + deltaUnits;
-      if (typeof min === 'number') next = Math.max(min, next);
-      if (typeof max === 'number') next = Math.min(max, next);
-      const factor = Math.pow(10, decimals);
-      next = Math.round(next * factor) / factor;
+      const next = scrubNumericValue({
+        startValue: state.startValue,
+        deltaPx: e.clientX - state.startX,
+        pixelsPerStep: 3,
+        step,
+        min,
+        max,
+        coarse: e.shiftKey,
+        fine: e.altKey,
+        decimals,
+      });
       if (next !== state.lastApplied) {
         state.lastApplied = next;
         onValueChange(String(next));
@@ -62,25 +70,47 @@ export function NumericScrubberInput({
       setScrubbing(false);
     };
 
-    window.addEventListener('mousemove', handleMove);
-    window.addEventListener('mouseup', handleUp);
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleUp);
+    window.addEventListener('pointercancel', handleUp);
     return () => {
-      window.removeEventListener('mousemove', handleMove);
-      window.removeEventListener('mouseup', handleUp);
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+      window.removeEventListener('pointercancel', handleUp);
     };
   }, [decimals, max, min, onValueChange, scrubbing, step]);
+
+  if (layout === 'inline') {
+    return (
+      <StudioNumberInput
+        id={id}
+        size={size}
+        prefix={prefix ?? label}
+        prefixTitle={`${label} · Shift ×10 · Alt ×0.1`}
+        aria-label={label}
+        step={step}
+        min={min}
+        max={max}
+        unit={unit}
+        scrubDecimals={decimals}
+        className={`w-full ${className}`}
+        value={value}
+        onChange={(e) => onValueChange(e.target.value)}
+      />
+    );
+  }
 
   return (
     <div
       className={
         layout === 'stacked'
-          ? `flex flex-col gap-1 min-w-0 ${className}`
+          ? `flex flex-col gap-0.5 min-w-0 ${className}`
           : `flex items-center justify-between gap-2 min-w-0 ${className}`
       }
     >
       <label
         htmlFor={id}
-        onMouseDown={(e) => {
+        onPointerDown={(e) => {
           if (e.button !== 0) return;
           e.preventDefault();
           dragStateRef.current = {
@@ -93,13 +123,13 @@ export function NumericScrubberInput({
         title={`${label} (drag horizontally to scrub · Shift ×10 · Alt ×0.1)`}
         className={`select-none truncate cursor-ew-resize transition-colors ${
           layout === 'stacked' ? 'text-[10px]' : 'text-[11px]'
-        } ${scrubbing ? 'text-[#8CC63F]' : 'text-[#B8BEC9] hover:text-[#DCE0E8]'}`}
+        } ${scrubbing ? 'text-[#8CC63F]' : 'text-[#9AA2B1] hover:text-[#DCE0E8]'}`}
       >
         {label}
       </label>
       <StudioNumberInput
         id={id}
-        size="xs"
+        size={size}
         step={step}
         min={min}
         max={max}

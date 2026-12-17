@@ -11,6 +11,12 @@ import {
 } from '@phosphor-icons/react';
 import { buildMissingRecommendedAnchors } from '../domain/anchorEngine';
 import {
+  isCoreArabicRootGlyph,
+  type GenerateArabicSiblingsOptions,
+  type GenerateArabicSiblingsResult,
+} from '../domain/arabicRootBuilder';
+import type { BatchAutoFixReport } from '../domain/batchAutoFix';
+import {
   buildGlyphLookupMap,
   computeCompositeBounds,
   glyphHasResolvedArtwork,
@@ -27,6 +33,7 @@ import { localizeGlyphForm, localizeGlyphStatus, useUiLocale } from '../i18n/uiL
 import { InventoryFilterBar } from './inventory/InventoryFilterBar';
 import { InventoryGlyphGrid } from './inventory/InventoryGlyphGrid';
 import { InventoryGlyphTable } from './inventory/InventoryGlyphTable';
+import { InventoryQuickStartBanner } from './inventory/InventoryQuickStartBanner';
 import { InventorySlotInspector } from './inventory/InventorySlotInspector';
 import { StudioContextMenu, type ContextMenuEntry } from './StudioContextMenu';
 import { SplitPaneContainer } from './ui/SplitPaneContainer';
@@ -42,6 +49,11 @@ interface GlyphInventoryViewProps {
   onOpenBatchImportModal: (initialFiles?: File[]) => void;
   onRemoveArtwork: (glyphId: string) => void;
   onSetGlyphStatus: (glyphId: string, status: GlyphStatus) => void;
+  onGenerateArabicSiblings?: (
+    options?: GenerateArabicSiblingsOptions,
+  ) => GenerateArabicSiblingsResult | null;
+  onBatchAutoFix?: () => BatchAutoFixReport | null;
+  onOpenMergeLatinModal?: () => void;
 }
 
 export function GlyphInventoryView({
@@ -55,11 +67,15 @@ export function GlyphInventoryView({
   onOpenBatchImportModal,
   onRemoveArtwork,
   onSetGlyphStatus,
+  onGenerateArabicSiblings,
+  onBatchAutoFix,
+  onOpenMergeLatinModal,
 }: GlyphInventoryViewProps) {
   const { locale, tr } = useUiLocale();
   const isDesktopLg = useMediaQuery('(min-width: 1024px)');
   const [categoryFilter, setCategoryFilter] = useState<'all' | GlyphCategory>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | GlyphStatus>('all');
+  const [rootsOnlyFilter, setRootsOnlyFilter] = useState(false);
   const [search, setSearch] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const inventoryScrollRef = useRef<HTMLDivElement | null>(null);
@@ -94,6 +110,7 @@ export function GlyphInventoryView({
   const filteredGlyphs = useMemo(() => {
     const q = search.trim().toLowerCase();
     return project.glyphs.filter((glyph) => {
+      if (rootsOnlyFilter && !isCoreArabicRootGlyph(glyph)) return false;
       if (categoryFilter !== 'all' && glyph.category !== categoryFilter) return false;
       if (statusFilter !== 'all' && glyph.status !== statusFilter) return false;
       if (!q) return true;
@@ -107,7 +124,7 @@ export function GlyphInventoryView({
         glyph.form.toLowerCase().includes(q)
       );
     });
-  }, [project.glyphs, categoryFilter, statusFilter, search]);
+  }, [project.glyphs, rootsOnlyFilter, categoryFilter, statusFilter, search]);
 
   const selectedGlyph = useMemo(() => {
     return (
@@ -249,6 +266,16 @@ export function GlyphInventoryView({
           onToggleInspectorDrawer={() => setInspectorDrawerOpen((prev) => !prev)}
         />
 
+        <InventoryQuickStartBanner
+          project={project}
+          rootsOnlyFilter={rootsOnlyFilter}
+          onToggleRootsOnlyFilter={() => setRootsOnlyFilter((prev) => !prev)}
+          onOpenWorkspace={onOpenWorkspace}
+          onGenerateArabicSiblings={onGenerateArabicSiblings}
+          onBatchAutoFix={onBatchAutoFix}
+          onOpenMergeLatinModal={onOpenMergeLatinModal}
+        />
+
         <div
           ref={inventoryScrollRef}
           className="flex-1 overflow-y-auto p-4 relative"
@@ -291,6 +318,7 @@ export function GlyphInventoryView({
                   setSearch('');
                   setCategoryFilter('all');
                   setStatusFilter('all');
+                  setRootsOnlyFilter(false);
                 }}
                 className="px-3 py-1.5 text-xs font-medium studio-btn-elevated rounded-none cursor-pointer"
               >
@@ -302,7 +330,7 @@ export function GlyphInventoryView({
               project={project}
               glyphs={filteredGlyphs}
               scrollContainerRef={inventoryScrollRef}
-              filterResetKey={`${categoryFilter}|${statusFilter}|${search}|${viewMode}`}
+              filterResetKey={`${rootsOnlyFilter}|${categoryFilter}|${statusFilter}|${search}|${viewMode}`}
               selectedGlyphId={selectedGlyph?.id ?? null}
               dragOverGlyphId={dragOverGlyphId}
               onSetDragOverGlyphId={setDragOverGlyphId}
@@ -320,7 +348,7 @@ export function GlyphInventoryView({
               project={project}
               glyphs={filteredGlyphs}
               scrollContainerRef={inventoryScrollRef}
-              filterResetKey={`${categoryFilter}|${statusFilter}|${search}|${viewMode}`}
+              filterResetKey={`${rootsOnlyFilter}|${categoryFilter}|${statusFilter}|${search}|${viewMode}`}
               selectedGlyphId={selectedGlyph?.id ?? null}
               onSelectGlyph={onSelectGlyph}
               onOpenWorkspace={onOpenWorkspace}

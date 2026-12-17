@@ -34,7 +34,7 @@ interface UseSnapshotActionsParams {
   commitProjects: (
     updaterOrNext: FontProject[] | ((prev: FontProject[]) => FontProject[]),
   ) => void;
-  cancelAutosave: () => void;
+  flushPendingAutosave: (excludeProjectId?: string) => Promise<void>;
   persistProjectImmediate: (project: FontProject) => Promise<void>;
   notify: (tone: StudioToast['tone'], message: string) => void;
 }
@@ -48,7 +48,7 @@ export function useSnapshotActions({
   setSessionsByProject,
   setSelectedGlyphId,
   commitProjects,
-  cancelAutosave,
+  flushPendingAutosave,
   persistProjectImmediate,
   notify,
 }: UseSnapshotActionsParams) {
@@ -145,7 +145,7 @@ export function useSnapshotActions({
       }
       if (!targetSnapshot) return false;
 
-      cancelAutosave();
+      await flushPendingAutosave(targetSnapshot.projectId);
 
       const currentProject = projectsRef.current.find((p) => p.id === targetSnapshot.projectId);
       if (createSafetyBackup && currentProject) {
@@ -200,8 +200,8 @@ export function useSnapshotActions({
     },
     [
       activeProjectIdRef,
-      cancelAutosave,
       commitProjects,
+      flushPendingAutosave,
       notify,
       persistProjectImmediate,
       projectsRef,

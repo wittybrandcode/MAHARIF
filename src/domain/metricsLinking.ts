@@ -268,7 +268,18 @@ export function propagateLinkedMetrics(
 
       if (targetLsb === null && targetRsb === null) return glyph;
 
-      const bounds = computeCompositeBounds(glyph, glyphsById);
+      const SMART_DOT_PREFIX = 'comp_smartdot_';
+      const comps = glyph.components ?? [];
+      const hasSmartDotComp = comps.some((c) => c.id.startsWith(SMART_DOT_PREFIX));
+      const nonDotComps = hasSmartDotComp
+        ? comps.filter((c) => !c.id.startsWith(SMART_DOT_PREFIX))
+        : comps;
+      const hasNonDotBody = Boolean(glyph.asset) || nonDotComps.length > 0;
+      const bodyOnlyBounds =
+        hasSmartDotComp && hasNonDotBody
+          ? computeCompositeBounds({ ...glyph, components: nonDotComps }, glyphsById)
+          : null;
+      const bounds = bodyOnlyBounds ?? computeCompositeBounds(glyph, glyphsById);
       const prevLsb = glyph.metrics.leftSideBearing;
       const prevRsb = glyph.metrics.rightSideBearing;
       const prevAw = glyph.metrics.advanceWidth;
@@ -282,7 +293,7 @@ export function propagateLinkedMetrics(
       let componentsChanged = false;
       if (targetLsb !== null && bounds) {
         const deltaX = targetLsb - bounds.minX;
-        if (Math.abs(deltaX) > 1e-4) {
+        if (Math.round(bounds.minX) !== targetLsb && Math.abs(deltaX) > 1e-4) {
           if (glyph.asset) {
             nextOffsetX = Number((prevOffsetX + deltaX).toFixed(2));
           }

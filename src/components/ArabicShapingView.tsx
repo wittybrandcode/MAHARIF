@@ -87,10 +87,10 @@ export function ArabicShapingPanel({
     (sc.customLigatures?.length ?? 0) + (sc.contextualRules?.length ?? 0);
 
   return (
-    <div dir={locale === 'ar' ? 'rtl' : 'ltr'} className="@container space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#3A3E47]">
+    <div dir={locale === 'ar' ? 'rtl' : 'ltr'} className="@container space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#3A3E47]">
         <div
-          className="inline-flex p-0.5 bg-[#1B1E24] border border-[#434853] rounded-none gap-0.5"
+          className="studio-segmented h-6"
           role="tablist"
           aria-label={tr('Shaping configuration sections', 'أقسام إعدادات الربط')}
         >
@@ -100,10 +100,10 @@ export function ArabicShapingPanel({
             aria-selected={activeTab === 'overview'}
             data-testid="shaping-tab-overview"
             onClick={() => setActiveTab('overview')}
-            className={`px-3 py-1 text-xs font-medium rounded-none cursor-pointer whitespace-nowrap transition-colors ${
+            className={`h-full px-2.5 text-[11px] font-medium cursor-pointer whitespace-nowrap transition-colors ${
               activeTab === 'overview'
-                ? 'studio-btn-active'
-                : 'studio-btn text-[#B8BEC9]'
+                ? 'bg-[#8CC63F]/20 text-[#8CC63F] font-semibold'
+                : 'text-[#B8BEC9] hover:bg-[#232731] hover:text-[#FFFFFF]'
             }`}
           >
             {tr('Overview & Presets', 'القوالب والأساسيات')}
@@ -114,19 +114,17 @@ export function ArabicShapingPanel({
             aria-selected={activeTab === 'advanced'}
             data-testid="shaping-tab-advanced"
             onClick={() => setActiveTab('advanced')}
-            className={`px-3 py-1 text-xs font-medium rounded-none cursor-pointer whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
+            className={`h-full px-2.5 text-[11px] font-medium cursor-pointer whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
               activeTab === 'advanced'
-                ? 'studio-btn-active'
-                : 'studio-btn text-[#B8BEC9]'
+                ? 'bg-[#8CC63F]/20 text-[#8CC63F] font-semibold'
+                : 'text-[#B8BEC9] hover:bg-[#232731] hover:text-[#FFFFFF]'
             }`}
           >
             <span>{tr('Advanced OpenType', 'قواعد OpenType المتقدمة')}</span>
             {advancedRuleCount > 0 && (
               <span
                 dir="ltr"
-                className={`font-mono text-[10px] tabular-nums ${
-                  activeTab === 'advanced' ? 'text-[#0E1706]' : 'text-[#8CC63F]'
-                }`}
+                className="font-mono text-[10px] tabular-nums text-[#8CC63F]"
               >
                 {advancedRuleCount}
               </span>
@@ -138,10 +136,10 @@ export function ArabicShapingPanel({
             aria-selected={activeTab === 'matrix'}
             data-testid="shaping-tab-matrix"
             onClick={() => setActiveTab('matrix')}
-            className={`px-3 py-1 text-xs font-medium rounded-none cursor-pointer whitespace-nowrap transition-colors ${
+            className={`h-full px-2.5 text-[11px] font-medium cursor-pointer whitespace-nowrap transition-colors ${
               activeTab === 'matrix'
-                ? 'studio-btn-active'
-                : 'studio-btn text-[#B8BEC9]'
+                ? 'bg-[#8CC63F]/20 text-[#8CC63F] font-semibold'
+                : 'text-[#B8BEC9] hover:bg-[#232731] hover:text-[#FFFFFF]'
             }`}
           >
             {tr('Joining Matrix', 'مصفوفة الربط')} ({matrix.length})
@@ -160,10 +158,10 @@ export function ArabicShapingPanel({
           onEnablePreviewFeature={onEnablePreviewFeature}
         />
       ) : activeTab === 'matrix' ? (
-        <section className="space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <section className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div
-              className="inline-flex flex-wrap p-0.5 bg-[#1B1E24] border border-[#434853] rounded-none gap-0.5"
+              className="studio-segmented h-6 flex-wrap"
               role="group"
               aria-label={tr('Filter shaping matrix by joining rule', 'تصفية مصفوفة الربط حسب قاعدة الاتصال')}
             >
@@ -180,10 +178,10 @@ export function ArabicShapingPanel({
                   key={key}
                   type="button"
                   onClick={() => setMatrixFilter(key)}
-                  className={`px-2.5 py-1 text-[11px] font-medium rounded-none cursor-pointer whitespace-nowrap tabular-nums ${
+                  className={`h-full px-2 text-[10.5px] font-medium cursor-pointer whitespace-nowrap tabular-nums transition-colors ${
                     matrixFilter === key
-                      ? 'studio-btn-active'
-                      : 'studio-btn text-[#B8BEC9]'
+                      ? 'bg-[#8CC63F]/20 text-[#8CC63F] font-semibold'
+                      : 'text-[#B8BEC9] hover:bg-[#232731] hover:text-[#FFFFFF]'
                   }`}
                 >
                   {label}
@@ -192,7 +190,8 @@ export function ArabicShapingPanel({
             </div>
 
             <StudioSearchInput
-              wrapperClassName="w-56"
+              size="xs"
+              wrapperClassName="w-52"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={tr('Filter letter or Unicode…', 'بحث بالحرف أو Unicode…')}

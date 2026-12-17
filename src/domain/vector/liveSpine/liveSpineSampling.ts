@@ -258,7 +258,19 @@ export function sampleLiveSpine(
     maxDepth?: number;
   },
 ): SampledSpinePoint[] {
-  const nodes = spine.nodes;
+  const nodes = spine.nodes
+    .filter((n) => Number.isFinite(n.x) && Number.isFinite(n.y))
+    .map((n) => ({
+      ...n,
+      handleIn:
+        n.handleIn && Number.isFinite(n.handleIn.x) && Number.isFinite(n.handleIn.y)
+          ? n.handleIn
+          : null,
+      handleOut:
+        n.handleOut && Number.isFinite(n.handleOut.x) && Number.isFinite(n.handleOut.y)
+          ? n.handleOut
+          : null,
+    }));
   if (nodes.length < 2) return [];
 
   const maxFlatness = options?.maxFlatness ?? 0.35;

@@ -365,9 +365,17 @@ export function KerningStageCanvas({
 
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-y-auto p-3.5 gap-3">
-      <div className="w-full max-w-4xl mx-auto bg-[#242830] border border-[#434853] rounded-none p-2.5 flex flex-wrap items-center gap-2.5">
+      <div
+        dir="ltr"
+        data-testid="kerning-pair-selector-bar"
+        className="w-full max-w-4xl mx-auto bg-[#242830] border border-[#434853] rounded-none p-2.5 flex flex-wrap items-center gap-2.5"
+      >
         <div className="flex-1 min-w-[200px]">
-          <label htmlFor="kern-left-select" className="block text-[10px] font-bold text-[#8CC63F] mb-1">
+          <label
+            htmlFor="kern-left-select"
+            dir={locale === 'ar' ? 'rtl' : 'ltr'}
+            className="block text-[10px] font-bold text-[#8CC63F] mb-1"
+          >
             {tr('Left (2nd RTL)', 'اليسار (الثاني RTL)')}
           </label>
           <StudioSelect
@@ -398,7 +406,11 @@ export function KerningStageCanvas({
         </div>
 
         <div className="flex-1 min-w-[200px]">
-          <label htmlFor="kern-right-select" className="block text-[10px] font-bold text-[#B8BEC9] mb-1">
+          <label
+            htmlFor="kern-right-select"
+            dir={locale === 'ar' ? 'rtl' : 'ltr'}
+            className="block text-[10px] font-bold text-[#B8BEC9] mb-1"
+          >
             {tr('Right (1st RTL)', 'اليمين (الأول RTL)')}
           </label>
           <StudioSelect

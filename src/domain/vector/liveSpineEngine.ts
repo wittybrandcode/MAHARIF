@@ -221,8 +221,9 @@ function sampleEllipticalArc(
     if (delta < -Math.PI * 2 + 1e-4) delta = -Math.PI;
   }
   const safeW = Math.max(6, width);
+  const widthScale = width < 6 ? Math.max(0.5, width) / 6 : 1;
   const resolvedSteps =
-    steps ?? computeAdaptiveArcSteps(Math.abs(delta), safeW * 0.5, fastPreview);
+    steps ?? computeAdaptiveArcSteps(Math.abs(delta), Math.max(1, width * 0.5), fastPreview);
   const pts: Point2D[] = [];
   for (let i = 1; i < resolvedSteps; i += 1) {
     const theta = a0 + (delta * i) / resolvedSteps;
@@ -230,7 +231,7 @@ function sampleEllipticalArc(
       { x: Math.cos(theta), y: Math.sin(theta) },
       { width: safeW, angleDeg, contrast },
     );
-    pts.push({ x: center.x + off.x, y: center.y + off.y });
+    pts.push({ x: center.x + off.x * widthScale, y: center.y + off.y * widthScale });
   }
   return pts;
 }
@@ -428,6 +429,7 @@ export function expandLiveSpineToRings(
       const pOutR = computeOffsetPoint(center, nOutR, prof.widthRight, spine.mode, prof.angleDeg, prof.contrast);
 
       const cross = s.tangentIn.x * s.tangentOut.y - s.tangentIn.y * s.tangentOut.x;
+      const dotTurn = s.tangentIn.x * s.tangentOut.x + s.tangentIn.y * s.tangentOut.y;
       leftRail.push(pInL);
       rightRail.push(pInR);
 
@@ -464,6 +466,31 @@ export function expandLiveSpineToRings(
                 fastPreview,
               )
             : samplePerpArc(center, nInR, nOutR, prof.widthRight, true, undefined, fastPreview);
+        rightRail.push(...arc);
+      } else if (dotTurn < -0.5) {
+        // Exact or near-180° hairpin reversal: wrap outer cap cleanly around center to avoid bowtie jump
+        const arc =
+          spine.mode === 'calligraphic'
+            ? sampleEllipticalArc(
+                center,
+                nInR,
+                nOutR,
+                true,
+                Math.max(prof.widthLeft, prof.widthRight) * 2,
+                prof.angleDeg,
+                prof.contrast,
+                undefined,
+                fastPreview,
+              )
+            : samplePerpArc(
+                center,
+                nInR,
+                nOutR,
+                Math.max(prof.widthLeft, prof.widthRight),
+                true,
+                undefined,
+                fastPreview,
+              );
         rightRail.push(...arc);
       }
 
@@ -647,13 +674,16 @@ export function buildLiveSpineContours(
     const raw = ringToRawContour(ring, basePathIndex + i, spine.id, i);
 
     let cleanedContours: EditableContour[] = [raw];
-    if (!isHole && ring.length <= 1600 && ringHasSelfIntersection(ring)) {
+    if (ring.length <= 1600 && ringHasSelfIntersection(ring)) {
       const unionRes = applyBooleanOpToGraph(
         { contours: [raw], pathEntryCount: 1 },
         'union',
       );
       if (unionRes.changed && unionRes.graph.contours.length > 0) {
         cleanedContours = unionRes.graph.contours;
+      } else if (isHole) {
+        // If a tight inner counter collapsed completely upon self-intersection cleanup, skip it
+        cleanedContours = [];
       }
     }
 
@@ -662,6 +692,9 @@ export function buildLiveSpineContours(
       const simp = simplifyContour(candidate, fitTol, 36, { preserveLongStems: false });
       let contour = simp.contour;
       const area = computeContourSignedArea(contour);
+      if (!Number.isFinite(area) || Math.abs(area) < (isHole ? 4 : 0.5)) {
+        continue;
+      }
       if (isHole && area > 0) {
         contour = reverseEditableContour(contour);
       } else if (!isHole && cleanedContours.length === 1 && area < 0) {
@@ -670,18 +703,30 @@ export function buildLiveSpineContours(
 
       const nextIdx = basePathIndex + fitted.length;
       const contourId = `contour_ls_${spine.id}_${fitted.length}`;
-      const normalizedNodes = contour.nodes.map((n, nIdx) => {
-        const node: EditableNode = {
-          ...n,
-          id: `ls_${spine.id}_${fitted.length}_n${nIdx}`,
-          x: round2(n.x),
-          y: round2(n.y),
-          handleIn: n.handleIn ? { x: round2(n.handleIn.x), y: round2(n.handleIn.y) } : null,
-          handleOut: n.handleOut ? { x: round2(n.handleOut.x), y: round2(n.handleOut.y) } : null,
-        };
-        node.nodeType = inferNodeType(node);
-        return node;
-      });
+      const normalizedNodes = contour.nodes
+        .filter((n) => Number.isFinite(n.x) && Number.isFinite(n.y))
+        .map((n, nIdx) => {
+          const node: EditableNode = {
+            ...n,
+            id: `ls_${spine.id}_${fitted.length}_n${nIdx}`,
+            x: round2(n.x),
+            y: round2(n.y),
+            handleIn:
+              n.handleIn && Number.isFinite(n.handleIn.x) && Number.isFinite(n.handleIn.y)
+                ? { x: round2(n.handleIn.x), y: round2(n.handleIn.y) }
+                : null,
+            handleOut:
+              n.handleOut && Number.isFinite(n.handleOut.x) && Number.isFinite(n.handleOut.y)
+                ? { x: round2(n.handleOut.x), y: round2(n.handleOut.y) }
+                : null,
+          };
+          node.nodeType = inferNodeType(node);
+          return node;
+        });
+      const hasCurve = normalizedNodes.some((n) => Boolean(n.handleIn || n.handleOut));
+      if (normalizedNodes.length < (hasCurve ? 2 : 3)) {
+        continue;
+      }
 
       fitted.push({
         ...contour,

@@ -5,6 +5,7 @@ import {
   filterKeyboardShortcuts,
 } from '../../domain/keyboardShortcuts';
 import { useUiLocale } from '../../i18n/uiLocale';
+import { useModalFocusTrap } from '../../hooks/useModalFocusTrap';
 
 interface KeyboardShortcutsModalProps {
   open: boolean;
@@ -15,14 +16,14 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
   const { locale, tr } = useUiLocale();
   const isRtl = locale === 'ar';
   const [query, setQuery] = useState('');
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useModalFocusTrap(dialogRef, open, searchInputRef);
 
   useEffect(() => {
     if (!open) return;
     setQuery('');
-    const raf = requestAnimationFrame(() => {
-      searchInputRef.current?.focus();
-    });
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -32,7 +33,6 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => {
-      cancelAnimationFrame(raf);
       window.removeEventListener('keydown', onKeyDown, true);
     };
   }, [open, onClose]);
@@ -46,6 +46,7 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
 
   return (
     <div
+      ref={dialogRef}
       dir={isRtl ? 'rtl' : 'ltr'}
       role="dialog"
       aria-modal="true"

@@ -2,10 +2,12 @@ import { createRecommendedAnchor } from './anchorEngine';
 import {
   buildGlyphLookupMap,
   computeCompositeBounds,
+  findTransitiveDependentGlyphIds,
   resolveGlyphComposite,
   syncDependentGlyphMetrics,
 } from './componentResolver';
 import { createDefaultGlyphMetrics } from './fontUnits';
+import { propagateLinkedMetrics } from './metricsLinking';
 import {
   parseSubpaths,
   type ParsedSubpath,
@@ -1247,11 +1249,39 @@ export interface ApplySmartDotsResult {
   linkedProductionNames: string[];
 }
 
-function computeSmartDotPlacement(
+function getAnatomicalDotXRatio(
+  baseName: string,
+  form: GlyphForm,
+  width: number,
+  height: number,
+): number {
+  const aspect = height > 1e-3 ? width / height : 1;
+  if (form === 'isolated' || form === 'final') {
+    if (baseName === 'feh' && aspect > 1.05) return 0.68;
+    if (baseName === 'qaf' && aspect > 0.95) return 0.56;
+    if (baseName === 'sheen' && aspect > 1.05) return 0.62;
+    if (baseName === 'dad' && aspect > 1.05) return 0.6;
+    if ((baseName === 'jeem' || baseName === 'khah') && aspect > 0.95) return 0.52;
+  }
+  if (
+    form === 'initial' &&
+    aspect > 1.1 &&
+    (baseName === 'beh' ||
+      baseName === 'teh' ||
+      baseName === 'theh' ||
+      baseName === 'noon' ||
+      baseName === 'yeh')
+  ) {
+    return 0.58;
+  }
+  return 0.5;
+}
+
+export function computeSmartDotPlacement(
   targetGlyph: GlyphDefinition,
   dotMaster: GlyphDefinition,
   position: SmartDotPosition,
-  glyphsById: Map<string, GlyphDefinition>,
+  glyphsById: ReadonlyMap<string, GlyphDefinition>,
   fontMetrics: FontMetrics,
 ): { offsetX: number; offsetY: number } {
   const dotBounds = computeCompositeBounds(dotMaster, glyphsById) ?? {
@@ -1272,7 +1302,8 @@ function computeSmartDotPlacement(
     components: nonDotComponents,
   };
   const bodyBounds = computeCompositeBounds(bodyOnlyGlyph, glyphsById);
-  const clearance = Math.round(fontMetrics.unitsPerEm * 0.055);
+  const clearance = Math.max(24, Math.round(fontMetrics.unitsPerEm * 0.055));
+  const baseName = extractGlyphBaseProductionName(targetGlyph.productionName);
 
   const anchor = targetGlyph.anchors.find((a) =>
     position === 'above'
@@ -1280,11 +1311,25 @@ function computeSmartDotPlacement(
       : a.anchorClass === 'bottom' || a.name === 'bottom',
   );
 
-  const centerX = bodyBounds
-    ? (bodyBounds.minX + bodyBounds.maxX) / 2
-    : anchor
-      ? anchor.x
-      : targetGlyph.metrics.advanceWidth / 2;
+  let centerX: number;
+  if (bodyBounds) {
+    const xRatio = getAnatomicalDotXRatio(
+      baseName,
+      targetGlyph.form,
+      bodyBounds.width,
+      bodyBounds.height,
+    );
+    const rawCenterX = bodyBounds.minX + bodyBounds.width * xRatio;
+    const margin = Math.min(bodyBounds.width * 0.25, dotBounds.width * 0.2);
+    centerX =
+      bodyBounds.width > 0
+        ? Math.max(bodyBounds.minX + margin, Math.min(bodyBounds.maxX - margin, rawCenterX))
+        : rawCenterX;
+  } else if (anchor) {
+    centerX = anchor.x;
+  } else {
+    centerX = targetGlyph.metrics.advanceWidth / 2;
+  }
 
   const offsetX = Math.round(centerX - (dotBounds.minX + dotBounds.width / 2));
 
@@ -1297,6 +1342,15 @@ function computeSmartDotPlacement(
     } else {
       offsetY = Math.round(fontMetrics.arabicBodyHeight + clearance);
     }
+  } else if (
+    baseName === 'jeem' &&
+    (targetGlyph.form === 'isolated' || targetGlyph.form === 'final') &&
+    bodyBounds &&
+    bodyBounds.height > dotBounds.height * 2.1
+  ) {
+    // Classic Arabic Jeem (ج): dot sits centered inside the curved lower belly cavity
+    const bellyCenterY = bodyBounds.minY + bodyBounds.height * 0.34;
+    offsetY = Math.round(bellyCenterY - (dotBounds.minY + dotBounds.height / 2));
   } else {
     if (bodyBounds) {
       offsetY = Math.round(bodyBounds.minY - clearance - dotBounds.maxY);
@@ -1308,6 +1362,117 @@ function computeSmartDotPlacement(
   }
 
   return { offsetX, offsetY };
+}
+
+/**
+ * Re-aligns unlocked Smart Dot components (`comp_smartdot_*`) on glyphs whose
+ * referenced root body changed (width, height, or Live Spine stroke), keeping dots
+ * centered and collision-free while preserving `locked: true` dots and direct manual
+ * nudges on the touched glyph itself.
+ */
+export function realignDependentSmartDots(
+  glyphs: GlyphDefinition[],
+  touchedGlyphIds: readonly string[] | undefined,
+  fontMetrics: FontMetrics,
+): GlyphDefinition[] {
+  let candidateIds: Set<string>;
+  if (touchedGlyphIds && touchedGlyphIds.length > 0) {
+    const touchedSet = new Set(touchedGlyphIds);
+    const transitive = findTransitiveDependentGlyphIds(glyphs, touchedGlyphIds);
+    candidateIds = new Set(transitive.filter((id) => !touchedSet.has(id)));
+    if (candidateIds.size === 0) return glyphs;
+  } else {
+    candidateIds = new Set(
+      glyphs
+        .filter((g) =>
+          (g.components ?? []).some(
+            (c) =>
+              c.id.startsWith(SMART_DOT_COMPONENT_PREFIX) &&
+              !c.locked &&
+              c.visible !== false,
+          ),
+        )
+        .map((g) => g.id),
+    );
+    if (candidateIds.size === 0) return glyphs;
+  }
+
+  const glyphsById = buildGlyphLookupMap(glyphs);
+  const now = new Date().toISOString();
+  let changed = false;
+
+  const nextGlyphs = glyphs.map((glyph) => {
+    if (!candidateIds.has(glyph.id)) return glyph;
+    const comps = glyph.components ?? [];
+    const hasUnlockedSmartDot = comps.some(
+      (c) =>
+        c.id.startsWith(SMART_DOT_COMPONENT_PREFIX) &&
+        !c.locked &&
+        c.visible !== false,
+    );
+    if (!hasUnlockedSmartDot) return glyph;
+
+    const nonDotComps = comps.filter((c) => !c.id.startsWith(SMART_DOT_COMPONENT_PREFIX));
+    const bodyOnlyGlyph: GlyphDefinition = { ...glyph, components: nonDotComps };
+    const bodyBounds = computeCompositeBounds(bodyOnlyGlyph, glyphsById);
+    if (!bodyBounds) return glyph;
+
+    const specMatch = findSmartDotSpecForGlyph(glyph);
+    let glyphChanged = false;
+
+    const nextComponents = comps.map((comp) => {
+      if (
+        !comp.id.startsWith(SMART_DOT_COMPONENT_PREFIX) ||
+        comp.locked ||
+        comp.visible === false
+      ) {
+        return comp;
+      }
+      const dotMaster = glyphsById.get(comp.sourceGlyphId);
+      if (!dotMaster) return comp;
+
+      let position: SmartDotPosition;
+      if (specMatch) {
+        position = specMatch.spec.position;
+      } else {
+        const dotBounds = computeCompositeBounds(dotMaster, glyphsById);
+        const dotMidY = dotBounds
+          ? (dotBounds.minY + dotBounds.maxY) / 2 + comp.offsetY
+          : comp.offsetY;
+        const bodyMidY = (bodyBounds.minY + bodyBounds.maxY) / 2;
+        position = dotMidY < bodyMidY ? 'below' : 'above';
+      }
+
+      const { offsetX, offsetY } = computeSmartDotPlacement(
+        glyph,
+        dotMaster,
+        position,
+        glyphsById,
+        fontMetrics,
+      );
+
+      if (Math.abs(offsetX - comp.offsetX) < 1 && Math.abs(offsetY - comp.offsetY) < 1) {
+        return comp;
+      }
+
+      glyphChanged = true;
+      return {
+        ...comp,
+        offsetX,
+        offsetY,
+      };
+    });
+
+    if (!glyphChanged) return glyph;
+    changed = true;
+    return {
+      ...glyph,
+      components: nextComponents,
+      updatedAt: now,
+    };
+  });
+
+  return changed ? nextGlyphs : glyphs;
 }
 
 /**
@@ -1440,7 +1605,7 @@ export function applySmartDotComponentsToProject(
   ];
   const syncedGlyphs =
     changedIds.length > 0
-      ? syncDependentGlyphMetrics(nextGlyphs, changedIds)
+      ? propagateLinkedMetrics(syncDependentGlyphMetrics(nextGlyphs, changedIds)).glyphs
       : nextGlyphs;
 
   return {

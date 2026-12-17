@@ -6,15 +6,49 @@ export function isTypingTarget(target: EventTarget | null): boolean {
   const candidate = target as {
     tagName?: unknown;
     isContentEditable?: unknown;
+    getAttribute?: (name: string) => string | null;
     closest?: (selector: string) => unknown;
   };
   const tag = typeof candidate.tagName === 'string' ? candidate.tagName.toLowerCase() : '';
   if (tag === 'input' || tag === 'textarea' || tag === 'select' || candidate.isContentEditable === true) {
     return true;
   }
+  const role = typeof candidate.getAttribute === 'function' ? candidate.getAttribute('role') : null;
+  if (role === 'textbox' || role === 'searchbox' || role === 'combobox') {
+    return true;
+  }
   return typeof candidate.closest === 'function'
-    ? Boolean(candidate.closest('[contenteditable="true"]'))
+    ? Boolean(
+        candidate.closest('[contenteditable="true"]') ||
+          candidate.closest('[role="textbox"], [role="searchbox"]'),
+      )
     : false;
+}
+
+/**
+ * Returns true when an interactive modal dialog is currently mounted in the DOM.
+ * Used to prevent background canvas/studio shortcuts (Delete, Space, V/P/W, Ctrl+Z)
+ * from firing while the user is interacting with a modal dialog.
+ */
+export function hasOpenModalDialog(doc?: Document | null): boolean {
+  const root = doc ?? (typeof document !== 'undefined' ? document : null);
+  if (!root || typeof root.querySelector !== 'function') return false;
+  return Boolean(root.querySelector('[role="dialog"][aria-modal="true"]'));
+}
+
+/**
+ * Matches the "?" shortcuts help toggle across EN ("?"), AR ("؟"), and Shift+Slash layouts.
+ */
+export function isShortcutsHelpKey(e: {
+  key?: string;
+  code?: string;
+  shiftKey?: boolean;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+  altKey?: boolean;
+}): boolean {
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
+  return e.key === '?' || e.key === '؟' || (e.code === 'Slash' && Boolean(e.shiftKey));
 }
 
 const ASCII_SHORTCUT_KEY_RE = /^[a-z0-9[\]=+-]$/;

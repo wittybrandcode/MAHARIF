@@ -408,7 +408,16 @@ function buildCurvedTaperCap(params: {
 
   const halfSpan = span * 0.5;
   const midCenter = lerpPt(fromPt, toPt, 0.5);
-  const taperLen = clamp(halfSpan * cfg.length * 1.45, 5, 260);
+  const maxEndpointAhead = Math.max(
+    0,
+    (fromPt.x - midCenter.x) * outwardTangent.x + (fromPt.y - midCenter.y) * outwardTangent.y,
+    (toPt.x - midCenter.x) * outwardTangent.x + (toPt.y - midCenter.y) * outwardTangent.y,
+  );
+  const taperLen = clamp(
+    Math.max(halfSpan * cfg.length * 1.45, maxEndpointAhead + Math.max(5, halfSpan * 0.35)),
+    5,
+    260,
+  );
   const biasOffset = cfg.bias * halfSpan * 0.92;
   const tipHalf = halfSpan * cfg.tipWidth * 0.5;
 
@@ -509,7 +518,16 @@ function buildTarwisCap(params: {
 
   const halfSpan = span * 0.5;
   const midCenter = lerpPt(fromPt, toPt, 0.5);
-  const flagLen = clamp(halfSpan * cfg.length * 1.1, 5, 160);
+  const maxEndpointAhead = Math.max(
+    0,
+    (fromPt.x - midCenter.x) * outwardTangent.x + (fromPt.y - midCenter.y) * outwardTangent.y,
+    (toPt.x - midCenter.x) * outwardTangent.x + (toPt.y - midCenter.y) * outwardTangent.y,
+  );
+  const flagLen = clamp(
+    Math.max(halfSpan * cfg.length * 1.1, maxEndpointAhead + Math.max(5, halfSpan * 0.4)),
+    5,
+    180,
+  );
   const biasSign = cfg.bias <= 0 ? -1 : 1;
   const biasMag = Math.max(0.35, Math.abs(cfg.bias));
   const beakFlare = halfSpan * (0.48 * biasMag + Math.max(0, cfg.curve) * 0.2);
@@ -644,8 +662,18 @@ function buildTeardropCap(params: {
 
   const halfSpan = span * 0.5;
   const midCenter = lerpPt(fromPt, toPt, 0.5);
+  const maxEndpointAhead = Math.max(
+    0,
+    (fromPt.x - midCenter.x) * outwardTangent.x + (fromPt.y - midCenter.y) * outwardTangent.y,
+    (toPt.x - midCenter.x) * outwardTangent.x + (toPt.y - midCenter.y) * outwardTangent.y,
+  );
   const bulbRadius = halfSpan * clamp(1.16 + cfg.curve * 0.26, 0.92, 1.65);
-  const bulbForward = clamp(halfSpan * cfg.length * 0.95, halfSpan * 0.45, halfSpan * 2.4);
+  const minForwardClearance = Math.max(halfSpan * 0.45, maxEndpointAhead + bulbRadius * 0.32);
+  const bulbForward = clamp(
+    Math.max(halfSpan * cfg.length * 0.95, minForwardClearance),
+    minForwardClearance,
+    Math.max(minForwardClearance, halfSpan * 2.8),
+  );
   const biasOffset = cfg.bias * halfSpan * 0.55;
 
   const bulbCenter: Point2D = {
@@ -740,6 +768,17 @@ export function buildParametricTerminalPoints(params: {
     sampleCalligraphicArc,
     fastPreview = false,
   } = params;
+
+  if (
+    !Number.isFinite(fromPt.x) ||
+    !Number.isFinite(fromPt.y) ||
+    !Number.isFinite(toPt.x) ||
+    !Number.isFinite(toPt.y) ||
+    !Number.isFinite(outwardTangent.x) ||
+    !Number.isFinite(outwardTangent.y)
+  ) {
+    return [];
+  }
 
   const cfg = resolveTerminalConfig(style, config, profile.angleDeg);
 
@@ -944,6 +983,12 @@ export function applyTerminalHandleDrag(params: {
   const existing =
     handle.end === 'start' ? spine.startCapConfig : spine.endCapConfig;
   const base = resolveTerminalConfig(handle.style, existing, spine.baseAngleDeg);
+  if (!Number.isFinite(pointerFont.x) || !Number.isFinite(pointerFont.y)) {
+    return {
+      nextConfig: { ...existing },
+      readoutLabel: handle.style === 'chisel' || handle.style === 'flat' ? `${Math.round(base.angleDeg)}°` : `L ${Math.round(base.length * 100)}%`,
+    };
+  }
   const vx = pointerFont.x - handle.anchor.x;
   const vy = pointerFont.y - handle.anchor.y;
 

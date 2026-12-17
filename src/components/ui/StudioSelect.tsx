@@ -3,7 +3,7 @@ import { CaretDown } from '@phosphor-icons/react';
 
 export interface StudioSelectProps
   extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> {
-  size?: 'xs' | 'sm' | 'md';
+  size?: '2xs' | 'xs' | 'sm' | 'md';
   wrapperClassName?: string;
 }
 
@@ -15,36 +15,47 @@ export const StudioSelect = forwardRef<HTMLSelectElement, StudioSelectProps>(
     const isForcedLtr = dir === 'ltr';
 
     const sizeClasses =
-      size === 'xs'
+      size === '2xs'
         ? isForcedLtr
-          ? 'pl-2 pr-6 py-0.5 text-[11px]'
-          : 'ps-2 pe-6 py-0.5 text-[11px]'
-        : size === 'md'
+          ? 'h-[22px] pl-1.5 pr-5 text-[10.5px]'
+          : 'h-[22px] ps-1.5 pe-5 text-[10.5px]'
+        : size === 'xs'
           ? isForcedLtr
-            ? 'pl-3 pr-8 py-2 text-xs'
-            : 'ps-3 pe-8 py-2 text-xs'
-          : isForcedLtr
-            ? 'pl-2.5 pr-7 py-1.5 text-xs'
-            : 'ps-2.5 pe-7 py-1.5 text-xs';
+            ? 'h-6 pl-2 pr-6 text-[11px]'
+            : 'h-6 ps-2 pe-6 text-[11px]'
+          : size === 'md'
+            ? isForcedLtr
+              ? 'h-8 pl-2.5 pr-7 text-xs'
+              : 'h-8 ps-2.5 pe-7 text-xs'
+            : isForcedLtr
+              ? 'h-7 pl-2 pr-6 text-xs'
+              : 'h-7 ps-2 pe-6 text-xs';
 
-    const iconPositionClass = isForcedLtr ? 'right-2' : 'end-2';
+    const iconPositionClass =
+      size === '2xs'
+        ? isForcedLtr
+          ? 'right-1.5'
+          : 'end-1.5'
+        : isForcedLtr
+          ? 'right-2'
+          : 'end-2';
 
     return (
-      <div className={`relative inline-flex items-center ${wrapperClassName}`}>
+      <div className={`group/sel relative inline-flex items-center ${wrapperClassName}`}>
         <select
           {...rest}
           ref={ref}
           dir={dir}
           disabled={disabled}
-          className={`w-full appearance-none bg-[#16181D] border border-[#434853] hover:border-[#59606F] focus:border-[#8CC63F] focus:ring-1 focus:ring-[#8CC63F]/30 focus:outline-none rounded-none text-[#DCE0E8] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${sizeClasses} ${className}`}
+          className={`w-full appearance-none bg-[#16181D] border border-[#3A3E47] hover:border-[#535A68] focus:border-[#8CC63F] focus:ring-1 focus:ring-[#8CC63F]/25 focus:outline-none rounded-none text-[#DCE0E8] transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${sizeClasses} ${className}`}
         >
           {children}
         </select>
         <CaretDown
-          weight="fill"
+          weight="bold"
           aria-hidden="true"
-          className={`w-3 h-3 text-[#B8BEC9] pointer-events-none absolute top-1/2 -translate-y-1/2 ${iconPositionClass} ${
-            disabled ? 'opacity-40' : ''
+          className={`w-2.5 h-2.5 text-[#8E95A2] group-hover/sel:text-[#DCE0E8] pointer-events-none absolute top-1/2 -translate-y-1/2 transition-colors ${iconPositionClass} ${
+            disabled ? 'opacity-35' : ''
           }`}
         />
       </div>

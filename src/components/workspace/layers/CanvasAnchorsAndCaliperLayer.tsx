@@ -281,7 +281,7 @@ export function CanvasAnchorsAndCaliperLayer({
         const isSelected = selectedAnchorId === anc.id;
         const isLocked = Boolean(anc.locked);
         const canInteract = effectiveTool === 'select' || effectiveTool === 'anchor';
-        const radius = isSelected ? 6.5 : 5;
+        const radius = isSelected ? 5.5 : 4.2;
         return (
           <g
             key={anc.id}
@@ -315,6 +315,7 @@ export function CanvasAnchorsAndCaliperLayer({
             <polygon
               points={`${pt.x},${pt.y - radius} ${pt.x + radius},${pt.y} ${pt.x},${pt.y + radius} ${pt.x - radius},${pt.y}`}
               fill={isLocked ? '#1A1E26' : meta.color}
+              fillOpacity={isSelected ? 1 : 0.82}
               stroke={isLocked ? meta.color : '#0E1013'}
               strokeWidth={isLocked ? 1.5 : 1.25}
             />
@@ -325,6 +326,7 @@ export function CanvasAnchorsAndCaliperLayer({
               fontSize={10}
               fontWeight={isSelected ? 600 : 400}
               fontFamily="IBM Plex Mono, monospace"
+              opacity={isSelected ? 0.96 : 0.62}
               pointerEvents="none"
             >
               {isSelected ? `${anc.name} (${anc.x}, ${anc.y})` : anc.name}

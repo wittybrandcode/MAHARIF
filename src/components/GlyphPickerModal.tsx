@@ -25,6 +25,7 @@ import {
   localizeGlyphStatus,
   useUiLocale,
 } from '../i18n/uiLocale';
+import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
 import { GlyphOutlineThumb } from './GlyphOutlineThumb';
 import { StudioSearchInput } from './ui/StudioSearchInput';
 
@@ -81,17 +82,16 @@ export function GlyphPickerModal({
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | GlyphCategory>('all');
   const [activeCommandIdx, setActiveCommandIdx] = useState(0);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useModalFocusTrap(dialogRef, open, searchInputRef);
 
   useEffect(() => {
     if (!open) return;
     setQuery('');
     setCategoryFilter('all');
     setActiveCommandIdx(0);
-    const raf = requestAnimationFrame(() => {
-      searchInputRef.current?.focus();
-    });
-    return () => cancelAnimationFrame(raf);
   }, [open]);
 
   const commands = useMemo<StudioCommandItem[]>(() => {
@@ -326,6 +326,7 @@ export function GlyphPickerModal({
 
   return createPortal(
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label={tr('Open glyph in tab', 'فتح لسان حرف')}

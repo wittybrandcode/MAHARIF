@@ -139,7 +139,7 @@ export function InspectorAnchorsTab({
             </span>
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {glyph.anchors.map((anc) => {
               const isSelected = selectedAnchorId === anc.id;
               return (
@@ -147,16 +147,16 @@ export function InspectorAnchorsTab({
                   key={anc.id}
                   data-testid={`anchor-inspector-row-${anc.name}`}
                   onClick={() => onSelectAnchorId(anc.id)}
-                  className={`rounded-none border p-2.5 space-y-2 transition-colors ${
+                  className={`rounded-none border p-2 space-y-1.5 transition-colors ${
                     isSelected
                       ? 'bg-[#1D2817] border-[#8CC63F]'
                       : 'bg-[#16181D] border-[#3A3E47] hover:border-[#4F5665]'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1.5">
+                  <div className="flex items-center justify-between gap-1">
                     <div className="flex items-center gap-1.5 min-w-0 flex-1">
                       <span
-                        className={`w-2 h-2 rounded-none shrink-0 ${
+                        className={`w-1.5 h-1.5 rounded-none shrink-0 ${
                           isSelected ? 'bg-[#8CC63F]' : 'bg-[#8E95A2]'
                         }`}
                       />
@@ -188,12 +188,12 @@ export function InspectorAnchorsTab({
                             });
                           }
                         }}
-                        className={`min-w-0 flex-1 px-1.5 py-0.5 text-[11px] font-mono ${STUDIO_TEXT_INPUT_BASE}`}
+                        className={`min-w-0 flex-1 h-[22px] px-1.5 text-[11px] font-mono ${STUDIO_TEXT_INPUT_BASE}`}
                       />
                     </div>
 
                     <StudioSelect
-                      size="xs"
+                      size="2xs"
                       aria-label={tr(`Anchor class for ${anc.name}`, `نوع نقطة ${anc.name}`)}
                       value={anc.anchorClass}
                       onChange={(e) => {
@@ -227,58 +227,54 @@ export function InspectorAnchorsTab({
                             onSelectAnchorId(remaining[0]?.id ?? null);
                           }
                         }}
-                        className="studio-btn p-1 hover:bg-[#522026] hover:text-[#FECACA] rounded-none cursor-pointer shrink-0"
+                        className="studio-btn w-[22px] h-[22px] flex items-center justify-center hover:bg-[#522026] hover:text-[#FECACA] rounded-none cursor-pointer shrink-0"
                       >
-                        <Trash weight="fill" className="w-3.5 h-3.5" />
+                        <Trash weight="regular" className="w-3 h-3" />
                       </button>
                     </StudioTooltip>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="text-[10px] font-mono text-[#8E95A2]">X</span>
-                      <StudioNumberInput
-                        size="xs"
-                        step={5}
-                        aria-label={tr(
-                          `Anchor X coordinate for ${anc.name}`,
-                          `إحداثي X للنقطة ${anc.name}`,
-                        )}
-                        value={anc.x}
-                        onChange={(e) => {
-                          const val = Number(e.target.value);
-                          if (!Number.isFinite(val)) return;
-                          onRecordHistoryPoint();
-                          onUpdateGlyph(glyph.id, {
-                            anchors: glyph.anchors.map((a) =>
-                              a.id === anc.id ? { ...a, x: Math.round(val) } : a,
-                            ),
-                          });
-                        }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="text-[10px] font-mono text-[#8E95A2]">Y</span>
-                      <StudioNumberInput
-                        size="xs"
-                        step={5}
-                        aria-label={tr(
-                          `Anchor Y coordinate for ${anc.name}`,
-                          `إحداثي Y للنقطة ${anc.name}`,
-                        )}
-                        value={anc.y}
-                        onChange={(e) => {
-                          const val = Number(e.target.value);
-                          if (!Number.isFinite(val)) return;
-                          onRecordHistoryPoint();
-                          onUpdateGlyph(glyph.id, {
-                            anchors: glyph.anchors.map((a) =>
-                              a.id === anc.id ? { ...a, y: Math.round(val) } : a,
-                            ),
-                          });
-                        }}
-                      />
-                    </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <StudioNumberInput
+                      size="2xs"
+                      prefix="X"
+                      step={5}
+                      aria-label={tr(
+                        `Anchor X coordinate for ${anc.name}`,
+                        `إحداثي X للنقطة ${anc.name}`,
+                      )}
+                      value={anc.x}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        if (!Number.isFinite(val)) return;
+                        onRecordHistoryPoint();
+                        onUpdateGlyph(glyph.id, {
+                          anchors: glyph.anchors.map((a) =>
+                            a.id === anc.id ? { ...a, x: Math.round(val) } : a,
+                          ),
+                        });
+                      }}
+                    />
+                    <StudioNumberInput
+                      size="2xs"
+                      prefix="Y"
+                      step={5}
+                      aria-label={tr(
+                        `Anchor Y coordinate for ${anc.name}`,
+                        `إحداثي Y للنقطة ${anc.name}`,
+                      )}
+                      value={anc.y}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        if (!Number.isFinite(val)) return;
+                        onRecordHistoryPoint();
+                        onUpdateGlyph(glyph.id, {
+                          anchors: glyph.anchors.map((a) =>
+                            a.id === anc.id ? { ...a, y: Math.round(val) } : a,
+                          ),
+                        });
+                      }}
+                    />
                   </div>
                 </div>
               );

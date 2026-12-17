@@ -23,7 +23,10 @@ import type {
 import type { BoundingBox } from '../../domain/types';
 import type { CanvasSelectableObject } from '../../domain/vector/canvasObjectSelection';
 import type { FreehandRawSample } from '../../domain/vector/freehandSpineFitter';
-import type { GlyphLiveSpinePatch } from '../../domain/vector/liveSpineSync';
+import type {
+  GlyphLiveSpinePatch,
+  ProjectLiveSpineStylePatch,
+} from '../../domain/vector/liveSpineSync';
 import type { SpineTerminalHandleGeometry } from '../../domain/vector/spineTerminals';
 
 export interface GlyphWorkspaceViewProps {
@@ -34,6 +37,9 @@ export interface GlyphWorkspaceViewProps {
   onApplySmartDotComponents?: (options: ApplySmartDotsOptions) => ApplySmartDotsResult | null;
   onScaleProjectLiveSpinesWeight?: (
     multiplier: number,
+  ) => { updatedGlyphCount: number; updatedSpineCount: number } | null;
+  onSyncProjectQalamStyle?: (
+    stylePatch: ProjectLiveSpineStylePatch,
   ) => { updatedGlyphCount: number; updatedSpineCount: number } | null;
   onUpdateUserGuides: (userGuides: Guide[]) => void;
   onUpdateSnapPreferences: (snapPreferences: SnapPreferences) => void;

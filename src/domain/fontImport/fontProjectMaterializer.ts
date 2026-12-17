@@ -17,6 +17,11 @@ import type {
   MatchedFontGlyph,
 } from './fontImportTypes';
 import { normalizeOpenTypeVersion } from './fontMappingTables';
+import { LATIN_COMPANION_SPECS } from './latinCompanionMerger';
+
+const LATIN_COMPANION_BY_NAME = new Map(
+  LATIN_COMPANION_SPECS.map((spec) => [spec.productionName, spec]),
+);
 
 export function summarizeFontInspectionCoverageAndCounts(
   matchedGlyphs: MatchedFontGlyph[],
@@ -30,7 +35,9 @@ export function summarizeFontInspectionCoverageAndCounts(
   const hasNumerals = matchedGlyphs.some((g) => g.category === 'numerals');
   const hasPunctuation = matchedGlyphs.some((g) => g.category === 'punctuation');
   const hasLigatures = matchedGlyphs.some((g) => g.category === 'ligatures');
-  const hasAlternates = matchedGlyphs.some((g) => g.category === 'alternates');
+  const hasAlternates = matchedGlyphs.some(
+    (g) => g.category === 'alternates' && g.unicode === null,
+  );
 
   let preset: CoverageConfig['preset'] = 'custom';
   if (hasHamza && hasDiacritics && hasNumerals && hasPunctuation && hasLigatures && hasAlternates) {
@@ -66,7 +73,9 @@ export function summarizeFontInspectionCoverageAndCounts(
     diacritics: matchedGlyphs.filter((g) => g.category === 'diacritics').length,
     numerals: matchedGlyphs.filter((g) => g.category === 'numerals').length,
     punctuation: matchedGlyphs.filter((g) => g.category === 'punctuation').length,
-    alternates: matchedGlyphs.filter((g) => g.category === 'alternates').length,
+    alternates: matchedGlyphs.filter(
+      (g) => g.category === 'alternates' && g.unicode === null,
+    ).length,
     withOutlines: matchedGlyphs.filter((g) => g.normalizedPathData.length > 0).length,
     withWarnings: matchedGlyphs.filter((g) => g.warnings.length > 0).length,
     truetypeWindingNormalized,
@@ -184,6 +193,93 @@ export function buildProjectFromFontInspection(
 
     return populatedSlot;
   });
+
+  // Preserve merged Latin companion glyphs (A-Z, a-z, 0-9, ASCII punctuation) on round-trip
+  const existingProductionNames = new Set(glyphs.map((g) => g.productionName));
+  for (const imported of inspection.matchedGlyphs) {
+    if (existingProductionNames.has(imported.productionName)) continue;
+    const latinSpec = LATIN_COMPANION_BY_NAME.get(imported.productionName);
+    if (!latinSpec || imported.normalizedPathData.length === 0) continue;
+
+    const status: GlyphStatus =
+      imported.warnings.length > 0
+        ? 'needs_review'
+        : markCleanAsReady
+          ? 'ready'
+          : 'imported';
+    const viewBoxWidth = Math.max(
+      100,
+      imported.advanceWidth,
+      Math.round(imported.boundsInFontUnits.maxX),
+    );
+    const rawSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${viewBoxWidth} ${upm}">${imported.normalizedPathData
+      .map((d) => `<path d="${d}" fill-rule="nonzero" />`)
+      .join('')}</svg>`;
+
+    const glyphId = `glyph_latin_${latinSpec.productionName}_${latinSpec.codePoint.toString(16)}`;
+    const validationIssues: ValidationIssue[] = imported.warnings.map((msg, idx) => ({
+      id: `font_warn_${glyphId}_${idx}`,
+      severity: 'warning',
+      category: 'outline',
+      code: 'FONT_BINARY_IMPORT_WARNING',
+      message: msg,
+      remediation: 'Inspect the imported outline in Glyph Workspace and verify contour closure/winding.',
+      glyphId,
+      productionName: latinSpec.productionName,
+    }));
+
+    glyphs.push({
+      id: glyphId,
+      productionName: latinSpec.productionName,
+      category: latinSpec.category,
+      baseChar: latinSpec.char,
+      referenceDisplay: latinSpec.char,
+      unicode: latinSpec.unicode,
+      baseUnicode: latinSpec.unicode,
+      arabicName: latinSpec.arabicName,
+      transliteration: latinSpec.transliteration,
+      joiningType: 'non_joining',
+      form: 'isolated',
+      openTypeFeature: null,
+      required: false,
+      status,
+      asset: {
+        id: `asset_${Date.now().toString(36)}_${imported.sourceGlyphIndex}_${Math.random()
+          .toString(36)
+          .slice(2, 6)}`,
+        originalFilename: `${inspection.filename}#${imported.sourceGlyphName}`,
+        importedAt: now,
+        rawSvg,
+        normalizedPathData: imported.normalizedPathData,
+        fillRule: 'nonzero',
+        viewBox: {
+          x: 0,
+          y: 0,
+          width: viewBoxWidth,
+          height: upm,
+        },
+        boundsInFontUnits: imported.boundsInFontUnits,
+        warnings: imported.warnings,
+      },
+      components: [],
+      metrics: {
+        advanceWidth: imported.advanceWidth,
+        leftSideBearing: imported.leftSideBearing,
+        rightSideBearing: imported.rightSideBearing,
+        offsetX: 0,
+        offsetY: 0,
+        scaleX: 1,
+        scaleY: 1,
+        lockAspectRatio: true,
+      },
+      anchors: [],
+      guides: [],
+      validationIssues,
+      notes: `Imported Latin companion from ${inspection.filename} (${imported.sourceGlyphName}, ${imported.matchMethod}).`,
+      updatedAt: now,
+    });
+    existingProductionNames.add(latinSpec.productionName);
+  }
 
   const metadata: FontMetadata = {
     familyName: (options.familyName?.trim() || inspection.metadata.familyName || 'Imported Font').slice(

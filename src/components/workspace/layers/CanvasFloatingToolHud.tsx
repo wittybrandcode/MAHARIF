@@ -41,6 +41,8 @@ import type {
   WorkspaceViewport,
 } from '../../../domain/workspaceEngine';
 import { useUiLocale } from '../../../i18n/uiLocale';
+import { StudioNumberInput } from '../../ui/StudioNumberInput';
+import { StudioSelect } from '../../ui/StudioSelect';
 import { computeTransientDragBadgeModel } from '../hooks/dragReadoutModel';
 import type {
   ActiveTool,
@@ -146,8 +148,8 @@ export function CanvasFloatingToolHud({
   onCommitPenDraft,
   onPopPenPoint,
   onCancelPenDraft,
-  onAddExtrema,
-  onRoundCoordinates,
+  onAddExtrema: _onAddExtrema,
+  onRoundCoordinates: _onRoundCoordinates,
   onRetractHandles,
   onToggleSelectedNodesType,
   onBalanceHandles,
@@ -156,7 +158,7 @@ export function CanvasFloatingToolHud({
   simplifyActive = false,
   simplifyTolerance = 4,
   simplifyPreview = null,
-  onToggleSimplify,
+  onToggleSimplify: _onToggleSimplify,
   onSetSimplifyTolerance,
   onApplySimplify,
   onCancelSimplify,
@@ -166,7 +168,7 @@ export function CanvasFloatingToolHud({
   onCommitCalligraphyDraft: _onCommitCalligraphyDraft,
   expandStrokeActive = false,
   expandStrokePreview = null,
-  onToggleExpandStroke,
+  onToggleExpandStroke: _onToggleExpandStroke,
   onApplyExpandStroke,
   onCancelExpandStroke,
   showMarkCloud = false,
@@ -204,7 +206,9 @@ export function CanvasFloatingToolHud({
     effectiveTool === 'width' ||
     (effectiveTool === 'calligraphy' && (!expandStrokeActive || penDraftPoints.length > 0)) ||
     effectiveTool === 'knife' ||
-    (effectiveTool === 'nodes' && Boolean(glyph.asset));
+    (effectiveTool === 'nodes' &&
+      Boolean(glyph.asset) &&
+      (selectedNodeIdsCount >= 1 || liveSpinesCount > 0));
 
   const transientBadge = computeTransientDragBadgeModel({
     dragState,
@@ -240,13 +244,13 @@ export function CanvasFloatingToolHud({
           dir={locale === 'ar' ? 'rtl' : 'ltr'}
           data-testid="workspace-context-toolbar"
           onMouseDown={(e) => e.stopPropagation()}
-          className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 px-2 py-1 rounded-none bg-[#242830] border border-[#494F5C] shadow-lg text-[11px] text-[#DCE0E8] whitespace-nowrap max-w-[96%] overflow-x-auto"
+          className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 px-2 py-1 rounded-none bg-[#22262E]/95 border border-[#3E4451] shadow-lg text-[11px] text-[#DCE0E8] whitespace-nowrap max-w-[96%] overflow-x-auto"
         >
           {effectiveTool === 'select' && selectedObjectIdsCount > 0 && (
             <div data-testid="select-objects-toolbar" className="inline-flex items-center gap-1">
               <span
                 data-testid="select-objects-count"
-                className="px-1.5 py-0.5 text-[10px] font-mono font-semibold text-[#8CC63F] bg-[#16181D] border border-[#3B4A28]"
+                className="px-1.5 py-0.5 text-[10px] font-mono font-semibold text-[#A3E052] bg-[#1E2B16] border border-[#446326]"
               >
                 {selectedObjectIdsCount} {tr('selected', 'محدد')}
               </span>
@@ -420,26 +424,23 @@ export function CanvasFloatingToolHud({
               )}
 
               {penDrawMode === 'live_spine' && onSetPenSpineBaseWidth && (
-                <label className="inline-flex items-center gap-1 text-[10px] text-[#BAE6FD] shrink-0">
-                  <span>{tr('W', 'سماكة')}</span>
-                  <input
-                    type="number"
-                    dir="ltr"
-                    data-testid="pen-spine-width-input"
-                    aria-label={tr('Live spine base width', 'سماكة السبلاين الأساسية')}
-                    min={4}
-                    max={400}
-                    step={2}
-                    value={Math.round(penSpineBaseWidth)}
-                    onChange={(e) => {
-                      const v = Number(e.target.value);
-                      if (Number.isFinite(v)) {
-                        onSetPenSpineBaseWidth(Math.max(4, Math.min(400, v)));
-                      }
-                    }}
-                    className="w-12 px-1 py-0.5 bg-[#16181D] border border-[#38BDF8]/60 font-mono text-[10.5px] text-[#DCE0E8] text-center focus:outline-none focus:border-[#38BDF8]"
-                  />
-                </label>
+                <StudioNumberInput
+                  size="2xs"
+                  prefix="W"
+                  data-testid="pen-spine-width-input"
+                  aria-label={tr('Live spine base width', 'سماكة السبلاين الأساسية')}
+                  min={4}
+                  max={400}
+                  step={2}
+                  value={Math.round(penSpineBaseWidth)}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    if (Number.isFinite(v)) {
+                      onSetPenSpineBaseWidth(Math.max(4, Math.min(400, v)));
+                    }
+                  }}
+                  className="w-[74px] shrink-0 border-[#38BDF8]/55"
+                />
               )}
 
               <span className="px-1.5 font-mono text-[10px] text-[#8CC63F] whitespace-nowrap shrink-0">
@@ -562,7 +563,7 @@ export function CanvasFloatingToolHud({
                 <span>{tr('Freehand Qalam', 'ريشة حرة')}</span>
               </span>
 
-              <div className="inline-flex items-center gap-0.5 shrink-0">
+              <div className="studio-segmented h-[22px] shrink-0">
                 {CALLIGRAPHIC_NIB_PRESETS.map((preset) => {
                   const isActive =
                     Math.abs(calligraphySettings.width - preset.settings.width) < 1 &&
@@ -574,8 +575,10 @@ export function CanvasFloatingToolHud({
                       type="button"
                       data-testid={`calligraphy-preset-${preset.id}`}
                       onClick={() => onApplyCalligraphyPreset(preset.id)}
-                      className={`px-1.5 py-0.5 rounded-none text-[10px] cursor-pointer shrink-0 ${
-                        isActive ? 'studio-btn-active' : 'studio-btn'
+                      className={`h-full px-1.5 text-[10px] cursor-pointer shrink-0 transition-colors ${
+                        isActive
+                          ? 'bg-[#8CC63F]/20 text-[#8CC63F] font-semibold'
+                          : 'bg-transparent text-[#B8BEC9] hover:bg-[#232731] hover:text-[#FFFFFF]'
                       }`}
                     >
                       {locale === 'ar' ? preset.labelAr : preset.labelEn}
@@ -584,92 +587,86 @@ export function CanvasFloatingToolHud({
                 })}
               </div>
 
-              <span className="w-px h-3.5 bg-[#494F5C] mx-0.5 shrink-0" aria-hidden="true" />
+              <span className="w-px h-3.5 bg-[#3A3E47] mx-0.5 shrink-0" aria-hidden="true" />
 
-              <label className="inline-flex items-center gap-1 text-[10px] text-[#B8BEC9] shrink-0">
-                <span>{tr('W', 'عرض')}</span>
-                <input
-                  type="number"
-                  dir="ltr"
-                  data-testid="calligraphy-width-input"
-                  aria-label={tr('Nib width in font units', 'عرض سن القلم بوحدات الخط')}
-                  min={6}
-                  max={400}
-                  step={2}
-                  value={Math.round(calligraphySettings.width)}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    if (Number.isFinite(v)) onSetCalligraphySettings({ width: v });
-                  }}
-                  className="w-11 px-1 py-0.5 bg-[#16181D] border border-[#434853] font-mono text-[10.5px] text-[#DCE0E8] text-center focus:outline-none focus:border-[#8CC63F]"
-                />
-              </label>
+              <StudioNumberInput
+                size="2xs"
+                prefix="W"
+                prefixTitle={tr('Nib width (drag horizontally)', 'عرض سن القلم (اسحب أفقياً)')}
+                data-testid="calligraphy-width-input"
+                aria-label={tr('Nib width in font units', 'عرض سن القلم بوحدات الخط')}
+                min={6}
+                max={400}
+                step={2}
+                value={Math.round(calligraphySettings.width)}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (Number.isFinite(v)) onSetCalligraphySettings({ width: v });
+                }}
+                className="w-[70px] shrink-0"
+              />
 
-              <label className="inline-flex items-center gap-1 text-[10px] text-[#B8BEC9] shrink-0">
-                <span>∠</span>
-                <input
-                  type="number"
-                  dir="ltr"
-                  data-testid="calligraphy-angle-input"
-                  aria-label={tr('Nib angle in degrees', 'زاوية القلم بالدرجات')}
-                  min={0}
-                  max={180}
-                  step={1}
-                  value={Math.round(calligraphySettings.angleDeg)}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    if (Number.isFinite(v)) onSetCalligraphySettings({ angleDeg: v });
-                  }}
-                  className="w-10 px-1 py-0.5 bg-[#16181D] border border-[#434853] font-mono text-[10.5px] text-[#DCE0E8] text-center focus:outline-none focus:border-[#8CC63F]"
-                />
-              </label>
+              <StudioNumberInput
+                size="2xs"
+                prefix="∠"
+                unit="°"
+                prefixTitle={tr('Nib angle in degrees (drag horizontally)', 'زاوية القلم بالدرجات (اسحب أفقياً)')}
+                data-testid="calligraphy-angle-input"
+                aria-label={tr('Nib angle in degrees', 'زاوية القلم بالدرجات')}
+                min={0}
+                max={180}
+                step={1}
+                value={Math.round(calligraphySettings.angleDeg)}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (Number.isFinite(v)) onSetCalligraphySettings({ angleDeg: v });
+                }}
+                className="w-[72px] shrink-0"
+              />
 
-              <label className="inline-flex items-center gap-1 text-[10px] text-[#B8BEC9] shrink-0">
-                <span>{tr('C', 'تباين')}</span>
-                <input
-                  type="number"
-                  dir="ltr"
-                  data-testid="calligraphy-contrast-input"
-                  aria-label={tr('Nib contrast ratio', 'نسبة التباين بين السميك والدقيق')}
-                  min={5}
-                  max={100}
-                  step={5}
-                  value={Math.round(calligraphySettings.contrast * 100)}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    if (Number.isFinite(v)) onSetCalligraphySettings({ contrast: v / 100 });
-                  }}
-                  className="w-10 px-1 py-0.5 bg-[#16181D] border border-[#434853] font-mono text-[10.5px] text-[#DCE0E8] text-center focus:outline-none focus:border-[#8CC63F]"
-                />
-              </label>
+              <StudioNumberInput
+                size="2xs"
+                prefix="C"
+                unit="%"
+                prefixTitle={tr('Nib contrast ratio (drag horizontally)', 'نسبة التباين (اسحب أفقياً)')}
+                data-testid="calligraphy-contrast-input"
+                aria-label={tr('Nib contrast ratio', 'نسبة التباين بين السميك والدقيق')}
+                min={5}
+                max={100}
+                step={5}
+                value={Math.round(calligraphySettings.contrast * 100)}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (Number.isFinite(v)) onSetCalligraphySettings({ contrast: v / 100 });
+                }}
+                className="w-[72px] shrink-0"
+              />
 
-              <label
-                className="inline-flex items-center gap-1 text-[10px] text-[#B8BEC9] shrink-0"
-                title={tr('Freehand stroke smoothing (0–100%)', 'درجة تنعيم الخط الحر (0–100%)')}
-              >
-                <span>{tr('Smooth', 'نعومة')}</span>
-                <input
-                  type="number"
-                  dir="ltr"
-                  data-testid="calligraphy-smoothness-input"
-                  aria-label={tr('Freehand smoothing percent', 'نسبة التنعيم')}
-                  min={0}
-                  max={100}
-                  step={5}
-                  value={Math.round((calligraphySettings.smoothness ?? 0.55) * 100)}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    if (Number.isFinite(v)) onSetCalligraphySettings({ smoothness: Math.max(0, Math.min(100, v)) / 100 });
-                  }}
-                  className="w-10 px-1 py-0.5 bg-[#16181D] border border-[#434853] font-mono text-[10.5px] text-[#DCE0E8] text-center focus:outline-none focus:border-[#8CC63F]"
-                />
-              </label>
+              <StudioNumberInput
+                size="2xs"
+                prefix="~"
+                unit="%"
+                prefixTitle={tr('Freehand stroke smoothing 0–100% (drag horizontally)', 'درجة تنعيم الخط الحر 0–100% (اسحب أفقياً)')}
+                data-testid="calligraphy-smoothness-input"
+                aria-label={tr('Freehand smoothing percent', 'نسبة التنعيم')}
+                min={0}
+                max={100}
+                step={5}
+                value={Math.round((calligraphySettings.smoothness ?? 0.55) * 100)}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (Number.isFinite(v)) onSetCalligraphySettings({ smoothness: Math.max(0, Math.min(100, v)) / 100 });
+                }}
+                className="w-[72px] shrink-0"
+              />
 
-              <span className="w-px h-3.5 bg-[#494F5C] mx-0.5 shrink-0" aria-hidden="true" />
+              <span className="w-px h-3.5 bg-[#3A3E47] mx-0.5 shrink-0" aria-hidden="true" />
 
-              <label className="inline-flex items-center gap-1 text-[10px] text-[#B8BEC9] shrink-0">
-                <span>{tr('Start', 'بداية')}</span>
-                <select
+              <div className="inline-flex items-center gap-1 shrink-0">
+                <span className="text-[10px] text-[#8E95A2]">{tr('Start', 'بداية')}</span>
+                <StudioSelect
+                  size="2xs"
+                  wrapperClassName="w-[78px]"
                   data-testid="calligraphy-start-cap-select"
                   aria-label={tr('Qalam start terminal style', 'نهاية البداية للريشة')}
                   value={calligraphySettings.startCap ?? 'chisel'}
@@ -678,7 +675,6 @@ export function CanvasFloatingToolHud({
                       startCap: e.target.value as import('../../../domain/types').SpineCapStyle,
                     })
                   }
-                  className="px-1 py-0.5 bg-[#16181D] border border-[#434853] text-[10px] text-[#DCE0E8] focus:outline-none focus:border-[#38BDF8] cursor-pointer"
                 >
                   <option value="chisel">{tr('Chisel', 'قطّة قلم')}</option>
                   <option value="tarwis">{tr('Tarwis', 'ترويس')}</option>
@@ -686,12 +682,14 @@ export function CanvasFloatingToolHud({
                   <option value="teardrop">{tr('Teardrop', 'دمعة')}</option>
                   <option value="round">{tr('Round', 'دائري')}</option>
                   <option value="flat">{tr('Flat', 'مسطح')}</option>
-                </select>
-              </label>
+                </StudioSelect>
+              </div>
 
-              <label className="inline-flex items-center gap-1 text-[10px] text-[#B8BEC9] shrink-0">
-                <span>{tr('End', 'نهاية')}</span>
-                <select
+              <div className="inline-flex items-center gap-1 shrink-0">
+                <span className="text-[10px] text-[#8E95A2]">{tr('End', 'نهاية')}</span>
+                <StudioSelect
+                  size="2xs"
+                  wrapperClassName="w-[78px]"
                   data-testid="calligraphy-end-cap-select"
                   aria-label={tr('Qalam end terminal style', 'نهاية الطرف للريشة')}
                   value={calligraphySettings.endCap ?? 'taper'}
@@ -700,7 +698,6 @@ export function CanvasFloatingToolHud({
                       endCap: e.target.value as import('../../../domain/types').SpineCapStyle,
                     })
                   }
-                  className="px-1 py-0.5 bg-[#16181D] border border-[#434853] text-[10px] text-[#DCE0E8] focus:outline-none focus:border-[#38BDF8] cursor-pointer"
                 >
                   <option value="taper">{tr('Taper', 'سحبة')}</option>
                   <option value="chisel">{tr('Chisel', 'قطّة قلم')}</option>
@@ -708,10 +705,10 @@ export function CanvasFloatingToolHud({
                   <option value="teardrop">{tr('Teardrop', 'دمعة')}</option>
                   <option value="round">{tr('Round', 'دائري')}</option>
                   <option value="flat">{tr('Flat', 'مسطح')}</option>
-                </select>
-              </label>
+                </StudioSelect>
+              </div>
 
-              <span className="px-1.5 py-0.5 bg-[#162733] border border-[#38BDF8]/60 font-mono text-[9.5px] text-[#BAE6FD] whitespace-nowrap shrink-0">
+              <span className="h-[22px] inline-flex items-center px-1.5 bg-[#162733] border border-[#38BDF8]/60 font-mono text-[9.5px] text-[#BAE6FD] whitespace-nowrap shrink-0">
                 {tr('Live Spine', 'سبلاين حي')}
               </span>
             </>
@@ -809,54 +806,8 @@ export function CanvasFloatingToolHud({
 
           {effectiveTool === 'nodes' && glyph.asset && (
             <>
-              <button
-                type="button"
-                data-testid="canvas-node-extrema"
-                onClick={onAddExtrema}
-                className="px-2 py-0.5 rounded-none studio-btn cursor-pointer whitespace-nowrap shrink-0"
-              >
-                {tr('+Extremes', '+أطراف')}
-              </button>
-              <button
-                type="button"
-                data-testid="canvas-node-round"
-                onClick={onRoundCoordinates}
-                className="px-2 py-0.5 rounded-none studio-btn cursor-pointer whitespace-nowrap shrink-0"
-              >
-                {tr('Round', 'تقريب')}
-              </button>
-              {onToggleSimplify && (
-                <button
-                  type="button"
-                  data-testid="canvas-node-simplify"
-                  onClick={onToggleSimplify}
-                  aria-pressed={simplifyActive}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-none cursor-pointer whitespace-nowrap shrink-0 ${
-                    simplifyActive ? 'studio-btn-active' : 'studio-btn'
-                  }`}
-                >
-                  <Sparkle weight="fill" className="w-3 h-3" />
-                  <span>{tr('Simplify', 'تبسيط')}</span>
-                </button>
-              )}
-              {onToggleExpandStroke && (
-                <button
-                  type="button"
-                  data-testid="canvas-node-expand-stroke"
-                  onClick={onToggleExpandStroke}
-                  aria-pressed={expandStrokeActive}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-none cursor-pointer whitespace-nowrap shrink-0 ${
-                    expandStrokeActive ? 'studio-btn-active' : 'studio-btn'
-                  }`}
-                >
-                  <Feather weight="fill" className="w-3 h-3" />
-                  <span>{tr('Expand', 'توسيع الحد')}</span>
-                </button>
-              )}
-
               {selectedNodeIdsCount >= 1 && (
                 <>
-                  <span className="w-px h-3.5 bg-[#494F5C] mx-0.5 shrink-0" aria-hidden="true" />
                   <button
                     type="button"
                     data-testid="canvas-node-toggle-type"
@@ -892,7 +843,7 @@ export function CanvasFloatingToolHud({
 
               {selectedNodeIdsCount >= 2 && (
                 <>
-                  <span className="w-px h-3.5 bg-[#494F5C] mx-0.5 shrink-0" aria-hidden="true" />
+                  <span className="w-px h-3.5 bg-[#3A3E47] mx-0.5 shrink-0" aria-hidden="true" />
                   <button
                     type="button"
                     data-testid="canvas-node-align-y"
@@ -928,18 +879,15 @@ export function CanvasFloatingToolHud({
               )}
 
               {liveSpinesCount > 0 && selectedNodeIdsCount === 0 && (
-                <>
-                  <span className="w-px h-3.5 bg-[#494F5C] mx-0.5 shrink-0" aria-hidden="true" />
-                  <span
-                    data-testid="nodes-live-spine-tip"
-                    className="px-1 text-[10px] text-[#38BDF8] whitespace-nowrap shrink-0"
-                  >
-                    {tr(
-                      'Live Spine: Dbl-click curve to add node · Dbl-click node: smooth/corner · Del: remove',
-                      'سبلاين حي: نقر مزدوج على الخط لإضافة نقطة · نقر مزدوج على العقدة: ناعم/زاوية · Del: حذف',
-                    )}
-                  </span>
-                </>
+                <span
+                  data-testid="nodes-live-spine-tip"
+                  className="px-1 text-[10px] text-[#7DD3FC] whitespace-nowrap shrink-0"
+                >
+                  {tr(
+                    'Live Spine: Dbl-click curve to add node · Dbl-click node: smooth/corner · Del: remove',
+                    'سبلاين حي: نقر مزدوج على الخط لإضافة نقطة · نقر مزدوج على العقدة: ناعم/زاوية · Del: حذف',
+                  )}
+                </span>
               )}
             </>
           )}
@@ -1025,7 +973,7 @@ export function CanvasFloatingToolHud({
             <span>{tr('Expand Stroke', 'توسيع الحد')}</span>
           </span>
 
-          <div className="inline-flex items-center gap-0.5 shrink-0">
+          <div className="studio-segmented h-[22px] shrink-0">
             {CALLIGRAPHIC_NIB_PRESETS.map((preset) => {
               const isActive =
                 Math.abs(calligraphySettings.width - preset.settings.width) < 1 &&
@@ -1037,8 +985,10 @@ export function CanvasFloatingToolHud({
                   type="button"
                   data-testid={`expand-stroke-preset-${preset.id}`}
                   onClick={() => onApplyCalligraphyPreset(preset.id)}
-                  className={`px-1.5 py-0.5 rounded-none text-[10px] cursor-pointer shrink-0 ${
-                    isActive ? 'studio-btn-active' : 'studio-btn'
+                  className={`h-full px-1.5 text-[10px] cursor-pointer shrink-0 transition-colors ${
+                    isActive
+                      ? 'bg-[#8CC63F]/20 text-[#8CC63F] font-semibold'
+                      : 'bg-transparent text-[#B8BEC9] hover:bg-[#232731] hover:text-[#FFFFFF]'
                   }`}
                 >
                   {locale === 'ar' ? preset.labelAr : preset.labelEn}
@@ -1047,63 +997,55 @@ export function CanvasFloatingToolHud({
             })}
           </div>
 
-          <label className="inline-flex items-center gap-1 text-[10px] text-[#B8BEC9] shrink-0">
-            <span>{tr('W', 'عرض')}</span>
-            <input
-              type="number"
-              dir="ltr"
-              data-testid="expand-stroke-width"
-              aria-label={tr('Expand stroke width', 'عرض التوسيع بوحدات الخط')}
-              min={6}
-              max={400}
-              step={2}
-              value={Math.round(calligraphySettings.width)}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                if (Number.isFinite(v)) onSetCalligraphySettings({ width: v });
-              }}
-              className="w-12 px-1 py-0.5 bg-[#16181D] border border-[#434853] font-mono text-[10.5px] text-[#DCE0E8] text-center focus:outline-none focus:border-[#FBBF24]"
-            />
-          </label>
+          <StudioNumberInput
+            size="2xs"
+            prefix="W"
+            data-testid="expand-stroke-width"
+            aria-label={tr('Expand stroke width', 'عرض التوسيع بوحدات الخط')}
+            min={6}
+            max={400}
+            step={2}
+            value={Math.round(calligraphySettings.width)}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              if (Number.isFinite(v)) onSetCalligraphySettings({ width: v });
+            }}
+            className="w-[70px] shrink-0"
+          />
 
-          <label className="inline-flex items-center gap-1 text-[10px] text-[#B8BEC9] shrink-0">
-            <span>∠</span>
-            <input
-              type="number"
-              dir="ltr"
-              data-testid="expand-stroke-angle"
-              aria-label={tr('Expand stroke nib angle', 'زاوية القلم للتوسيع')}
-              min={0}
-              max={180}
-              step={1}
-              value={Math.round(calligraphySettings.angleDeg)}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                if (Number.isFinite(v)) onSetCalligraphySettings({ angleDeg: v });
-              }}
-              className="w-11 px-1 py-0.5 bg-[#16181D] border border-[#434853] font-mono text-[10.5px] text-[#DCE0E8] text-center focus:outline-none focus:border-[#FBBF24]"
-            />
-          </label>
+          <StudioNumberInput
+            size="2xs"
+            prefix="∠"
+            unit="°"
+            data-testid="expand-stroke-angle"
+            aria-label={tr('Expand stroke nib angle', 'زاوية القلم للتوسيع')}
+            min={0}
+            max={180}
+            step={1}
+            value={Math.round(calligraphySettings.angleDeg)}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              if (Number.isFinite(v)) onSetCalligraphySettings({ angleDeg: v });
+            }}
+            className="w-[72px] shrink-0"
+          />
 
-          <label className="inline-flex items-center gap-1 text-[10px] text-[#B8BEC9] shrink-0">
-            <span>{tr('C', 'تباين')}</span>
-            <input
-              type="number"
-              dir="ltr"
-              data-testid="expand-stroke-contrast"
-              aria-label={tr('Expand stroke contrast percentage', 'نسبة تباين التوسيع')}
-              min={5}
-              max={100}
-              step={5}
-              value={Math.round(calligraphySettings.contrast * 100)}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                if (Number.isFinite(v)) onSetCalligraphySettings({ contrast: v / 100 });
-              }}
-              className="w-11 px-1 py-0.5 bg-[#16181D] border border-[#434853] font-mono text-[10.5px] text-[#DCE0E8] text-center focus:outline-none focus:border-[#FBBF24]"
-            />
-            <span className="font-mono text-[9.5px] text-[#8E95A2]">%</span>
-          </label>
+          <StudioNumberInput
+            size="2xs"
+            prefix="C"
+            unit="%"
+            data-testid="expand-stroke-contrast"
+            aria-label={tr('Expand stroke contrast percentage', 'نسبة تباين التوسيع')}
+            min={5}
+            max={100}
+            step={5}
+            value={Math.round(calligraphySettings.contrast * 100)}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              if (Number.isFinite(v)) onSetCalligraphySettings({ contrast: v / 100 });
+            }}
+            className="w-[72px] shrink-0"
+          />
 
           <span
             dir="ltr"

@@ -61,6 +61,13 @@ export function transformGraphGeometry(
   const targetContours = next.contours.filter((c) => targetIds.has(c.id));
   if (targetContours.length === 0) return next;
 
+  if (
+    (options.kind === 'rotate' || options.kind === 'slant') &&
+    !Number.isFinite(options.angleDeg)
+  ) {
+    return next;
+  }
+
   const pivot = computeContoursPivot(targetContours);
 
   const mapPoint = (pt: Point2D): Point2D => {
@@ -81,8 +88,9 @@ export function transformGraphGeometry(
         y: round2(pivot.y + dx * sin + dy * cos),
       };
     }
-    // Italic slant (horizontal shear around pivot.y)
-    const tan = Math.tan((options.angleDeg * Math.PI) / 180);
+    // Italic slant (horizontal shear around pivot.y) — clamp to [-75°, 75°] to prevent tan(±90°) explosion
+    const clampedSlantDeg = Math.max(-75, Math.min(75, options.angleDeg));
+    const tan = Math.tan((clampedSlantDeg * Math.PI) / 180);
     return {
       x: round2(pt.x + (pt.y - pivot.y) * tan),
       y: round2(pt.y),
@@ -197,13 +205,20 @@ export function addExtremaToGraph(
   const targetIds =
     targetNodeIds && targetNodeIds.length > 0
       ? getTargetContourIds(next, targetNodeIds)
-      : new Set(next.contours.map((c) => c.id));
+      : new Set(
+          next.contours
+            .filter((c) => !c.layerMeta || (c.layerMeta.visible !== false && !c.layerMeta.locked))
+            .map((c) => c.id),
+        );
 
   let addedCount = 0;
   let extStamp = 0;
 
   next.contours = next.contours.map((contour) => {
     if (!targetIds.has(contour.id) || contour.nodes.length < 2) return contour;
+    if (contour.nodes.some((nd) => !Number.isFinite(nd.x) || !Number.isFinite(nd.y))) {
+      return contour;
+    }
 
     const origNodes = contour.nodes.map((n) => cloneNode(n));
     const n = origNodes.length;

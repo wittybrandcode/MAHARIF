@@ -1,3 +1,6 @@
+import { realignDependentSmartDots } from '../arabicSmartTools';
+import { buildGlyphLookupMap, syncDependentGlyphMetrics } from '../componentResolver';
+import { propagateLinkedMetrics } from '../metricsLinking';
 import {
   buildEditableGraphFromGlyph,
   buildGlyphAssetForOutline,
@@ -5,6 +8,8 @@ import {
   type EditableContour,
   type EditableGlyphGraph,
 } from '../nodeTool/nodeGraphCodec';
+import { computeOpticalSidebearingBalance } from '../opticalSpacingAssist';
+import { duplicateFontProject } from '../projectFactory';
 import type {
   FontProject,
   GlyphDefinition,
@@ -373,13 +378,209 @@ export function scaleProjectLiveSpinesWeight(
     };
   });
 
+  const synced = syncDependentGlyphMetrics(nextGlyphs);
+  const propagated = propagateLinkedMetrics(synced).glyphs;
   return {
     project: {
       ...project,
-      glyphs: nextGlyphs,
+      glyphs: realignDependentSmartDots(propagated, undefined, project.metrics),
       updatedAt: now,
     },
     affectedGlyphCount,
     totalSpineCount,
+  };
+}
+
+export interface ProjectLiveSpineStylePatch {
+  /** Optional relative width multiplier (e.g. 1.15 for +15%, 0.85 for -15%) */
+  widthScale?: number;
+  /** Optional global calligraphic Qalam nib angle in degrees (0..180) */
+  angleDeg?: number;
+  /** Optional global Qalam contrast ratio (0.05..1.0) */
+  contrast?: number;
+  /** Optional global stroke mode */
+  mode?: SpineWidthMode;
+  /** Optional global start terminal cap style */
+  startCap?: SpineCapStyle;
+  /** Optional global end terminal cap style */
+  endCap?: SpineCapStyle;
+}
+
+/**
+ * Synchronizes global Qalam/Spine styling parameters (angle, contrast, caps, mode,
+ * and optional relative width scale) across every `LiveSpineStroke` in the project.
+ */
+export function syncProjectLiveSpineStyle(
+  project: FontProject,
+  stylePatch: ProjectLiveSpineStylePatch,
+): {
+  project: FontProject;
+  affectedGlyphCount: number;
+  totalSpineCount: number;
+} {
+  let affectedGlyphCount = 0;
+  let totalSpineCount = 0;
+  const now = new Date().toISOString();
+
+  const nextGlyphs = project.glyphs.map((glyph) => {
+    const spines = getGlyphLiveSpinesInFontSpace(glyph);
+    if (spines.length === 0) return glyph;
+
+    const updatedSpines = spines.map((sp) => {
+      let next =
+        stylePatch.widthScale !== undefined &&
+        Number.isFinite(stylePatch.widthScale) &&
+        stylePatch.widthScale > 0 &&
+        Math.abs(stylePatch.widthScale - 1) > 1e-4
+          ? scaleLiveSpineWidth(sp, stylePatch.widthScale)
+          : cloneLiveSpineStroke(sp);
+
+      if (stylePatch.mode !== undefined) {
+        next = { ...next, mode: stylePatch.mode };
+      }
+      if (stylePatch.angleDeg !== undefined && Number.isFinite(stylePatch.angleDeg)) {
+        const clampedAngle = Math.max(0, Math.min(180, Math.round(stylePatch.angleDeg)));
+        next = {
+          ...next,
+          baseAngleDeg: clampedAngle,
+          widthStops: next.widthStops.map((st) => ({
+            ...st,
+            angleDeg: clampedAngle,
+          })),
+        };
+      }
+      if (stylePatch.contrast !== undefined && Number.isFinite(stylePatch.contrast)) {
+        const clampedContrast = Math.max(0.05, Math.min(1, Number(stylePatch.contrast.toFixed(2))));
+        next = {
+          ...next,
+          baseContrast: clampedContrast,
+          widthStops: next.widthStops.map((st) => ({
+            ...st,
+            contrast: clampedContrast,
+          })),
+        };
+      }
+      if (stylePatch.startCap !== undefined) {
+        next = { ...next, startCap: stylePatch.startCap };
+      }
+      if (stylePatch.endCap !== undefined) {
+        next = { ...next, endCap: stylePatch.endCap };
+      }
+      return next;
+    });
+
+    const patch = syncGlyphAssetLiveSpines(glyph, updatedSpines);
+    affectedGlyphCount += 1;
+    totalSpineCount += updatedSpines.length;
+    return {
+      ...glyph,
+      ...patch,
+      updatedAt: now,
+    };
+  });
+
+  if (totalSpineCount === 0) {
+    return {
+      project,
+      affectedGlyphCount: 0,
+      totalSpineCount: 0,
+    };
+  }
+
+  const synced = syncDependentGlyphMetrics(nextGlyphs);
+  const propagated = propagateLinkedMetrics(synced).glyphs;
+  return {
+    project: {
+      ...project,
+      glyphs: realignDependentSmartDots(propagated, undefined, project.metrics),
+      updatedAt: now,
+    },
+    affectedGlyphCount,
+    totalSpineCount,
+  };
+}
+
+export interface WeightVariantPreset {
+  id: 'light' | 'medium' | 'bold' | 'black';
+  styleName: string;
+  labelAr: string;
+  multiplier: number;
+}
+
+export const WEIGHT_VARIANT_PRESETS: readonly WeightVariantPreset[] = [
+  { id: 'light', styleName: 'Light', labelAr: 'خفيف Light', multiplier: 0.72 },
+  { id: 'medium', styleName: 'Medium', labelAr: 'متوسط Medium', multiplier: 1.18 },
+  { id: 'bold', styleName: 'Bold', labelAr: 'عريض Bold', multiplier: 1.38 },
+  { id: 'black', styleName: 'Black', labelAr: 'سميك Black', multiplier: 1.62 },
+];
+
+/**
+ * Generates a brand-new editable weight variant project (e.g. Light / Medium / Bold)
+ * by cloning the source project, scaling all Live Variable Spines by `weightMultiplier`,
+ * updating subfamily metadata, and optionally rebalancing optical sidebearings.
+ */
+export function createWeightVariantProject(
+  sourceProject: FontProject,
+  options: {
+    styleName: string;
+    weightMultiplier: number;
+    rebalanceSpacing?: boolean;
+  },
+): {
+  variantProject: FontProject;
+  affectedGlyphCount: number;
+  totalSpineCount: number;
+  rebalancedCount: number;
+} {
+  const cloned = duplicateFontProject(sourceProject);
+  const now = new Date().toISOString();
+  const baseWithMetadata: FontProject = {
+    ...cloned,
+    metadata: {
+      ...sourceProject.metadata,
+      styleName: options.styleName.trim() || 'Bold',
+    },
+    updatedAt: now,
+  };
+
+  const scaled = scaleProjectLiveSpinesWeight(baseWithMetadata, options.weightMultiplier);
+  let workingProject = scaled.project;
+  let rebalancedCount = 0;
+
+  if (options.rebalanceSpacing !== false && scaled.affectedGlyphCount > 0) {
+    const glyphsById = buildGlyphLookupMap(workingProject.glyphs);
+    const balance = computeOpticalSidebearingBalance(
+      workingProject.glyphs,
+      glyphsById,
+      workingProject.metrics,
+    );
+    if (balance.proposals.length > 0) {
+      const proposalById = new Map(balance.proposals.map((p) => [p.glyphId, p]));
+      const rebalancedGlyphs = workingProject.glyphs.map((g) => {
+        const prop = proposalById.get(g.id);
+        if (!prop) return g;
+        rebalancedCount += 1;
+        return {
+          ...g,
+          metrics: prop.nextMetrics,
+          ...(prop.nextComponents ? { components: prop.nextComponents } : {}),
+          updatedAt: now,
+        };
+      });
+      const synced = syncDependentGlyphMetrics(rebalancedGlyphs);
+      const propagated = propagateLinkedMetrics(synced).glyphs;
+      workingProject = {
+        ...workingProject,
+        glyphs: realignDependentSmartDots(propagated, undefined, workingProject.metrics),
+        updatedAt: now,
+      };
+    }
+  }
+
+  return {
+    variantProject: workingProject,
+    affectedGlyphCount: scaled.affectedGlyphCount,
+    totalSpineCount: scaled.totalSpineCount,
+    rebalancedCount,
   };
 }

@@ -3,6 +3,7 @@ import type {
   Anchor,
   FontMetrics,
   FontProject,
+  GlyphComponentRef,
   GlyphDefinition,
   GlyphMetrics,
   KerningClass,
@@ -23,7 +24,11 @@ interface MetricsKerningViewProps {
   onUpdateGlyph: (glyphId: string, patch: Partial<GlyphDefinition>) => void;
   onBatchUpdateGlyphAnchors: (updates: Array<{ glyphId: string; anchors: Anchor[] }>) => void;
   onBatchUpdateGlyphMetrics?: (
-    updates: Array<{ glyphId: string; metrics: GlyphMetrics }>,
+    updates: Array<{
+      glyphId: string;
+      metrics: GlyphMetrics;
+      components?: GlyphComponentRef[];
+    }>,
     toastMessage?: string,
     snapshotLabel?: string,
   ) => void;

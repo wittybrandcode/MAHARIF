@@ -188,12 +188,12 @@ export function CanvasGridAndMetricsLayer({
               y2={canvasSize.height}
               stroke={
                 lx.tier === 'major'
-                  ? '#2E3543'
+                  ? '#272E3B'
                   : lx.tier === 'mid'
-                    ? '#252B37'
+                    ? '#202530'
                     : lx.tier === 'minor'
-                      ? '#1E232D'
-                      : '#191D25'
+                      ? '#1A1F28'
+                      : '#161A21'
               }
               strokeWidth={1}
             />
@@ -208,12 +208,12 @@ export function CanvasGridAndMetricsLayer({
               y2={ly.screen}
               stroke={
                 ly.tier === 'major'
-                  ? '#2E3543'
+                  ? '#272E3B'
                   : ly.tier === 'mid'
-                    ? '#252B37'
+                    ? '#202530'
                     : ly.tier === 'minor'
-                      ? '#1E232D'
-                      : '#191D25'
+                      ? '#1A1F28'
+                      : '#161A21'
               }
               strokeWidth={1}
             />
@@ -355,7 +355,7 @@ export function CanvasGridAndMetricsLayer({
               stroke={line.color}
               strokeWidth={line.y === 0 ? 1.5 : 1}
               strokeDasharray={line.dash}
-              strokeOpacity={line.y === 0 ? 0.85 : 0.45}
+              strokeOpacity={line.y === 0 ? 0.82 : 0.34}
             />
             <text
               x={line.align === 'left' ? 10 : canvasSize.width - 10}
@@ -364,7 +364,7 @@ export function CanvasGridAndMetricsLayer({
               fill={line.color}
               fontSize={10}
               fontFamily="IBM Plex Mono, monospace"
-              opacity={0.9}
+              opacity={line.y === 0 ? 0.86 : 0.56}
             >
               {line.label}
             </text>
@@ -373,11 +373,11 @@ export function CanvasGridAndMetricsLayer({
       })}
 
       {/* Origin & Advance Width Badges */}
-      <circle cx={originScreen.x} cy={originScreen.y} r={4} fill="#8CC63F" />
-      <text x={originScreen.x + 8} y={originScreen.y + 14} fill="#8E95A2" fontSize={10} fontFamily="IBM Plex Mono, monospace">
+      <circle cx={originScreen.x} cy={originScreen.y} r={3.2} fill="#8CC63F" />
+      <text x={originScreen.x + 8} y={originScreen.y + 14} fill="#8E95A2" fontSize={10} fontFamily="IBM Plex Mono, monospace" opacity={0.72}>
         0,0
       </text>
-      <text x={awScreenX + 6} y={originScreen.y + 14} fill="#B8BEC9" fontSize={10} fontFamily="IBM Plex Mono, monospace">
+      <text x={awScreenX + 6} y={originScreen.y + 14} fill="#B8BEC9" fontSize={10} fontFamily="IBM Plex Mono, monospace" opacity={0.72}>
         AW={glyph.metrics.advanceWidth}
       </text>
 

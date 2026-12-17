@@ -19,6 +19,7 @@ import {
 import { MAX_SVG_FILE_BYTES, type SvgImportAnalysis } from '../domain/svgImporter';
 import type { FontMetrics, GlyphDefinition } from '../domain/types';
 import { useUiLocale } from '../i18n/uiLocale';
+import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
 import { StudioTooltip } from './StudioTooltip';
 import { BatchImportTable } from './modals/BatchImportTable';
 import { StudioCheckbox } from './ui/StudioCheckbox';
@@ -63,8 +64,11 @@ export function BatchImportModal({
   const [convertEvenOddToNonZero, setConvertEvenOddToNonZero] = useState(true);
   const [expandStrokes, setExpandStrokes] = useState(true);
   const [isDragging, setIsDragging] = useState(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const seqRef = useRef(0);
+
+  useModalFocusTrap(dialogRef, open);
 
   const glyphById = useMemo(() => new Map(glyphs.map((g) => [g.id, g])), [glyphs]);
 
@@ -286,11 +290,15 @@ export function BatchImportModal({
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="batch-svg-import-title"
       data-testid="batch-import-modal"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
         dir={locale === 'ar' ? 'rtl' : 'ltr'}

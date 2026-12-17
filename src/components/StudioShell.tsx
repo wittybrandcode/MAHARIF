@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
 import {
   Command,
   DownloadSimple,
@@ -79,7 +80,22 @@ export function StudioShell({
   children,
 }: StudioShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileDrawerRef = useRef<HTMLDivElement | null>(null);
   const { locale, setLocale, tr } = useUiLocale();
+
+  useModalFocusTrap(mobileDrawerRef, mobileMenuOpen);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [mobileMenuOpen]);
 
   const normalizedSection: NavigationSection =
     activeSection === 'kerning'
@@ -107,15 +123,15 @@ export function StudioShell({
     <nav
       aria-label={tr('Primary workspace navigation', 'شريط التنقل الرئيسي')}
       data-testid="studio-top-nav"
-      className="hidden lg:flex items-center gap-1 p-0.5 bg-[#202328] border border-[#434853] rounded-none min-w-0 select-none overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden studio-titlebar-nodrag"
+      className="hidden lg:flex items-center p-0.5 bg-[#1B1E24] border border-[#3A3E47] rounded-none min-w-0 select-none overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden studio-titlebar-nodrag"
     >
       {groups.map((group, groupIdx) => {
         const items = NAV_ITEMS.filter((item) => item.group === group.key);
         return (
           <div
             key={group.key}
-            className={`flex items-center gap-1 shrink-0 ${
-              groupIdx > 0 ? 'ps-1 ms-0.5 border-s border-[#3A3E47]' : ''
+            className={`flex items-center gap-0.5 shrink-0 ${
+              groupIdx > 0 ? 'ps-1 ms-1 border-s border-[#313640]' : ''
             }`}
           >
             {items.map((item) => {
@@ -142,18 +158,18 @@ export function StudioShell({
                     onClick={() => handleNavClick(item)}
                     aria-label={itemLabel}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`relative h-[26px] px-2 xl:px-2.5 rounded-none border flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors focus-visible:outline-1 focus-visible:outline-[#8CC63F] ${
+                    className={`relative h-[22px] px-2 xl:px-2.5 rounded-none border flex items-center gap-1.5 text-[11px] whitespace-nowrap shrink-0 transition-colors focus-visible:outline-1 focus-visible:outline-[#8CC63F] ${
                       isActive
-                        ? 'bg-[#8CC63F] border-[#B5E472] text-[#0E1706]'
+                        ? 'bg-[#1E2B16] border-[#4B6E2A] text-[#F1F5F9] font-semibold shadow-[inset_0_-1.5px_0_#8CC63F]'
                         : disabled
-                          ? 'bg-[#22252A] border-[#31353E] text-[#5C6370] cursor-not-allowed'
-                          : 'bg-[#2C3038] border-[#434853] text-[#DCE0E8] hover:bg-[#3A404B] hover:border-[#59606F] hover:text-white cursor-pointer'
+                          ? 'bg-transparent border-transparent text-[#555C69] font-medium cursor-not-allowed'
+                          : 'bg-transparent border-transparent text-[#A9B0BD] font-medium hover:bg-[#2A2F3A] hover:text-white cursor-pointer'
                     }`}
                   >
                     <Icon
-                      weight="fill"
+                      weight={isActive ? 'fill' : 'regular'}
                       className={`w-[13px] h-[13px] shrink-0 ${
-                        isActive ? 'text-[#0E1706]' : disabled ? 'text-[#5C6370]' : 'text-[#8CC63F]'
+                        isActive ? 'text-[#9BE048]' : disabled ? 'text-[#555C69]' : 'text-[#7F8796]'
                       }`}
                     />
                     {compactLabel !== itemLabel ? (
@@ -168,7 +184,7 @@ export function StudioShell({
                       <span
                         data-testid="nav-build-error-badge"
                         className={`text-[10px] font-mono tabular-nums leading-none ${
-                          isActive ? 'text-[#0E1706] font-bold' : 'text-[#D9A74A]'
+                          isActive ? 'text-[#E6C47A] font-bold' : 'text-[#D9A74A]'
                         }`}
                       >
                         ({validationErrorCount})
@@ -190,7 +206,7 @@ export function StudioShell({
         locale === 'ar' ? 'border-l border-[#434853]' : 'border-r border-[#434853]'
       }`}
     >
-      <div className="h-[46px] px-3 flex items-center justify-between bg-[#2A2E37] border-b border-[#434853] shrink-0">
+      <div className="h-[38px] px-2.5 flex items-center justify-between bg-[#2A2E37] border-b border-[#434853] shrink-0">
         <button
           type="button"
           onClick={() => {
@@ -204,15 +220,15 @@ export function StudioShell({
           aria-label={STUDIO_BRAND.bilingual}
           className="bg-transparent border-0 p-0 px-0.5 flex items-center justify-center cursor-pointer"
         >
-          <MaharifWordmark className="text-[22px]" />
+          <MaharifWordmark className="text-[20px]" />
         </button>
         <button
           type="button"
           onClick={() => setMobileMenuOpen(false)}
           aria-label={tr('Close navigation menu', 'إغلاق قائمة التنقل')}
-          className="w-7 h-7 flex items-center justify-center studio-btn cursor-pointer"
+          className="w-6 h-6 flex items-center justify-center studio-btn cursor-pointer"
         >
-          <X weight="bold" className="w-4 h-4" />
+          <X weight="bold" className="w-3.5 h-3.5" />
         </button>
       </div>
 
@@ -302,7 +318,13 @@ export function StudioShell({
       <MaharifWordmarkFilters />
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div
+          ref={mobileDrawerRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label={tr('Navigation menu', 'قائمة التنقل')}
+          className="fixed inset-0 z-50 lg:hidden flex"
+        >
           <div className="w-[248px] max-w-[82vw] h-full shadow-2xl">
             {renderMobileDrawer()}
           </div>
@@ -315,16 +337,16 @@ export function StudioShell({
         </div>
       )}
 
-      {/* Desktop Titlebar & Primary Mode Switcher — Studio-Grid-Director-Pro Charcoal Chrome */}
-      <header className="h-[46px] shrink-0 bg-[#2A2E37] border-b border-[#434853] px-3 flex items-center justify-between gap-2 studio-titlebar-drag studio-bevel">
-        <div className="flex items-center gap-2.5 min-w-0 shrink studio-titlebar-nodrag">
+      {/* Desktop Titlebar & Primary Mode Switcher — Compact Pro Chrome */}
+      <header className="h-[38px] shrink-0 bg-[#272B34] border-b border-[#3A3E47] px-2.5 flex items-center justify-between gap-2 studio-titlebar-drag studio-bevel">
+        <div className="flex items-center gap-2 min-w-0 shrink studio-titlebar-nodrag">
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             aria-label={tr('Open navigation menu', 'فتح قائمة التنقل')}
-            className="lg:hidden w-7 h-7 flex items-center justify-center studio-btn shrink-0 cursor-pointer"
+            className="lg:hidden w-6 h-6 flex items-center justify-center studio-btn shrink-0 cursor-pointer"
           >
-            <List weight="bold" className="w-4 h-4" />
+            <List weight="bold" className="w-3.5 h-3.5" />
           </button>
 
           {/* Brand Logo — ALWAYS displays محارف in Reem Kufi Fun (white, frameless, green Feh dot) */}
@@ -343,7 +365,7 @@ export function StudioShell({
               data-testid="studio-brand-monogram"
               className="bg-transparent border-0 p-0 px-0.5 flex items-center justify-center cursor-pointer shrink-0 transition-opacity hover:opacity-90 focus-visible:outline-1 focus-visible:outline-[#8CC63F]"
             >
-              <MaharifWordmark className="text-[24px]" />
+              <MaharifWordmark className="text-[21px]" />
             </button>
           </StudioTooltip>
 
@@ -367,7 +389,7 @@ export function StudioShell({
                     /
                   </span>
                 )}
-                <span className="inline lg:hidden xl:inline text-[#B8BEC9] truncate max-w-[130px] xl:max-w-[165px]">
+                <span className="inline lg:hidden xl:inline text-[#A9B0BD] truncate max-w-[126px] xl:max-w-[160px]">
                   {activeProject.metadata.familyName} {activeProject.metadata.styleName}
                 </span>
                 <span className="inline lg:hidden 2xl:inline text-[#5C6370] shrink-0" aria-hidden="true">
@@ -393,7 +415,7 @@ export function StudioShell({
         {/* Inline Desktop Main Mode Switcher */}
         {renderPrimaryNavButtons()}
 
-        {/* Right/End Window Actions Cluster */}
+        {/* Right/End Window Actions Cluster — Unified 24px Compact Pro Controls */}
         <div className="flex items-center gap-1.5 shrink-0 studio-titlebar-nodrag">
           {activeProject && onOpenCommandPalette && (
             <StudioTooltip label={tr('Command Palette & Glyph Switcher', 'لوحة الأوامر والبحث')} shortcut="Ctrl+K" side="bottom">
@@ -402,10 +424,10 @@ export function StudioShell({
                 data-testid="header-command-palette-btn"
                 onClick={onOpenCommandPalette}
                 aria-label={tr('Command Palette', 'لوحة الأوامر')}
-                className="hidden md:inline-flex h-[28px] px-2 items-center gap-1.5 text-[10px] font-mono studio-btn rounded-none cursor-pointer"
+                className="hidden md:inline-flex h-6 px-2 items-center gap-1 text-[10px] font-mono studio-btn rounded-none cursor-pointer"
               >
-                <Command weight="fill" className="w-3.5 h-3.5 text-[#8CC63F]" />
-                <span className="hidden xl:inline">Ctrl+K</span>
+                <Command weight="regular" className="w-3.5 h-3.5 text-[#8CC63F]" />
+                <span dir="ltr" className="hidden xl:inline">Ctrl+K</span>
               </button>
             </StudioTooltip>
           )}
@@ -416,17 +438,17 @@ export function StudioShell({
             role="group"
             dir="ltr"
             aria-label={tr('Interface language', 'لغة الواجهة')}
-            className="inline-flex p-0.5 bg-[#202328] border border-[#434853] rounded-none"
+            className="studio-segmented h-6"
           >
             <button
               type="button"
               data-testid="ui-locale-en"
               aria-pressed={locale === 'en'}
               onClick={() => setLocale('en')}
-              className={`px-1.5 py-0.5 text-[10px] font-mono font-bold rounded-none cursor-pointer transition-colors ${
+              className={`h-full px-1.5 text-[10px] font-mono font-semibold cursor-pointer transition-colors ${
                 locale === 'en'
-                  ? 'bg-[#8CC63F] text-[#0E1706]'
-                  : 'bg-[#2C3038] text-[#B8BEC9] hover:text-white'
+                  ? 'bg-[#323844] text-[#F1F5F9]'
+                  : 'bg-transparent text-[#7D8593] hover:text-[#DCE0E8] hover:bg-[#262B34]'
               }`}
             >
               EN
@@ -436,10 +458,10 @@ export function StudioShell({
               data-testid="ui-locale-ar"
               aria-pressed={locale === 'ar'}
               onClick={() => setLocale('ar')}
-              className={`px-1.5 py-0.5 text-[10px] font-mono font-bold rounded-none cursor-pointer transition-colors ${
+              className={`h-full px-1.5 text-[10px] font-mono font-semibold cursor-pointer transition-colors ${
                 locale === 'ar'
-                  ? 'bg-[#8CC63F] text-[#0E1706]'
-                  : 'bg-[#2C3038] text-[#B8BEC9] hover:text-white'
+                  ? 'bg-[#323844] text-[#F1F5F9]'
+                  : 'bg-transparent text-[#7D8593] hover:text-[#DCE0E8] hover:bg-[#262B34]'
               }`}
             >
               AR
@@ -451,58 +473,60 @@ export function StudioShell({
               type="button"
               onClick={onOpenNewProject}
               aria-label={tr('New Project', 'مشروع جديد')}
-              className="h-[28px] inline-flex items-center gap-1.5 px-3 text-[11px] studio-btn-primary whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-6 inline-flex items-center gap-1 px-2.5 text-[11px] studio-btn-primary whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Plus weight="bold" className="w-3.5 h-3.5" />
+              <Plus weight="bold" className="w-3 h-3" />
               <span>{tr('New Project', 'مشروع جديد')}</span>
             </button>
           ) : (
             <>
-              <StudioTooltip label={tr('New Project', 'مشروع جديد')} side="bottom">
-                <button
-                  type="button"
-                  onClick={onOpenNewProject}
-                  aria-label={tr('New Project', 'مشروع جديد')}
-                  className="w-[28px] h-[28px] flex items-center justify-center studio-btn cursor-pointer"
-                >
-                  <Plus weight="bold" className="w-3.5 h-3.5 text-[#8CC63F]" />
-                </button>
-              </StudioTooltip>
-              <StudioTooltip label={tr('Save Project Archive (.mft)', 'حفظ ملف المشروع (.mft)')} side="bottom">
-                <button
-                  type="button"
-                  data-testid="header-export-mft-btn"
-                  onClick={onExportArchive}
-                  aria-label={tr('Export .mft Project', 'تصدير مشروع .mft')}
-                  className="w-[28px] h-[28px] flex items-center justify-center studio-btn cursor-pointer"
-                >
-                  <FileZip weight="fill" className="w-3.5 h-3.5 text-[#DCE0E8]" />
-                </button>
-              </StudioTooltip>
-              <StudioTooltip label={tr('Project Settings', 'إعدادات المشروع')} side="bottom">
-                <button
-                  type="button"
-                  data-testid="nav-settings"
-                  aria-label={tr('Project Settings', 'إعدادات المشروع')}
-                  aria-current={normalizedSection === 'settings' ? 'page' : undefined}
-                  onClick={() => onSelectSection('settings')}
-                  className={`w-[28px] h-[28px] flex items-center justify-center rounded-none transition-colors cursor-pointer ${
-                    normalizedSection === 'settings'
-                      ? 'studio-btn-active'
-                      : 'studio-btn'
-                  }`}
-                >
-                  <GearSix weight="fill" className="w-3.5 h-3.5" />
-                </button>
-              </StudioTooltip>
+              <div className="studio-segmented h-6">
+                <StudioTooltip label={tr('New Project', 'مشروع جديد')} side="bottom">
+                  <button
+                    type="button"
+                    onClick={onOpenNewProject}
+                    aria-label={tr('New Project', 'مشروع جديد')}
+                    className="w-6 h-full flex items-center justify-center bg-transparent text-[#8CC63F] hover:bg-[#2C313C] hover:text-[#B5E472] transition-colors cursor-pointer"
+                  >
+                    <Plus weight="bold" className="w-3.5 h-3.5" />
+                  </button>
+                </StudioTooltip>
+                <StudioTooltip label={tr('Save Project Archive (.mft)', 'حفظ ملف المشروع (.mft)')} side="bottom">
+                  <button
+                    type="button"
+                    data-testid="header-export-mft-btn"
+                    onClick={onExportArchive}
+                    aria-label={tr('Export .mft Project', 'تصدير مشروع .mft')}
+                    className="w-6 h-full flex items-center justify-center bg-transparent text-[#C7CDD8] hover:bg-[#2C313C] hover:text-white transition-colors cursor-pointer"
+                  >
+                    <FileZip weight="regular" className="w-3.5 h-3.5" />
+                  </button>
+                </StudioTooltip>
+                <StudioTooltip label={tr('Project Settings', 'إعدادات المشروع')} side="bottom">
+                  <button
+                    type="button"
+                    data-testid="nav-settings"
+                    aria-label={tr('Project Settings', 'إعدادات المشروع')}
+                    aria-current={normalizedSection === 'settings' ? 'page' : undefined}
+                    onClick={() => onSelectSection('settings')}
+                    className={`w-6 h-full flex items-center justify-center transition-colors cursor-pointer ${
+                      normalizedSection === 'settings'
+                        ? 'bg-[#8CC63F] text-[#0E1706]'
+                        : 'bg-transparent text-[#C7CDD8] hover:bg-[#2C313C] hover:text-white'
+                    }`}
+                  >
+                    <GearSix weight={normalizedSection === 'settings' ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
+                  </button>
+                </StudioTooltip>
+              </div>
               <button
                 type="button"
                 data-testid="header-export-font-btn"
                 onClick={onOpenExportModal}
                 aria-label={tr('Export Font', 'تصدير الخط')}
-                className="h-[28px] px-3 inline-flex items-center gap-1.5 text-[11px] studio-btn-primary whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-6 px-2.5 inline-flex items-center gap-1 text-[11px] studio-btn-primary whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <DownloadSimple weight="fill" className="w-3.5 h-3.5 shrink-0" />
+                <DownloadSimple weight="bold" className="w-3.5 h-3.5 shrink-0" />
                 <span>{tr('Export', 'تصدير')}</span>
               </button>
             </>

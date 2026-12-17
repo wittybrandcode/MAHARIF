@@ -123,10 +123,13 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     });
   }, [activeProjectId, selectedGlyphId]);
 
-  const notify = useCallback((tone: StudioToast['tone'], message: string) => {
-    const id = `toast_${Date.now()}`;
-    setToast({ id, tone, message });
-  }, []);
+  const notify = useCallback(
+    (tone: StudioToast['tone'], message: string, action?: StudioToast['action']) => {
+      const id = `toast_${Date.now()}`;
+      setToast({ id, tone, message, action });
+    },
+    [],
+  );
 
   const dismissToast = useCallback(() => {
     setToast(null);
@@ -134,7 +137,8 @@ export function useStudioStore(customRepo?: ProjectRepository) {
 
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 4200);
+    const durationMs = toast.action ? 6800 : 4200;
+    const timer = setTimeout(() => setToast(null), durationMs);
     return () => clearTimeout(timer);
   }, [toast]);
 
@@ -185,28 +189,37 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     [cancelAutosave, persistProjectImmediate],
   );
 
-  const flushPendingAutosave = useCallback(() => {
-    const pending = pendingAutosaveProjectRef.current;
-    if (!pending) return;
-    cancelAutosave();
-    void persistProjectImmediate(pending);
-  }, [cancelAutosave, persistProjectImmediate]);
+  const flushPendingAutosave = useCallback(
+    async (excludeProjectId?: string): Promise<void> => {
+      const pending = pendingAutosaveProjectRef.current;
+      if (!pending) return;
+      cancelAutosave();
+      if (excludeProjectId && pending.id === excludeProjectId) {
+        return;
+      }
+      await persistProjectImmediate(pending);
+    },
+    [cancelAutosave, persistProjectImmediate],
+  );
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    const triggerFlush = () => {
+      void flushPendingAutosave();
+    };
     const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
-        flushPendingAutosave();
+        triggerFlush();
       }
     };
-    window.addEventListener('pagehide', flushPendingAutosave);
-    window.addEventListener('beforeunload', flushPendingAutosave);
+    window.addEventListener('pagehide', triggerFlush);
+    window.addEventListener('beforeunload', triggerFlush);
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
-      window.removeEventListener('pagehide', flushPendingAutosave);
-      window.removeEventListener('beforeunload', flushPendingAutosave);
+      window.removeEventListener('pagehide', triggerFlush);
+      window.removeEventListener('beforeunload', triggerFlush);
       document.removeEventListener('visibilitychange', onVisibilityChange);
-      flushPendingAutosave();
+      triggerFlush();
     };
   }, [flushPendingAutosave]);
 
@@ -228,13 +241,17 @@ export function useStudioStore(customRepo?: ProjectRepository) {
       commitProjects(next);
 
       if (immediate) {
-        cancelAutosave();
+        if (pendingAutosaveProjectRef.current && pendingAutosaveProjectRef.current.id !== targetId) {
+          void flushPendingAutosave(targetId ?? undefined);
+        } else {
+          cancelAutosave();
+        }
         void persistProjectImmediate(updated);
       } else {
         scheduleAutosave(updated);
       }
     },
-    [cancelAutosave, commitProjects, persistProjectImmediate, scheduleAutosave],
+    [cancelAutosave, commitProjects, flushPendingAutosave, persistProjectImmediate, scheduleAutosave],
   );
 
   const snapshotActions = useSnapshotActions({
@@ -246,7 +263,7 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     setSessionsByProject,
     setSelectedGlyphId,
     commitProjects,
-    cancelAutosave,
+    flushPendingAutosave,
     persistProjectImmediate,
     notify,
   });
@@ -275,7 +292,7 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     setActiveSection,
     commitProjects,
     commitActiveProjectId,
-    cancelAutosave,
+    flushPendingAutosave,
     persistProjectImmediate,
     updateActiveProject,
     loadSnapshotsForProject,
@@ -418,6 +435,10 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     batchAutoFixProject: slotActions.batchAutoFixProject,
     applyTargetedValidationFix: slotActions.applyTargetedValidationFix,
     scaleProjectLiveSpinesWeight: slotActions.scaleProjectLiveSpinesWeight,
+    syncProjectQalamStyle: slotActions.syncProjectQalamStyle,
+    generateArabicSiblings: slotActions.generateArabicSiblings,
+    mergeLatinCompanionIntoActiveProject: slotActions.mergeLatinCompanionIntoActiveProject,
+    createWeightVariant: crudActions.createWeightVariant,
     importGlyphSvg: slotActions.importGlyphSvg,
     batchImportGlyphSvgs: slotActions.batchImportGlyphSvgs,
     removeGlyphArtwork: slotActions.removeGlyphArtwork,

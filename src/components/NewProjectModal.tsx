@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { X } from '@phosphor-icons/react';
+import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
 import { StudioTooltip } from './StudioTooltip';
 import {
   generateArabicGlyphInventory,
@@ -80,6 +81,9 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useModalFocusTrap(dialogRef, open);
 
   const activeMetrics = useMemo(
     () => createMetricsForTemplate(templateId, customMetrics, unitsPerEm),
@@ -235,22 +239,26 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
 
   return (
     <div
+      ref={dialogRef}
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="new-project-modal-title"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div className="w-full max-w-2xl bg-[#242830] border border-[#494F5C] rounded-none shadow-2xl overflow-hidden my-auto flex flex-col max-h-[90vh]">
         <div className="flex items-center justify-between px-6 py-3 bg-[#2A2E37] border-b border-[#434853] shrink-0">
           <h2 id="new-project-modal-title" className="text-sm font-semibold text-[#DCE0E8]">
             {tr('New MAHARIF Project', 'مشروع محارف جديد')}
           </h2>
-          <StudioTooltip label={tr('Close', 'إغلاق')} side="left">
+          <StudioTooltip label={tr('Close', 'إغلاق')} side={locale === 'ar' ? 'right' : 'left'}>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close new project dialog"
+              aria-label={tr('Close new project dialog', 'إغلاق نافذة مشروع جديد')}
               className="studio-btn p-1.5 rounded-none cursor-pointer"
             >
               <X weight="fill" className="w-4 h-4" />
@@ -531,7 +539,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
               <strong className="text-[#8CC63F] font-semibold">{previewSummary.total}</strong>{' '}
               {tr('slots', 'خانة')} · {previewSummary.nominalCount} cmap · {previewSummary.contextualCount} GSUB
             </span>
-            <span>
+            <span dir="ltr">
               {unitsPerEm} UPM · Asc {previewSummary.ascender} · Desc {previewSummary.descender} · Body{' '}
               {previewSummary.bodyHeight}
             </span>

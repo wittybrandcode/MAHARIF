@@ -17,6 +17,7 @@ import type { WebfontKitOptions } from '../../domain/webfontKit';
 import { useUiLocale } from '../../i18n/uiLocale';
 import type { LocalFontProofState } from '../../services/localFontProof';
 import type { LocalHarfBuzzShapeResult } from '../../services/localHarfBuzzShaper';
+import { StudioCheckbox } from '../ui/StudioCheckbox';
 
 export interface LocalFontExportPanelProps {
   project: FontProject;
@@ -107,12 +108,12 @@ export function LocalFontExportPanel({
       className="border border-[#434853] bg-[#22252A] divide-y divide-[#3A3E47]"
     >
       {/* Card Header */}
-      <div className="px-3.5 py-2.5 bg-[#2A2E37] flex flex-wrap items-center justify-between gap-2">
+      <div className="px-3 py-2 bg-[#2A2E37] flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <h2 className="text-xs font-semibold text-[#DCE0E8]">
             {tr('Local Font Compiler', 'مُصرّف الخطوط المحلي')}
           </h2>
-          <p className="text-[11px] text-[#8E95A2]">
+          <p className="text-[10.5px] text-[#8E95A2]">
             {tr(
               'Compiles OTF, TTF, WOFF, and WOFF2 directly in your browser with GSUB, GPOS, and GDEF.',
               'يبني ملفات OTF وTTF وWOFF وWOFF2 محلياً داخل المتصفح مع جداول GSUB وGPOS وGDEF.',
@@ -121,15 +122,15 @@ export function LocalFontExportPanel({
         </div>
         <span
           dir="ltr"
-          className="text-[11px] font-mono tabular-nums text-[#8CC63F] bg-[#1D2817] border border-[#4A6B29] px-2 py-0.5"
+          className="text-[10.5px] font-mono tabular-nums text-[#8CC63F] bg-[#1D2817] border border-[#4A6B29] px-2 py-0.5"
         >
           {outlinedGlyphCount}/{totalGlyphCount}
         </span>
       </div>
 
       {/* Format Selector Cards */}
-      <div className="p-3.5 space-y-3">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <div className="p-3 space-y-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
           {FORMAT_META.map((fmt) => {
             const selected = localFormat === fmt.id;
             const compiled = formatMatrix[fmt.id];
@@ -139,7 +140,7 @@ export function LocalFontExportPanel({
                 type="button"
                 data-testid={`build-format-card-${fmt.id}`}
                 onClick={() => onSetLocalFormat(fmt.id)}
-                className={`text-start p-2.5 border transition-colors cursor-pointer ${
+                className={`text-start p-2 border transition-colors cursor-pointer ${
                   selected
                     ? 'border-[#8CC63F] bg-[#1D2817] text-[#ECFCCB]'
                     : 'border-[#3A3E47] bg-[#1B1E24] text-[#DCE0E8] hover:border-[#59606F]'
@@ -153,7 +154,7 @@ export function LocalFontExportPanel({
                     {compiled ? formatBytes(compiled.bytes.byteLength) : '…'}
                   </span>
                 </div>
-                <p className="mt-1 text-[10px] leading-snug text-[#8E95A2]">
+                <p className="mt-0.5 text-[10px] leading-snug text-[#8E95A2]">
                   {locale === 'ar' ? fmt.descAr : fmt.descEn}
                 </p>
               </button>
@@ -162,46 +163,38 @@ export function LocalFontExportPanel({
         </div>
 
         {/* Compiler Switches */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-[11px]">
-          <label className="flex items-center gap-2 px-2.5 py-1.5 bg-[#1B1E24] border border-[#3A3E47] cursor-pointer select-none">
-            <input
-              type="checkbox"
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+          <label className="flex items-center gap-2 px-2 py-1.5 bg-[#1B1E24] border border-[#3A3E47] hover:border-[#535A68] cursor-pointer select-none transition-colors">
+            <StudioCheckbox
               checked={removeOverlapsOnExport}
               onChange={(e) => onSetRemoveOverlapsOnExport(e.target.checked)}
-              className="accent-[#8CC63F]"
             />
             <span className="text-[#DCE0E8]">
               {tr('Remove overlaps & union contours', 'دمج المسارات وإزالة التداخلات')}
             </span>
           </label>
-          <label className="flex items-center gap-2 px-2.5 py-1.5 bg-[#1B1E24] border border-[#3A3E47] cursor-pointer select-none">
-            <input
-              type="checkbox"
+          <label className="flex items-center gap-2 px-2 py-1.5 bg-[#1B1E24] border border-[#3A3E47] hover:border-[#535A68] cursor-pointer select-none transition-colors">
+            <StudioCheckbox
               checked={includeGpos}
               onChange={(e) => onSetIncludeGpos(e.target.checked)}
-              className="accent-[#8CC63F]"
             />
             <span className="text-[#DCE0E8]">
               {tr('Include GPOS (kern, mark, mkmk, curs)', 'تضمين جدول GPOS (الربط والتشكيل)')}
             </span>
           </label>
-          <label className="flex items-center gap-2 px-2.5 py-1.5 bg-[#1B1E24] border border-[#3A3E47] cursor-pointer select-none">
-            <input
-              type="checkbox"
+          <label className="flex items-center gap-2 px-2 py-1.5 bg-[#1B1E24] border border-[#3A3E47] hover:border-[#535A68] cursor-pointer select-none transition-colors">
+            <StudioCheckbox
               checked={includeLegacyKern}
               onChange={(e) => onSetIncludeLegacyKern(e.target.checked)}
-              className="accent-[#8CC63F]"
             />
             <span className="text-[#DCE0E8]">
               {tr('Emit legacy Format 0 kern table', 'تضمين جدول kern التقليدي للتوافق')}
             </span>
           </label>
-          <label className="flex items-center gap-2 px-2.5 py-1.5 bg-[#1B1E24] border border-[#3A3E47] cursor-pointer select-none">
-            <input
-              type="checkbox"
+          <label className="flex items-center gap-2 px-2 py-1.5 bg-[#1B1E24] border border-[#3A3E47] hover:border-[#535A68] cursor-pointer select-none transition-colors">
+            <StudioCheckbox
               checked={includeEmptySlots}
               onChange={(e) => onSetIncludeEmptySlots(e.target.checked)}
-              className="accent-[#8CC63F]"
             />
             <span className="text-[#DCE0E8]">
               {tr('Include empty glyph slots', 'تضمين خانات المحارف الفارغة')}
@@ -210,13 +203,13 @@ export function LocalFontExportPanel({
         </div>
 
         {/* Primary Export Actions */}
-        <div className="flex flex-wrap items-center gap-2 pt-1">
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
           <button
             type="button"
             data-testid="local-otf-download-btn"
             disabled={!canCompile}
             onClick={() => void onBuildAndDownloadLocalFont(localCompileOptions)}
-            className="h-8 px-3.5 text-xs font-semibold bg-[#8CC63F] hover:bg-[#9BD34F] text-[#0E1706] disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer transition-colors"
+            className="h-7 px-3 text-[11px] font-semibold bg-[#8CC63F] hover:bg-[#9BD34F] text-[#0E1706] disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             <DownloadSimple weight="bold" className="w-3.5 h-3.5" />
             <span>
@@ -231,7 +224,7 @@ export function LocalFontExportPanel({
             data-testid="local-otf-preview-btn"
             disabled={!canCompile}
             onClick={() => void onBuildAndPreviewLocalFont(localCompileOptions)}
-            className="studio-btn-elevated h-8 px-3 text-xs font-medium disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
+            className="studio-btn-elevated h-7 px-2.5 text-[11px] font-medium disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
           >
             <ArrowSquareOut className="w-3.5 h-3.5" />
             <span>{tr('Load Live Proof', 'معاينة الخط مباشرة')}</span>
@@ -249,7 +242,7 @@ export function LocalFontExportPanel({
                 removeOverlapsOnExport,
               })
             }
-            className="studio-btn h-8 px-3 text-xs font-medium disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
+            className="studio-btn h-7 px-2.5 text-[11px] font-medium disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
           >
             <Package className="w-3.5 h-3.5" />
             <span>{tr('Webfont Kit (.zip)', 'حزمة الويب (.zip)')}</span>
@@ -258,7 +251,7 @@ export function LocalFontExportPanel({
           <button
             type="button"
             onClick={onExportProjectArchive}
-            className="studio-btn h-8 px-3 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+            className="studio-btn h-7 px-2.5 text-[11px] font-medium flex items-center gap-1.5 cursor-pointer"
           >
             <Archive className="w-3.5 h-3.5" />
             <span>{tr('Save .mft', 'حفظ .mft')}</span>
@@ -279,9 +272,9 @@ export function LocalFontExportPanel({
       </div>
 
       {/* Format Output Matrix */}
-      <div data-testid="local-format-matrix" className="p-3.5 space-y-2">
+      <div data-testid="local-format-matrix" className="p-3 space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[#B8BEC9]">
+          <h3 className="text-[10.5px] font-semibold uppercase tracking-wide text-[#B8BEC9]">
             {tr('Compiled Format Matrix', 'مصفوفة الصيغ الجاهزة')}
           </h3>
           {activeCompiled && (
@@ -298,12 +291,12 @@ export function LocalFontExportPanel({
               <div
                 key={fmt.id}
                 data-testid={`format-matrix-row-${fmt.id}`}
-                className="px-2.5 py-2 flex items-center justify-between gap-2 text-[11px]"
+                className="px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span
                     dir="ltr"
-                    className="w-14 font-mono font-semibold text-[#DCE0E8] shrink-0"
+                    className="w-12 font-mono font-semibold text-[#DCE0E8] shrink-0"
                   >
                     .{fmt.id}
                   </span>
@@ -311,7 +304,7 @@ export function LocalFontExportPanel({
                     {compiled ? compiled.filename : tr('Compiling…', 'جارٍ البناء…')}
                   </span>
                 </div>
-                <div className="flex items-center gap-2.5 shrink-0">
+                <div className="flex items-center gap-2 shrink-0">
                   <span dir="ltr" className="font-mono tabular-nums text-[10px] text-[#B8BEC9]">
                     {compiled ? formatBytes(compiled.bytes.byteLength) : '—'}
                   </span>
@@ -325,7 +318,7 @@ export function LocalFontExportPanel({
                         format: fmt.id,
                       })
                     }
-                    className="studio-btn h-6 px-2 text-[10px] font-medium disabled:opacity-40 cursor-pointer"
+                    className="studio-btn h-[22px] px-2 text-[10px] font-medium disabled:opacity-40 cursor-pointer"
                   >
                     {tr('Download', 'تحميل')}
                   </button>
@@ -353,7 +346,9 @@ export function LocalFontExportPanel({
             {isRemoteServerConnected
               ? 'HarfBuzz WASM + Server'
               : harfBuzzResult
-                ? `HarfBuzz WASM ${harfBuzzResult.shaperVersion}`
+                ? harfBuzzResult.shaperVersion.startsWith('HarfBuzz')
+                  ? harfBuzzResult.shaperVersion
+                  : `HarfBuzz WASM ${harfBuzzResult.shaperVersion}`
                 : 'HarfBuzz WASM'}
           </span>
         </div>

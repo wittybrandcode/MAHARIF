@@ -39,6 +39,7 @@ import type {
   LiveSpineStroke,
 } from '../../../domain/types';
 import type { SpinePresetId } from '../../../domain/vector/liveSpineEngine';
+import type { ProjectLiveSpineStylePatch } from '../../../domain/vector/liveSpineSync';
 import type { OutlineAlignmentCommand } from '../../../domain/workspaceEngine';
 import { useUiLocale } from '../../../i18n/uiLocale';
 import { StudioTooltip } from '../../StudioTooltip';
@@ -132,6 +133,9 @@ interface InspectorTransformTabProps {
   onConvertOpenContourToLiveSpine: (contourId: string) => void;
   onScaleProjectLiveSpinesWeight?: (
     multiplier: number,
+  ) => { updatedGlyphCount: number; updatedSpineCount: number } | null;
+  onSyncProjectQalamStyle?: (
+    stylePatch: ProjectLiveSpineStylePatch,
   ) => { updatedGlyphCount: number; updatedSpineCount: number } | null;
 }
 
@@ -257,6 +261,7 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
         onDeleteLiveSpine={props.onDeleteLiveSpine}
         onConvertOpenContourToLiveSpine={props.onConvertOpenContourToLiveSpine}
         onScaleProjectLiveSpinesWeight={props.onScaleProjectLiveSpinesWeight}
+        onSyncProjectQalamStyle={props.onSyncProjectQalamStyle}
       />
 
       {isNodeEditingMode && (
@@ -306,11 +311,11 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
 
         {transformAccordionOpen &&
           (glyph.asset ? (
-            <div className="space-y-3">
+            <div className="space-y-2">
               <div
                 dir="ltr"
                 data-testid="workspace-align-strip"
-                className="flex items-center justify-between gap-1 p-1 bg-[#16181D] border border-[#3A3E47] rounded-none"
+                className="studio-segmented flex w-full h-6"
               >
                 <StudioTooltip
                   label={tr(
@@ -324,9 +329,9 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
                     data-testid="workspace-align-lsb"
                     onClick={() => onAlignOutline('align_lsb')}
                     aria-label={tr('Align to Left Bearing', 'محاذاة إلى الهامش الأيسر')}
-                    className="studio-btn flex-1 py-1 flex items-center justify-center rounded-none cursor-pointer"
+                    className="flex-1 h-full flex items-center justify-center bg-transparent text-[#B8BEC9] hover:bg-[#2F3440] hover:text-white cursor-pointer"
                   >
-                    <AlignLeftSimple weight="fill" className="w-3.5 h-3.5" />
+                    <AlignLeftSimple weight="regular" className="w-[13px] h-[13px]" />
                   </button>
                 </StudioTooltip>
                 <StudioTooltip
@@ -341,9 +346,9 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
                     data-testid="workspace-align-center"
                     onClick={() => onAlignOutline('center_horizontal')}
                     aria-label={tr('Center in Advance Width', 'توسيط في عرض التقدم')}
-                    className="studio-btn flex-1 py-1 flex items-center justify-center rounded-none cursor-pointer"
+                    className="flex-1 h-full flex items-center justify-center bg-transparent text-[#B8BEC9] hover:bg-[#2F3440] hover:text-white cursor-pointer"
                   >
-                    <AlignCenterHorizontalSimple weight="fill" className="w-3.5 h-3.5" />
+                    <AlignCenterHorizontalSimple weight="regular" className="w-[13px] h-[13px]" />
                   </button>
                 </StudioTooltip>
                 <StudioTooltip
@@ -358,9 +363,9 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
                     data-testid="workspace-align-rsb"
                     onClick={() => onAlignOutline('align_rsb')}
                     aria-label={tr('Align to Right Bearing', 'محاذاة إلى الهامش الأيمن')}
-                    className="studio-btn flex-1 py-1 flex items-center justify-center rounded-none cursor-pointer"
+                    className="flex-1 h-full flex items-center justify-center bg-transparent text-[#B8BEC9] hover:bg-[#2F3440] hover:text-white cursor-pointer"
                   >
-                    <AlignRightSimple weight="fill" className="w-3.5 h-3.5" />
+                    <AlignRightSimple weight="regular" className="w-[13px] h-[13px]" />
                   </button>
                 </StudioTooltip>
                 <StudioTooltip
@@ -375,9 +380,9 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
                     data-testid="workspace-align-balance"
                     onClick={() => onAlignOutline('balance_bearings')}
                     aria-label={tr('Balance Side Bearings', 'موازنة الهوامش الجانبية')}
-                    className="studio-btn flex-1 py-1 flex items-center justify-center rounded-none hover:text-[#8CC63F] cursor-pointer"
+                    className="flex-1 h-full flex items-center justify-center bg-transparent text-[#B8BEC9] hover:bg-[#2F3440] hover:text-[#8CC63F] cursor-pointer"
                   >
-                    <ArrowsLeftRight weight="fill" className="w-3.5 h-3.5" />
+                    <ArrowsLeftRight weight="regular" className="w-[13px] h-[13px]" />
                   </button>
                 </StudioTooltip>
                 <StudioTooltip
@@ -389,9 +394,9 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
                     data-testid="workspace-align-baseline"
                     onClick={() => onAlignOutline('snap_baseline')}
                     aria-label={tr('Snap Bottom to Baseline', 'محاذاة لخط الأساس')}
-                    className="studio-btn flex-1 py-1 flex items-center justify-center rounded-none cursor-pointer"
+                    className="flex-1 h-full flex items-center justify-center bg-transparent text-[#B8BEC9] hover:bg-[#2F3440] hover:text-white cursor-pointer"
                   >
-                    <AlignBottomSimple weight="fill" className="w-3.5 h-3.5" />
+                    <AlignBottomSimple weight="regular" className="w-[13px] h-[13px]" />
                   </button>
                 </StudioTooltip>
                 <StudioTooltip
@@ -406,7 +411,7 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
                     data-testid="workspace-align-body"
                     onClick={() => onAlignOutline('fit_arabic_body')}
                     aria-label={tr('Fit Arabic Body Height', 'ملاءمة ارتفاع جسم الحرف')}
-                    className="studio-btn px-1.5 py-1 text-[10px] font-mono rounded-none hover:text-[#8CC63F] cursor-pointer"
+                    className="h-full px-1.5 text-[10px] font-mono bg-transparent text-[#B8BEC9] hover:bg-[#2F3440] hover:text-[#8CC63F] cursor-pointer"
                   >
                     {tr('Body', 'الجسم')}
                   </button>
@@ -423,36 +428,38 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
                     data-testid="workspace-align-ascender"
                     onClick={() => onAlignOutline('fit_ascender')}
                     aria-label={tr('Fit Ascender Height', 'ملاءمة ارتفاع الصاعد')}
-                    className="studio-btn px-1.5 py-1 text-[10px] font-mono rounded-none hover:text-[#8CC63F] cursor-pointer"
+                    className="h-full px-1.5 text-[10px] font-mono bg-transparent text-[#B8BEC9] hover:bg-[#2F3440] hover:text-[#8CC63F] cursor-pointer"
                   >
                     {tr('Asc', 'الصاعد')}
                   </button>
                 </StudioTooltip>
               </div>
 
-              <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+              <div className="grid grid-cols-2 gap-1.5">
                 {(
                   [
-                    ['offsetX', tr('Offset X', 'إزاحة X'), 1, 0],
-                    ['offsetY', tr('Offset Y', 'إزاحة Y'), 1, 0],
-                    ['scaleX', tr('Scale X', 'مقياس X'), 0.05, 2],
-                    ['scaleY', tr('Scale Y', 'مقياس Y'), 0.05, 2],
+                    ['offsetX', tr('Offset X', 'إزاحة X'), 'X', 1, 0],
+                    ['offsetY', tr('Offset Y', 'إزاحة Y'), 'Y', 1, 0],
+                    ['scaleX', tr('Scale X', 'مقياس X'), 'SX', 0.05, 2],
+                    ['scaleY', tr('Scale Y', 'مقياس Y'), 'SY', 0.05, 2],
                   ] as const
-                ).map(([field, label, step, decimals]) => (
+                ).map(([field, label, prefix, step, decimals]) => (
                   <NumericScrubberInput
                     key={field}
                     id={`ws-${field}`}
                     label={label}
+                    prefix={prefix}
+                    layout="inline"
+                    size="xs"
                     step={step}
                     decimals={decimals}
-                    inputWidthClass="w-20"
                     value={glyph.metrics[field]}
                     onValueChange={(raw) => onTransformInputChange(field, raw)}
                   />
                 ))}
               </div>
 
-              <label className="flex items-center justify-between gap-2 text-[11px] text-[#DCE0E8] cursor-pointer">
+              <label className="flex items-center justify-between gap-2 text-[11px] text-[#C7CDD8] cursor-pointer">
                 <span>{tr('Lock aspect (Shift)', 'قفل النسبة (Shift)')}</span>
                 <StudioCheckbox
                   checked={glyph.metrics.lockAspectRatio}
@@ -478,7 +485,7 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
                 <button
                   type="button"
                   onClick={onSnapOutlineToBaselineAndLsb}
-                  className="studio-btn-elevated w-full py-1.5 text-[11px] font-semibold rounded-none cursor-pointer"
+                  className="studio-btn-elevated w-full h-6 text-[11px] font-semibold rounded-none cursor-pointer"
                 >
                   {tr(
                     `Snap Baseline & LSB (${m.defaultSideBearing}u)`,
@@ -488,7 +495,7 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
               </StudioTooltip>
             </div>
           ) : (
-            <div className="py-2 flex items-center justify-between gap-2 text-[11px] text-[#8E95A2]">
+            <div className="py-1.5 flex items-center justify-between gap-2 text-[11px] text-[#8E95A2]">
               <span>
                 {hasComponents
                   ? tr('Composite glyph (linked components)', 'حرف مركب (مكونات مرتبطة)')
@@ -497,18 +504,18 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
               <button
                 type="button"
                 onClick={() => onOpenImportModal(glyph.id)}
-                className="studio-btn-primary inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-none cursor-pointer whitespace-nowrap"
+                className="studio-btn-primary inline-flex items-center gap-1 px-2 h-6 text-[11px] rounded-none cursor-pointer whitespace-nowrap"
               >
-                <UploadSimple weight="fill" className="w-3.5 h-3.5" />
+                <UploadSimple weight="bold" className="w-3 h-3" />
                 {hasComponents ? tr('Import SVG', 'استيراد SVG') : tr('Import', 'استيراد')}
               </button>
             </div>
           ))}
       </div>
 
-      <div className="space-y-2 pt-3 border-t border-[#3A3E47]">
+      <div className="space-y-2 pt-2.5 border-t border-[#313640]">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#B8BEC9]">
+          <h3 className="text-[10.5px] font-bold uppercase tracking-wider text-[#A9B0BD]">
             {tr('Horizontal Metrics', 'المقاييس الأفقية')}
           </h3>
           <button
@@ -516,13 +523,13 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
             data-testid="workspace-metric-links-toggle"
             aria-expanded={metricLinksOpen || hasMetricLinks}
             onClick={() => setMetricLinksOpen((prev) => !prev)}
-            className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono rounded-none border cursor-pointer ${
+            className={`inline-flex items-center gap-1 h-[20px] px-1.5 text-[10px] font-mono rounded-none border cursor-pointer ${
               hasMetricLinks
                 ? 'bg-[#152431] border-[#38BDF8] text-[#38BDF8]'
                 : 'studio-btn text-[#9BA2B0] hover:text-[#38BDF8]'
             }`}
           >
-            <LinkSimple weight="bold" className="w-3 h-3" />
+            <LinkSimple weight="bold" className="w-2.5 h-2.5" />
             <span>{hasMetricLinks ? tr('Linked', 'مرتبط') : tr('Link', 'ربط')}</span>
           </button>
         </div>
@@ -540,6 +547,7 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
               id={`ws-${field}`}
               label={label}
               layout="stacked"
+              size="xs"
               step={field === 'advanceWidth' ? 10 : 5}
               min={field === 'advanceWidth' ? 0 : undefined}
               unit="u"
@@ -565,6 +573,7 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
                   {label}
                 </span>
                 <StudioSelect
+                  size="2xs"
                   wrapperClassName="flex-1 min-w-0"
                   aria-label={tr(`Workspace ${label} link source`, `مرجع ربط ${label}`)}
                   value={currentLink?.sourceGlyphId ?? ''}
@@ -586,7 +595,7 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
                     type="button"
                     aria-label={tr(`Unlink ${label}`, `فك ربط ${label}`)}
                     onClick={() => handleUpdateSideLink(side, '')}
-                    className="studio-btn p-1 text-[#9BA2B0] hover:text-[#F87171] rounded-none cursor-pointer shrink-0"
+                    className="studio-btn w-[22px] h-[22px] flex items-center justify-center text-[#9BA2B0] hover:text-[#F87171] rounded-none cursor-pointer shrink-0"
                   >
                     <LinkBreak weight="bold" className="w-3 h-3" />
                   </button>
@@ -597,7 +606,7 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
         )}
 
         {hasResolvedArtwork && (
-          <div className="grid grid-cols-3 gap-1 pt-1">
+          <div className="studio-segmented flex w-full h-6">
             {(
               [
                 ['imported', tr('Imported', 'مستورد')],
@@ -609,14 +618,14 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
                 key={st}
                 type="button"
                 onClick={() => onSetGlyphStatus(glyph.id, st)}
-                className={`py-1 text-[11px] font-semibold rounded-none border transition-colors cursor-pointer ${
+                className={`flex-1 h-full text-[10.5px] font-semibold transition-colors cursor-pointer ${
                   glyph.status === st
                     ? st === 'ready'
-                      ? 'studio-btn-active'
+                      ? 'bg-[#8CC63F] text-[#0E1706]'
                       : st === 'needs_review'
-                        ? 'bg-[#2C2618] border-[#6B5A2E] text-[#E6C47A]'
-                        : 'studio-btn-elevated text-white border-[#8CC63F]'
-                    : 'studio-btn text-[#9BA2B0]'
+                        ? 'bg-[#2C2618] text-[#E6C47A]'
+                        : 'bg-[#353A45] text-white'
+                    : 'bg-transparent text-[#9BA2B0] hover:text-white hover:bg-[#2F3440]'
                 }`}
               >
                 {lbl}

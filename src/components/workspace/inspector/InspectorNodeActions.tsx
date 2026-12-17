@@ -50,45 +50,41 @@ export function InspectorNodeActions({
       </div>
 
       {singleSelectedNode ? (
-        <div className="space-y-2 pt-1">
+        <div className="space-y-1.5 pt-0.5">
           <div className="flex items-center justify-between text-[10px] text-[#8E95A2]">
             <span dir="ltr" className="font-mono">
               {singleSelectedNode.id}
             </span>
             <span
               dir="ltr"
-              className="px-1.5 py-0.5 rounded-none bg-[#1D2817] border border-[#4A6B29] text-[#8CC63F] font-bold uppercase"
+              className="px-1.5 py-0.5 rounded-none bg-[#1D2817] border border-[#4A6B29] text-[#8CC63F] font-bold uppercase text-[9.5px]"
             >
               {singleSelectedNode.nodeType}
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1">
-              <label htmlFor="node-coord-x" className="block text-[10px] text-[#8E95A2]">
-                <span dir="ltr">X (u)</span>
-              </label>
-              <StudioNumberInput
-                id="node-coord-x"
-                data-testid="node-coord-x"
-                size="sm"
-                step={1}
-                value={Math.round(singleSelectedNode.x * 100) / 100}
-                onChange={(e) => onUpdateSelectedNodeCoord('x', e.target.value)}
-              />
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="node-coord-y" className="block text-[10px] text-[#8E95A2]">
-                <span dir="ltr">Y (u)</span>
-              </label>
-              <StudioNumberInput
-                id="node-coord-y"
-                data-testid="node-coord-y"
-                size="sm"
-                step={1}
-                value={Math.round(singleSelectedNode.y * 100) / 100}
-                onChange={(e) => onUpdateSelectedNodeCoord('y', e.target.value)}
-              />
-            </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <StudioNumberInput
+              id="node-coord-x"
+              data-testid="node-coord-x"
+              aria-label="X (u)"
+              size="xs"
+              prefix="X"
+              unit="u"
+              step={1}
+              value={Math.round(singleSelectedNode.x * 100) / 100}
+              onChange={(e) => onUpdateSelectedNodeCoord('x', e.target.value)}
+            />
+            <StudioNumberInput
+              id="node-coord-y"
+              data-testid="node-coord-y"
+              aria-label="Y (u)"
+              size="xs"
+              prefix="Y"
+              unit="u"
+              step={1}
+              value={Math.round(singleSelectedNode.y * 100) / 100}
+              onChange={(e) => onUpdateSelectedNodeCoord('y', e.target.value)}
+            />
           </div>
         </div>
       ) : (
@@ -99,13 +95,13 @@ export function InspectorNodeActions({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-1.5">
+      <div className="grid grid-cols-2 gap-1">
         <button
           type="button"
           data-testid="node-convert-smooth"
           disabled={selectedNodeIds.length === 0}
           onClick={() => onConvertNodesType('smooth')}
-          className="studio-btn py-1 px-2 text-[11px] font-semibold rounded-none disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          className="studio-btn h-6 px-2 text-[10.5px] font-semibold rounded-none disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
         >
           {tr('Smooth', 'ناعم')}
         </button>
@@ -114,7 +110,7 @@ export function InspectorNodeActions({
           data-testid="node-convert-corner"
           disabled={selectedNodeIds.length === 0}
           onClick={() => onConvertNodesType('corner')}
-          className="studio-btn py-1 px-2 text-[11px] font-semibold rounded-none disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          className="studio-btn h-6 px-2 text-[10.5px] font-semibold rounded-none disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
         >
           {tr('Corner', 'زاوية')}
         </button>
@@ -123,7 +119,7 @@ export function InspectorNodeActions({
           data-testid="node-align-x"
           disabled={selectedNodeIds.length < 2}
           onClick={() => onAlignSelectedNodes('x')}
-          className="studio-btn py-1 px-2 text-[11px] font-semibold rounded-none disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          className="studio-btn h-6 px-2 text-[10.5px] font-semibold rounded-none disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
         >
           {tr('Align Vertical (X)', 'محاذاة عمودية (X)')}
         </button>
@@ -132,18 +128,18 @@ export function InspectorNodeActions({
           data-testid="node-align-y"
           disabled={selectedNodeIds.length < 2}
           onClick={() => onAlignSelectedNodes('y')}
-          className="studio-btn py-1 px-2 text-[11px] font-semibold rounded-none disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          className="studio-btn h-6 px-2 text-[10.5px] font-semibold rounded-none disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
         >
           {tr('Align Horiz (Y)', 'محاذاة أفقية (Y)')}
         </button>
       </div>
 
-      <div className="grid grid-cols-3 gap-1.5">
+      <div className="studio-segmented flex w-full h-6">
         <button
           type="button"
           data-testid="node-add-extrema"
           onClick={onAddExtrema}
-          className="studio-btn py-1 px-1.5 text-[10px] font-semibold text-[#8CC63F] rounded-none cursor-pointer truncate"
+          className="flex-1 h-full px-1 text-[10px] font-semibold text-[#8CC63F] bg-transparent hover:bg-[#2F3440] cursor-pointer truncate"
         >
           {tr('+Extremes', '+أطراف')}
         </button>
@@ -151,7 +147,7 @@ export function InspectorNodeActions({
           type="button"
           data-testid="node-round-coords"
           onClick={onRoundCoordinates}
-          className="studio-btn py-1 px-1.5 text-[10px] font-semibold rounded-none cursor-pointer truncate"
+          className="flex-1 h-full px-1 text-[10px] font-semibold text-[#C7CDD8] bg-transparent hover:bg-[#2F3440] hover:text-white cursor-pointer truncate"
         >
           {tr('Round Int', 'تقريب')}
         </button>
@@ -160,7 +156,7 @@ export function InspectorNodeActions({
           data-testid="node-retract-handles"
           disabled={selectedNodeIds.length === 0}
           onClick={onRetractHandles}
-          className="studio-btn py-1 px-1.5 text-[10px] font-semibold rounded-none disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer truncate"
+          className="flex-1 h-full px-1 text-[10px] font-semibold text-[#C7CDD8] bg-transparent hover:bg-[#2F3440] hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer truncate"
         >
           {tr('Retract', 'سحب الأذرع')}
         </button>
@@ -171,9 +167,9 @@ export function InspectorNodeActions({
         data-testid="node-delete-btn"
         disabled={selectedNodeIds.length === 0}
         onClick={onDeleteSelectedNodes}
-        className="studio-btn-danger w-full py-1 px-2 text-[11px] rounded-none disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-1.5"
+        className="studio-btn-danger w-full h-6 px-2 text-[10.5px] rounded-none disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-1.5"
       >
-        <Trash weight="fill" className="w-3 h-3" />
+        <Trash weight="regular" className="w-3 h-3" />
         <span>
           {selectedNodeIds.length > 1
             ? tr('Delete Selected Nodes', 'حذف النقاط المحددة')

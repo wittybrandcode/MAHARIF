@@ -199,7 +199,7 @@ export function ProjectsDashboard({
                 key={key}
                 type="button"
                 onClick={() => setArchiveFilter(key)}
-                className={`w-full h-[29px] px-2.5 flex items-center justify-between gap-2 rounded-none transition-colors cursor-pointer ${
+                className={`w-full h-7 px-2 flex items-center justify-between gap-2 rounded-none transition-colors cursor-pointer ${
                   isSelected
                     ? 'bg-[#8CC63F] border border-[#B5E472] text-[#0E1706] font-semibold'
                     : 'studio-btn text-[#B8BEC9]'
@@ -207,7 +207,7 @@ export function ProjectsDashboard({
               >
                 <span className="flex items-center gap-2 truncate">
                   <Icon
-                    weight="fill"
+                    weight={isSelected ? 'fill' : 'regular'}
                     className={`w-3.5 h-3.5 shrink-0 ${
                       isSelected ? 'text-[#0E1706]' : 'text-[#8CC63F]'
                     }`}
@@ -226,32 +226,32 @@ export function ProjectsDashboard({
           })}
         </div>
 
-        <div className="pt-3 border-t border-[#3A3E47] space-y-1.5">
+        <div className="pt-2.5 border-t border-[#3A3E47] space-y-1">
           <div className="px-2 text-[10px] font-mono uppercase tracking-[0.06em] text-[#8E95A2]">
             {tr('QUICK ACTIONS', 'إجراءات سريعة')}
           </div>
           <button
             type="button"
             onClick={onCreateNew}
-            className="w-full h-[30px] px-2.5 flex items-center gap-2 text-[11px] studio-btn-primary rounded-none cursor-pointer"
+            className="w-full h-7 px-2 flex items-center gap-2 text-[11px] studio-btn-primary rounded-none cursor-pointer"
           >
-            <Plus weight="fill" className="w-3.5 h-3.5 shrink-0" />
+            <Plus weight="bold" className="w-3.5 h-3.5 shrink-0" />
             <span>{tr('New Typeface', 'خط جديد')}</span>
           </button>
           <button
             type="button"
             onClick={() => onOpenFontImport(null)}
-            className="w-full h-[29px] px-2.5 flex items-center gap-2 text-[11px] font-medium studio-btn-elevated rounded-none cursor-pointer"
+            className="w-full h-7 px-2 flex items-center gap-2 text-[11px] font-medium studio-btn-elevated rounded-none cursor-pointer"
           >
-            <FileText weight="fill" className="w-3.5 h-3.5 text-[#8CC63F] shrink-0" />
+            <FileText weight="regular" className="w-3.5 h-3.5 text-[#8CC63F] shrink-0" />
             <span>{tr('Import Font Binary', 'استيراد ملف خط')}</span>
           </button>
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="w-full h-[29px] px-2.5 flex items-center gap-2 text-[11px] font-medium studio-btn rounded-none cursor-pointer"
+            className="w-full h-7 px-2 flex items-center gap-2 text-[11px] font-medium studio-btn rounded-none cursor-pointer"
           >
-            <UploadSimple weight="fill" className="w-3.5 h-3.5 shrink-0" />
+            <UploadSimple weight="regular" className="w-3.5 h-3.5 shrink-0" />
             <span>{tr('Open .mft Package', 'فتح حزمة .mft')}</span>
           </button>
           {onOpenSampleProject && (

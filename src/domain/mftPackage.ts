@@ -136,6 +136,7 @@ export function encodeMftPackage(project: FontProject): MftEncodeResult {
     validationConfig: project.validationConfig ?? { profile: 'webfont', mutedKeys: [] },
     kerningPairs: project.kerningPairs,
     kerningClasses: project.kerningClasses ?? [],
+    pinnedPartIds: project.pinnedPartIds ?? [],
     buildJobs: project.buildJobs,
   };
   const projectJson = JSON.stringify(projectCore, null, 2);
@@ -295,7 +296,17 @@ function getSafeScopedZipEntry(
     return undefined;
   }
   const segments = entryPath.split('/');
-  if (segments.some((seg) => seg === '..' || seg === '.' || seg.length === 0)) {
+  if (
+    segments.some(
+      (seg) =>
+        seg === '..' ||
+        seg === '.' ||
+        seg.length === 0 ||
+        seg === '__proto__' ||
+        seg === 'constructor' ||
+        seg === 'prototype',
+    )
+  ) {
     return undefined;
   }
   return getOwnZipEntry(files, entryPath);
@@ -404,6 +415,12 @@ export function decodeMftPackage(input: ArrayBuffer | Uint8Array): MftDecodeResu
       return { ok: false, error: 'Invalid glyphs/_index.json inside .mft package.' };
     }
     indexEntries = parsedIndex.data;
+    if (indexEntries.length !== manifest.glyphCount) {
+      return {
+        ok: false,
+        error: `Corrupted .mft package: manifest declares ${manifest.glyphCount} glyphs, but index contains ${indexEntries.length}.`,
+      };
+    }
   } catch {
     return { ok: false, error: 'Corrupted JSON inside .mft package.' };
   }

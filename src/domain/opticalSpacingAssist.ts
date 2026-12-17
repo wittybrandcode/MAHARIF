@@ -18,6 +18,7 @@ import {
 import type {
   FontMetrics,
   FontProject,
+  GlyphComponentRef,
   GlyphDefinition,
   GlyphMetrics,
 } from './types';
@@ -387,6 +388,8 @@ export interface OpticalBalanceGlyphProposal {
   rightOpticalDepth: number;
   isEstimated: boolean;
   nextMetrics: GlyphMetrics;
+  /** Shifted linked components when a composite glyph's LSB changes */
+  nextComponents?: GlyphComponentRef[];
 }
 
 export interface OpticalBalancePlan {
@@ -471,9 +474,22 @@ export function computeOpticalSidebearingBalance(
   const clampSb = (val: number) =>
     Math.max(minSb, Math.min(maxSb, roundToStep(val, roundStep)));
 
+  const SMART_DOT_PREFIX = 'comp_smartdot_';
+
   for (const glyph of candidateGlyphs) {
     if (glyph.category === 'diacritics' || glyph.form === 'mark') {
       skippedMarksCount += 1;
+      continue;
+    }
+
+    // Never touch word space or Kashida / join-causing elongation connectors
+    if (
+      glyph.productionName === 'space' ||
+      glyph.unicode === 'U+0020' ||
+      glyph.productionName === 'tatweel' ||
+      glyph.unicode === 'U+0640' ||
+      glyph.joiningType === 'join_causing'
+    ) {
       continue;
     }
 
@@ -495,14 +511,29 @@ export function computeOpticalSidebearingBalance(
 
     evaluatedCount += 1;
     const hasArt = glyphHasResolvedArtwork(glyph, glyphsById);
-    const bounds = hasArt ? computeCompositeBounds(glyph, glyphsById) : null;
+
+    // Measure body-only bounds/paths when smart-dot components exist so overhanging dots
+    // never distort cursive sidebearings or optical spacing.
+    const comps = glyph.components ?? [];
+    const hasSmartDotComp = comps.some((c) => c.id.startsWith(SMART_DOT_PREFIX));
+    const nonDotComps = hasSmartDotComp
+      ? comps.filter((c) => !c.id.startsWith(SMART_DOT_PREFIX))
+      : comps;
+    const hasNonDotBody = Boolean(glyph.asset) || nonDotComps.length > 0;
+    const measurementGlyph =
+      hasSmartDotComp && hasNonDotBody ? { ...glyph, components: nonDotComps } : glyph;
+
+    const bounds = hasArt
+      ? computeCompositeBounds(measurementGlyph, glyphsById) ??
+        computeCompositeBounds(glyph, glyphsById)
+      : null;
 
     let leftRecess = 0;
     let rightRecess = 0;
     let isEstimated = false;
 
     if (hasArt && bounds) {
-      const paths = resolveCompositeFontUnitPathsNonZero(glyph, glyphsById);
+      const paths = resolveCompositeFontUnitPathsNonZero(measurementGlyph, glyphsById);
       const recess = measureContourOpticalRecess(paths, metrics);
       leftRecess = recess.leftRecess;
       rightRecess = recess.rightRecess;
@@ -515,28 +546,56 @@ export function computeOpticalSidebearingBalance(
     const beforeRsb = Math.round(glyph.metrics.rightSideBearing);
     const beforeAw = Math.round(glyph.metrics.advanceWidth);
 
-    const afterLsb = canTouchLsb
+    let afterLsb = canTouchLsb
       ? clampSb(target - Math.min(target * 0.55, leftRecess))
       : beforeLsb;
-    const afterRsb = canTouchRsb
+    let afterRsb = canTouchRsb
       ? clampSb(target - Math.min(target * 0.55, rightRecess))
       : beforeRsb;
 
-    const deltaLsb = afterLsb - beforeLsb;
-
     let afterAw = beforeAw;
     let nextOffsetX = glyph.metrics.offsetX;
+    let nextComponents: GlyphComponentRef[] | undefined;
 
     if (bounds) {
       const inkWidth = Math.max(0, Math.round(bounds.maxX - bounds.minX));
-      afterAw = Math.max(40, inkWidth + afterLsb + afterRsb);
-      nextOffsetX = Math.round(glyph.metrics.offsetX + deltaLsb);
+      const rawAw = inkWidth + afterLsb + afterRsb;
+      afterAw = Math.max(40, rawAw);
+
+      // Keep inkWidth + afterLsb + afterRsb === afterAw invariant if minimum AW clamp triggered
+      if (afterAw > rawAw) {
+        const deficit = afterAw - rawAw;
+        if (canTouchRsb) {
+          afterRsb += deficit;
+        } else if (canTouchLsb) {
+          afterLsb += deficit;
+        }
+      }
+
+      const actualDeltaX = canTouchLsb ? Math.round(afterLsb - bounds.minX) : 0;
+      if (actualDeltaX !== 0) {
+        if (glyph.asset) {
+          nextOffsetX = Number((glyph.metrics.offsetX + actualDeltaX).toFixed(2));
+        }
+        if (comps.length > 0) {
+          nextComponents = comps.map((c) => ({
+            ...c,
+            offsetX: Number((c.offsetX + actualDeltaX).toFixed(2)),
+          }));
+        }
+      }
     } else {
       const bodySpan = Math.max(120, beforeAw - beforeLsb - beforeRsb);
       afterAw = Math.max(120, bodySpan + afterLsb + afterRsb);
     }
 
-    if (afterLsb === beforeLsb && afterRsb === beforeRsb && afterAw === beforeAw) {
+    if (
+      afterLsb === beforeLsb &&
+      afterRsb === beforeRsb &&
+      afterAw === beforeAw &&
+      Math.abs(nextOffsetX - glyph.metrics.offsetX) <= 1e-4 &&
+      !nextComponents
+    ) {
       continue;
     }
 
@@ -561,6 +620,7 @@ export function computeOpticalSidebearingBalance(
         advanceWidth: afterAw,
         offsetX: nextOffsetX,
       },
+      ...(nextComponents ? { nextComponents } : {}),
     });
   }
 

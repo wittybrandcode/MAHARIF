@@ -12,6 +12,7 @@ import {
 } from '@phosphor-icons/react';
 import type { TracingImageConfig } from '../../../domain/types';
 import { useUiLocale } from '../../../i18n/uiLocale';
+import { StudioNumberInput } from '../../ui/StudioNumberInput';
 
 interface TracingImagePanelProps {
   tracingImage?: TracingImageConfig;
@@ -184,7 +185,7 @@ export function TracingImagePanel({
               onChange={(e) =>
                 onUpdateTracingImage({ opacity: Number(e.target.value) / 100 }, false)
               }
-              className="flex-1 accent-[#38BDF8] cursor-pointer h-1.5"
+              className="studio-range flex-1"
             />
             <span dir="ltr" className="font-mono tabular-nums text-[#DCE0E8] w-8 text-end shrink-0">
               {Math.round(tracingImage.opacity * 100)}%
@@ -205,7 +206,7 @@ export function TracingImagePanel({
               onChange={(e) =>
                 onUpdateTracingImage({ scale: Number(e.target.value) / 100 }, false)
               }
-              className="flex-1 accent-[#38BDF8] cursor-pointer h-1.5"
+              className="studio-range flex-1"
             />
             <span dir="ltr" className="font-mono tabular-nums text-[#DCE0E8] w-8 text-end shrink-0">
               {Math.round(tracingImage.scale * 100)}%
@@ -214,38 +215,32 @@ export function TracingImagePanel({
 
           {/* Position X / Y + Center Reset */}
           <div className="grid grid-cols-[1fr_1fr_auto] gap-1 items-center">
-            <label className="flex items-center gap-1 bg-[#14171C] border border-[#3A3E47] px-1.5 py-0.5 text-[10px]">
-              <span className="font-mono text-[#7C8391]">X</span>
-              <input
-                type="number"
-                data-testid="tracing-image-x"
-                aria-label={tr('Tracing image X position', 'موضع X لصورة الشفّ')}
-                step={5}
-                value={Math.round(tracingImage.x)}
-                disabled={tracingImage.locked}
-                onChange={(e) => {
-                  const val = Number(e.target.value);
-                  if (Number.isFinite(val)) onUpdateTracingImage({ x: val }, true);
-                }}
-                className="w-full bg-transparent text-[#DCE0E8] font-mono tabular-nums outline-none disabled:opacity-50"
-              />
-            </label>
-            <label className="flex items-center gap-1 bg-[#14171C] border border-[#3A3E47] px-1.5 py-0.5 text-[10px]">
-              <span className="font-mono text-[#7C8391]">Y</span>
-              <input
-                type="number"
-                data-testid="tracing-image-y"
-                aria-label={tr('Tracing image Y position', 'موضع Y لصورة الشفّ')}
-                step={5}
-                value={Math.round(tracingImage.y)}
-                disabled={tracingImage.locked}
-                onChange={(e) => {
-                  const val = Number(e.target.value);
-                  if (Number.isFinite(val)) onUpdateTracingImage({ y: val }, true);
-                }}
-                className="w-full bg-transparent text-[#DCE0E8] font-mono tabular-nums outline-none disabled:opacity-50"
-              />
-            </label>
+            <StudioNumberInput
+              size="2xs"
+              prefix="X"
+              data-testid="tracing-image-x"
+              aria-label={tr('Tracing image X position', 'موضع X لصورة الشفّ')}
+              step={5}
+              value={Math.round(tracingImage.x)}
+              disabled={tracingImage.locked}
+              onChange={(e) => {
+                const val = Number(e.target.value);
+                if (Number.isFinite(val)) onUpdateTracingImage({ x: val }, true);
+              }}
+            />
+            <StudioNumberInput
+              size="2xs"
+              prefix="Y"
+              data-testid="tracing-image-y"
+              aria-label={tr('Tracing image Y position', 'موضع Y لصورة الشفّ')}
+              step={5}
+              value={Math.round(tracingImage.y)}
+              disabled={tracingImage.locked}
+              onChange={(e) => {
+                const val = Number(e.target.value);
+                if (Number.isFinite(val)) onUpdateTracingImage({ y: val }, true);
+              }}
+            />
             <button
               type="button"
               data-testid="tracing-image-center"
@@ -253,9 +248,9 @@ export function TracingImagePanel({
               title={tr('Reset & Center image', 'توسيط وإعادة ضبط الصورة')}
               aria-label={tr('Reset and center tracing image', 'توسيط وإعادة ضبط صورة الشفّ')}
               onClick={onResetTracingImagePlacement}
-              className="p-1 studio-btn rounded-none cursor-pointer disabled:opacity-40"
+              className="w-[22px] h-[22px] flex items-center justify-center studio-btn rounded-none cursor-pointer disabled:opacity-40"
             >
-              <ArrowsOutCardinal className="w-3.5 h-3.5" />
+              <ArrowsOutCardinal className="w-3 h-3" />
             </button>
           </div>
 
@@ -266,7 +261,7 @@ export function TracingImagePanel({
               data-testid="tracing-image-invert"
               aria-pressed={tracingImage.invert}
               onClick={() => onUpdateTracingImage({ invert: !tracingImage.invert }, true)}
-              className={`px-2 py-1 text-[10px] rounded-none cursor-pointer inline-flex items-center gap-1 shrink-0 ${
+              className={`h-[22px] px-2 text-[10px] rounded-none cursor-pointer inline-flex items-center gap-1 shrink-0 ${
                 tracingImage.invert ? 'studio-btn-active' : 'studio-btn'
               }`}
             >
@@ -286,7 +281,7 @@ export function TracingImagePanel({
                 onChange={(e) =>
                   onUpdateTracingImage({ contrast: Number(e.target.value) / 100 }, false)
                 }
-                className="flex-1 min-w-0 accent-[#38BDF8] cursor-pointer h-1.5"
+                className="studio-range flex-1 min-w-0"
               />
               <span dir="ltr" className="font-mono tabular-nums text-[#DCE0E8] w-8 text-end shrink-0">
                 {Math.round(tracingImage.contrast * 100)}%

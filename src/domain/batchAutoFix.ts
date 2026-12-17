@@ -1,12 +1,15 @@
+import { buildMissingRecommendedAnchors } from './anchorEngine';
 import {
   buildGlyphLookupMap,
   computeCompositeBounds,
   computePathDataBounds,
+  glyphHasResolvedArtwork,
   syncDependentGlyphMetrics,
 } from './componentResolver';
 import { calculateRightSideBearing } from './fontUnits';
 import { propagateLinkedMetrics } from './metricsLinking';
 import {
+  analyzeGlyphWinding,
   parseSubpaths,
   prepareNormalizedPathsForFontExport,
   serializeSubpaths,
@@ -14,7 +17,11 @@ import {
   type PathSegment,
 } from './pathGeometry';
 import type { BoundingBox, FontProject, GlyphDefinition, GlyphStatus } from './types';
-import { convertEvenOddPathsToNonZero } from './vector/vectorBooleanOps';
+import { convertEvenOddPathsToNonZero, unionNormalizedPaths } from './vector/vectorBooleanOps';
+import {
+  insertMissingExtremaOnPaths,
+  removeMicroContoursFromPaths,
+} from './validation/geometryInspector';
 
 export interface BatchAutoFixReport {
   fixedGlyphCount: number;
@@ -25,6 +32,14 @@ export interface BatchAutoFixReport {
   boundsNormalizedCount: number;
   markZeroAdvanceCount: number;
   metricsLinkedCount: number;
+  anchorsAddedCount: number;
+  bearingsBalancedCount: number;
+  extremaAddedCount: number;
+  overlapsRemovedCount: number;
+  microContoursRemovedCount?: number;
+  brokenLinksClearedCount?: number;
+  orphanKerningRemovedCount?: number;
+  brokenOtRulesRemovedCount?: number;
   fixedGlyphNames: string[];
 }
 
@@ -101,7 +116,14 @@ export function runBatchAutoFixOnProject(project: FontProject): BatchAutoFixResu
   let evenOddFixedCount = 0;
   const boundsNormalizedIds = new Set<string>();
   let markZeroAdvanceCount = 0;
+  let anchorsAddedCount = 0;
+  let bearingsBalancedCount = 0;
+  let extremaAddedCount = 0;
+  let overlapsRemovedCount = 0;
+  let microContoursRemovedCount = 0;
+  let brokenLinksClearedCount = 0;
 
+  const validGlyphIdSet = new Set(project.glyphs.map((g) => g.id));
   const fixedGlyphIdSet = new Set<string>();
   const fixedGlyphNameSet = new Set<string>();
 
@@ -123,6 +145,49 @@ export function runBatchAutoFixOnProject(project: FontProject): BatchAutoFixResu
         }
         nextFillRule = 'nonzero';
         evenOddFixedCount += 1;
+        glyphTouched = true;
+      }
+
+      // 1b. Safely remove overlaps / self-intersections on static (non-live-spine) outlines
+      const hasLiveSpines = Boolean(nextAsset.liveSpines && nextAsset.liveSpines.length > 0);
+      if (!hasLiveSpines && workingPaths.length > 0) {
+        const windingBefore = analyzeGlyphWinding(workingPaths);
+        const overlapScoreBefore =
+          windingBefore.overlappingContourCount + windingBefore.selfIntersectingCount;
+        if (overlapScoreBefore > 0) {
+          const merged = unionNormalizedPaths(workingPaths);
+          if (merged.normalizedPathData.length > 0) {
+            const windingAfter = analyzeGlyphWinding(merged.normalizedPathData);
+            const overlapScoreAfter =
+              windingAfter.overlappingContourCount + windingAfter.selfIntersectingCount;
+            if (overlapScoreAfter < overlapScoreBefore) {
+              const cleanedMicro = removeMicroContoursFromPaths(merged.normalizedPathData);
+              workingPaths =
+                cleanedMicro.normalizedPathData.length > 0
+                  ? cleanedMicro.normalizedPathData
+                  : merged.normalizedPathData;
+              overlapsRemovedCount += 1;
+              glyphTouched = true;
+            }
+          }
+        }
+      }
+
+      // 1c. Remove stray micro-contours (< 9 u²) on static outlines
+      if (!hasLiveSpines && workingPaths.length > 0) {
+        const cleanedMicro = removeMicroContoursFromPaths(workingPaths);
+        if (cleanedMicro.removedCount > 0 && cleanedMicro.normalizedPathData.length > 0) {
+          workingPaths = cleanedMicro.normalizedPathData;
+          microContoursRemovedCount += cleanedMicro.removedCount;
+          glyphTouched = true;
+        }
+      }
+
+      // 1d. Insert missing curve extrema before integer rounding
+      const extremaRes = insertMissingExtremaOnPaths(workingPaths);
+      if (extremaRes.addedExtremaCount > 0 && extremaRes.normalizedPathData.length > 0) {
+        workingPaths = extremaRes.normalizedPathData;
+        extremaAddedCount += extremaRes.addedExtremaCount;
         glyphTouched = true;
       }
 
@@ -190,12 +255,17 @@ export function runBatchAutoFixOnProject(project: FontProject): BatchAutoFixResu
       }
     }
 
-    // 5. Normalize glyph horizontal metrics & combining mark zero-advance rule
+    // 5. Normalize glyph horizontal metrics, space width, combining mark zero-advance & broken metric links
     const isMark = glyph.category === 'diacritics' || glyph.form === 'mark';
+    const isSpace = glyph.productionName === 'space' || glyph.unicode === 'U+0020';
     let targetAdvance = nextMetrics.advanceWidth;
     let metricsChanged = false;
 
-    if (isMark && targetAdvance !== 0) {
+    if (isSpace && targetAdvance <= 0) {
+      targetAdvance = Math.round(project.metrics.unitsPerEm * 0.28);
+      bearingsBalancedCount += 1;
+      metricsChanged = true;
+    } else if (isMark && targetAdvance !== 0) {
       targetAdvance = 0;
       markZeroAdvanceCount += 1;
       metricsChanged = true;
@@ -216,15 +286,34 @@ export function runBatchAutoFixOnProject(project: FontProject): BatchAutoFixResu
       metricsChanged = true;
     }
 
+    const lsbBroken =
+      Boolean(nextMetrics.lsbLink) && !validGlyphIdSet.has(nextMetrics.lsbLink!.sourceGlyphId);
+    const rsbBroken =
+      Boolean(nextMetrics.rsbLink) && !validGlyphIdSet.has(nextMetrics.rsbLink!.sourceGlyphId);
+    if (lsbBroken || rsbBroken) {
+      brokenLinksClearedCount += (lsbBroken ? 1 : 0) + (rsbBroken ? 1 : 0);
+      metricsChanged = true;
+    }
+
     if (metricsChanged) {
       nextMetrics = {
         ...nextMetrics,
         advanceWidth: targetAdvance,
         offsetX: roundedOffsetX,
         offsetY: roundedOffsetY,
+        lsbLink: lsbBroken ? null : nextMetrics.lsbLink,
+        rsbLink: rsbBroken ? null : nextMetrics.rsbLink,
       };
       glyphTouched = true;
     }
+
+    const nextValidationIssues = glyphTouched
+      ? glyph.validationIssues.filter(
+          (vi) =>
+            vi.code !== 'FONT_BINARY_IMPORT_WARNING' ||
+            !/evenodd|winding|open contour/i.test(vi.message),
+        )
+      : glyph.validationIssues;
 
     if (!glyphTouched) return glyph;
 
@@ -235,6 +324,7 @@ export function runBatchAutoFixOnProject(project: FontProject): BatchAutoFixResu
       asset: nextAsset,
       metrics: nextMetrics,
       status: nextStatus,
+      validationIssues: nextValidationIssues,
       updatedAt: now,
     };
   });
@@ -250,34 +340,87 @@ export function runBatchAutoFixOnProject(project: FontProject): BatchAutoFixResu
   const synced = syncDependentGlyphMetrics(cleanedGlyphs);
   const syncedById = buildGlyphLookupMap(synced);
 
-  // Recompute LSB/RSB for all glyphs with resolved bounds (including clean-outline glyphs with drifted bearings)
+  // Recompute LSB/RSB, repair zero-advance non-marks, and add missing anchors on outlined glyphs
   const normalizedBearings = synced.map((glyph) => {
+    const hasArt = glyphHasResolvedArtwork(glyph, syncedById);
     const bounds = computeCompositeBounds(glyph, syncedById);
-    if (!bounds) return glyph;
-    const nextLsb = Math.round(bounds.minX);
-    const nextRsb = calculateRightSideBearing(glyph.metrics.advanceWidth, nextLsb, bounds.width);
-    const orig = originalBearingsById.get(glyph.id);
-    const changedFromOriginal =
-      orig !== undefined && (nextLsb !== orig.lsb || nextRsb !== orig.rsb);
-    const changedFromSynced =
-      nextLsb !== glyph.metrics.leftSideBearing || nextRsb !== glyph.metrics.rightSideBearing;
+    let nextMetrics = glyph.metrics;
+    let nextAnchors = glyph.anchors;
+    let touched = false;
 
-    if (changedFromOriginal || changedFromSynced) {
-      fixedGlyphIdSet.add(glyph.id);
-      fixedGlyphNameSet.add(glyph.productionName);
-      boundsNormalizedIds.add(glyph.id);
+    const isMark = glyph.category === 'diacritics' || glyph.form === 'mark';
+    if (bounds) {
+      let targetAdvance = nextMetrics.advanceWidth;
+      if (!isMark && targetAdvance <= 0 && bounds.width > 0) {
+        const pad = Math.max(24, project.metrics.defaultSideBearing);
+        targetAdvance = Math.round(bounds.maxX + pad);
+        bearingsBalancedCount += 1;
+        touched = true;
+      }
+      const nextLsb = Math.round(bounds.minX);
+      const nextRsb = calculateRightSideBearing(targetAdvance, nextLsb, bounds.width);
+      const orig = originalBearingsById.get(glyph.id);
+      const changedFromOriginal =
+        orig !== undefined && (nextLsb !== orig.lsb || nextRsb !== orig.rsb);
+      const changedFromSynced =
+        targetAdvance !== glyph.metrics.advanceWidth ||
+        nextLsb !== glyph.metrics.leftSideBearing ||
+        nextRsb !== glyph.metrics.rightSideBearing;
+
+      if (changedFromOriginal || changedFromSynced) {
+        fixedGlyphIdSet.add(glyph.id);
+        fixedGlyphNameSet.add(glyph.productionName);
+        boundsNormalizedIds.add(glyph.id);
+      }
+
+      if (changedFromSynced) {
+        nextMetrics = {
+          ...nextMetrics,
+          advanceWidth: targetAdvance,
+          leftSideBearing: nextLsb,
+          rightSideBearing: nextRsb,
+        };
+        touched = true;
+      }
     }
 
-    if (!changedFromSynced) {
+    // Align off-baseline Kashida (tatweel U+0640) onto baseline when outside tolerance
+    if (bounds && (glyph.productionName === 'tatweel' || glyph.unicode === 'U+0640')) {
+      const baseline = project.metrics.baseline;
+      const tolerance = Math.max(40, Math.round(project.metrics.unitsPerEm * 0.08));
+      if (bounds.minY > baseline + tolerance || bounds.maxY < baseline - tolerance) {
+        const deltaY = Math.round(baseline - bounds.minY);
+        if (deltaY !== 0) {
+          nextMetrics = {
+            ...nextMetrics,
+            offsetY: Math.round(nextMetrics.offsetY + deltaY),
+          };
+          fixedGlyphIdSet.add(glyph.id);
+          fixedGlyphNameSet.add(glyph.productionName);
+          touched = true;
+        }
+      }
+    }
+
+    // Add missing recommended Arabic anchors (including Shadda mkmk 'top' when mark_top already exists)
+    if (hasArt && glyph.productionName !== 'space') {
+      const missingRecommended = buildMissingRecommendedAnchors(glyph, project.metrics);
+      if (missingRecommended.length > 0) {
+        nextAnchors = [...glyph.anchors, ...missingRecommended];
+        anchorsAddedCount += 1;
+        fixedGlyphIdSet.add(glyph.id);
+        fixedGlyphNameSet.add(glyph.productionName);
+        touched = true;
+      }
+    }
+
+    if (!touched) {
       return glyph;
     }
     return {
       ...glyph,
-      metrics: {
-        ...glyph.metrics,
-        leftSideBearing: nextLsb,
-        rightSideBearing: nextRsb,
-      },
+      metrics: nextMetrics,
+      anchors: nextAnchors,
       updatedAt: now,
     };
   });
@@ -290,11 +433,57 @@ export function runBatchAutoFixOnProject(project: FontProject): BatchAutoFixResu
     if (g) fixedGlyphNameSet.add(g.productionName);
   }
 
+  // 7. Prune orphan kerning pairs and broken enabled OpenType rules
+  const validProductionNames = new Set(propagated.glyphs.map((g) => g.productionName));
+  const validKernClasses = new Set(
+    (project.kerningClasses ?? []).map((c) => (c.name.startsWith('@') ? c.name : `@${c.name}`)),
+  );
+  const isValidKernRef = (ref: string) =>
+    ref.startsWith('@') ? validKernClasses.has(ref) : validProductionNames.has(ref);
+  const keptKerningPairs = project.kerningPairs.filter(
+    (p) => isValidKernRef(p.rightGlyph) && isValidKernRef(p.leftGlyph),
+  );
+  const orphanKerningRemovedCount = project.kerningPairs.length - keptKerningPairs.length;
+
+  let brokenOtRulesRemovedCount = 0;
+  const keptCustomLigatures = (project.shapingConfig.customLigatures ?? []).filter((lig) => {
+    if (!lig.enabled) return true;
+    const ok =
+      lig.components.every((c) => validProductionNames.has(c)) &&
+      validProductionNames.has(lig.replacementGlyphName);
+    if (!ok) brokenOtRulesRemovedCount += 1;
+    return ok;
+  });
+  const keptContextualRules = (project.shapingConfig.contextualRules ?? []).filter((rule) => {
+    if (!rule.enabled) return true;
+    const refs = [
+      ...rule.backtrack,
+      rule.targetGlyphName,
+      ...rule.lookahead,
+      rule.replacementGlyphName,
+    ];
+    const ok = refs.every((r) => validProductionNames.has(r));
+    if (!ok) brokenOtRulesRemovedCount += 1;
+    return ok;
+  });
+
+  const anyProjectLevelFix =
+    fixedGlyphIdSet.size > 0 || orphanKerningRemovedCount > 0 || brokenOtRulesRemovedCount > 0;
+
   return {
     nextProject: {
       ...project,
       glyphs: propagated.glyphs,
-      updatedAt: fixedGlyphIdSet.size > 0 ? now : project.updatedAt,
+      kerningPairs: orphanKerningRemovedCount > 0 ? keptKerningPairs : project.kerningPairs,
+      shapingConfig:
+        brokenOtRulesRemovedCount > 0
+          ? {
+              ...project.shapingConfig,
+              customLigatures: keptCustomLigatures,
+              contextualRules: keptContextualRules,
+            }
+          : project.shapingConfig,
+      updatedAt: anyProjectLevelFix ? now : project.updatedAt,
     },
     report: {
       fixedGlyphCount: fixedGlyphIdSet.size,
@@ -305,6 +494,14 @@ export function runBatchAutoFixOnProject(project: FontProject): BatchAutoFixResu
       boundsNormalizedCount: boundsNormalizedIds.size,
       markZeroAdvanceCount,
       metricsLinkedCount: propagated.updatedGlyphIds.length,
+      anchorsAddedCount,
+      bearingsBalancedCount,
+      extremaAddedCount,
+      overlapsRemovedCount,
+      microContoursRemovedCount,
+      brokenLinksClearedCount,
+      orphanKerningRemovedCount,
+      brokenOtRulesRemovedCount,
       fixedGlyphNames: Array.from(fixedGlyphNameSet),
     },
   };

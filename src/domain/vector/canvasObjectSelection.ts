@@ -586,7 +586,11 @@ export function translateCanvasObjects(params: {
     selectedObjectIds,
   );
 
-  if (selectedContourIds.size === 0 && selectedSpineIds.size === 0) {
+  if (
+    !Number.isFinite(dx) ||
+    !Number.isFinite(dy) ||
+    (selectedContourIds.size === 0 && selectedSpineIds.size === 0)
+  ) {
     return {
       nextGraph: cloneGraph(baseGraph),
       nextSpines: baseSpines.map(cloneLiveSpineStroke),
@@ -727,7 +731,17 @@ export function scaleCanvasObjects(params: {
     selectedObjectIds,
   );
 
-  if (selectedContourIds.size === 0 && selectedSpineIds.size === 0) {
+  if (
+    !Number.isFinite(pointerFontX) ||
+    !Number.isFinite(pointerFontY) ||
+    !Number.isFinite(initialBounds.minX) ||
+    !Number.isFinite(initialBounds.maxX) ||
+    !Number.isFinite(initialBounds.minY) ||
+    !Number.isFinite(initialBounds.maxY) ||
+    !Number.isFinite(initialBounds.width) ||
+    !Number.isFinite(initialBounds.height) ||
+    (selectedContourIds.size === 0 && selectedSpineIds.size === 0)
+  ) {
     return {
       nextGraph: cloneGraph(baseGraph),
       nextSpines: baseSpines.map(cloneLiveSpineStroke),

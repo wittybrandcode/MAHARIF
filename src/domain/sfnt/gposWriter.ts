@@ -50,31 +50,96 @@ interface BuiltGposLookup {
 export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
   const lookups: BuiltGposLookup[] = [];
 
-  // 1. Kerning (`kern` LookupType 2): individual pairs first, then class pairs
-  const exactPairs: CompiledKernPair[] = [];
-  const classPairs: KerningPair[] = [];
+  // 1. Kerning (`kern` LookupType 2): strict 4-tier OpenType precedence:
+  //    Tier 1: exact + exact
+  //    Tier 2: exact + @class
+  //    Tier 3: @class + exact
+  //    Tier 4: @class + @class
+  //    Tiers 1..3 compile into Format 1 (Subtable 0) ahead of Tier 4 Format 2 (Subtable 1),
+  //    preserving explicit 0u overrides whenever a lower tier would otherwise apply.
+  const classMembersByTag = new Map<string, number[]>();
+  for (const cls of ctx.kerningClasses) {
+    const tag = cls.name.startsWith('@') ? cls.name : `@${cls.name}`;
+    const ids: number[] = [];
+    for (const memberName of cls.members) {
+      const gid = ctx.glyphIdByName.get(memberName);
+      if (gid !== undefined && gid > 0) ids.push(gid);
+    }
+    if (ids.length > 0) {
+      classMembersByTag.set(tag, Array.from(new Set(ids)));
+    }
+  }
+
+  const tier1Exact: KerningPair[] = [];
+  const tier2RightExact: KerningPair[] = [];
+  const tier3LeftExact: KerningPair[] = [];
+  const tier4ClassClass: KerningPair[] = [];
+
   for (const pair of ctx.kerningPairs) {
-    if (pair.value === 0) continue;
-    if (!pair.rightGlyph.startsWith('@') && !pair.leftGlyph.startsWith('@')) {
-      const rId = ctx.glyphIdByName.get(pair.rightGlyph);
-      const lId = ctx.glyphIdByName.get(pair.leftGlyph);
-      if (rId !== undefined && rId > 0 && lId !== undefined && lId > 0) {
-        exactPairs.push({ rightGlyphId: rId, leftGlyphId: lId, value: pair.value });
-      }
-    } else {
-      classPairs.push(pair);
+    const rClass = pair.rightGlyph.startsWith('@');
+    const lClass = pair.leftGlyph.startsWith('@');
+    if (!rClass && !lClass) tier1Exact.push(pair);
+    else if (!rClass && lClass) tier2RightExact.push(pair);
+    else if (rClass && !lClass) tier3LeftExact.push(pair);
+    else tier4ClassClass.push(pair);
+  }
+
+  const format2Result = buildPairPosFormat2Subtable(
+    tier4ClassClass,
+    ctx.kerningClasses,
+    ctx.glyphIdByName,
+  );
+  const lookupTier4 = format2Result?.lookupValue ?? (() => 0);
+
+  // Merge Tiers 3 -> 2 -> 1 in ascending priority into Format 1 pair map
+  const format1Map = new Map<string, CompiledKernPair>();
+  const setFormat1 = (rId: number, lId: number, value: number) => {
+    if (rId <= 0 || lId <= 0) return;
+    format1Map.set(`${rId}:${lId}`, { rightGlyphId: rId, leftGlyphId: lId, value });
+  };
+
+  // Tier 3 (@class + exact): iterate in reverse so earlier rules win
+  for (let i = tier3LeftExact.length - 1; i >= 0; i -= 1) {
+    const pair = tier3LeftExact[i];
+    const lId = ctx.glyphIdByName.get(pair.leftGlyph);
+    if (lId === undefined || lId <= 0) continue;
+    const rIds = classMembersByTag.get(pair.rightGlyph) ?? [];
+    for (const rId of rIds) {
+      setFormat1(rId, lId, pair.value);
+    }
+  }
+
+  // Tier 2 (exact + @class): iterate in reverse so earlier rules win and override Tier 3
+  for (let i = tier2RightExact.length - 1; i >= 0; i -= 1) {
+    const pair = tier2RightExact[i];
+    const rId = ctx.glyphIdByName.get(pair.rightGlyph);
+    if (rId === undefined || rId <= 0) continue;
+    const lIds = classMembersByTag.get(pair.leftGlyph) ?? [];
+    for (const lId of lIds) {
+      setFormat1(rId, lId, pair.value);
+    }
+  }
+
+  // Tier 1 (exact + exact): highest precedence, overrides Tiers 2, 3, and 4
+  for (const pair of tier1Exact) {
+    const rId = ctx.glyphIdByName.get(pair.rightGlyph);
+    const lId = ctx.glyphIdByName.get(pair.leftGlyph);
+    if (rId !== undefined && rId > 0 && lId !== undefined && lId > 0) {
+      setFormat1(rId, lId, pair.value);
+    }
+  }
+
+  // Keep non-zero pairs AND explicit 0u exceptions that cancel a non-zero Tier 4 class rule
+  const exactPairs: CompiledKernPair[] = [];
+  for (const entry of format1Map.values()) {
+    if (entry.value !== 0 || lookupTier4(entry.rightGlyphId, entry.leftGlyphId) !== 0) {
+      exactPairs.push(entry);
     }
   }
 
   const kernSubtables: Uint8Array[] = [];
-  const format1Sub = buildPairPosFormat1Subtable(exactPairs);
+  const format1Sub = buildPairPosFormat1Subtable(exactPairs, { keepZeroValues: true });
   if (format1Sub) kernSubtables.push(format1Sub);
-
-  const format2Result = buildPairPosFormat2Subtable(
-    classPairs,
-    ctx.kerningClasses,
-    ctx.glyphIdByName,
-  );
   if (format2Result) kernSubtables.push(format2Result.subtable);
 
   if (kernSubtables.length > 0) {

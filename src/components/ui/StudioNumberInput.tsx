@@ -1,12 +1,31 @@
-import { forwardRef, useRef, type InputHTMLAttributes, type KeyboardEvent, type MouseEvent } from 'react';
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type InputHTMLAttributes,
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react';
 import { CaretDown, CaretUp } from '@phosphor-icons/react';
-import { canStepNumericValue, stepNumericValue } from '../../domain/numberInput';
+import {
+  canStepNumericValue,
+  getWheelStepDirection,
+  scrubNumericValue,
+  stepNumericValue,
+} from '../../domain/numberInput';
 import { useUiLocale } from '../../i18n/uiLocale';
 
 export interface StudioNumberInputProps
-  extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'size'> {
-  size?: 'xs' | 'sm' | 'md';
+  extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'size' | 'prefix'> {
+  size?: '2xs' | 'xs' | 'sm' | 'md';
   unit?: string;
+  prefix?: ReactNode;
+  prefixTitle?: string;
+  scrubPixelsPerStep?: number;
+  scrubDecimals?: number;
   inputClassName?: string;
   stepperStep?: number;
 }
@@ -31,6 +50,10 @@ export const StudioNumberInput = forwardRef<HTMLInputElement, StudioNumberInputP
       inputClassName = 'text-right',
       size = 'sm',
       unit,
+      prefix,
+      prefixTitle,
+      scrubPixelsPerStep = 3,
+      scrubDecimals,
       stepperStep,
       value,
       min,
@@ -45,6 +68,9 @@ export const StudioNumberInput = forwardRef<HTMLInputElement, StudioNumberInputP
   ) {
     const { tr } = useUiLocale();
     const localRef = useRef<HTMLInputElement | null>(null);
+    const repeatTimeoutRef = useRef<number | null>(null);
+    const repeatIntervalRef = useRef<number | null>(null);
+    const [scrubbing, setScrubbing] = useState(false);
 
     const assignRef = (node: HTMLInputElement | null) => {
       localRef.current = node;
@@ -65,58 +91,193 @@ export const StudioNumberInput = forwardRef<HTMLInputElement, StudioNumberInputP
             : 1;
     const parsedMin = typeof min === 'number' ? min : min !== undefined ? Number(min) : undefined;
     const parsedMax = typeof max === 'number' ? max : max !== undefined ? Number(max) : undefined;
+    const safeMin = typeof parsedMin === 'number' && Number.isFinite(parsedMin) ? parsedMin : undefined;
+    const safeMax = typeof parsedMax === 'number' && Number.isFinite(parsedMax) ? parsedMax : undefined;
 
     const currentVal = value ?? localRef.current?.value ?? 0;
     const canInc =
-      !disabled && !readOnly && canStepNumericValue(currentVal as string | number, 1, parsedMin, parsedMax);
+      !disabled && !readOnly && canStepNumericValue(currentVal as string | number, 1, safeMin, safeMax);
     const canDec =
-      !disabled && !readOnly && canStepNumericValue(currentVal as string | number, -1, parsedMin, parsedMax);
+      !disabled && !readOnly && canStepNumericValue(currentVal as string | number, -1, safeMin, safeMax);
 
-    const applyStep = (direction: 1 | -1, coarse: boolean) => {
+    const stopRepeat = useCallback(() => {
+      if (repeatTimeoutRef.current !== null) {
+        window.clearTimeout(repeatTimeoutRef.current);
+        repeatTimeoutRef.current = null;
+      }
+      if (repeatIntervalRef.current !== null) {
+        window.clearInterval(repeatIntervalRef.current);
+        repeatIntervalRef.current = null;
+      }
+    }, []);
+
+    useEffect(() => stopRepeat, [stopRepeat]);
+
+    const applyStep = useCallback(
+      (direction: 1 | -1, coarse: boolean, fine = false) => {
+        const el = localRef.current;
+        if (!el || disabled || readOnly) return;
+        const liveVal = el.value !== '' ? el.value : (value ?? 0);
+        const next = stepNumericValue({
+          currentValue: liveVal as string | number,
+          direction,
+          step: parsedStep,
+          min: safeMin,
+          max: safeMax,
+          coarse,
+          fine,
+        });
+        setNativeInputValue(el, next);
+      },
+      [disabled, parsedStep, readOnly, safeMax, safeMin, value],
+    );
+
+    // Focused mouse-wheel stepping (non-passive so we prevent page scroll cleanly)
+    useEffect(() => {
       const el = localRef.current;
       if (!el || disabled || readOnly) return;
-      const next = stepNumericValue({
-        currentValue: (value !== undefined ? value : el.value) as string | number,
-        direction,
-        step: parsedStep,
-        min: Number.isFinite(parsedMin) ? parsedMin : undefined,
-        max: Number.isFinite(parsedMax) ? parsedMax : undefined,
-        coarse,
-      });
-      setNativeInputValue(el, next);
-    };
 
-    const handleStepClick = (direction: 1 | -1) => (e: MouseEvent<HTMLButtonElement>) => {
+      const handleWheel = (e: WheelEvent) => {
+        if (document.activeElement !== el) return;
+        const dir = getWheelStepDirection(e.deltaY);
+        if (dir === 0) return;
+        e.preventDefault();
+        applyStep(dir, e.shiftKey, e.altKey);
+      };
+
+      el.addEventListener('wheel', handleWheel, { passive: false });
+      return () => {
+        el.removeEventListener('wheel', handleWheel);
+      };
+    }, [applyStep, disabled, readOnly]);
+
+    const handleStepPointerDown =
+      (direction: 1 | -1) => (e: ReactPointerEvent<HTMLButtonElement>) => {
+        if (e.button !== 0 || disabled || readOnly) return;
+        e.preventDefault();
+        const coarse = e.shiftKey;
+        const fine = e.altKey;
+        applyStep(direction, coarse, fine);
+        localRef.current?.focus({ preventScroll: true });
+
+        stopRepeat();
+        repeatTimeoutRef.current = window.setTimeout(() => {
+          repeatIntervalRef.current = window.setInterval(() => {
+            applyStep(direction, coarse, fine);
+          }, 55);
+        }, 320);
+      };
+
+    const handlePrefixPointerDown = (e: ReactPointerEvent<HTMLSpanElement>) => {
+      if (e.button !== 0 || disabled || readOnly) return;
+      const el = localRef.current;
+      if (!el) return;
       e.preventDefault();
-      applyStep(direction, e.shiftKey);
-      localRef.current?.focus({ preventScroll: true });
+
+      const parsedStart = Number(el.value !== '' ? el.value : value);
+      const startValue = Number.isFinite(parsedStart) ? parsedStart : safeMin ?? 0;
+      const startX = e.clientX;
+      let lastApplied = startValue;
+
+      setScrubbing(true);
+
+      const handleMove = (moveEvent: PointerEvent) => {
+        const next = scrubNumericValue({
+          startValue,
+          deltaPx: moveEvent.clientX - startX,
+          pixelsPerStep: scrubPixelsPerStep,
+          step: parsedStep,
+          min: safeMin,
+          max: safeMax,
+          coarse: moveEvent.shiftKey,
+          fine: moveEvent.altKey,
+          decimals: scrubDecimals,
+        });
+        if (next !== lastApplied) {
+          lastApplied = next;
+          setNativeInputValue(el, next);
+        }
+      };
+
+      const handleUp = () => {
+        setScrubbing(false);
+        window.removeEventListener('pointermove', handleMove);
+        window.removeEventListener('pointerup', handleUp);
+        window.removeEventListener('pointercancel', handleUp);
+      };
+
+      window.addEventListener('pointermove', handleMove);
+      window.addEventListener('pointerup', handleUp);
+      window.addEventListener('pointercancel', handleUp);
     };
 
     const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
       onKeyDown?.(e);
       if (e.defaultPrevented) return;
-      if (e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      if ((e.shiftKey || e.altKey) && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
         e.preventDefault();
-        applyStep(e.key === 'ArrowUp' ? 1 : -1, true);
+        applyStep(e.key === 'ArrowUp' ? 1 : -1, e.shiftKey, e.altKey && !e.shiftKey);
       }
     };
 
-    const padClass =
-      size === 'xs'
-        ? 'px-1.5 py-0.5 text-[11px]'
-        : size === 'md'
-          ? 'px-2.5 py-1.5 text-xs'
-          : 'px-2 py-1 text-xs';
+    const heightClass =
+      size === '2xs'
+        ? 'h-[22px]'
+        : size === 'xs'
+          ? 'h-6'
+          : size === 'md'
+            ? 'h-8'
+            : 'h-7';
 
-    const stepperWidth = size === 'xs' ? 'w-[18px]' : 'w-[20px]';
+    const inputSizeClass =
+      size === '2xs'
+        ? 'px-1 text-[11px] leading-none'
+        : size === 'xs'
+          ? 'px-1.5 text-[11px] leading-none'
+          : size === 'md'
+            ? 'px-2 text-xs leading-none'
+            : 'px-1.5 text-xs leading-none';
+
+    const prefixSizeClass =
+      size === '2xs'
+        ? 'px-1 text-[9.5px]'
+        : size === 'xs'
+          ? 'px-1.5 text-[10px]'
+          : 'px-1.5 text-[10.5px]';
+
+    const stepperWidth = size === 'md' ? 'w-[16px]' : 'w-[14px]';
 
     return (
       <div
         dir="ltr"
-        className={`group/num inline-flex min-w-0 items-stretch overflow-hidden rounded-none border bg-[#16181D] border-[#434853] hover:border-[#59606F] focus-within:border-[#8CC63F] focus-within:ring-1 focus-within:ring-[#8CC63F]/30 transition-colors ${
-          disabled ? 'opacity-50 pointer-events-none' : ''
-        } ${className}`}
+        className={`group/num inline-flex min-w-0 items-stretch overflow-hidden rounded-none border bg-[#16181D] ${heightClass} ${
+          scrubbing
+            ? 'border-[#8CC63F] ring-1 ring-[#8CC63F]/25'
+            : 'border-[#3A3E47] hover:border-[#535A68] focus-within:border-[#8CC63F] focus-within:ring-1 focus-within:ring-[#8CC63F]/25'
+        } transition-colors ${disabled ? 'opacity-45 pointer-events-none' : ''} ${className}`}
       >
+        {prefix !== undefined && prefix !== null && (
+          <span
+            onPointerDown={handlePrefixPointerDown}
+            title={
+              prefixTitle ??
+              tr(
+                'Drag horizontally to adjust · Shift ×10 · Alt ×0.1',
+                'اسحب أفقياً لتعديل القيمة · Shift ×10 · Alt ×0.1',
+              )
+            }
+            className={`inline-flex items-center justify-center shrink-0 select-none font-mono font-semibold border-r border-[#2B2F38] bg-[#1A1D24] ${prefixSizeClass} ${
+              disabled || readOnly
+                ? 'text-[#6E7582]'
+                : scrubbing
+                  ? 'cursor-ew-resize text-[#8CC63F] bg-[#1D2817]/70'
+                  : 'cursor-ew-resize text-[#8E95A2] hover:text-[#DCE0E8] hover:bg-[#232731]'
+            } transition-colors`}
+          >
+            {prefix}
+          </span>
+        )}
+
         <input
           {...rest}
           ref={assignRef}
@@ -129,44 +290,48 @@ export const StudioNumberInput = forwardRef<HTMLInputElement, StudioNumberInputP
           disabled={disabled}
           readOnly={readOnly}
           onKeyDown={handleKeyDown}
-          className={`flex-1 min-w-0 bg-transparent font-mono tabular-nums text-[#DCE0E8] placeholder:text-[#8E95A2] outline-none ${padClass} ${inputClassName}`}
+          className={`flex-1 min-w-0 h-full bg-transparent font-mono tabular-nums text-[#DCE0E8] placeholder:text-[#7D8593] outline-none ${inputSizeClass} ${inputClassName}`}
         />
 
         {unit && (
           <span
             aria-hidden="true"
-            className="self-center pe-1.5 text-[10px] font-mono text-[#8E95A2] select-none shrink-0"
+            className="self-center pe-1 text-[9.5px] font-mono text-[#7D8593] select-none shrink-0"
           >
             {unit}
           </span>
         )}
 
         <div
-          className={`${stepperWidth} shrink-0 flex flex-col border-l border-[#3A3E47] bg-[#2C3038]`}
+          className={`${stepperWidth} shrink-0 flex flex-col border-l border-[#2B2F38] group-hover/num:border-[#3A3E47] group-focus-within/num:border-[#4A6B29]/55 bg-[#1B1E25]/85 transition-colors`}
         >
           <button
             type="button"
             tabIndex={-1}
             disabled={!canInc}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={handleStepClick(1)}
-            aria-label={tr('Increase value (Shift for ×10)', 'زيادة القيمة (Shift ×10)')}
-            title={tr('Increase (Shift+Click ×10)', 'زيادة (Shift+نقر ×10)')}
-            className="flex-1 flex items-center justify-center text-[#B8BEC9] hover:text-[#1C1E22] hover:bg-[#C8CDD8] active:bg-[#8CC63F] active:text-[#0E1706] border-b border-[#3A3E47] transition-colors cursor-pointer disabled:opacity-25 disabled:pointer-events-none"
+            onPointerDown={handleStepPointerDown(1)}
+            onPointerUp={stopRepeat}
+            onPointerLeave={stopRepeat}
+            onPointerCancel={stopRepeat}
+            aria-label={tr('Increase value (Shift ×10, Alt ×0.1)', 'زيادة القيمة (Shift ×10 · Alt ×0.1)')}
+            title={tr('Increase (Hold to repeat · Shift ×10 · Alt ×0.1)', 'زيادة (اضغط مطولاً · Shift ×10 · Alt ×0.1)')}
+            className="flex-1 flex items-center justify-center text-[#6E7582] group-hover/num:text-[#9AA2B1] hover:!text-[#FFFFFF] hover:bg-[#313642] active:!bg-[#8CC63F] active:!text-[#0E1706] border-b border-[#2B2F38] transition-colors cursor-pointer disabled:opacity-20 disabled:pointer-events-none"
           >
-            <CaretUp weight="fill" className="w-2.5 h-2.5" />
+            <CaretUp weight="bold" className="w-[8px] h-[8px]" />
           </button>
           <button
             type="button"
             tabIndex={-1}
             disabled={!canDec}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={handleStepClick(-1)}
-            aria-label={tr('Decrease value (Shift for ×10)', 'إنقاص القيمة (Shift ×10)')}
-            title={tr('Decrease (Shift+Click ×10)', 'إنقاص (Shift+نقر ×10)')}
-            className="flex-1 flex items-center justify-center text-[#B8BEC9] hover:text-[#1C1E22] hover:bg-[#C8CDD8] active:bg-[#8CC63F] active:text-[#0E1706] transition-colors cursor-pointer disabled:opacity-25 disabled:pointer-events-none"
+            onPointerDown={handleStepPointerDown(-1)}
+            onPointerUp={stopRepeat}
+            onPointerLeave={stopRepeat}
+            onPointerCancel={stopRepeat}
+            aria-label={tr('Decrease value (Shift ×10, Alt ×0.1)', 'إنقاص القيمة (Shift ×10 · Alt ×0.1)')}
+            title={tr('Decrease (Hold to repeat · Shift ×10 · Alt ×0.1)', 'إنقاص (اضغط مطولاً · Shift ×10 · Alt ×0.1)')}
+            className="flex-1 flex items-center justify-center text-[#6E7582] group-hover/num:text-[#9AA2B1] hover:!text-[#FFFFFF] hover:bg-[#313642] active:!bg-[#8CC63F] active:!text-[#0E1706] transition-colors cursor-pointer disabled:opacity-20 disabled:pointer-events-none"
           >
-            <CaretDown weight="fill" className="w-2.5 h-2.5" />
+            <CaretDown weight="bold" className="w-[8px] h-[8px]" />
           </button>
         </div>
       </div>

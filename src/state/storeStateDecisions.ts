@@ -1,3 +1,4 @@
+import { realignDependentSmartDots } from '../domain/arabicSmartTools';
 import {
   buildGlyphLookupMap,
   glyphHasResolvedArtwork,
@@ -209,10 +210,16 @@ export function applyWorkspaceSnapshotToProject(
   });
 
   const syncedGlyphs = syncDependentGlyphMetrics(updatedGlyphs, [snapshot.glyphId]);
+  const propagatedGlyphs = propagateLinkedMetrics(syncedGlyphs).glyphs;
+  const realignedGlyphs = realignDependentSmartDots(
+    propagatedGlyphs,
+    [snapshot.glyphId],
+    project.metrics,
+  );
   return {
     ...project,
     userGuides: snapshot.projectGuides.map((g) => ({ ...g })),
-    glyphs: propagateLinkedMetrics(syncedGlyphs).glyphs,
+    glyphs: realignedGlyphs,
   };
 }
 

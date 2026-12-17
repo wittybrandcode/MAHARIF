@@ -21,6 +21,8 @@ import {
   buildSpecimenFilename,
   buildSpecimenPrintHtml,
   buildSpecimenSvgDocument,
+  JOINING_MATRIX_ROWS,
+  REAL_WORLD_SPECIMEN_CARDS,
   SPECIMEN_PRESETS,
   WATERFALL_SIZES,
   type SpecimenTheme,
@@ -134,7 +136,6 @@ export function PreviewSpecimenPanel({
   const lineBottomFontY =
     Math.min(m.descender, m.bottomMarkZoneBottom) - Math.round(m.unitsPerEm * 0.08);
   const lineViewHeight = Math.max(320, lineTopFontY - lineBottomFontY);
-  const lineViewWidth = Math.max(m.unitsPerEm * 1.4, shaped.totalAdvanceWidth + 120);
   const baselineSvgY = fontYToSvgY(m.baseline, lineTopFontY);
 
   const showExportToast = (msg: string) => {
@@ -167,10 +168,22 @@ export function PreviewSpecimenPanel({
     showExportToast(tr('Opened print / PDF dialog', 'تم فتح نافذة الطباعة / PDF'));
   };
 
-  const renderVectorWaterfallRow = (sizePx: number) => {
+  const renderShapedVectorLine = (
+    lineText: string,
+    sizePx: number,
+    ariaLabel: string,
+    precomputed?: ReturnType<typeof shapeArabicTextForPreview>,
+  ) => {
+    const lineShaped =
+      precomputed ??
+      shapeArabicTextForPreview(lineText, project, {
+        activeFeatures,
+        preferAlternates,
+      });
+    const customViewWidth = Math.max(200, lineShaped.totalAdvanceWidth + 120);
     const scale = sizePx / Math.max(100, m.unitsPerEm);
-    const svgHeightPx = Math.max(24, Math.round(lineViewHeight * scale));
-    const svgWidthPx = Math.max(120, Math.round(lineViewWidth * scale));
+    const svgHeightPx = Math.max(22, Math.round(lineViewHeight * scale));
+    const svgWidthPx = Math.max(120, Math.round(customViewWidth * scale));
     const inkColor = isDark ? '#F2F5FA' : '#15181E';
     const markColor = isDark ? '#8CC63F' : '#4E8219';
     const mutedColor = isDark ? '#9BA2B0' : '#4B5260';
@@ -178,14 +191,15 @@ export function PreviewSpecimenPanel({
     return (
       <div dir="rtl" className="flex-1 min-w-0 overflow-x-auto text-right">
         <svg
+          direction="ltr"
           width={svgWidthPx}
           height={svgHeightPx}
-          viewBox={`-60 0 ${lineViewWidth} ${lineViewHeight}`}
+          viewBox={`-60 0 ${customViewWidth} ${lineViewHeight}`}
           className="inline-block align-top"
           role="img"
-          aria-label={tr(`Waterfall line at ${sizePx}px`, `سطر تدرج بحجم ${sizePx}px`)}
+          aria-label={ariaLabel}
         >
-          {shaped.tokens.map((tok) => {
+          {lineShaped.tokens.map((tok) => {
             if (tok.kind === 'whitespace') return null;
             const isSpace = tok.glyph?.productionName === 'space';
             const tokenX = tok.originX;
@@ -201,11 +215,7 @@ export function PreviewSpecimenPanel({
                         <g
                           transform={`translate(${tokenX + tok.glyph.metrics.offsetX}, ${lineTopFontY - tok.glyph.metrics.offsetY}) scale(${tok.glyph.metrics.scaleX}, ${-tok.glyph.metrics.scaleY})`}
                         >
-                          <path
-                            d={own.d}
-                            fill={inkColor}
-                            fillRule={own.fillRule}
-                          />
+                          <path d={own.d} fill={inkColor} fillRule={own.fillRule} />
                         </g>
                       );
                     })()}
@@ -218,11 +228,7 @@ export function PreviewSpecimenPanel({
                           key={layer.componentId}
                           transform={`translate(${tokenX}, ${lineTopFontY}) scale(1, -1)`}
                         >
-                          <path
-                            d={resolved.d}
-                            fill={inkColor}
-                            fillRule={resolved.fillRule}
-                          />
+                          <path d={resolved.d} fill={inkColor} fillRule={resolved.fillRule} />
                         </g>
                       );
                     })}
@@ -262,11 +268,7 @@ export function PreviewSpecimenPanel({
                             <g
                               transform={`translate(${tokenX + mark.glyph.metrics.offsetX + dx}, ${lineTopFontY - (mark.glyph.metrics.offsetY + dy)}) scale(${mark.glyph.metrics.scaleX}, ${-mark.glyph.metrics.scaleY})`}
                             >
-                              <path
-                                d={ownMark.d}
-                                fill={fill}
-                                fillRule={ownMark.fillRule}
-                              />
+                              <path d={ownMark.d} fill={fill} fillRule={ownMark.fillRule} />
                             </g>
                           );
                         })()}
@@ -279,11 +281,7 @@ export function PreviewSpecimenPanel({
                               key={layer.componentId}
                               transform={`translate(${tokenX + dx}, ${lineTopFontY - dy}) scale(1, -1)`}
                             >
-                              <path
-                                d={resolved.d}
-                                fill={fill}
-                                fillRule={resolved.fillRule}
-                              />
+                              <path d={resolved.d} fill={fill} fillRule={resolved.fillRule} />
                             </g>
                           );
                         })}
@@ -299,6 +297,14 @@ export function PreviewSpecimenPanel({
       </div>
     );
   };
+
+  const renderVectorWaterfallRow = (sizePx: number) =>
+    renderShapedVectorLine(
+      effectiveText,
+      sizePx,
+      tr(`Waterfall line at ${sizePx}px`, `سطر تدرج بحجم ${sizePx}px`),
+      shaped,
+    );
 
   return (
     <div
@@ -567,6 +573,152 @@ export function PreviewSpecimenPanel({
                     renderVectorWaterfallRow(sizePx)
                   )}
                 </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Real-World Context Proof Cards */}
+          <section data-testid="specimen-real-world-section" className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h3
+                className={`text-[11px] font-bold flex items-center gap-1.5 ${
+                  locale === 'en' ? 'font-mono uppercase tracking-[0.14em]' : ''
+                } ${isDark ? 'text-[#8CC63F]' : 'text-[#4E8219]'}`}
+              >
+                <span>{tr('Real-World Context Proof', 'معاينة الاستخدام الواقعي')}</span>
+              </h3>
+              <span className={`text-[11px] ${isDark ? 'text-[#8E95A2]' : 'text-[#5D6472]'}`}>
+                {tr('UI · Editorial · Tashkeel', 'واجهة تطبيق · مقال · تشكيل كامل')}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {REAL_WORLD_SPECIMEN_CARDS.map((card) => (
+                <div
+                  key={card.id}
+                  data-testid={`specimen-context-card-${card.id}`}
+                  className={`p-3.5 border space-y-2 ${
+                    isDark
+                      ? 'bg-[#14171C] border-[#2E3440]'
+                      : 'bg-[#FFFFFF] border-[#D8D4CB]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-current/10">
+                    <span className="text-[11px] font-semibold">
+                      {locale === 'ar' ? card.titleAr : card.titleEn}
+                    </span>
+                    <span
+                      dir="ltr"
+                      className={`font-mono text-[10px] ${
+                        isDark ? 'text-[#8CC63F]' : 'text-[#4E8219]'
+                      }`}
+                    >
+                      {card.sizePx}px
+                    </span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {useFontFace && activeProof ? (
+                      <>
+                        <div
+                          dir="rtl"
+                          lang="ar"
+                          className="text-right font-semibold leading-snug"
+                          style={{
+                            fontFamily: `"${activeProof.fontFamily}", "Noto Naskh Arabic", serif`,
+                            fontSize: `${Math.round(card.sizePx * 1.25)}px`,
+                            fontFeatureSettings,
+                          }}
+                        >
+                          {card.headline}
+                        </div>
+                        <p
+                          dir="rtl"
+                          lang="ar"
+                          className="text-right leading-relaxed opacity-90"
+                          style={{
+                            fontFamily: `"${activeProof.fontFamily}", "Noto Naskh Arabic", serif`,
+                            fontSize: `${card.sizePx}px`,
+                            fontFeatureSettings,
+                          }}
+                        >
+                          {card.body}
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        {renderShapedVectorLine(
+                          card.headline,
+                          Math.max(18, Math.round(card.sizePx * 1.25)),
+                          card.titleEn,
+                        )}
+                        {renderShapedVectorLine(
+                          card.body,
+                          Math.max(15, card.sizePx),
+                          card.titleEn,
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Arabic Joining Matrix Proof */}
+          <section data-testid="specimen-joining-matrix-section" className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h3
+                className={`text-[11px] font-bold flex items-center gap-1.5 ${
+                  locale === 'en' ? 'font-mono uppercase tracking-[0.14em]' : ''
+                } ${isDark ? 'text-[#8CC63F]' : 'text-[#4E8219]'}`}
+              >
+                <span>{tr('Arabic Joining Matrix', 'مصفوفة فحص الوصلات العربية')}</span>
+              </h3>
+              <span className={`text-[11px] ${isDark ? 'text-[#8E95A2]' : 'text-[#5D6472]'}`}>
+                {tr('Click any row to load into waterfall', 'انقر على أي صف لتحميله في تدرّج الأحجام')}
+              </span>
+            </div>
+
+            <div
+              className={`divide-y border ${
+                isDark
+                  ? 'divide-[#2C313C] border-[#2E3440] bg-[#14171C]'
+                  : 'divide-[#E3DFD7] border-[#D8D4CB] bg-[#FFFFFF]'
+              }`}
+            >
+              {JOINING_MATRIX_ROWS.map((row) => (
+                <button
+                  key={row.id}
+                  type="button"
+                  data-testid={`joining-matrix-row-${row.id}`}
+                  onClick={() => onChangeSampleText(row.text)}
+                  className={`w-full px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 text-start cursor-pointer transition-colors ${
+                    isDark ? 'hover:bg-[#1D222B]' : 'hover:bg-[#F3F1EC]'
+                  }`}
+                >
+                  <span
+                    className={`w-44 shrink-0 text-[10.5px] font-medium ${
+                      isDark ? 'text-[#8E95A2]' : 'text-[#5D6472]'
+                    }`}
+                  >
+                    {locale === 'ar' ? row.labelAr : row.labelEn}
+                  </span>
+                  {useFontFace && activeProof ? (
+                    <div
+                      dir="rtl"
+                      lang="ar"
+                      className="flex-1 min-w-0 overflow-x-auto whitespace-nowrap text-right text-2xl leading-[1.45]"
+                      style={{
+                        fontFamily: `"${activeProof.fontFamily}", "Noto Naskh Arabic", serif`,
+                        fontFeatureSettings,
+                      }}
+                    >
+                      {row.text}
+                    </div>
+                  ) : (
+                    renderShapedVectorLine(row.text, 26, row.labelEn)
+                  )}
+                </button>
               ))}
             </div>
           </section>

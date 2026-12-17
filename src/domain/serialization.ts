@@ -102,6 +102,11 @@ export function migrateProjectPayload(raw: unknown): {
         : { profile: 'webfont', mutedKeys: [] },
     kerningPairs: Array.isArray(record.kerningPairs) ? record.kerningPairs : [],
     kerningClasses: Array.isArray(record.kerningClasses) ? record.kerningClasses : [],
+    pinnedPartIds: Array.isArray(record.pinnedPartIds)
+      ? (record.pinnedPartIds as unknown[]).filter(
+          (v): v is string => typeof v === 'string' && v.length > 0,
+        )
+      : [],
     glyphs: migratedGlyphs,
   };
 

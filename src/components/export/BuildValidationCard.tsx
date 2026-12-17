@@ -213,8 +213,8 @@ export function BuildValidationCard({
           <div className="px-2.5 py-2 bg-[#1D2817] border border-[#4A6B29] text-[11px] text-[#DCE0E8] flex items-center justify-between gap-2">
             <span>
               {tr(
-                `Auto-fixed ${lastAutoFixReport.fixedGlyphCount} glyph(s) (winding: ${lastAutoFixReport.windingFixedCount}, closed: ${lastAutoFixReport.closedContoursCount}).`,
-                `تم إصلاح ${lastAutoFixReport.fixedGlyphCount} محرفاً تلقائياً.`,
+                `Auto-fixed ${lastAutoFixReport.fixedGlyphCount} glyph(s) (winding: ${lastAutoFixReport.windingFixedCount}, closed: ${lastAutoFixReport.closedContoursCount}, extrema: +${lastAutoFixReport.extremaAddedCount ?? 0}, overlaps: ${lastAutoFixReport.overlapsRemovedCount ?? 0}, anchors: +${lastAutoFixReport.anchorsAddedCount ?? 0}).`,
+                `تم إصلاح ${lastAutoFixReport.fixedGlyphCount} محرفاً تلقائياً (اتجاهات: ${lastAutoFixReport.windingFixedCount}، أقطاب: +${lastAutoFixReport.extremaAddedCount ?? 0}، تداخلات: ${lastAutoFixReport.overlapsRemovedCount ?? 0}، مرتكزات: +${lastAutoFixReport.anchorsAddedCount ?? 0}).`,
               )}
             </span>
             <button

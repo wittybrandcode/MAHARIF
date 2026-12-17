@@ -24,6 +24,7 @@ import type {
   TracingImageConfig,
 } from '../../domain/types';
 import type { SpinePresetId } from '../../domain/vector/liveSpineEngine';
+import type { ProjectLiveSpineStylePatch } from '../../domain/vector/liveSpineSync';
 import type { CaliperMeasurement, OutlineAlignmentCommand } from '../../domain/workspaceEngine';
 import { useUiLocale } from '../../i18n/uiLocale';
 import { InspectorAnchorsTab } from './inspector/InspectorAnchorsTab';
@@ -184,6 +185,9 @@ interface WorkspaceInspectorProps {
   onScaleProjectLiveSpinesWeight?: (
     multiplier: number,
   ) => { updatedGlyphCount: number; updatedSpineCount: number } | null;
+  onSyncProjectQalamStyle?: (
+    stylePatch: ProjectLiveSpineStylePatch,
+  ) => { updatedGlyphCount: number; updatedSpineCount: number } | null;
 }
 
 export function WorkspaceInspector(props: WorkspaceInspectorProps) {
@@ -287,14 +291,16 @@ export function WorkspaceInspector(props: WorkspaceInspectorProps) {
         </div>
       )}
 
-      <div className="p-2 border-b border-[#434853] bg-[#2A2E37] shrink-0">
-        <div className="grid grid-cols-4 gap-1">
+      <div className="border-b border-[#343944] bg-[#21252D] shrink-0">
+        <div className="flex w-full h-[28px] divide-x divide-[#2B303A]">
           <button
             type="button"
             data-testid="workspace-tab-layers"
             onClick={() => onSetInspectorTab('layers')}
-            className={`min-w-0 px-1 py-1.5 text-[10px] font-medium rounded-none cursor-pointer truncate ${
-              inspectorTab === 'layers' ? 'studio-btn-active' : 'studio-btn'
+            className={`flex-1 min-w-0 h-full px-1 text-[10.5px] cursor-pointer truncate transition-colors ${
+              inspectorTab === 'layers'
+                ? 'bg-[#1B1E24] text-[#F1F5F9] font-semibold shadow-[inset_0_-2px_0_#8CC63F]'
+                : 'bg-transparent text-[#8E95A2] font-medium hover:text-[#DCE0E8] hover:bg-[#282C35]'
             }`}
           >
             {tr('Layers', 'الطبقات')}
@@ -303,8 +309,10 @@ export function WorkspaceInspector(props: WorkspaceInspectorProps) {
             type="button"
             data-testid="workspace-tab-transform"
             onClick={() => onSetInspectorTab('transform')}
-            className={`min-w-0 px-1 py-1.5 text-[10px] font-medium rounded-none cursor-pointer truncate ${
-              inspectorTab === 'transform' ? 'studio-btn-active' : 'studio-btn'
+            className={`flex-1 min-w-0 h-full px-1 text-[10.5px] cursor-pointer truncate transition-colors ${
+              inspectorTab === 'transform'
+                ? 'bg-[#1B1E24] text-[#F1F5F9] font-semibold shadow-[inset_0_-2px_0_#8CC63F]'
+                : 'bg-transparent text-[#8E95A2] font-medium hover:text-[#DCE0E8] hover:bg-[#282C35]'
             }`}
           >
             {tr('Transform', 'التحويل')}
@@ -313,8 +321,10 @@ export function WorkspaceInspector(props: WorkspaceInspectorProps) {
             type="button"
             data-testid="workspace-tab-anchors"
             onClick={() => onSetInspectorTab('anchors')}
-            className={`min-w-0 px-1 py-1.5 text-[10px] font-medium rounded-none cursor-pointer truncate ${
-              inspectorTab === 'anchors' ? 'studio-btn-active' : 'studio-btn'
+            className={`flex-1 min-w-0 h-full px-1 text-[10.5px] cursor-pointer truncate transition-colors ${
+              inspectorTab === 'anchors'
+                ? 'bg-[#1B1E24] text-[#F1F5F9] font-semibold shadow-[inset_0_-2px_0_#8CC63F]'
+                : 'bg-transparent text-[#8E95A2] font-medium hover:text-[#DCE0E8] hover:bg-[#282C35]'
             }`}
           >
             {tr('Anchors', 'الأنكورز')} ({glyph.anchors.length})
@@ -323,8 +333,10 @@ export function WorkspaceInspector(props: WorkspaceInspectorProps) {
             type="button"
             data-testid="workspace-tab-guides-snap"
             onClick={() => onSetInspectorTab('guides_snap')}
-            className={`min-w-0 px-1 py-1.5 text-[10px] font-medium rounded-none cursor-pointer truncate ${
-              inspectorTab === 'guides_snap' ? 'studio-btn-active' : 'studio-btn'
+            className={`flex-1 min-w-0 h-full px-1 text-[10.5px] cursor-pointer truncate transition-colors ${
+              inspectorTab === 'guides_snap'
+                ? 'bg-[#1B1E24] text-[#F1F5F9] font-semibold shadow-[inset_0_-2px_0_#8CC63F]'
+                : 'bg-transparent text-[#8E95A2] font-medium hover:text-[#DCE0E8] hover:bg-[#282C35]'
             }`}
           >
             {tr('Guides', 'الإرشاد')}
@@ -334,22 +346,22 @@ export function WorkspaceInspector(props: WorkspaceInspectorProps) {
 
       <div
         data-testid="workspace-inspector-summary"
-        className="px-3 py-2 border-b border-[#434853] bg-[#1B1E24] shrink-0 space-y-1"
+        className="px-2.5 py-1.5 border-b border-[#3A3E47] bg-[#1B1E24] shrink-0 space-y-0.5"
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0 flex items-baseline gap-2">
-            <span dir="ltr" className="font-mono text-xs font-semibold text-[#DCE0E8] truncate">
+          <div className="min-w-0 flex items-baseline gap-1.5">
+            <span dir="ltr" className="font-mono text-[11.5px] font-semibold text-[#DCE0E8] truncate">
               {glyph.productionName}
             </span>
-            <span dir="ltr" className="text-[10px] font-mono text-[#8E95A2] shrink-0">
+            <span dir="ltr" className="text-[10px] font-mono text-[#7D8593] shrink-0">
               {glyph.unicode ?? glyph.openTypeFeature ?? 'GSUB'}
             </span>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <span className={`text-[10px] font-medium whitespace-nowrap ${statusToneClass}`}>
               {statusText}
             </span>
-            <span className="text-base leading-none font-arabic-specimen text-[#DCE0E8]" dir="rtl">
+            <span className="text-[15px] leading-none font-arabic-specimen text-[#DCE0E8]" dir="rtl">
               {glyph.referenceDisplay}
             </span>
           </div>
@@ -364,7 +376,7 @@ export function WorkspaceInspector(props: WorkspaceInspectorProps) {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+      <div className="flex-1 overflow-y-auto p-2.5 space-y-3">
         {inspectorTab === 'layers' ? (
           <InspectorLayersTab
             project={project}
@@ -486,6 +498,7 @@ export function WorkspaceInspector(props: WorkspaceInspectorProps) {
             onDeleteLiveSpine={props.onDeleteLiveSpine}
             onConvertOpenContourToLiveSpine={props.onConvertOpenContourToLiveSpine}
             onScaleProjectLiveSpinesWeight={props.onScaleProjectLiveSpinesWeight}
+            onSyncProjectQalamStyle={props.onSyncProjectQalamStyle}
           />
         ) : inspectorTab === 'anchors' ? (
           <InspectorAnchorsTab

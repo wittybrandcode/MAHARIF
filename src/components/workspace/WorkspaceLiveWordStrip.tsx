@@ -162,7 +162,7 @@ export function WorkspaceLiveWordStrip({
                     className={`px-1.5 py-0.5 text-[11px] font-arabic-specimen rounded-none cursor-pointer ${
                       mode === 'custom' && customText === word
                         ? 'studio-btn-active'
-                        : 'studio-btn'
+                        : 'studio-chip'
                     }`}
                   >
                     {word}

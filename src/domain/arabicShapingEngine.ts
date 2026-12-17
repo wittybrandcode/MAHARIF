@@ -1,4 +1,8 @@
-import { computeMarkAttachmentPreview, type MarkAttachmentPreview } from './anchorEngine';
+import {
+  computeCompoundMarkAttachments,
+  type MarkAttachmentPreview,
+} from './anchorEngine';
+import { splitIntoBidiRuns, type BidiDirection } from './bidiRuns';
 import { buildGlyphLookupMap, glyphHasResolvedArtwork } from './componentResolver';
 import { buildKerningLookup } from './kerningEngine';
 import type {
@@ -333,6 +337,8 @@ export interface ShapedPreviewToken {
   kernToNext: number;
   /** X origin of this glyph box in the RTL-laid-out specimen line (0 = left edge of line). */
   originX: number;
+  /** Resolved BiDi direction for this token (`rtl` for Arabic, `ltr` for Latin/numeral runs). */
+  direction?: BidiDirection;
   attachedMarks: ShapedAttachedMark[];
 }
 
@@ -454,6 +460,8 @@ export interface ShapeArabicPreviewOptions {
   preferAlternates?: boolean;
   /** Optional explicit set/list of active OpenType tags (e.g., `['calt', 'liga', 'dlig', 'ss01']`). */
   activeFeatures?: readonly OpenTypeFeatureTag[] | ReadonlySet<string>;
+  /** When true, skips custom ligature and contextual rules (used by ligature plan resolution). */
+  ignoreCustomRules?: boolean;
 }
 
 const STYLISTIC_SET_TAGS: readonly StylisticSetTag[] = [
@@ -471,12 +479,14 @@ function buildTokensFromWorkingSequence(
     kind: 'glyph' | 'ligature' | 'whitespace' | 'uncovered';
     targetForm: GlyphForm | 'uncovered' | 'whitespace';
     glyph: GlyphDefinition | null;
+    runIndex: number;
+    runDirection: BidiDirection;
     marks: Array<{ char: string; codePoint: string; glyph: GlyphDefinition | null }>;
   }>,
   sc: ShapingConfig,
   project: FontProject,
   glyphsById: ReadonlyMap<string, GlyphDefinition>,
-): Array<Omit<ShapedPreviewToken, 'originX'>> {
+): Array<Omit<ShapedPreviewToken, 'originX'> & { runIndex: number; runDirection: BidiDirection }> {
   return seq.map((item, idx) => {
     if (item.kind === 'whitespace') {
       return {
@@ -491,6 +501,9 @@ function buildTokensFromWorkingSequence(
         isReady: false,
         advanceWidth: 0,
         kernToNext: 0,
+        direction: item.runDirection,
+        runIndex: item.runIndex,
+        runDirection: item.runDirection,
         attachedMarks: [],
       };
     }
@@ -508,16 +521,24 @@ function buildTokensFromWorkingSequence(
         isReady: false,
         advanceWidth: Math.round(project.metrics.defaultAdvanceWidth * 0.7),
         kernToNext: 0,
+        direction: item.runDirection,
+        runIndex: item.runIndex,
+        runDirection: item.runDirection,
         attachedMarks: [],
       };
     }
 
     const resolvedGlyph = item.glyph;
-    const attachedMarks: ShapedAttachedMark[] = item.marks.map((mark) => {
-      const preview =
-        sc.enableMarkToBase && resolvedGlyph && mark.glyph
-          ? computeMarkAttachmentPreview(resolvedGlyph, mark.glyph)
-          : null;
+    const resolvedAttachments = computeCompoundMarkAttachments(
+      resolvedGlyph,
+      item.marks.map((m) => m.glyph),
+      {
+        enableMarkToBase: sc.enableMarkToBase,
+        enableMarkToMark: sc.enableMarkToMark,
+      },
+    );
+    const attachedMarks: ShapedAttachedMark[] = item.marks.map((mark, markIdx) => {
+      const preview = resolvedAttachments[markIdx] ?? null;
       return {
         char: mark.char,
         codePoint: mark.codePoint,
@@ -549,6 +570,9 @@ function buildTokensFromWorkingSequence(
       isReady: resolvedGlyph?.status === 'ready',
       advanceWidth: aw,
       kernToNext: 0,
+      direction: item.runDirection,
+      runIndex: item.runIndex,
+      runDirection: item.runDirection,
       attachedMarks,
     };
   });
@@ -590,9 +614,16 @@ export function shapeArabicTextForPreview(
   const ssAlternateLookup = new Map<string, GlyphDefinition>();
   const byProductionName = new Map<string, GlyphDefinition>();
 
+  const contextualSsReplacements = new Set<string>();
+  for (const ctxRule of sc.contextualRules ?? []) {
+    if (ctxRule.enabled && ctxRule.featureTag.startsWith('ss')) {
+      contextualSsReplacements.add(`${ctxRule.featureTag}|${ctxRule.replacementGlyphName}`);
+    }
+  }
+
   for (const glyph of project.glyphs) {
     byProductionName.set(glyph.productionName, glyph);
-    if (glyph.category === 'alternates') {
+    if (glyph.category === 'alternates' && glyph.unicode === null) {
       if (
         glyph.openTypeFeature === 'ss01' ||
         glyph.openTypeFeature === 'ss02' ||
@@ -600,11 +631,13 @@ export function shapeArabicTextForPreview(
         glyph.openTypeFeature === 'ss04' ||
         glyph.openTypeFeature === 'ss05'
       ) {
-        ssAlternateLookup.set(
-          `${glyph.openTypeFeature}|${glyph.baseChar}|${glyph.form}`,
-          glyph,
-        );
-      } else {
+        if (!contextualSsReplacements.has(`${glyph.openTypeFeature}|${glyph.productionName}`)) {
+          ssAlternateLookup.set(
+            `${glyph.openTypeFeature}|${glyph.baseChar}|${glyph.form}`,
+            glyph,
+          );
+        }
+      } else if (!glyph.openTypeFeature || glyph.openTypeFeature === 'salt') {
         saltAlternateLookup.set(`${glyph.baseChar}|${glyph.form}`, glyph);
       }
       continue;
@@ -624,10 +657,12 @@ export function shapeArabicTextForPreview(
     joiningType: GlyphDefinition['joiningType'] | 'none';
     ligatureBaseName?: string;
     nominalGlyph: GlyphDefinition | null;
+    runIndex: number;
+    runDirection: BidiDirection;
     marks: Array<{ char: string; codePoint: string; glyph: GlyphDefinition | null }>;
   }
 
-  const chars = Array.from(text);
+  const bidiRuns = splitIntoBidiRuns(text, 'rtl');
   const units: RawLogicalUnit[] = [];
 
   const isMarkChar = (ch: string): boolean => {
@@ -635,108 +670,143 @@ export function shapeArabicTextForPreview(
     return Boolean(g && g.joiningType === 'transparent');
   };
 
-  let i = 0;
-  while (i < chars.length) {
-    const ch = chars[i];
-    const cp = codePointTag(ch);
+  for (let runIndex = 0; runIndex < bidiRuns.length; runIndex += 1) {
+    const run = bidiRuns[runIndex];
+    const chars = Array.from(run.text);
+    let i = 0;
+    while (i < chars.length) {
+      const ch = chars[i];
+      const cp = codePointTag(ch);
 
-    if (ch === '\n' || ch === '\r' || ch === '\t') {
-      units.push({
-        sourceText: ch,
-        codePoint: cp,
-        kind: 'whitespace',
-        joiningType: 'none',
-        nominalGlyph: null,
-        marks: [],
-      });
-      i += 1;
-      continue;
-    }
-
-    const nominal = nominalByChar.get(ch) ?? null;
-
-    // Attach transparent mark to the preceding logical unit (or emit standalone if at start)
-    if (nominal && nominal.joiningType === 'transparent') {
-      const prev = units[units.length - 1];
-      if (prev && (prev.kind === 'base' || prev.kind === 'ligature')) {
-        prev.marks.push({ char: ch, codePoint: cp, glyph: nominal });
+      if (ch === '\n' || ch === '\r' || ch === '\t') {
+        units.push({
+          sourceText: ch,
+          codePoint: cp,
+          kind: 'whitespace',
+          joiningType: 'none',
+          nominalGlyph: null,
+          runIndex,
+          runDirection: run.direction,
+          marks: [],
+        });
         i += 1;
         continue;
       }
+
+      // Unicode Zero-Width Joiner (U+200D) and Zero-Width Non-Joiner (U+200C)
+      if (ch === '\u200D' || ch === '\u200C') {
+        units.push({
+          sourceText: ch,
+          codePoint: cp,
+          kind: 'whitespace',
+          joiningType: ch === '\u200D' ? 'join_causing' : 'non_joining',
+          nominalGlyph: null,
+          runIndex,
+          runDirection: run.direction,
+          marks: [],
+        });
+        i += 1;
+        continue;
+      }
+
+      const nominal = nominalByChar.get(ch) ?? null;
+
+      // Attach transparent mark to the preceding logical unit (or emit standalone if at start)
+      if (nominal && nominal.joiningType === 'transparent') {
+        const prev = units[units.length - 1];
+        if (prev && prev.runIndex === runIndex && (prev.kind === 'base' || prev.kind === 'ligature')) {
+          prev.marks.push({ char: ch, codePoint: cp, glyph: nominal });
+          i += 1;
+          continue;
+        }
+        units.push({
+          sourceText: ch,
+          codePoint: cp,
+          kind: 'base',
+          joiningType: 'transparent',
+          nominalGlyph: nominal,
+          runIndex,
+          runDirection: run.direction,
+          marks: [],
+        });
+        i += 1;
+        continue;
+      }
+
+      // Check Mandatory Lam-Alef ligature (allowing intervening transparent marks on Lam)
+      if (sc.enableMandatoryLamAlef && ch === LAM_CHAR) {
+        let lookahead = i + 1;
+        const interveningMarks: Array<{ char: string; codePoint: string; glyph: GlyphDefinition | null }> = [];
+        while (lookahead < chars.length && isMarkChar(chars[lookahead])) {
+          const mc = chars[lookahead];
+          interveningMarks.push({
+            char: mc,
+            codePoint: codePointTag(mc),
+            glyph: nominalByChar.get(mc) ?? null,
+          });
+          lookahead += 1;
+        }
+
+        const secondChar = lookahead < chars.length ? chars[lookahead] : '';
+        const ligBaseName = ALEF_LIGATURE_SECOND_CHARS[secondChar];
+        if (ligBaseName && byProductionName.has(ligBaseName)) {
+          units.push({
+            sourceText: `${ch}${secondChar}`,
+            codePoint: `${cp}+${codePointTag(secondChar)}`,
+            kind: 'ligature',
+            joiningType: 'ligature',
+            ligatureBaseName: ligBaseName,
+            nominalGlyph: byProductionName.get(ligBaseName) ?? null,
+            runIndex,
+            runDirection: run.direction,
+            marks: interveningMarks,
+          });
+          i = lookahead + 1;
+          continue;
+        }
+      }
+
+      if (!nominal) {
+        units.push({
+          sourceText: ch,
+          codePoint: cp,
+          kind: 'uncovered',
+          joiningType: 'none',
+          nominalGlyph: null,
+          runIndex,
+          runDirection: run.direction,
+          marks: [],
+        });
+        i += 1;
+        continue;
+      }
+
       units.push({
         sourceText: ch,
         codePoint: cp,
         kind: 'base',
-        joiningType: 'transparent',
+        joiningType: nominal.joiningType,
         nominalGlyph: nominal,
+        runIndex,
+        runDirection: run.direction,
         marks: [],
       });
       i += 1;
-      continue;
     }
-
-    // Check Mandatory Lam-Alef ligature (allowing intervening transparent marks on Lam)
-    if (sc.enableMandatoryLamAlef && ch === LAM_CHAR) {
-      let lookahead = i + 1;
-      const interveningMarks: Array<{ char: string; codePoint: string; glyph: GlyphDefinition | null }> = [];
-      while (lookahead < chars.length && isMarkChar(chars[lookahead])) {
-        const mc = chars[lookahead];
-        interveningMarks.push({
-          char: mc,
-          codePoint: codePointTag(mc),
-          glyph: nominalByChar.get(mc) ?? null,
-        });
-        lookahead += 1;
-      }
-
-      const secondChar = lookahead < chars.length ? chars[lookahead] : '';
-      const ligBaseName = ALEF_LIGATURE_SECOND_CHARS[secondChar];
-      if (ligBaseName && byProductionName.has(ligBaseName)) {
-        units.push({
-          sourceText: `${ch}${secondChar}`,
-          codePoint: `${cp}+${codePointTag(secondChar)}`,
-          kind: 'ligature',
-          joiningType: 'ligature',
-          ligatureBaseName: ligBaseName,
-          nominalGlyph: byProductionName.get(ligBaseName) ?? null,
-          marks: interveningMarks,
-        });
-        i = lookahead + 1;
-        continue;
-      }
-    }
-
-    if (!nominal) {
-      units.push({
-        sourceText: ch,
-        codePoint: cp,
-        kind: 'uncovered',
-        joiningType: 'none',
-        nominalGlyph: null,
-        marks: [],
-      });
-      i += 1;
-      continue;
-    }
-
-    units.push({
-      sourceText: ch,
-      codePoint: cp,
-      kind: 'base',
-      joiningType: nominal.joiningType,
-      nominalGlyph: nominal,
-      marks: [],
-    });
-    i += 1;
   }
 
   // Step 1: Positional Arabic Joining (`isol` / `init` / `medi` / `fina`) + `rlig` Lam-Alef
-  const canJoinLeft = (unit: RawLogicalUnit | undefined): boolean =>
-    Boolean(unit && (unit.joiningType === 'dual' || unit.joiningType === 'join_causing'));
-
-  const canJoinRight = (unit: RawLogicalUnit | undefined): boolean =>
+  const canJoinLeft = (unit: RawLogicalUnit | undefined, currentRunIndex: number): boolean =>
     Boolean(
       unit &&
+        unit.runIndex === currentRunIndex &&
+        (unit.joiningType === 'dual' || unit.joiningType === 'join_causing'),
+    );
+
+  const canJoinRight = (unit: RawLogicalUnit | undefined, currentRunIndex: number): boolean =>
+    Boolean(
+      unit &&
+        unit.runIndex === currentRunIndex &&
         (unit.joiningType === 'dual' ||
           unit.joiningType === 'right' ||
           unit.joiningType === 'join_causing' ||
@@ -750,6 +820,8 @@ export function shapeArabicTextForPreview(
     targetForm: GlyphForm | 'uncovered' | 'whitespace';
     baseChar: string;
     glyph: GlyphDefinition | null;
+    runIndex: number;
+    runDirection: BidiDirection;
     marks: Array<{ char: string; codePoint: string; glyph: GlyphDefinition | null }>;
   }
 
@@ -765,6 +837,8 @@ export function shapeArabicTextForPreview(
         targetForm: 'whitespace',
         baseChar: '',
         glyph: null,
+        runIndex: unit.runIndex,
+        runDirection: unit.runDirection,
         marks: [],
       };
     }
@@ -777,12 +851,14 @@ export function shapeArabicTextForPreview(
         targetForm: 'uncovered',
         baseChar: '',
         glyph: null,
+        runIndex: unit.runIndex,
+        runDirection: unit.runDirection,
         marks: [],
       };
     }
 
-    const prevJoins = sc.enablePositionalForms && canJoinLeft(prevUnit);
-    const nextJoins = sc.enablePositionalForms && canJoinRight(nextUnit);
+    const prevJoins = sc.enablePositionalForms && canJoinLeft(prevUnit, unit.runIndex);
+    const nextJoins = sc.enablePositionalForms && canJoinRight(nextUnit, unit.runIndex);
 
     let resolvedGlyph: GlyphDefinition | null = unit.nominalGlyph;
     let targetForm: GlyphForm = unit.nominalGlyph?.form ?? 'isolated';
@@ -811,6 +887,8 @@ export function shapeArabicTextForPreview(
       targetForm,
       baseChar: unit.sourceText,
       glyph: resolvedGlyph,
+      runIndex: unit.runIndex,
+      runDirection: unit.runDirection,
       marks: [...unit.marks],
     };
   });
@@ -844,7 +922,11 @@ export function shapeArabicTextForPreview(
         let matches = true;
         for (let k = 0; k < rule.components.length; k += 1) {
           const cand = working[pos + k];
-          if (!cand.glyph || cand.glyph.productionName !== rule.components[k]) {
+          if (
+            !cand.glyph ||
+            cand.runIndex !== tok.runIndex ||
+            cand.glyph.productionName !== rule.components[k]
+          ) {
             matches = false;
             break;
           }
@@ -865,6 +947,8 @@ export function shapeArabicTextForPreview(
           targetForm: 'ligature',
           baseChar: replGlyph.baseChar || span[0].baseChar,
           glyph: replGlyph,
+          runIndex: tok.runIndex,
+          runDirection: tok.runDirection,
           marks: span.flatMap((s) => s.marks),
         });
         pos += matchedRule.components.length;
@@ -908,7 +992,12 @@ export function shapeArabicTextForPreview(
         let backtrackOk = true;
         for (let b = 0; b < rule.backtrack.length; b += 1) {
           const checkIdx = pos - rule.backtrack.length + b;
-          if (working[checkIdx]?.glyph?.productionName !== rule.backtrack[b]) {
+          const prevTok = working[checkIdx];
+          if (
+            !prevTok ||
+            prevTok.runIndex !== current.runIndex ||
+            prevTok.glyph?.productionName !== rule.backtrack[b]
+          ) {
             backtrackOk = false;
             break;
           }
@@ -918,7 +1007,12 @@ export function shapeArabicTextForPreview(
         let lookaheadOk = true;
         for (let l = 0; l < rule.lookahead.length; l += 1) {
           const checkIdx = pos + 1 + l;
-          if (working[checkIdx]?.glyph?.productionName !== rule.lookahead[l]) {
+          const nextTok = working[checkIdx];
+          if (
+            !nextTok ||
+            nextTok.runIndex !== current.runIndex ||
+            nextTok.glyph?.productionName !== rule.lookahead[l]
+          ) {
             lookaheadOk = false;
             break;
           }
@@ -937,14 +1031,18 @@ export function shapeArabicTextForPreview(
   };
 
   // Step 2..7: Exact Arabic OpenType GSUB execution order matching buildAdvancedGsubTable()
-  applyLigaturePass('rlig');
-  if (isCaltActive) applyContextualPass('calt');
-  if (isLigaActive) applyLigaturePass('liga');
-  if (isDligActive) applyLigaturePass('dlig');
+  if (!options?.ignoreCustomRules) {
+    applyLigaturePass('rlig');
+    if (isCaltActive) applyContextualPass('calt');
+    if (isLigaActive) applyLigaturePass('liga');
+    if (isDligActive) applyLigaturePass('dlig');
+  }
 
   for (const ssTag of STYLISTIC_SET_TAGS) {
     if (!activeStylisticSets.has(ssTag)) continue;
-    applyContextualPass(ssTag);
+    if (!options?.ignoreCustomRules) {
+      applyContextualPass(ssTag);
+    }
     working = working.map((tok) => {
       if (!tok.glyph || tok.kind === 'whitespace' || tok.kind === 'uncovered') return tok;
       const alt = ssAlternateLookup.get(`${ssTag}|${tok.baseChar}|${tok.targetForm}`);
@@ -962,13 +1060,14 @@ export function shapeArabicTextForPreview(
 
   const tokensWithoutX = buildTokensFromWorkingSequence(working, sc, project, glyphsById);
 
-  // Apply project kerning pairs across consecutive non-whitespace RTL glyph tokens
+  // Apply project kerning pairs across consecutive non-whitespace tokens within the same BiDi run
   const resolveKern = buildKerningLookup(project.kerningPairs ?? [], project.kerningClasses ?? []);
   const withKern = tokensWithoutX.map((tok, idx) => {
     const next = idx + 1 < tokensWithoutX.length ? tokensWithoutX[idx + 1] : undefined;
     if (
       tok.glyph &&
       next?.glyph &&
+      tok.runIndex === next.runIndex &&
       tok.kind !== 'whitespace' &&
       next.kind !== 'whitespace'
     ) {
@@ -980,26 +1079,57 @@ export function shapeArabicTextForPreview(
     return tok;
   });
 
-  // Compute RTL horizontal positions in a normalized LTR-positive [0, totalAdvanceWidth] space
+  // Compute BiDi-aware horizontal positions in a normalized LTR-positive [0, totalAdvanceWidth] space:
+  // RTL paragraph places runs right-to-left; inside each RTL run glyphs advance leftward,
+  // while inside each embedded LTR run (Latin / 0-9 / ٠-٩) glyphs advance left-to-right.
   let cursorRight = 0;
   let minEdge = 0;
   let maxEdge = 0;
-  const rawTokens = withKern.map((tok) => {
-    const originX = cursorRight - tok.advanceWidth;
-    minEdge = Math.min(minEdge, originX);
-    maxEdge = Math.max(maxEdge, originX + tok.advanceWidth);
-    cursorRight = originX - tok.kernToNext;
-    return {
-      ...tok,
-      originX,
-    };
-  });
+  const rawOriginByIdx = new Array<number>(withKern.length).fill(0);
+
+  let idx = 0;
+  while (idx < withKern.length) {
+    const runIdx = withKern[idx].runIndex;
+    const runDir = withKern[idx].runDirection;
+    let runEnd = idx + 1;
+    while (runEnd < withKern.length && withKern[runEnd].runIndex === runIdx) {
+      runEnd += 1;
+    }
+
+    if (runDir === 'rtl') {
+      for (let k = idx; k < runEnd; k += 1) {
+        const tok = withKern[k];
+        const originX = cursorRight - tok.advanceWidth;
+        rawOriginByIdx[k] = originX;
+        minEdge = Math.min(minEdge, originX);
+        maxEdge = Math.max(maxEdge, originX + tok.advanceWidth);
+        cursorRight = originX - tok.kernToNext;
+      }
+    } else {
+      let runWidth = 0;
+      for (let k = idx; k < runEnd; k += 1) {
+        runWidth += withKern[k].advanceWidth + withKern[k].kernToNext;
+      }
+      let ltrCursor = cursorRight - runWidth;
+      for (let k = idx; k < runEnd; k += 1) {
+        const tok = withKern[k];
+        const originX = ltrCursor;
+        rawOriginByIdx[k] = originX;
+        minEdge = Math.min(minEdge, originX);
+        maxEdge = Math.max(maxEdge, originX + tok.advanceWidth);
+        ltrCursor += tok.advanceWidth + tok.kernToNext;
+      }
+      cursorRight -= runWidth;
+    }
+
+    idx = runEnd;
+  }
 
   const shiftX = -minEdge;
   const totalAdvanceWidth = Math.max(0, maxEdge - minEdge);
-  const tokens: ShapedPreviewToken[] = rawTokens.map((tok) => ({
+  const tokens: ShapedPreviewToken[] = withKern.map(({ runIndex: _ri, runDirection: _rd, ...tok }, k) => ({
     ...tok,
-    originX: tok.originX + shiftX,
+    originX: rawOriginByIdx[k] + shiftX,
   }));
 
   let totalRenderable = 0;

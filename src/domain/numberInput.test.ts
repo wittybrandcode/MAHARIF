@@ -1,8 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canStepNumericValue, stepNumericValue } from './numberInput';
+import {
+  canStepNumericValue,
+  getWheelStepDirection,
+  scrubNumericValue,
+  stepNumericValue,
+} from './numberInput';
 
-test('stepNumericValue handles integer and coarse 10x stepping cleanly', () => {
+test('stepNumericValue handles integer, coarse 10x, and fine 0.1x stepping cleanly', () => {
   assert.equal(stepNumericValue({ currentValue: 600, direction: 1, step: 1 }), 601);
   assert.equal(stepNumericValue({ currentValue: 600, direction: -1, step: 1 }), 599);
   assert.equal(
@@ -12,6 +17,14 @@ test('stepNumericValue handles integer and coarse 10x stepping cleanly', () => {
   assert.equal(
     stepNumericValue({ currentValue: 50, direction: -1, step: 5, coarse: true }),
     0,
+  );
+  assert.equal(
+    stepNumericValue({ currentValue: 10, direction: 1, step: 1, fine: true }),
+    10.1,
+  );
+  assert.equal(
+    stepNumericValue({ currentValue: 10.1, direction: -1, step: 1, fine: true }),
+    10,
   );
 });
 
@@ -39,6 +52,34 @@ test('stepNumericValue clamps to min and max and handles invalid/empty text', ()
     6,
   );
   assert.equal(stepNumericValue({ currentValue: '-', direction: -1, step: 1 }), -1);
+});
+
+test('scrubNumericValue converts horizontal drag pixels with modifiers and clamping', () => {
+  assert.equal(scrubNumericValue({ startValue: 100, deltaPx: 9, pixelsPerStep: 3, step: 1 }), 103);
+  assert.equal(scrubNumericValue({ startValue: 100, deltaPx: -12, pixelsPerStep: 3, step: 5 }), 80);
+  assert.equal(
+    scrubNumericValue({ startValue: 100, deltaPx: 6, pixelsPerStep: 3, step: 1, coarse: true }),
+    120,
+  );
+  assert.equal(
+    scrubNumericValue({ startValue: 10, deltaPx: 6, pixelsPerStep: 3, step: 1, fine: true }),
+    10.2,
+  );
+  assert.equal(
+    scrubNumericValue({ startValue: 95, deltaPx: 30, pixelsPerStep: 3, step: 2, max: 100 }),
+    100,
+  );
+  assert.equal(
+    scrubNumericValue({ startValue: 2, deltaPx: -30, pixelsPerStep: 3, step: 2, min: 0 }),
+    0,
+  );
+});
+
+test('getWheelStepDirection maps wheel deltaY cleanly', () => {
+  assert.equal(getWheelStepDirection(-100), 1);
+  assert.equal(getWheelStepDirection(100), -1);
+  assert.equal(getWheelStepDirection(0), 0);
+  assert.equal(getWheelStepDirection(Number.NaN), 0);
 });
 
 test('canStepNumericValue disables buttons cleanly at exact min/max boundaries', () => {

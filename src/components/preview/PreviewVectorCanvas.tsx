@@ -95,6 +95,7 @@ export function PreviewVectorCanvas({
       <div ref={scrollContainerRef} dir="rtl" className="overflow-x-auto p-4">
         <svg
           data-testid="text-preview-svg-canvas"
+          direction="ltr"
           viewBox={`${svgGeometry.minX} 0 ${svgGeometry.viewWidth} ${svgGeometry.viewHeight}`}
           style={{
             height: `${zoomHeightPx}px`,

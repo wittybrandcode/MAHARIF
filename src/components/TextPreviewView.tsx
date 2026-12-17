@@ -43,9 +43,16 @@ interface TextPreviewViewProps {
 
 const TEST_SUITES: PreviewTestSuite[] = [
   { id: 'joining', label: 'Joining', labelAr: 'الربط', text: 'بسم الله الرحمن الرحيم' },
+  {
+    id: 'joining_matrix',
+    label: 'Joining Matrix',
+    labelAr: 'مصفوفة الوصلات',
+    text: 'ببب ححح سسس صصص ععع ففف ككك للمم ههه داد رار واو',
+  },
   { id: 'lam_alef', label: 'Lam-Alef', labelAr: 'لام ألف', text: 'لا إله إلا الله ، سلام كلام' },
   { id: 'diacritics', label: 'Diacritics', labelAr: 'التشكيل', text: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ' },
   { id: 'numerals', label: 'Numerals', labelAr: 'الأرقام', text: '١٢٣٤٥ ، ؛ ؟ «نور»' },
+  { id: 'mixed_bidi', label: 'Mixed BiDi', labelAr: 'عربي ولاتيني', text: 'خط MAHARIF 2026 — عام ٢٠٢٦م · 14px' },
 ];
 
 type InteractiveFeatureTag =

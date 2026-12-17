@@ -1,23 +1,70 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { ArrowCounterClockwise, Warning } from '@phosphor-icons/react';
+import { Component, Fragment, type ErrorInfo, type ReactNode } from 'react';
+import { ArrowCounterClockwise, Folders, Warning } from '@phosphor-icons/react';
+import { SESSION_STORAGE_KEY } from '../domain/projectSession';
 import { readStoredUiLocale } from '../i18n/uiLocale';
+
+export const CRASH_LOOP_WINDOW_MS = 8_000;
+export const CRASH_LOOP_THRESHOLD = 2;
+
+export interface ErrorBoundaryRecoveryPlan {
+  nextCrashCount: number;
+  isCrashLoop: boolean;
+}
+
+export function computeErrorBoundaryRecoveryPlan(
+  consecutiveCrashCount: number,
+  msSinceLastCrash: number | null,
+  windowMs = CRASH_LOOP_WINDOW_MS,
+): ErrorBoundaryRecoveryPlan {
+  const withinWindow =
+    msSinceLastCrash !== null && msSinceLastCrash >= 0 && msSinceLastCrash <= windowMs;
+  const nextCrashCount = withinWindow ? consecutiveCrashCount + 1 : 1;
+  return {
+    nextCrashCount,
+    isCrashLoop: nextCrashCount >= CRASH_LOOP_THRESHOLD,
+  };
+}
+
+/**
+ * Clears transient UI session pointers (open tabs / last-opened metadata) while keeping
+ * all saved projects in IndexedDB and localStorage fallback completely intact.
+ */
+export function clearTransientStudioSessionStorage(): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.removeItem(SESSION_STORAGE_KEY);
+    window.localStorage.removeItem('afstudio:openTabsByProject:v1');
+    window.localStorage.removeItem('arabic_font_studio_meta_v1');
+  } catch {
+    // Non-blocking storage cleanup
+  }
+}
 
 interface Props {
   children: ReactNode;
+  onSafeReset?: () => void;
 }
 
 interface State {
   hasError: boolean;
   errorMessage: string;
+  recoveryGeneration: number;
+  consecutiveCrashCount: number;
+  lastCrashAt: number | null;
+  isCrashLoop: boolean;
 }
 
 export class ErrorBoundary extends Component<Props, State> {
   state: State = {
     hasError: false,
     errorMessage: '',
+    recoveryGeneration: 0,
+    consecutiveCrashCount: 0,
+    lastCrashAt: null,
+    isCrashLoop: false,
   };
 
-  static getDerivedStateFromError(error: Error): State {
+  static getDerivedStateFromError(error: Error): Pick<State, 'hasError' | 'errorMessage'> {
     return {
       hasError: true,
       errorMessage: error.message || '',
@@ -26,10 +73,37 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('MAHARIF ErrorBoundary caught an error:', error, info);
+    const now = Date.now();
+    this.setState((prev) => {
+      const msSinceLast = prev.lastCrashAt !== null ? now - prev.lastCrashAt : null;
+      const plan = computeErrorBoundaryRecoveryPlan(prev.consecutiveCrashCount, msSinceLast);
+      return {
+        consecutiveCrashCount: plan.nextCrashCount,
+        lastCrashAt: now,
+        isCrashLoop: plan.isCrashLoop,
+      };
+    });
   }
 
   handleRecover = () => {
-    this.setState({ hasError: false, errorMessage: '' });
+    this.setState((prev) => ({
+      hasError: false,
+      errorMessage: '',
+      recoveryGeneration: prev.recoveryGeneration + 1,
+    }));
+  };
+
+  handleSafeReset = () => {
+    clearTransientStudioSessionStorage();
+    this.props.onSafeReset?.();
+    this.setState((prev) => ({
+      hasError: false,
+      errorMessage: '',
+      recoveryGeneration: prev.recoveryGeneration + 1,
+      consecutiveCrashCount: 0,
+      lastCrashAt: null,
+      isCrashLoop: false,
+    }));
   };
 
   render() {
@@ -58,21 +132,50 @@ export class ErrorBoundary extends Component<Props, State> {
                 'واجه محارف خطأً أثناء عرض هذه الواجهة. مشاريعك المحفوظة لا تزال مخزنة بأمان في قاعدة بيانات المتصفح المحلية.',
               )}
             </p>
+            {this.state.isCrashLoop && (
+              <div className="bg-[#2F2418] border border-[#D9A74A]/50 rounded-none p-3 text-xs text-[#F2D399] leading-relaxed">
+                {tr(
+                  'Repeated crash detected in the active workspace session. Use Safe Reset to return to the Projects Hub without deleting any saved projects.',
+                  'تم رصد تكرار الخطأ في الجلسة الحالية. استخدم الإعادة الآمنة للعودة إلى مكتبة المشاريع دون حذف أي مشروع محفوظ.',
+                )}
+              </div>
+            )}
             <div
               dir="ltr"
               className="bg-[#16181D] border border-[#3A3E47] rounded-none p-3 text-xs font-mono text-[#DCE0E8] break-words text-left"
             >
               {displayError}
             </div>
-            <div className="flex items-center gap-3 pt-1">
-              <button
-                type="button"
-                onClick={this.handleRecover}
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs studio-btn-primary cursor-pointer"
-              >
-                <ArrowCounterClockwise weight="bold" className="w-3.5 h-3.5" />
-                {tr('Recover Workspace', 'استعادة مساحة العمل')}
-              </button>
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              {this.state.isCrashLoop ? (
+                <button
+                  type="button"
+                  onClick={this.handleSafeReset}
+                  className="inline-flex items-center gap-2 px-4 py-2 text-xs studio-btn-primary cursor-pointer"
+                >
+                  <Folders weight="bold" className="w-3.5 h-3.5" />
+                  {tr('Safe Reset to Projects Hub', 'إعادة آمنة إلى مكتبة المشاريع')}
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={this.handleRecover}
+                    className="inline-flex items-center gap-2 px-4 py-2 text-xs studio-btn-primary cursor-pointer"
+                  >
+                    <ArrowCounterClockwise weight="bold" className="w-3.5 h-3.5" />
+                    {tr('Recover Workspace', 'استعادة مساحة العمل')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={this.handleSafeReset}
+                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold studio-btn cursor-pointer"
+                  >
+                    <Folders weight="bold" className="w-3.5 h-3.5" />
+                    {tr('Safe Reset to Projects Hub', 'إعادة آمنة إلى مكتبة المشاريع')}
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 onClick={() => window.location.reload()}
@@ -86,6 +189,6 @@ export class ErrorBoundary extends Component<Props, State> {
       );
     }
 
-    return this.props.children;
+    return <Fragment key={this.state.recoveryGeneration}>{this.props.children}</Fragment>;
   }
 }

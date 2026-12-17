@@ -29,7 +29,9 @@ import {
   SPINE_WIDTH_PROFILE_PRESETS,
   type SpinePresetId,
 } from '../../../domain/vector/liveSpineEngine';
+import type { ProjectLiveSpineStylePatch } from '../../../domain/vector/liveSpineSync';
 import { useUiLocale } from '../../../i18n/uiLocale';
+import { StudioNumberInput } from '../../ui/StudioNumberInput';
 import type { ActiveTool } from '../workspaceTypes';
 import { LiveSpineTerminalControls } from './LiveSpineTerminalControls';
 
@@ -54,6 +56,9 @@ interface LiveSpineInspectorSectionProps {
   onScaleProjectLiveSpinesWeight?: (
     multiplier: number,
   ) => { updatedGlyphCount: number; updatedSpineCount: number } | null;
+  onSyncProjectQalamStyle?: (
+    stylePatch: ProjectLiveSpineStylePatch,
+  ) => { updatedGlyphCount: number; updatedSpineCount: number } | null;
 }
 
 export function LiveSpineInspectorSection({
@@ -75,6 +80,7 @@ export function LiveSpineInspectorSection({
   onDeleteLiveSpine,
   onConvertOpenContourToLiveSpine,
   onScaleProjectLiveSpinesWeight,
+  onSyncProjectQalamStyle,
 }: LiveSpineInspectorSectionProps) {
   const { locale, tr } = useUiLocale();
   const [open, setOpen] = useState(true);
@@ -82,6 +88,11 @@ export function LiveSpineInspectorSection({
   const [weightMultiplier, setWeightMultiplier] = useState('1.15');
   const [confirmBakeSpineId, setConfirmBakeSpineId] = useState<string | null>(null);
   const [activeTerminalTab, setActiveTerminalTab] = useState<'start' | 'end'>('start');
+  const [qalamSyncOpen, setQalamSyncOpen] = useState(false);
+  const [syncAngle, setSyncAngle] = useState(true);
+  const [syncContrast, setSyncContrast] = useState(true);
+  const [syncCaps, setSyncCaps] = useState(true);
+  const [syncWidthScale, setSyncWidthScale] = useState<number>(1);
 
   const openManualContours = useMemo(() => {
     if (!editableGraph) return [];
@@ -297,13 +308,14 @@ export function LiveSpineInspectorSection({
           )}
 
           {activeSpine ? (
-            <div className="space-y-2.5 p-2 bg-[#16181D] border border-[#3A3E47]">
+            <div className="space-y-2.5 p-2 bg-[#16181D] border border-[#2E333D]">
               {/* Non-destructive status badge + Continue Spine button */}
-              <div className="flex items-center justify-between gap-1.5 pb-1.5 border-b border-[#2D313A]">
+              <div className="flex items-center justify-between gap-1.5 pb-1.5 border-b border-[#262B34]">
                 <span
                   data-testid="live-spine-non-destructive-badge"
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#12261F] border border-[#34D399]/50 text-[9.5px] font-semibold text-[#6EE7B7]"
+                  className="inline-flex items-center gap-1.5 px-1.5 py-0.5 bg-[#16231D] text-[9.5px] font-medium text-[#6EE7B7]"
                 >
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#34D399] shrink-0" />
                   <span>
                     {tr('Live · Auto-expands on Export', 'حي · يُصدَّر تلقائياً بدون Bake')}
                   </span>
@@ -313,7 +325,7 @@ export function LiveSpineInspectorSection({
                     type="button"
                     data-testid="live-spine-continue"
                     onClick={() => onContinueLiveSpine(activeSpine.id)}
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-none studio-btn text-[9.5px] font-semibold text-[#BAE6FD] hover:text-white cursor-pointer shrink-0"
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-none studio-chip text-[9.5px] font-medium text-[#BAE6FD] hover:text-white cursor-pointer shrink-0"
                   >
                     <PenNib weight="fill" className="w-2.5 h-2.5 text-[#38BDF8]" />
                     <span>{tr('Continue', 'متابعة')}</span>
@@ -323,7 +335,7 @@ export function LiveSpineInspectorSection({
 
               {/* Mode toggle + visibility / lock */}
               <div className="flex items-center justify-between gap-1.5">
-                <div className="flex-1 grid grid-cols-2 gap-1">
+                <div className="studio-segmented flex flex-1 h-6">
                   {(
                     [
                       ['perpendicular', tr('Geometric', 'هندسي')],
@@ -340,61 +352,66 @@ export function LiveSpineInspectorSection({
                           draft.mode = mode;
                         })
                       }
-                      className={`py-1 text-[10.5px] font-semibold rounded-none cursor-pointer ${
-                        activeSpine.mode === mode ? 'studio-btn-active' : 'studio-btn'
+                      className={`flex-1 h-full text-[10.5px] cursor-pointer transition-colors ${
+                        activeSpine.mode === mode
+                          ? 'bg-[#1E2B16] text-[#A3E052] font-semibold shadow-[inset_0_-1.5px_0_#8CC63F]'
+                          : 'bg-transparent text-[#9FA6B4] font-medium hover:text-white hover:bg-[#2B303B]'
                       }`}
                     >
                       {label}
                     </button>
                   ))}
                 </div>
-                <button
-                  type="button"
-                  aria-label={tr('Toggle spine visibility', 'إظهار/إخفاء السبلاين')}
-                  onClick={() =>
-                    patchActiveSpine((draft) => {
-                      draft.visible = !draft.visible;
-                    })
-                  }
-                  className="p-1 studio-btn rounded-none cursor-pointer"
-                >
-                  {activeSpine.visible ? (
-                    <Eye weight="fill" className="w-3.5 h-3.5" />
-                  ) : (
-                    <EyeSlash weight="fill" className="w-3.5 h-3.5 text-[#8E95A2]" />
-                  )}
-                </button>
-                <button
-                  type="button"
-                  aria-label={tr('Toggle spine lock', 'قفل/فتح السبلاين')}
-                  onClick={() =>
-                    patchActiveSpine((draft) => {
-                      draft.locked = !draft.locked;
-                    })
-                  }
-                  className="p-1 studio-btn rounded-none cursor-pointer"
-                >
-                  {activeSpine.locked ? (
-                    <Lock weight="fill" className="w-3.5 h-3.5 text-[#FBBF24]" />
-                  ) : (
-                    <LockOpen weight="fill" className="w-3.5 h-3.5" />
-                  )}
-                </button>
+                <div className="studio-segmented h-6 shrink-0">
+                  <button
+                    type="button"
+                    aria-label={tr('Toggle spine visibility', 'إظهار/إخفاء السبلاين')}
+                    onClick={() =>
+                      patchActiveSpine((draft) => {
+                        draft.visible = !draft.visible;
+                      })
+                    }
+                    className="w-6 h-full flex items-center justify-center bg-transparent text-[#B8BEC9] hover:text-white hover:bg-[#2F3440] cursor-pointer"
+                  >
+                    {activeSpine.visible ? (
+                      <Eye weight="fill" className="w-3.5 h-3.5 text-[#8CC63F]" />
+                    ) : (
+                      <EyeSlash weight="regular" className="w-3.5 h-3.5 text-[#7D8593]" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={tr('Toggle spine lock', 'قفل/فتح السبلاين')}
+                    onClick={() =>
+                      patchActiveSpine((draft) => {
+                        draft.locked = !draft.locked;
+                      })
+                    }
+                    className="w-6 h-full flex items-center justify-center bg-transparent text-[#B8BEC9] hover:text-white hover:bg-[#2F3440] cursor-pointer"
+                  >
+                    {activeSpine.locked ? (
+                      <Lock weight="fill" className="w-3.5 h-3.5 text-[#FBBF24]" />
+                    ) : (
+                      <LockOpen weight="regular" className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </div>
               </div>
 
               {/* Base Width / Angle / Contrast */}
               <div className="grid grid-cols-3 gap-1.5">
-                <label className="space-y-0.5">
+                <div className="space-y-0.5">
                   <span className="block text-[9.5px] text-[#8E95A2]">
                     {tr('Base W', 'العرض')}
                   </span>
-                  <input
-                    type="number"
-                    dir="ltr"
+                  <StudioNumberInput
+                    size="2xs"
                     data-testid="live-spine-base-width"
+                    aria-label={tr('Base Width', 'العرض الأساسي')}
                     min={4}
                     max={400}
                     step={2}
+                    unit="u"
                     value={Math.round(activeSpine.baseWidth)}
                     onChange={(e) => {
                       const v = Number(e.target.value);
@@ -410,22 +427,22 @@ export function LiveSpineInspectorSection({
                         }));
                       });
                     }}
-                    className="w-full px-1.5 py-1 bg-[#14171C] border border-[#434853] font-mono text-[10.5px] text-[#DCE0E8] focus:outline-none focus:border-[#8CC63F]"
                   />
-                </label>
+                </div>
 
-                <label className="space-y-0.5">
+                <div className="space-y-0.5">
                   <span className="block text-[9.5px] text-[#8E95A2]">
                     {tr('Angle °', 'الزاوية °')}
                   </span>
-                  <input
-                    type="number"
-                    dir="ltr"
+                  <StudioNumberInput
+                    size="2xs"
                     data-testid="live-spine-angle"
+                    aria-label={tr('Nib Angle', 'زاوية القلم')}
                     disabled={activeSpine.mode !== 'calligraphic'}
                     min={0}
                     max={180}
                     step={1}
+                    unit="°"
                     value={Math.round(activeSpine.baseAngleDeg)}
                     onChange={(e) => {
                       const v = Number(e.target.value);
@@ -434,22 +451,22 @@ export function LiveSpineInspectorSection({
                         draft.baseAngleDeg = ((v % 180) + 180) % 180;
                       });
                     }}
-                    className="w-full px-1.5 py-1 bg-[#14171C] border border-[#434853] font-mono text-[10.5px] text-[#DCE0E8] disabled:opacity-40 focus:outline-none focus:border-[#8CC63F]"
                   />
-                </label>
+                </div>
 
-                <label className="space-y-0.5">
+                <div className="space-y-0.5">
                   <span className="block text-[9.5px] text-[#8E95A2]">
                     {tr('Contrast %', 'التباين %')}
                   </span>
-                  <input
-                    type="number"
-                    dir="ltr"
+                  <StudioNumberInput
+                    size="2xs"
                     data-testid="live-spine-contrast"
+                    aria-label={tr('Contrast percent', 'نسبة التباين')}
                     disabled={activeSpine.mode !== 'calligraphic'}
                     min={5}
                     max={100}
                     step={5}
+                    unit="%"
                     value={Math.round(activeSpine.baseContrast * 100)}
                     onChange={(e) => {
                       const v = Number(e.target.value);
@@ -458,9 +475,8 @@ export function LiveSpineInspectorSection({
                         draft.baseContrast = Math.max(0.05, Math.min(1, v / 100));
                       });
                     }}
-                    className="w-full px-1.5 py-1 bg-[#14171C] border border-[#434853] font-mono text-[10.5px] text-[#DCE0E8] disabled:opacity-40 focus:outline-none focus:border-[#8CC63F]"
                   />
-                </label>
+                </div>
               </div>
 
               {/* Start & End Caps + Parametric Arabic Terminals */}
@@ -549,15 +565,15 @@ export function LiveSpineInspectorSection({
                   {/* Selected Stop quick numeric editor */}
                   {activeStop && (
                     <div className="grid grid-cols-3 gap-1 pt-0.5">
-                      <label className="space-y-0.5">
+                      <div className="space-y-0.5">
                         <span className="block text-[9px] text-[#8E95A2]">
                           {tr('Stop %', 'الموضع %')}
                         </span>
-                        <input
-                          type="number"
-                          dir="ltr"
+                        <StudioNumberInput
+                          size="2xs"
                           min={0}
                           max={100}
+                          step={1}
                           value={Math.round(activeStop.position * 100)}
                           onChange={(e) => {
                             const v = Number(e.target.value);
@@ -567,18 +583,17 @@ export function LiveSpineInspectorSection({
                               });
                             }
                           }}
-                          className="w-full px-1 py-0.5 bg-[#14171C] border border-[#434853] font-mono text-[10px] text-[#DCE0E8]"
                         />
-                      </label>
-                      <label className="space-y-0.5">
+                      </div>
+                      <div className="space-y-0.5">
                         <span className="block text-[9px] text-[#8E95A2]">
                           {tr('Left u', 'يسار u')}
                         </span>
-                        <input
-                          type="number"
-                          dir="ltr"
+                        <StudioNumberInput
+                          size="2xs"
                           min={0}
                           max={400}
+                          step={1}
                           value={Math.round(activeStop.widthLeft * 10) / 10}
                           onChange={(e) => {
                             const v = Number(e.target.value);
@@ -588,18 +603,17 @@ export function LiveSpineInspectorSection({
                               });
                             }
                           }}
-                          className="w-full px-1 py-0.5 bg-[#14171C] border border-[#434853] font-mono text-[10px] text-[#DCE0E8]"
                         />
-                      </label>
-                      <label className="space-y-0.5">
+                      </div>
+                      <div className="space-y-0.5">
                         <span className="block text-[9px] text-[#8E95A2]">
                           {tr('Right u', 'يمين u')}
                         </span>
-                        <input
-                          type="number"
-                          dir="ltr"
+                        <StudioNumberInput
+                          size="2xs"
                           min={0}
                           max={400}
+                          step={1}
                           value={Math.round(activeStop.widthRight * 10) / 10}
                           onChange={(e) => {
                             const v = Number(e.target.value);
@@ -609,9 +623,8 @@ export function LiveSpineInspectorSection({
                               });
                             }
                           }}
-                          className="w-full px-1 py-0.5 bg-[#14171C] border border-[#434853] font-mono text-[10px] text-[#DCE0E8]"
                         />
-                      </label>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -629,7 +642,7 @@ export function LiveSpineInspectorSection({
                       type="button"
                       data-testid={`spine-preset-${preset.id}`}
                       onClick={() => onApplySpinePreset(activeSpine.id, preset.id)}
-                      className="px-1.5 py-1 text-[10px] studio-btn rounded-none text-start truncate cursor-pointer hover:text-[#8CC63F]"
+                      className="px-1.5 py-1 text-[10px] studio-chip rounded-none text-start truncate cursor-pointer hover:text-[#A3E052]"
                     >
                       {locale === 'ar' ? preset.labelAr : preset.labelEn}
                     </button>
@@ -659,6 +672,149 @@ export function LiveSpineInspectorSection({
                     <span>{tr('Delete', 'حذف')}</span>
                   </button>
                 </div>
+
+                {onSyncProjectQalamStyle && projectSpineStats.spineCount > 0 && (
+                  <div className="space-y-1.5">
+                    <button
+                      type="button"
+                      data-testid="live-spine-sync-qalam-global"
+                      aria-expanded={qalamSyncOpen}
+                      onClick={() => setQalamSyncOpen((prev) => !prev)}
+                      title={tr(
+                        'Selectively sync Qalam angle, contrast, caps, or relative width across every live spine in the font',
+                        'توحيد انتقائي لزاوية القلم أو التباين أو النهايات أو السماكة النسبية عبر جميع حروف السبلاين الحي',
+                      )}
+                      className={`w-full py-1 px-1.5 rounded-none inline-flex items-center justify-between gap-1.5 text-[10px] cursor-pointer ${
+                        qalamSyncOpen
+                          ? 'studio-btn-active text-[#C8F08D]'
+                          : 'studio-btn-elevated text-[#BAE6FD] hover:text-white'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <PenNib weight="fill" className="w-3 h-3 text-[#38BDF8]" />
+                        <span>
+                          {tr(
+                            `Sync Qalam to All (${projectSpineStats.glyphCount}g)`,
+                            `توحيد القلم لكل الحروف (${projectSpineStats.glyphCount})`,
+                          )}
+                        </span>
+                      </span>
+                      <CaretRight
+                        weight="bold"
+                        className={`w-2.5 h-2.5 transition-transform ${
+                          qalamSyncOpen ? 'rotate-90' : locale === 'ar' ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+
+                    {qalamSyncOpen && (
+                      <div
+                        data-testid="live-spine-sync-qalam-panel"
+                        className="p-2 bg-[#161920] border border-[#343A46] space-y-2 text-[10px]"
+                      >
+                        <div className="grid grid-cols-3 gap-1">
+                          <label className="inline-flex items-center gap-1 text-[#DCE0E8] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              data-testid="qalam-sync-angle-check"
+                              checked={syncAngle}
+                              onChange={(e) => setSyncAngle(e.target.checked)}
+                              className="accent-[#8CC63F]"
+                            />
+                            <span>{tr('Angle', 'الزاوية')}</span>
+                          </label>
+                          <label className="inline-flex items-center gap-1 text-[#DCE0E8] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              data-testid="qalam-sync-contrast-check"
+                              checked={syncContrast}
+                              onChange={(e) => setSyncContrast(e.target.checked)}
+                              className="accent-[#8CC63F]"
+                            />
+                            <span>{tr('Contrast', 'التباين')}</span>
+                          </label>
+                          <label className="inline-flex items-center gap-1 text-[#DCE0E8] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              data-testid="qalam-sync-caps-check"
+                              checked={syncCaps}
+                              onChange={(e) => setSyncCaps(e.target.checked)}
+                              className="accent-[#8CC63F]"
+                            />
+                            <span>{tr('Caps', 'النهايات')}</span>
+                          </label>
+                        </div>
+
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between text-[9.5px] text-[#8E95A2]">
+                            <span>{tr('Relative Width Scale', 'تعديل نسبي للسماكة')}</span>
+                            <span dir="ltr" className="font-mono text-[#8CC63F]">
+                              {Math.round(syncWidthScale * 100)}%
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-4 gap-1" dir="ltr">
+                            {[
+                              { label: '-10%', val: 0.9 },
+                              { label: '100%', val: 1 },
+                              { label: '+10%', val: 1.1 },
+                              { label: '+20%', val: 1.2 },
+                            ].map((opt) => (
+                              <button
+                                key={opt.label}
+                                type="button"
+                                data-testid={`qalam-sync-scale-${Math.round(opt.val * 100)}`}
+                                onClick={() => setSyncWidthScale(opt.val)}
+                                className={`py-0.5 text-[9.5px] font-mono rounded-none cursor-pointer ${
+                                  Math.abs(syncWidthScale - opt.val) < 1e-3
+                                    ? 'studio-btn-active'
+                                    : 'studio-chip text-[#A4ABB8] hover:text-white'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          data-testid="live-spine-sync-qalam-apply"
+                          disabled={
+                            !syncAngle &&
+                            !syncContrast &&
+                            !syncCaps &&
+                            Math.abs(syncWidthScale - 1) < 1e-4
+                          }
+                          onClick={() => {
+                            const patch: ProjectLiveSpineStylePatch = {};
+                            if (syncCaps) {
+                              patch.mode = activeSpine.mode;
+                              patch.startCap = activeSpine.startCap;
+                              patch.endCap = activeSpine.endCap;
+                            }
+                            if (syncAngle) patch.angleDeg = activeSpine.baseAngleDeg;
+                            if (syncContrast) patch.contrast = activeSpine.baseContrast;
+                            if (Math.abs(syncWidthScale - 1) > 1e-4) {
+                              patch.widthScale = syncWidthScale;
+                            }
+                            onSyncProjectQalamStyle(patch);
+                            setSyncWidthScale(1);
+                            setQalamSyncOpen(false);
+                          }}
+                          className="w-full py-1 px-2 bg-[#1E2B16] border border-[#5B8728] text-[#C8F08D] hover:bg-[#25361B] disabled:opacity-40 rounded-none font-semibold text-[10px] inline-flex items-center justify-center gap-1 cursor-pointer"
+                        >
+                          <Check weight="bold" className="w-3 h-3 text-[#8CC63F]" />
+                          <span>
+                            {tr(
+                              `Apply to ${projectSpineStats.glyphCount} Glyphs`,
+                              `تطبيق على ${projectSpineStats.glyphCount} حرفاً`,
+                            )}
+                          </span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Destructive Bake requires explicit 2-step confirmation */}
                 {confirmBakeSpineId === activeSpine.id ? (
@@ -804,9 +960,9 @@ export function LiveSpineInspectorSection({
                     ))}
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <input
-                      type="number"
-                      dir="ltr"
+                    <StudioNumberInput
+                      size="xs"
+                      prefix="×"
                       data-testid="weight-scale-input"
                       aria-label={tr('Weight scale multiplier', 'معامل تكبير السماكة')}
                       min={0.25}
@@ -814,13 +970,13 @@ export function LiveSpineInspectorSection({
                       step={0.05}
                       value={weightMultiplier}
                       onChange={(e) => setWeightMultiplier(e.target.value)}
-                      className="w-20 px-1.5 py-1 bg-[#14171C] border border-[#434853] font-mono text-[10.5px] text-[#DCE0E8] focus:outline-none focus:border-[#8CC63F]"
+                      className="w-24 shrink-0"
                     />
                     <button
                       type="button"
                       data-testid="apply-project-spine-weight-scale"
                       onClick={handleApplyWeightScale}
-                      className="flex-1 py-1 px-2 studio-btn-primary rounded-none inline-flex items-center justify-center gap-1 text-[10.5px] font-semibold cursor-pointer"
+                      className="flex-1 h-6 px-2 studio-btn-primary rounded-none inline-flex items-center justify-center gap-1 text-[10.5px] font-semibold cursor-pointer"
                     >
                       <Check weight="bold" className="w-3 h-3" />
                       <span>{tr('Scale All Spines', 'تطبيق على الجميع')}</span>

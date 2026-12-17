@@ -10,6 +10,7 @@ import {
   type LocalFontCompileOptions,
   type LocalFontCompileResult,
 } from './localFontCompiler';
+import { inferWeightClassFromStyleName } from './sfnt/os2AndHeadPatcher';
 import { encodeWoff2FromSfnt } from './sfnt/woff2Codec';
 import type { FontProject } from './types';
 
@@ -60,16 +61,7 @@ export function buildProjectSlug(project: FontProject): string {
 }
 
 function resolveCssWeight(styleName: string): number {
-  const lower = styleName.toLowerCase();
-  if (lower.includes('thin') || lower.includes('hairline')) return 100;
-  if (lower.includes('extralight') || lower.includes('ultralight')) return 200;
-  if (lower.includes('light')) return 300;
-  if (lower.includes('medium')) return 500;
-  if (lower.includes('semibold') || lower.includes('demibold')) return 600;
-  if (lower.includes('extrabold') || lower.includes('ultrabold')) return 800;
-  if (lower.includes('bold')) return 700;
-  if (lower.includes('black') || lower.includes('heavy')) return 900;
-  return 400;
+  return inferWeightClassFromStyleName(styleName);
 }
 
 function resolveCssStyle(styleName: string): 'normal' | 'italic' | 'oblique' {

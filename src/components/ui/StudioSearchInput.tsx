@@ -5,7 +5,7 @@ import { useUiLocale } from '../../i18n/uiLocale';
 export interface StudioSearchInputProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'size'> {
   wrapperClassName?: string;
-  size?: 'sm' | 'md';
+  size?: 'xs' | 'sm' | 'md';
 }
 
 export const StudioSearchInput = forwardRef<HTMLInputElement, StudioSearchInputProps>(
@@ -27,6 +27,19 @@ export const StudioSearchInput = forwardRef<HTMLInputElement, StudioSearchInputP
 
     const hasValue = typeof value === 'string' ? value.length > 0 : Boolean(value);
 
+    const sizeClass =
+      size === 'xs'
+        ? hasValue
+          ? 'h-6 ps-7 pe-6 text-[11px]'
+          : 'h-6 ps-7 pe-2 text-[11px]'
+        : size === 'md'
+          ? hasValue
+            ? 'h-8 ps-8 pe-7 text-xs'
+            : 'h-8 ps-8 pe-2.5 text-xs'
+          : hasValue
+            ? 'h-7 ps-7 pe-6 text-xs'
+            : 'h-7 ps-7 pe-2.5 text-xs';
+
     const handleClear = () => {
       const el = localRef.current;
       if (!el) return;
@@ -43,22 +56,13 @@ export const StudioSearchInput = forwardRef<HTMLInputElement, StudioSearchInputP
       el.focus({ preventScroll: true });
     };
 
-    const paddingClass =
-      size === 'md'
-        ? hasValue
-          ? 'ps-9 pe-8 py-2 text-xs'
-          : 'ps-9 pe-3 py-2 text-xs'
-        : hasValue
-          ? 'ps-8 pe-7 py-1.5 text-xs'
-          : 'ps-8 pe-3 py-1.5 text-xs';
-
     return (
       <div className={`relative ${wrapperClassName}`}>
         <MagnifyingGlass
-          weight="fill"
+          weight="regular"
           aria-hidden="true"
           className={`text-[#8E95A2] absolute top-1/2 -translate-y-1/2 pointer-events-none ${
-            size === 'md' ? 'w-4 h-4 start-3' : 'w-3.5 h-3.5 start-2.5'
+            size === 'md' ? 'w-3.5 h-3.5 start-2.5' : 'w-3.5 h-3.5 start-2'
           }`}
         />
         <input
@@ -66,7 +70,7 @@ export const StudioSearchInput = forwardRef<HTMLInputElement, StudioSearchInputP
           ref={assignRef}
           type="search"
           value={value}
-          className={`w-full bg-[#16181D] border border-[#434853] hover:border-[#59606F] focus:border-[#8CC63F] focus:ring-1 focus:ring-[#8CC63F]/30 focus:outline-none rounded-none text-[#DCE0E8] placeholder:text-[#8E95A2] transition-colors ${paddingClass} ${className}`}
+          className={`w-full bg-[#16181D] border border-[#3A3E47] hover:border-[#535A68] focus:border-[#8CC63F] focus:ring-1 focus:ring-[#8CC63F]/25 focus:outline-none rounded-none text-[#DCE0E8] placeholder:text-[#7D8593] transition-colors ${sizeClass} ${className}`}
         />
         {hasValue && (
           <button
@@ -75,9 +79,9 @@ export const StudioSearchInput = forwardRef<HTMLInputElement, StudioSearchInputP
             onMouseDown={(e) => e.preventDefault()}
             onClick={handleClear}
             aria-label={tr('Clear search', 'مسح البحث')}
-            className="absolute end-1.5 top-1/2 -translate-y-1/2 p-0.5 rounded-none bg-[#2C3038] text-[#B8BEC9] hover:text-[#1C1E22] hover:bg-[#C8CDD8] transition-colors cursor-pointer"
+            className="absolute end-1 top-1/2 -translate-y-1/2 w-4 h-4 inline-flex items-center justify-center rounded-none text-[#8E95A2] hover:text-[#FFFFFF] hover:bg-[#313642] transition-colors cursor-pointer"
           >
-            <X weight="bold" className="w-3 h-3" />
+            <X weight="bold" className="w-2.5 h-2.5" />
           </button>
         )}
       </div>

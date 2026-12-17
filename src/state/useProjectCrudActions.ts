@@ -5,6 +5,7 @@ import {
   type SetStateAction,
 } from 'react';
 import { createFontProject, duplicateFontProject } from '../domain/projectFactory';
+import { createWeightVariantProject } from '../domain/vector/liveSpineSync';
 import {
   SAMPLE_DEMO_FAMILY_NAME,
   createSampleDemoFontProject,
@@ -40,7 +41,7 @@ interface UseProjectCrudActionsParams {
     updaterOrNext: FontProject[] | ((prev: FontProject[]) => FontProject[]),
   ) => void;
   commitActiveProjectId: (nextId: string | null) => void;
-  cancelAutosave: () => void;
+  flushPendingAutosave: (excludeProjectId?: string) => Promise<void>;
   persistProjectImmediate: (project: FontProject) => Promise<void>;
   updateActiveProject: (
     updater: (current: FontProject) => FontProject,
@@ -64,7 +65,7 @@ export function useProjectCrudActions({
   setActiveSection,
   commitProjects,
   commitActiveProjectId,
-  cancelAutosave,
+  flushPendingAutosave,
   persistProjectImmediate,
   updateActiveProject,
   loadSnapshotsForProject,
@@ -91,7 +92,7 @@ export function useProjectCrudActions({
       const target = projectsRef.current.find((p) => p.id === projectId);
       if (!target) return;
 
-      cancelAutosave();
+      await flushPendingAutosave();
       const sameProject = activeProjectIdRef.current === target.id;
       commitActiveProjectId(target.id);
 
@@ -119,8 +120,8 @@ export function useProjectCrudActions({
     },
     [
       activeProjectIdRef,
-      cancelAutosave,
       commitActiveProjectId,
+      flushPendingAutosave,
       loadSnapshotsForProject,
       projectsRef,
       sessionsByProjectRef,
@@ -133,7 +134,7 @@ export function useProjectCrudActions({
 
   const createProject = useCallback(
     async (input: NewProjectInput): Promise<FontProject> => {
-      cancelAutosave();
+      await flushPendingAutosave();
       const created = createFontProject(input);
       deletedProjectIdsRef.current.delete(created.id);
       await persistProjectImmediate(created);
@@ -157,10 +158,10 @@ export function useProjectCrudActions({
       return created;
     },
     [
-      cancelAutosave,
       commitActiveProjectId,
       commitProjects,
       deletedProjectIdsRef,
+      flushPendingAutosave,
       notify,
       persistProjectImmediate,
       setActiveSection,
@@ -174,9 +175,7 @@ export function useProjectCrudActions({
     async (projectId: string, familyName: string, styleName: string) => {
       const target = projectsRef.current.find((p) => p.id === projectId);
       if (!target) return;
-      if (activeProjectIdRef.current === projectId) {
-        cancelAutosave();
-      }
+      await flushPendingAutosave(projectId);
       const updated: FontProject = {
         ...target,
         updatedAt: new Date().toISOString(),
@@ -200,7 +199,7 @@ export function useProjectCrudActions({
         ),
       );
     },
-    [activeProjectIdRef, cancelAutosave, commitProjects, notify, persistProjectImmediate, projectsRef],
+    [commitProjects, flushPendingAutosave, notify, persistProjectImmediate, projectsRef],
   );
 
   const duplicateProject = useCallback(
@@ -226,9 +225,7 @@ export function useProjectCrudActions({
     async (projectId: string) => {
       const target = projectsRef.current.find((p) => p.id === projectId);
       if (!target) return;
-      if (activeProjectIdRef.current === projectId) {
-        cancelAutosave();
-      }
+      await flushPendingAutosave(projectId);
       const updated: FontProject = {
         ...target,
         archived: !target.archived,
@@ -249,7 +246,7 @@ export function useProjectCrudActions({
             ),
       );
     },
-    [activeProjectIdRef, cancelAutosave, commitProjects, notify, persistProjectImmediate, projectsRef],
+    [commitProjects, flushPendingAutosave, notify, persistProjectImmediate, projectsRef],
   );
 
   const deleteProject = useCallback(
@@ -257,7 +254,7 @@ export function useProjectCrudActions({
       const target = projectsRef.current.find((p) => p.id === projectId);
       if (!target) return;
 
-      cancelAutosave();
+      await flushPendingAutosave(projectId);
       deletedProjectIdsRef.current.add(projectId);
 
       try {
@@ -309,11 +306,11 @@ export function useProjectCrudActions({
     },
     [
       activeProjectIdRef,
-      cancelAutosave,
       clearProjectWorkspaceHistory,
       commitActiveProjectId,
       commitProjects,
       deletedProjectIdsRef,
+      flushPendingAutosave,
       notify,
       projectsRef,
       repoRef,
@@ -371,7 +368,7 @@ export function useProjectCrudActions({
         return { ok: false, error: parsed.error };
       }
 
-      cancelAutosave();
+      await flushPendingAutosave();
       const imported = parsed.project;
       const existingSameId = projectsRef.current.some((p) => p.id === imported.id);
       const projectToStore: FontProject = existingSameId
@@ -399,10 +396,10 @@ export function useProjectCrudActions({
       return { ok: true };
     },
     [
-      cancelAutosave,
       commitActiveProjectId,
       commitProjects,
       deletedProjectIdsRef,
+      flushPendingAutosave,
       notify,
       persistProjectImmediate,
       projectsRef,
@@ -414,7 +411,7 @@ export function useProjectCrudActions({
 
   const importCompiledFontProject = useCallback(
     async (projectToStore: FontProject): Promise<FontProject> => {
-      cancelAutosave();
+      await flushPendingAutosave();
       deletedProjectIdsRef.current.delete(projectToStore.id);
       await persistProjectImmediate(projectToStore);
       await syncMetaSafe(projectToStore.id);
@@ -446,10 +443,10 @@ export function useProjectCrudActions({
       return projectToStore;
     },
     [
-      cancelAutosave,
       commitActiveProjectId,
       commitProjects,
       deletedProjectIdsRef,
+      flushPendingAutosave,
       notify,
       persistProjectImmediate,
       setActiveSection,
@@ -485,7 +482,7 @@ export function useProjectCrudActions({
         return existing;
       }
 
-      cancelAutosave();
+      await flushPendingAutosave();
       const sample = createSampleDemoFontProject();
       deletedProjectIdsRef.current.delete(sample.id);
       await persistProjectImmediate(sample);
@@ -523,10 +520,10 @@ export function useProjectCrudActions({
       return sample;
     },
     [
-      cancelAutosave,
       commitActiveProjectId,
       commitProjects,
       deletedProjectIdsRef,
+      flushPendingAutosave,
       notify,
       openProject,
       persistProjectImmediate,
@@ -538,12 +535,81 @@ export function useProjectCrudActions({
     ],
   );
 
+  const createWeightVariant = useCallback(
+    async (options: {
+      styleName: string;
+      weightMultiplier: number;
+      openAfterCreate?: boolean;
+    }): Promise<FontProject | null> => {
+      const current = projectsRef.current.find((p) => p.id === activeProjectIdRef.current) ?? null;
+      if (!current) return null;
+
+      const { variantProject, affectedGlyphCount, totalSpineCount } = createWeightVariantProject(
+        current,
+        {
+          styleName: options.styleName,
+          weightMultiplier: options.weightMultiplier,
+          rebalanceSpacing: true,
+        },
+      );
+
+      if (totalSpineCount === 0) {
+        notify(
+          'warning',
+          trStore(
+            'Weight variants require Live Variable Spine glyphs. Draw or convert strokes to Live Spines first.',
+            'توليد الأوزان يتطلب حروفاً مرسومة بالسبلاين الحي المتغير أولاً.',
+          ),
+        );
+        return null;
+      }
+
+      await flushPendingAutosave();
+      deletedProjectIdsRef.current.delete(variantProject.id);
+      await persistProjectImmediate(variantProject);
+
+      commitProjects((prev) => [variantProject, ...prev]);
+
+      if (options.openAfterCreate) {
+        await syncMetaSafe(variantProject.id);
+        commitActiveProjectId(variantProject.id);
+        const firstOutlined =
+          variantProject.glyphs.find((g) => g.asset !== null && g.productionName !== 'space') ??
+          variantProject.glyphs[0] ??
+          null;
+        setSelectedGlyphId(firstOutlined?.id ?? null);
+      }
+
+      notify(
+        'success',
+        trStore(
+          `Created "${variantProject.metadata.familyName} ${variantProject.metadata.styleName}" (${affectedGlyphCount} glyphs scaled ×${options.weightMultiplier}).`,
+          `تم إنشاء وزن "${variantProject.metadata.familyName} ${variantProject.metadata.styleName}" (تعديل ${affectedGlyphCount} حرف ×${options.weightMultiplier}).`,
+        ),
+      );
+      return variantProject;
+    },
+    [
+      activeProjectIdRef,
+      commitActiveProjectId,
+      commitProjects,
+      deletedProjectIdsRef,
+      flushPendingAutosave,
+      notify,
+      persistProjectImmediate,
+      projectsRef,
+      setSelectedGlyphId,
+      syncMetaSafe,
+    ],
+  );
+
   return {
     openProject,
     createProject,
     openSampleDemoProject,
     renameProject,
     duplicateProject,
+    createWeightVariant,
     toggleArchiveProject,
     deleteProject,
     exportProjectArchive,

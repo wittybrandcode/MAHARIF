@@ -4,7 +4,9 @@ import { calculateRightSideBearing, createDefaultFontMetrics } from '../fontUnit
 import { computeExactPathDataBounds } from '../nodeToolEngine';
 import { autoFixGlyphWinding } from '../pathGeometry';
 import { decodeWoff2ToSfnt, isWoff2Magic } from '../sfnt/woff2Codec';
+import { unpackWoff1ToSfnt } from '../sfntTableWriters';
 import type { BoundingBox, FontMetadata, FontMetrics, UnitsPerEm } from '../types';
+import { LATIN_COMPANION_SPECS } from './latinCompanionMerger';
 import {
   createFailedFontInspection,
   MAX_FONT_FILE_BYTES,
@@ -64,9 +66,33 @@ export function inspectFontBinary(
     ]);
   }
 
+  let workingBuffer = arrayBuffer;
+  const isWoff1 =
+    head.length === 4 &&
+    head[0] === 0x77 && // 'w'
+    head[1] === 0x4f && // 'O'
+    head[2] === 0x46 && // 'F'
+    head[3] === 0x46;   // 'F'
+
+  if (isWoff1) {
+    try {
+      const unpacked = unpackWoff1ToSfnt(new Uint8Array(arrayBuffer));
+      workingBuffer = unpacked.buffer.slice(
+        unpacked.byteOffset,
+        unpacked.byteOffset + unpacked.byteLength,
+      ) as ArrayBuffer;
+    } catch (err) {
+      return createFailedFontInspection(filename, byteLength, [
+        `Unable to unpack WOFF 1.0 font "${filename}": ${
+          err instanceof Error ? err.message : 'Corrupted WOFF container.'
+        }`,
+      ]);
+    }
+  }
+
   let font: opentypeNamespace.Font;
   try {
-    font = opentype.parse(arrayBuffer);
+    font = opentype.parse(workingBuffer);
   } catch (err) {
     return createFailedFontInspection(filename, byteLength, [
       `Unable to parse font binary "${filename}": ${
@@ -394,6 +420,18 @@ export function inspectFontBinary(
     }
   }
 
+  // Detect GPOS features (mark, mkmk, curs, kern) when present in the binary
+  const gposTable = (
+    font.tables as unknown as { gpos?: { features?: Array<{ tag?: string }> } }
+  )?.gpos;
+  if (Array.isArray(gposTable?.features)) {
+    for (const feature of gposTable.features) {
+      if (typeof feature?.tag === 'string' && feature.tag.length > 0) {
+        detectedFeaturesSet.add(feature.tag);
+      }
+    }
+  }
+
   // Tier 3: Arabic Presentation Forms-B (`U+FE80`–`U+FEFC`) fallback
   for (const [cpStr, prodName] of Object.entries(PRESENTATION_FORM_TO_PRODUCTION_NAME)) {
     const cp = Number(cpStr);
@@ -533,6 +571,93 @@ export function inspectFontBinary(
       ],
       warnings,
     );
+  }
+
+  // Preserve merged Latin companion glyphs (A-Z, a-z, 0-9, basic punctuation) for lossless
+  // bilingual round-trips while keeping Latin-only font rejection above intact.
+  const matchedUnicodes = new Set<number>();
+  for (const matched of matchedGlyphs) {
+    if (matched.unicode) {
+      const cp = parseHexUnicode(matched.unicode);
+      if (cp !== null) matchedUnicodes.add(cp);
+    }
+  }
+
+  for (const spec of LATIN_COMPANION_SPECS) {
+    if (resolvedSource.has(spec.productionName) || matchedUnicodes.has(spec.codePoint)) {
+      continue;
+    }
+    const srcIdx = unicodeToGlyphIndex.get(spec.codePoint);
+    if (srcIdx === undefined || srcIdx <= 0 || matchedSourceIndices.has(srcIdx)) {
+      continue;
+    }
+
+    const otGlyph = sourceGlyphs[srcIdx];
+    const { pathData: extractedPaths, openContours } = extractGlyphContours(otGlyph, coordScale);
+    if (extractedPaths.length === 0) continue;
+
+    matchedSourceIndices.add(srcIdx);
+    matchedUnicodes.add(spec.codePoint);
+
+    let normalizedPathData = extractedPaths;
+    let windingFixedFromTrueType = false;
+    const slotWarnings: string[] = [];
+
+    if (openContours > 0) {
+      slotWarnings.push(
+        `Detected ${openContours} open contour${openContours === 1 ? '' : 's'} in source glyph "${otGlyph.name || srcIdx}".`,
+      );
+    }
+
+    const fixed = autoFixGlyphWinding(normalizedPathData);
+    if (fixed.changedCount > 0) {
+      normalizedPathData = fixed.fixedPathData;
+      if (outlineFormat === 'truetype') {
+        windingFixedFromTrueType = true;
+        truetypeWindingNormalized += 1;
+      } else {
+        cffWindingNormalized += 1;
+      }
+    }
+    const hasWindingIssues = fixed.reportAfter.hasWindingIssues;
+    if (fixed.reportAfter.hasWindingIssues && fixed.reportAfter.issueMessage) {
+      slotWarnings.push(fixed.reportAfter.issueMessage);
+    }
+
+    const boundsInFontUnits: BoundingBox = computeExactPathDataBounds(normalizedPathData);
+    const rawAdvance =
+      typeof otGlyph.advanceWidth === 'number' && Number.isFinite(otGlyph.advanceWidth)
+        ? Math.round(otGlyph.advanceWidth * coordScale)
+        : Math.max(200, Math.round(boundsInFontUnits.maxX + 60));
+    const advanceWidth = Math.max(0, Math.min(10000, rawAdvance));
+    const leftSideBearing = Math.round(boundsInFontUnits.minX);
+    const rightSideBearing = calculateRightSideBearing(
+      advanceWidth,
+      leftSideBearing,
+      boundsInFontUnits.width,
+    );
+
+    matchedGlyphs.push({
+      productionName: spec.productionName,
+      baseChar: spec.char,
+      category: spec.category,
+      form: 'isolated',
+      unicode: spec.unicode,
+      sourceGlyphIndex: srcIdx,
+      sourceGlyphName: otGlyph.name || `#${srcIdx}`,
+      matchMethod: 'cmap',
+      advanceWidth,
+      leftSideBearing,
+      rightSideBearing,
+      normalizedPathData,
+      boundsInFontUnits,
+      contourCount: normalizedPathData.length,
+      isSpace: false,
+      hasOpenContours: openContours > 0,
+      hasWindingIssues,
+      windingFixedFromTrueType,
+      warnings: slotWarnings,
+    });
   }
 
   let defaultAdvanceWidth = defaults.defaultAdvanceWidth;

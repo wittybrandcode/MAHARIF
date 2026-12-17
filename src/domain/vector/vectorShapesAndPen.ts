@@ -121,7 +121,10 @@ function nextUniqueContourIndices(graph: EditableGlyphGraph): {
  */
 export function computeContourSignedArea(contour: EditableContour): number {
   const nodes = contour.nodes;
-  if (nodes.length < 3) return 0;
+  if (nodes.length < 2) return 0;
+  if (nodes.length === 2 && !nodes.some((n) => Boolean(n.handleIn || n.handleOut))) {
+    return 0;
+  }
   const pts: Point2D[] = [];
   for (let i = 0; i < nodes.length; i += 1) {
     const a = nodes[i];

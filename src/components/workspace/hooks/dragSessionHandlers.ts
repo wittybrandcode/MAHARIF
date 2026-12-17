@@ -34,6 +34,8 @@ import {
 import { applyTerminalHandleDrag } from '../../../domain/vector/spineTerminals';
 import {
   collectSiblingObjectSnapGuides,
+  computeObjectsBoundingBox,
+  extractCanvasSelectableObjects,
   scaleCanvasObjects,
   translateCanvasObjects,
 } from '../../../domain/vector/canvasObjectSelection';
@@ -836,6 +838,7 @@ export function processDragMouseMove(ctx: DragMoveContext): void {
   }
 
   if (dragState.kind === 'drag_spine_width') {
+    if (!Number.isFinite(fp.x) || !Number.isFinite(fp.y)) return;
     const spines = dragState.initialSpines.map(cloneLiveSpineStroke);
     const targetSpine = spines.find((s) => s.id === dragState.spineId);
     if (!targetSpine) return;
@@ -844,7 +847,7 @@ export function processDragMouseMove(ctx: DragMoveContext): void {
 
     const sampled = sampleLiveSpine(targetSpine);
     const stop = targetSpine.widthStops[stopIdx];
-    const evalPt = evaluateSampledSpineAtU(sampled, stop.position);
+    const evalPt = evaluateSampledSpineAtU(sampled, stop.position, targetSpine.closed);
     if (!evalPt) return;
 
     const dx = fp.x - evalPt.point.x;
@@ -910,10 +913,26 @@ export function processDragMouseMove(ctx: DragMoveContext): void {
     const stopIdx = targetSpine.widthStops.findIndex((st) => st.id === dragState.stopId);
     if (stopIdx < 0) return;
 
+    if (!Number.isFinite(fp.x) || !Number.isFinite(fp.y)) return;
     const proj = projectPointOntoSpine(targetSpine, fp);
     if (!proj) return;
 
-    const nextU = Math.max(0, Math.min(1, Math.round(proj.u * 1000) / 1000));
+    let nextU = Math.max(0, Math.min(1, Math.round(proj.u * 1000) / 1000));
+    const minStopGap = 0.003;
+    const otherPositions = targetSpine.widthStops
+      .filter((st) => st.id !== dragState.stopId)
+      .map((st) => st.position);
+    if (otherPositions.some((pos) => Math.abs(pos - nextU) < minStopGap)) {
+      const nudgeUp = Math.min(1, Math.round((nextU + minStopGap) * 1000) / 1000);
+      const nudgeDown = Math.max(0, Math.round((nextU - minStopGap) * 1000) / 1000);
+      if (!otherPositions.some((pos) => Math.abs(pos - nudgeUp) < minStopGap)) {
+        nextU = nudgeUp;
+      } else if (!otherPositions.some((pos) => Math.abs(pos - nudgeDown) < minStopGap)) {
+        nextU = nudgeDown;
+      } else {
+        return;
+      }
+    }
     targetSpine.widthStops[stopIdx] = {
       ...targetSpine.widthStops[stopIdx],
       position: nextU,
@@ -1227,18 +1246,24 @@ export function processDragMouseMove(ctx: DragMoveContext): void {
       resyncLiveSpines: false,
     });
 
-    const minX = Math.min(...mutation.nextGraph.contours.flatMap((c) => c.nodes.map((n) => n.x)));
-    const maxX = Math.max(...mutation.nextGraph.contours.flatMap((c) => c.nodes.map((n) => n.x)));
-    const minY = Math.min(...mutation.nextGraph.contours.flatMap((c) => c.nodes.map((n) => n.y)));
-    const maxY = Math.max(...mutation.nextGraph.contours.flatMap((c) => c.nodes.map((n) => n.y)));
-    const liveWidth = Number.isFinite(maxX - minX) ? Math.round(maxX - minX) : Math.round(dragState.initialBounds.width);
-    const liveHeight = Number.isFinite(maxY - minY) ? Math.round(maxY - minY) : Math.round(dragState.initialBounds.height);
+    if (!mutation.changed && !dragState.hasMoved) return;
+
+    const selectedScaledBox = computeObjectsBoundingBox(
+      extractCanvasSelectableObjects(mutation.nextGraph, mutation.nextSpines),
+      new Set(mutation.resultObjectIds),
+    );
+    const liveWidth = selectedScaledBox
+      ? Math.round(selectedScaledBox.width)
+      : Math.round(dragState.initialBounds.width);
+    const liveHeight = selectedScaledBox
+      ? Math.round(selectedScaledBox.height)
+      : Math.round(dragState.initialBounds.height);
 
     setDragState((prev) =>
       prev && prev.kind === 'scale_objects'
         ? {
             ...prev,
-            hasMoved: true,
+            hasMoved: prev.hasMoved || mutation.changed,
             lastPointerFontX: targetX,
             lastPointerFontY: targetY,
             lastAspectLocked: aspectLocked,

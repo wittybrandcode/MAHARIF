@@ -1,4 +1,5 @@
 import * as opentypeNamespace from 'opentype.js';
+import { orderBidiRunsVisually, splitIntoBidiRuns } from '../domain/bidiRuns';
 import { decodeWoff2ToSfnt, isWoff2Magic } from '../domain/sfnt/woff2Codec';
 import { unpackWoff1ToSfnt } from '../domain/sfntTableWriters';
 import type { ShapeTestGlyphRun } from './fontEngineClient';
@@ -171,35 +172,60 @@ export async function shapeTextWithLocalHarfBuzz(
   const hbFont = new hb.Font(face);
   hbFont.setScale(upem, upem);
 
-  const buffer = new hb.Buffer();
-  buffer.addText(text);
-  buffer.setDirection(hb.Direction.RTL);
-  buffer.setScript(options.script ?? 'Arab');
-  buffer.setLanguage(options.language ?? 'ar');
-
   const { featureList, tags } = buildHarfBuzzFeatures(hb, options);
-  hb.shape(hbFont, buffer, featureList);
+  const bidiRuns = splitIntoBidiRuns(text, 'rtl');
+  const visualRuns =
+    bidiRuns.length === 0
+      ? [{ start: 0, end: 0, text: '', direction: 'rtl' as const, script: 'Arab' as const }]
+      : orderBidiRunsVisually(bidiRuns, 'rtl');
 
-  const shapedRuns = buffer.getGlyphInfosAndPositions();
   let totalAdvanceWidth = 0;
-  const glyphs: LocalHarfBuzzGlyphRun[] = shapedRuns.map((item) => {
-    const glyphId = item.codepoint;
-    const xAdvance = item.xAdvance ?? 0;
-    const yAdvance = item.yAdvance ?? 0;
-    const xOffset = item.xOffset ?? 0;
-    const yOffset = item.yOffset ?? 0;
-    totalAdvanceWidth += xAdvance;
+  const glyphs: LocalHarfBuzzGlyphRun[] = [];
 
-    return {
-      glyphId,
-      glyphName: glyphNames.get(glyphId) ?? hbFont.glyphName(glyphId) ?? `gid${glyphId}`,
-      cluster: item.cluster,
-      xAdvance,
-      yAdvance,
-      xOffset,
-      yOffset,
-    };
-  });
+  for (const run of visualRuns) {
+    if (!run.text) continue;
+    const buffer = new hb.Buffer();
+    buffer.addText(run.text);
+    buffer.setDirection(run.direction === 'ltr' ? hb.Direction.LTR : hb.Direction.RTL);
+    const runScript =
+      run.direction === 'ltr' && run.script === 'Latn'
+        ? 'Latn'
+        : (options.script ?? 'Arab');
+    const runLang =
+      run.direction === 'ltr' && run.script === 'Latn'
+        ? 'en'
+        : (options.language ?? 'ar');
+    buffer.setScript(runScript);
+    buffer.setLanguage(runLang);
+
+    hb.shape(hbFont, buffer, featureList);
+    const shapedRuns = buffer.getGlyphInfosAndPositions();
+
+    for (const item of shapedRuns) {
+      const glyphId = item.codepoint;
+      const xAdvance = item.xAdvance ?? 0;
+      const yAdvance = item.yAdvance ?? 0;
+      const xOffset = item.xOffset ?? 0;
+      const yOffset = item.yOffset ?? 0;
+      totalAdvanceWidth += xAdvance;
+
+      glyphs.push({
+        glyphId,
+        glyphName: glyphNames.get(glyphId) ?? hbFont.glyphName(glyphId) ?? `gid${glyphId}`,
+        cluster: run.start + item.cluster,
+        xAdvance,
+        yAdvance,
+        xOffset,
+        yOffset,
+      });
+    }
+
+    (buffer as unknown as { destroy?: () => void }).destroy?.();
+  }
+
+  (hbFont as unknown as { destroy?: () => void }).destroy?.();
+  (face as unknown as { destroy?: () => void }).destroy?.();
+  (blob as unknown as { destroy?: () => void }).destroy?.();
 
   return {
     verifiedByHarfBuzz: true,

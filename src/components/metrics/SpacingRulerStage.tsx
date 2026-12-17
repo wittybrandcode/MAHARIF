@@ -20,6 +20,7 @@ import {
 } from '@phosphor-icons/react';
 import {
   ANCHOR_CLASS_META,
+  buildHorizontalMetricGlyphPatch,
   buildMissingRecommendedAnchors,
 } from '../../domain/anchorEngine';
 import {
@@ -375,13 +376,30 @@ export function SpacingRulerStage({
     if ((e.currentTarget as SVGGElement).hasPointerCapture(e.pointerId)) {
       (e.currentTarget as SVGGElement).releasePointerCapture(e.pointerId);
     }
+    const activeHandle = draggingHandle;
     const finalMetrics = draftMetricsRef.current;
     setDraggingHandle(null);
     setDraftMetrics(null);
     draftMetricsRef.current = null;
     lockedViewportRef.current = null;
     if (finalMetrics) {
-      onUpdateGlyph(activeGlyph.id, { metrics: finalMetrics });
+      if (
+        activeHandle === 'lsb' &&
+        activeGlyph.components &&
+        activeGlyph.components.length > 0
+      ) {
+        onUpdateGlyph(
+          activeGlyph.id,
+          buildHorizontalMetricGlyphPatch(
+            activeGlyph,
+            'leftSideBearing',
+            finalMetrics.leftSideBearing,
+            glyphsById,
+          ),
+        );
+      } else {
+        onUpdateGlyph(activeGlyph.id, { metrics: finalMetrics });
+      }
     }
   };
 
@@ -405,7 +423,19 @@ export function SpacingRulerStage({
       modifier: e.altKey ? 'fine' : e.shiftKey ? 'coarse' : 'default',
       maxAdvanceWidth: metrics.unitsPerEm * 3,
     });
-    onUpdateGlyph(activeGlyph.id, { metrics: next });
+    if (handle === 'lsb' && activeGlyph.components && activeGlyph.components.length > 0) {
+      onUpdateGlyph(
+        activeGlyph.id,
+        buildHorizontalMetricGlyphPatch(
+          activeGlyph,
+          'leftSideBearing',
+          next.leftSideBearing,
+          glyphsById,
+        ),
+      );
+    } else {
+      onUpdateGlyph(activeGlyph.id, { metrics: next });
+    }
   };
 
   // Pointer drag for 2D Anchors
@@ -547,7 +577,11 @@ export function SpacingRulerStage({
             className="inline-flex items-center gap-1.5 text-xs font-bold text-[#E6E9F0] hover:text-[#8CC63F] cursor-pointer"
           >
             {collapsed ? (
-              <CaretRight weight="bold" className="w-3.5 h-3.5 text-[#8CC63F]" />
+              locale === 'ar' ? (
+                <CaretLeft weight="bold" className="w-3.5 h-3.5 text-[#8CC63F]" />
+              ) : (
+                <CaretRight weight="bold" className="w-3.5 h-3.5 text-[#8CC63F]" />
+              )
             ) : (
               <CaretDown weight="bold" className="w-3.5 h-3.5 text-[#8CC63F]" />
             )}

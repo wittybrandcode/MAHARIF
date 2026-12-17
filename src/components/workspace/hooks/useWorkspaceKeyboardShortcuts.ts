@@ -1,5 +1,5 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
-import { isTypingTarget, resolveShortcutKey } from '../../../domain/domUtils';
+import { hasOpenModalDialog, isTypingTarget, resolveShortcutKey } from '../../../domain/domUtils';
 import { calculateRightSideBearing } from '../../../domain/fontUnits';
 import {
   balanceSelectedNodesHandles,
@@ -171,6 +171,8 @@ export function handleWorkspaceKeyDown(
     setAltPressed,
     setShiftPressed,
   } = ctx;
+
+  if (hasOpenModalDialog()) return;
 
   if (e.key === 'Alt') setAltPressed(true);
   if (e.key === 'Shift') setShiftPressed(true);

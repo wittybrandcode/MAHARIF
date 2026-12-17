@@ -1,4 +1,5 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
 import {
   ArrowLeft,
   ArrowRight,
@@ -25,6 +26,7 @@ import {
 import { useUiLocale } from '../i18n/uiLocale';
 import { MaharifWordmark } from './MaharifWordmark';
 import { StudioTooltip } from './StudioTooltip';
+import { StudioCheckbox } from './ui/StudioCheckbox';
 
 const SHORTCUT_ICONS: Record<WelcomeShortcutActionId, typeof PenNib> = {
   workspace: PenNib,
@@ -67,6 +69,9 @@ export function WelcomeScreen({
   const { locale, setLocale, tr } = useUiLocale();
   const isRtl = locale === 'ar';
   const DirectionalArrow = isRtl ? ArrowLeft : ArrowRight;
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useModalFocusTrap(dialogRef, true);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -94,6 +99,7 @@ export function WelcomeScreen({
 
   return (
     <div
+      ref={dialogRef}
       dir={isRtl ? 'rtl' : 'ltr'}
       role="dialog"
       aria-modal="true"
@@ -127,8 +133,8 @@ export function WelcomeScreen({
       </svg>
 
       {/* Top Studio Launch Strip */}
-      <header className="relative z-10 h-[50px] shrink-0 px-5 sm:px-8 border-b border-[#2E333D] bg-[#1C2027]/95 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2 text-xs text-[#9BA3B2] min-w-0">
+      <header className="relative z-10 h-[40px] shrink-0 px-4 sm:px-6 border-b border-[#2E333D] bg-[#1C2027]/95 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-[11px] text-[#9BA3B2] min-w-0">
           <span className="font-semibold text-[#DCE0E8] whitespace-nowrap">
             {tr(APP_RELEASE_INFO.brandEn, APP_RELEASE_INFO.brandAr)}
           </span>
@@ -149,7 +155,7 @@ export function WelcomeScreen({
           </button>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           {onOpenShortcuts && (
             <StudioTooltip label={tr('Keyboard Shortcuts', 'اختصارات لوحة المفاتيح')} shortcut="?" side="bottom">
               <button
@@ -157,10 +163,10 @@ export function WelcomeScreen({
                 data-testid="welcome-shortcuts-btn"
                 onClick={onOpenShortcuts}
                 aria-label={tr('Keyboard Shortcuts', 'اختصارات لوحة المفاتيح')}
-                className="h-[28px] px-2 inline-flex items-center gap-1.5 text-xs studio-btn whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-6 px-2 inline-flex items-center gap-1 text-[11px] studio-btn whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <Keyboard weight="fill" className="w-3.5 h-3.5 text-[#8CC63F]" />
-                <span dir="ltr" className="font-mono text-[11px]">?</span>
+                <Keyboard weight="regular" className="w-3.5 h-3.5 text-[#8CC63F]" />
+                <span dir="ltr" className="font-mono text-[10.5px]">?</span>
               </button>
             </StudioTooltip>
           )}
@@ -168,17 +174,17 @@ export function WelcomeScreen({
             role="group"
             dir="ltr"
             aria-label={tr('Interface language', 'لغة الواجهة')}
-            className="inline-flex p-0.5 bg-[#15181E] border border-[#3A3E47] rounded-none"
+            className="studio-segmented h-6"
           >
             <button
               type="button"
               data-testid="welcome-locale-en"
               aria-pressed={locale === 'en'}
               onClick={() => setLocale('en')}
-              className={`px-2 py-0.5 text-[11px] font-mono font-bold rounded-none cursor-pointer transition-colors ${
+              className={`h-full px-2 text-[10.5px] font-mono font-bold cursor-pointer transition-colors ${
                 locale === 'en'
                   ? 'bg-[#8CC63F] text-[#0E1706]'
-                  : 'text-[#9BA3B2] hover:text-white'
+                  : 'text-[#9BA3B2] hover:bg-[#232731] hover:text-white'
               }`}
             >
               EN
@@ -188,10 +194,10 @@ export function WelcomeScreen({
               data-testid="welcome-locale-ar"
               aria-pressed={locale === 'ar'}
               onClick={() => setLocale('ar')}
-              className={`px-2 py-0.5 text-[11px] font-mono font-bold rounded-none cursor-pointer transition-colors ${
+              className={`h-full px-2 text-[10.5px] font-mono font-bold cursor-pointer transition-colors ${
                 locale === 'ar'
                   ? 'bg-[#8CC63F] text-[#0E1706]'
-                  : 'text-[#9BA3B2] hover:text-white'
+                  : 'text-[#9BA3B2] hover:bg-[#232731] hover:text-white'
               }`}
             >
               AR
@@ -203,9 +209,9 @@ export function WelcomeScreen({
             data-testid="welcome-dismiss-btn"
             onClick={onDismiss}
             aria-label={tr('Enter Studio', 'الدخول إلى الاستوديو')}
-            className="h-[28px] px-2.5 inline-flex items-center gap-1.5 text-xs studio-btn whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-6 px-2 inline-flex items-center gap-1 text-[11px] studio-btn whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <X weight="bold" className="w-3.5 h-3.5 text-[#9BA3B2]" />
+            <X weight="bold" className="w-3 h-3 text-[#9BA3B2]" />
             <span className="hidden sm:inline">{tr('Close', 'إغلاق')}</span>
           </button>
         </div>
@@ -351,13 +357,11 @@ export function WelcomeScreen({
             </div>
 
             {/* Startup Preference Toggle */}
-            <label className="inline-flex items-center gap-2.5 text-xs text-[#9BA3B2] hover:text-[#DCE0E8] cursor-pointer select-none w-fit">
-              <input
-                type="checkbox"
+            <label className="inline-flex items-center gap-2 text-xs text-[#9BA3B2] hover:text-[#DCE0E8] cursor-pointer select-none w-fit">
+              <StudioCheckbox
                 data-testid="welcome-startup-toggle"
                 checked={showOnStartup}
                 onChange={(e) => onToggleShowOnStartup(e.target.checked)}
-                className="w-3.5 h-3.5 accent-[#8CC63F] cursor-pointer"
               />
               <span>
                 {tr(
