@@ -180,11 +180,11 @@ export function ProjectsDashboard({
   };
 
   const launcherSidebar = (
-    <aside className="h-full w-full bg-[#242830] flex flex-col justify-between p-2.5 text-xs select-none overflow-y-auto">
-      <div className="space-y-3.5">
+    <aside className="h-full w-full bg-[#171B22] flex flex-col justify-between p-3 text-xs select-none overflow-y-auto">
+      <div className="space-y-4">
         <div className="space-y-1">
-          <div className="px-2 py-1 text-[10px] font-mono uppercase tracking-[0.06em] text-[#8E95A2]">
-            {tr('WORKSPACE LAUNCHER', 'متصفح المشاريع')}
+          <div className="px-2 py-1 text-[10.5px] font-medium uppercase tracking-wider text-[#7D8594]">
+            {tr('Library', 'المكتبة')}
           </div>
           {(
             [
@@ -199,24 +199,24 @@ export function ProjectsDashboard({
                 key={key}
                 type="button"
                 onClick={() => setArchiveFilter(key)}
-                className={`w-full h-7 px-2 flex items-center justify-between gap-2 rounded-none transition-colors cursor-pointer ${
+                className={`w-full h-7 px-2.5 flex items-center justify-between gap-2 rounded-[5px] transition-colors cursor-pointer ${
                   isSelected
-                    ? 'bg-[#8CC63F] border border-[#B5E472] text-[#0E1706] font-semibold'
-                    : 'studio-btn text-[#B8BEC9]'
+                    ? 'bg-[#232833] text-[#F5F7FA] font-medium'
+                    : 'text-[#9AA2B1] hover:bg-white/[0.04] hover:text-[#E6E9EF]'
                 }`}
               >
                 <span className="flex items-center gap-2 truncate">
                   <Icon
                     weight={isSelected ? 'fill' : 'regular'}
                     className={`w-3.5 h-3.5 shrink-0 ${
-                      isSelected ? 'text-[#0E1706]' : 'text-[#8CC63F]'
+                      isSelected ? 'text-[#F5F7FA]' : 'text-[#7D8594]'
                     }`}
                   />
                   <span className="truncate">{label}</span>
                 </span>
                 <span
-                  className={`font-mono text-[10px] tabular-nums ${
-                    isSelected ? 'text-[#0E1706]/80 font-bold' : 'text-[#8E95A2]'
+                  className={`font-mono text-[10.5px] tabular-nums ${
+                    isSelected ? 'text-[#E6E9EF]' : 'text-[#727B8A]'
                   }`}
                 >
                   {count}
@@ -226,14 +226,14 @@ export function ProjectsDashboard({
           })}
         </div>
 
-        <div className="pt-2.5 border-t border-[#3A3E47] space-y-1">
-          <div className="px-2 text-[10px] font-mono uppercase tracking-[0.06em] text-[#8E95A2]">
-            {tr('QUICK ACTIONS', 'إجراءات سريعة')}
+        <div className="pt-3 border-t border-white/[0.06] space-y-1.5">
+          <div className="px-2 text-[10.5px] font-medium uppercase tracking-wider text-[#7D8594]">
+            {tr('Quick Actions', 'إجراءات سريعة')}
           </div>
           <button
             type="button"
             onClick={onCreateNew}
-            className="w-full h-7 px-2 flex items-center gap-2 text-[11px] studio-btn-primary rounded-none cursor-pointer"
+            className="w-full h-7 px-2.5 flex items-center gap-2 text-[11px] studio-btn-primary rounded-[5px] cursor-pointer"
           >
             <Plus weight="bold" className="w-3.5 h-3.5 shrink-0" />
             <span>{tr('New Typeface', 'خط جديد')}</span>
@@ -241,17 +241,17 @@ export function ProjectsDashboard({
           <button
             type="button"
             onClick={() => onOpenFontImport(null)}
-            className="w-full h-7 px-2 flex items-center gap-2 text-[11px] font-medium studio-btn-elevated rounded-none cursor-pointer"
+            className="w-full h-7 px-2.5 flex items-center gap-2 text-[11px] font-medium studio-btn-elevated rounded-[5px] cursor-pointer"
           >
-            <FileText weight="regular" className="w-3.5 h-3.5 text-[#8CC63F] shrink-0" />
+            <FileText weight="regular" className="w-3.5 h-3.5 text-[#9AA2B1] shrink-0" />
             <span>{tr('Import Font Binary', 'استيراد ملف خط')}</span>
           </button>
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="w-full h-7 px-2 flex items-center gap-2 text-[11px] font-medium studio-btn rounded-none cursor-pointer"
+            className="w-full h-7 px-2.5 flex items-center gap-2 text-[11px] font-medium studio-btn rounded-[5px] cursor-pointer"
           >
-            <UploadSimple weight="regular" className="w-3.5 h-3.5 shrink-0" />
+            <UploadSimple weight="regular" className="w-3.5 h-3.5 text-[#9AA2B1] shrink-0" />
             <span>{tr('Open .mft Package', 'فتح حزمة .mft')}</span>
           </button>
           {onOpenSampleProject && (
@@ -259,28 +259,28 @@ export function ProjectsDashboard({
               type="button"
               data-testid="dashboard-sample-project-btn"
               onClick={onOpenSampleProject}
-              className="w-full h-[29px] px-2.5 flex items-center gap-2 text-[11px] font-medium studio-btn rounded-none cursor-pointer"
+              className="w-full h-7 px-2.5 flex items-center gap-2 text-[11px] font-medium studio-btn rounded-[5px] cursor-pointer"
             >
-              <Sparkle weight="fill" className="w-3.5 h-3.5 text-[#8CC63F] shrink-0" />
+              <Sparkle weight="fill" className="w-3.5 h-3.5 text-[#A8DC63] shrink-0" />
               <span>{tr('Try Sample Font', 'جرّب الخط النموذجي')}</span>
             </button>
           )}
         </div>
 
-        <div className="pt-3 border-t border-[#3A3E47] space-y-1.5">
-          <div className="px-2 text-[10px] font-mono uppercase tracking-[0.06em] text-[#8E95A2]">
-            {tr('STUDIO STATS', 'ملخص الاستوديو')}
+        <div className="pt-3 border-t border-white/[0.06] space-y-2">
+          <div className="px-2 text-[10.5px] font-medium uppercase tracking-wider text-[#7D8594]">
+            {tr('Studio Summary', 'ملخص الاستوديو')}
           </div>
-          <div className="grid grid-cols-2 gap-1.5">
-            <div className="px-2 py-1.5 bg-[#1B1E24] border border-[#3A3E47] rounded-none">
-              <div className="text-[10px] text-[#8E95A2]">{tr('Outlines', 'المرسومة')}</div>
-              <div dir="ltr" className="text-xs font-mono font-semibold text-[#DCE0E8] tabular-nums mt-0.5">
+          <div className="grid grid-cols-2 gap-2">
+            <div className="px-2.5 py-2 bg-[#14171D] border border-white/[0.07] rounded-[6px]">
+              <div className="text-[10px] text-[#7D8594]">{tr('Outlines', 'المرسومة')}</div>
+              <div dir="ltr" className="text-xs font-mono font-semibold text-[#E6E9EF] tabular-nums mt-0.5">
                 {totalOutlinedAcrossStudio}
               </div>
             </div>
-            <div className="px-2 py-1.5 bg-[#1B1E24] border border-[#3A3E47] rounded-none">
-              <div className="text-[10px] text-[#8E95A2]">{tr('Kerning', 'التقارب')}</div>
-              <div dir="ltr" className="text-xs font-mono font-semibold text-[#8CC63F] tabular-nums mt-0.5">
+            <div className="px-2.5 py-2 bg-[#14171D] border border-white/[0.07] rounded-[6px]">
+              <div className="text-[10px] text-[#7D8594]">{tr('Kerning', 'التقارب')}</div>
+              <div dir="ltr" className="text-xs font-mono font-semibold text-[#E6E9EF] tabular-nums mt-0.5">
                 {totalKerningAcrossStudio}
               </div>
             </div>
@@ -288,7 +288,7 @@ export function ProjectsDashboard({
         </div>
       </div>
 
-      <div className="mt-4 px-2.5 py-2 bg-[#1B1E24] border border-[#3A3E47] rounded-none text-[10px] text-[#8E95A2] leading-relaxed">
+      <div className="mt-4 px-2.5 py-2 bg-[#14171D] border border-white/[0.06] rounded-[6px] text-[10.5px] text-[#7D8594] leading-relaxed">
         {tr(
           'Drag & drop .OTF, .TTF, .WOFF2, or .MFT anywhere in this window.',
           'اسحب وأفلت ملفات .OTF أو .TTF أو .WOFF2 أو .MFT في أي مكان داخل النافذة.',
@@ -298,14 +298,14 @@ export function ProjectsDashboard({
   );
 
   const centerBrowserPane = (
-    <div className="flex-1 min-w-0 flex flex-col overflow-hidden bg-[#1B1E24]">
-        <div className="min-h-[40px] shrink-0 px-3 py-1.5 md:py-0 md:h-[40px] bg-[#242830] border-b border-[#434853] flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <h1 className="text-xs font-semibold tracking-tight text-[#DCE0E8] whitespace-nowrap">
+    <div className="flex-1 min-w-0 flex flex-col overflow-hidden bg-[#14171D]">
+        <div className="min-h-[44px] shrink-0 px-4 py-2 md:py-0 md:h-[44px] bg-[#171B22] border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <h1 className="text-xs font-semibold tracking-tight text-[#F2F5FA] whitespace-nowrap">
               {tr('Projects', 'المشاريع')}
             </h1>
             <div
-              className="md:hidden inline-flex items-center gap-1 flex-wrap"
+              className="md:hidden inline-flex items-center p-0.5 rounded-[6px] bg-[#111419] border border-white/[0.07] gap-0.5"
               role="group"
               aria-label={tr('Filter projects by archive status', 'تصفية المشاريع حسب حالة الأرشفة')}
             >
@@ -320,10 +320,10 @@ export function ProjectsDashboard({
                   key={key}
                   type="button"
                   onClick={() => setArchiveFilter(key)}
-                  className={`px-2 py-0.5 text-[11px] font-medium rounded-none transition-colors tabular-nums cursor-pointer whitespace-nowrap ${
+                  className={`px-2 py-0.5 text-[11px] rounded-[4px] transition-colors tabular-nums cursor-pointer whitespace-nowrap ${
                     archiveFilter === key
-                      ? 'bg-[#8CC63F] border border-[#B5E472] text-[#0E1706] font-semibold'
-                      : 'studio-btn text-[#B8BEC9]'
+                      ? 'bg-[#232833] text-[#F5F7FA] font-semibold'
+                      : 'text-[#8F98A8] hover:text-[#E6E9EF]'
                   }`}
                 >
                   {label}
@@ -332,7 +332,7 @@ export function ProjectsDashboard({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0 w-full sm:w-auto justify-end">
+          <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
             <StudioSearchInput
               wrapperClassName="flex-1 sm:flex-initial min-w-0 sm:w-56 md:w-64"
               value={search}
@@ -346,9 +346,9 @@ export function ProjectsDashboard({
               onClick={() => onOpenFontImport(null)}
               data-testid="dashboard-import-font-btn"
               aria-label={tr('Import Font', 'استيراد خط')}
-              className="h-[26px] inline-flex items-center gap-1.5 px-2.5 text-[11px] font-medium studio-btn-elevated rounded-none cursor-pointer whitespace-nowrap shrink-0"
+              className="h-[28px] inline-flex items-center gap-1.5 px-2.5 text-[11px] font-medium studio-btn-elevated rounded-[5px] cursor-pointer whitespace-nowrap shrink-0"
             >
-              <FileText weight="fill" className="w-3.5 h-3.5 text-[#8CC63F]" />
+              <FileText weight="regular" className="w-3.5 h-3.5 text-[#9AA2B1]" />
               <span className="hidden sm:inline">{tr('Import Font', 'استيراد خط')}</span>
             </button>
 
@@ -366,20 +366,20 @@ export function ProjectsDashboard({
               data-testid="dashboard-import-mft-btn"
               onClick={() => fileInputRef.current?.click()}
               aria-label={tr('Import Project', 'استيراد مشروع')}
-              className="h-[26px] inline-flex items-center gap-1.5 px-2.5 text-[11px] font-medium studio-btn rounded-none cursor-pointer whitespace-nowrap shrink-0"
+              className="h-[28px] inline-flex items-center gap-1.5 px-2.5 text-[11px] font-medium studio-btn rounded-[5px] cursor-pointer whitespace-nowrap shrink-0"
             >
-              <UploadSimple weight="fill" className="w-3.5 h-3.5" />
+              <UploadSimple weight="regular" className="w-3.5 h-3.5 text-[#9AA2B1]" />
               <span className="hidden sm:inline">{tr('Open .mft', 'فتح .mft')}</span>
             </button>
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-3 space-y-3">
+        <div className="flex-1 overflow-y-auto p-4 space-y-3">
           {void storageBackend}
           {recoveredCorruptedCount > 0 && (
             <div
               role="status"
-              className="px-3.5 py-2 text-xs text-[#E2E6EE] bg-[#2A2E37] border border-[#494F5C] rounded-none"
+              className="px-3.5 py-2 text-xs text-[#E6E9EF] bg-[#1A1E26] border border-white/[0.08] rounded-[6px]"
             >
               {tr(
                 `Skipped ${recoveredCorruptedCount} corrupted local record(s).`,
@@ -391,13 +391,13 @@ export function ProjectsDashboard({
           {importError && (
             <div
               role="alert"
-              className="px-3.5 py-2 text-xs text-[#FECACA] bg-[#522026] border border-[#7F2D36] rounded-none flex items-center justify-between gap-4"
+              className="px-3.5 py-2 text-xs text-[#FECACA] bg-[#522026]/80 border border-[#F87171]/35 rounded-[6px] flex items-center justify-between gap-4"
             >
               <span>{importError}</span>
               <button
                 type="button"
                 onClick={() => setImportError(null)}
-                className="px-2 py-0.5 text-[11px] studio-btn-danger rounded-none cursor-pointer"
+                className="px-2 py-0.5 text-[11px] studio-btn-danger rounded-[5px] cursor-pointer"
               >
                 {tr('Dismiss', 'إغلاق')}
               </button>

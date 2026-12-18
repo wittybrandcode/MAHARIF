@@ -137,6 +137,7 @@ export function encodeMftPackage(project: FontProject): MftEncodeResult {
     kerningPairs: project.kerningPairs,
     kerningClasses: project.kerningClasses ?? [],
     pinnedPartIds: project.pinnedPartIds ?? [],
+    ...(project.variableFont ? { variableFont: project.variableFont } : {}),
     buildJobs: project.buildJobs,
   };
   const projectJson = JSON.stringify(projectCore, null, 2);

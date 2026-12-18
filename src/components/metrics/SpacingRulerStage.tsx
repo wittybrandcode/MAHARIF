@@ -564,46 +564,46 @@ export function SpacingRulerStage({
       data-testid="spacing-ruler-stage"
       data-active-glyph={activeGlyph.productionName}
       data-collapsed={collapsed ? 'true' : 'false'}
-      className="bg-[#1B1E24] border border-[#434853] rounded-none overflow-hidden"
+      className="bg-[#1A1E26] border border-white/[0.08] rounded-[8px] overflow-hidden"
     >
       {/* Top Header Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#22262E] border-b border-[#3A3E47]">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-[#181C24] border-b border-white/[0.06]">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             data-testid="spacing-stage-collapse-toggle"
             aria-expanded={!collapsed}
             onClick={() => setCollapsed((c) => !c)}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#E6E9F0] hover:text-[#8CC63F] cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#F5F7FA] hover:text-[#A8DC63] cursor-pointer transition-colors"
           >
             {collapsed ? (
               locale === 'ar' ? (
-                <CaretLeft weight="bold" className="w-3.5 h-3.5 text-[#8CC63F]" />
+                <CaretLeft weight="bold" className="w-3.5 h-3.5 text-[#A8B0BE]" />
               ) : (
-                <CaretRight weight="bold" className="w-3.5 h-3.5 text-[#8CC63F]" />
+                <CaretRight weight="bold" className="w-3.5 h-3.5 text-[#A8B0BE]" />
               )
             ) : (
-              <CaretDown weight="bold" className="w-3.5 h-3.5 text-[#8CC63F]" />
+              <CaretDown weight="bold" className="w-3.5 h-3.5 text-[#A8B0BE]" />
             )}
             <span>
               {tr('Horizontal Spacing & Anchor Lab', 'مخبر الهوامش والمسطرة الأفقية')}
             </span>
           </button>
 
-          <span className="text-[#434853]" aria-hidden="true">|</span>
+          <span className="text-white/[0.14]" aria-hidden="true">|</span>
 
           <div className="flex items-center gap-2 min-w-0">
             <span
               dir="ltr"
               data-testid="spacing-active-glyph-name"
-              className="font-mono text-xs font-bold text-[#8CC63F] truncate"
+              className="font-mono text-xs font-semibold text-[#A8DC63] truncate"
             >
               {activeGlyph.productionName}
             </span>
-            <span className="text-[11px] text-[#B8BEC9] truncate hidden sm:inline">
+            <span className="text-[11px] text-[#A8B0BE] truncate hidden sm:inline">
               {locale === 'ar' ? activeGlyph.arabicName : activeGlyph.transliteration}
             </span>
-            <span className="text-[11px] text-[#8E95A2] whitespace-nowrap">
+            <span className="text-[11px] text-[#7D8594] whitespace-nowrap">
               · {localizeGlyphForm(activeGlyph.form, locale)}
             </span>
           </div>
@@ -613,7 +613,7 @@ export function SpacingRulerStage({
           {collapsed && (
             <div
               dir="ltr"
-              className="hidden md:flex items-center gap-2 text-[11px] font-mono tabular-nums text-[#9BA2B0] me-2"
+              className="hidden md:flex items-center gap-2 text-[11px] font-mono tabular-nums text-[#A8B0BE] me-2"
             >
               <span>AW {bands.advanceWidth}u</span>
               <span>·</span>
@@ -623,7 +623,7 @@ export function SpacingRulerStage({
             </div>
           )}
 
-          <div className="inline-flex items-center border border-[#3A3E47] bg-[#16181D]">
+          <div className="inline-flex items-center rounded-[5px] border border-white/[0.08] bg-[#111419] overflow-hidden">
             <StudioTooltip
               label={tr('Previous glyph (Alt+[)', 'الحرف السابق (Alt+[)')}
               side="bottom"
@@ -634,7 +634,7 @@ export function SpacingRulerStage({
                 aria-label={tr('Select previous glyph', 'اختيار الحرف السابق')}
                 disabled={totalFilteredCount <= 1}
                 onClick={onSelectPrevGlyph}
-                className="p-1 text-[#B8BEC9] hover:text-white hover:bg-[#2A2E37] disabled:opacity-35 cursor-pointer"
+                className="p-1 text-[#A8B0BE] hover:text-white hover:bg-[#232833] disabled:opacity-35 cursor-pointer transition-colors"
               >
                 {locale === 'ar' ? (
                   <CaretRight weight="bold" className="w-3.5 h-3.5" />
@@ -645,7 +645,7 @@ export function SpacingRulerStage({
             </StudioTooltip>
             <span
               dir="ltr"
-              className="px-2 text-[10px] font-mono tabular-nums text-[#8E95A2] border-x border-[#2E333D]"
+              className="px-2 text-[10px] font-mono tabular-nums text-[#7D8594] border-x border-white/[0.06]"
             >
               {activeIndex + 1}/{totalFilteredCount}
             </span>
@@ -659,7 +659,7 @@ export function SpacingRulerStage({
                 aria-label={tr('Select next glyph', 'اختيار الحرف التالي')}
                 disabled={totalFilteredCount <= 1}
                 onClick={onSelectNextGlyph}
-                className="p-1 text-[#B8BEC9] hover:text-white hover:bg-[#2A2E37] disabled:opacity-35 cursor-pointer"
+                className="p-1 text-[#A8B0BE] hover:text-white hover:bg-[#232833] disabled:opacity-35 cursor-pointer transition-colors"
               >
                 {locale === 'ar' ? (
                   <CaretLeft weight="bold" className="w-3.5 h-3.5" />
@@ -681,9 +681,9 @@ export function SpacingRulerStage({
                 `فتح ${activeGlyph.productionName} في مساحة الرسم`,
               )}
               onClick={() => onOpenWorkspace(activeGlyph.id)}
-              className="studio-btn p-1.5 text-[#B8BEC9] hover:text-[#8CC63F] rounded-none cursor-pointer"
+              className="studio-btn p-1.5 text-[#A8B0BE] hover:text-[#F5F7FA] rounded-[5px] cursor-pointer"
             >
-              <PenNib weight="fill" className="w-3.5 h-3.5" />
+              <PenNib weight="bold" className="w-3.5 h-3.5" />
             </button>
           </StudioTooltip>
         </div>
@@ -692,11 +692,11 @@ export function SpacingRulerStage({
       {!collapsed && (
         <>
           {/* Controls Strip: Arabic Spacing Strings + Custom Word + Anchors/Mark Preview + Zoom */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[#1D2027] border-b border-[#323741]">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-[#15181F] border-b border-white/[0.06]">
             <div className="flex flex-wrap items-center gap-1.5">
               {/* Auto / Preset Arabic Spacing Strings */}
               <div
-                className="inline-flex items-center border border-[#3A3E47] bg-[#16181D]"
+                className="inline-flex items-center rounded-[5px] border border-white/[0.07] bg-[#111419] overflow-hidden"
                 role="group"
                 aria-label={tr('Arabic spacing strings', 'سلاسل الموازنة العربية')}
               >
@@ -705,10 +705,10 @@ export function SpacingRulerStage({
                   data-testid="spacing-preset-auto"
                   aria-pressed={preset === 'auto'}
                   onClick={() => setPreset('auto')}
-                  className={`px-2 py-1 text-[11px] font-medium cursor-pointer border-e border-[#2E333D] ${
+                  className={`px-2.5 py-1 text-[11px] font-medium cursor-pointer border-e border-white/[0.06] transition-colors ${
                     preset === 'auto'
-                      ? 'bg-[#28331B] text-[#8CC63F]'
-                      : 'text-[#9BA2B0] hover:text-[#DCE0E8]'
+                      ? 'bg-[#232833] text-[#F5F7FA]'
+                      : 'text-[#A8B0BE] hover:text-[#F5F7FA]'
                   }`}
                 >
                   {tr('Auto', 'تلقائي')}
@@ -724,12 +724,12 @@ export function SpacingRulerStage({
                       aria-pressed={isSelected}
                       title={locale === 'ar' ? opt.labelAr : opt.labelEn}
                       onClick={() => setPreset(opt.id)}
-                      className={`px-2 py-1 text-[11px] font-arabic-specimen cursor-pointer border-e last:border-e-0 border-[#2E333D] ${
+                      className={`px-2 py-1 text-[11px] font-arabic-specimen cursor-pointer border-e last:border-e-0 border-white/[0.06] transition-colors ${
                         isSelected
-                          ? 'bg-[#28331B] text-[#8CC63F] font-bold'
+                          ? 'bg-[#8CC63F]/[0.14] text-[#A8DC63] font-semibold'
                           : isAutoMatch
-                            ? 'text-[#DCE0E8] bg-[#21252E]'
-                            : 'text-[#8E95A2] hover:text-[#DCE0E8]'
+                            ? 'text-[#F5F7FA] bg-white/[0.05]'
+                            : 'text-[#7D8594] hover:text-[#F5F7FA]'
                       }`}
                     >
                       {opt.sampleAr}
@@ -755,7 +755,7 @@ export function SpacingRulerStage({
                     setPreset(val.trim().length > 0 ? 'custom' : 'auto');
                   }}
                   placeholder={tr('Custom word (e.g. نبن)…', 'كلمة مخصصة (مثل: نبن)…')}
-                  className="w-36 sm:w-44 bg-[#14171C] border border-[#3A3E47] focus:border-[#8CC63F] focus:outline-none px-2 py-1 pe-6 text-[11px] font-arabic-specimen text-[#E6E9F0] placeholder:text-[#68707D] rounded-none"
+                  className="w-36 sm:w-44 bg-[#111419] border border-white/[0.08] focus:border-[#8CC63F]/60 focus:outline-none px-2.5 py-1 pe-6 text-[11px] font-arabic-specimen text-[#F5F7FA] placeholder:text-[#68707D] rounded-[5px]"
                 />
                 {customText.length > 0 && (
                   <button
@@ -765,7 +765,7 @@ export function SpacingRulerStage({
                       setCustomText('');
                       setPreset('auto');
                     }}
-                    className="absolute inset-y-0 end-1 flex items-center text-[#7D8596] hover:text-white cursor-pointer"
+                    className="absolute inset-y-0 end-1.5 flex items-center text-[#7D8594] hover:text-white cursor-pointer"
                   >
                     <X weight="bold" className="w-3 h-3" />
                   </button>
@@ -780,10 +780,10 @@ export function SpacingRulerStage({
                 data-testid="spacing-toggle-anchors"
                 aria-pressed={showAnchors}
                 onClick={() => setShowAnchors((v) => !v)}
-                className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] border rounded-none cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] border rounded-[5px] cursor-pointer transition-colors ${
                   showAnchors
-                    ? 'bg-[#262A34] border-[#F472B6]/60 text-[#F472B6]'
-                    : 'bg-[#16181D] border-[#3A3E47] text-[#8E95A2] hover:text-[#DCE0E8]'
+                    ? 'bg-[#232833] border-white/[0.16] text-[#F5F7FA]'
+                    : 'bg-[#111419] border-white/[0.07] text-[#7D8594] hover:text-[#E6E9EF]'
                 }`}
               >
                 <Crosshair weight="bold" className="w-3 h-3" />
@@ -794,16 +794,16 @@ export function SpacingRulerStage({
               </button>
 
               {/* Mark Preview Toggle + Quick Diacritic Switcher */}
-              <div className="inline-flex items-center border border-[#3A3E47] bg-[#16181D]">
+              <div className="inline-flex items-center rounded-[5px] border border-white/[0.07] bg-[#111419] overflow-hidden">
                 <button
                   type="button"
                   data-testid="spacing-toggle-mark-preview"
                   aria-pressed={showMarkPreview}
                   onClick={() => setShowMarkPreview((v) => !v)}
-                  className={`px-2 py-1 text-[11px] cursor-pointer ${
+                  className={`px-2.5 py-1 text-[11px] cursor-pointer transition-colors ${
                     showMarkPreview
-                      ? 'bg-[#28331B] text-[#8CC63F] font-semibold'
-                      : 'text-[#8E95A2] hover:text-[#DCE0E8]'
+                      ? 'bg-[#232833] text-[#F5F7FA] font-medium'
+                      : 'text-[#A8B0BE] hover:text-[#F5F7FA]'
                   }`}
                 >
                   {tr('Mark Preview', 'معاينة التشكيل')}
@@ -817,10 +817,10 @@ export function SpacingRulerStage({
                       aria-pressed={previewMarkId === m.id}
                       title={locale === 'ar' ? m.labelAr : m.labelEn}
                       onClick={() => setPreviewMarkId(m.id)}
-                      className={`px-1.5 py-1 text-xs font-arabic-specimen border-s border-[#2E333D] cursor-pointer ${
+                      className={`px-2 py-1 text-xs font-arabic-specimen border-s border-white/[0.06] cursor-pointer transition-colors ${
                         previewMarkId === m.id
-                          ? 'bg-[#2E3B20] text-[#A3D95B]'
-                          : 'text-[#9BA2B0] hover:text-white'
+                          ? 'bg-[#8CC63F]/[0.14] text-[#A8DC63]'
+                          : 'text-[#A8B0BE] hover:text-white'
                       }`}
                     >
                       {m.sample}
@@ -830,7 +830,7 @@ export function SpacingRulerStage({
 
               {/* Zoom Selector */}
               <div
-                className="inline-flex items-center border border-[#3A3E47] bg-[#16181D]"
+                className="inline-flex items-center p-0.5 rounded-[5px] border border-white/[0.07] bg-[#111419]"
                 role="group"
                 aria-label={tr('Stage zoom level', 'مستوى تكبير المسرح')}
               >
@@ -841,10 +841,10 @@ export function SpacingRulerStage({
                     aria-pressed={zoomMode === z}
                     onClick={() => setZoomMode(z)}
                     dir="ltr"
-                    className={`px-1.5 py-1 text-[10px] font-mono cursor-pointer border-e last:border-e-0 border-[#2E333D] ${
+                    className={`px-2 py-0.5 rounded-[3px] text-[10px] font-mono cursor-pointer transition-colors ${
                       zoomMode === z
-                        ? 'bg-[#2A2F3A] text-[#E6E9F0] font-bold'
-                        : 'text-[#7D8596] hover:text-[#DCE0E8]'
+                        ? 'bg-[#232833] text-[#F5F7FA] font-semibold'
+                        : 'text-[#7D8594] hover:text-[#E6E9EF]'
                     }`}
                   >
                     {z === 'fit' ? 'Fit' : `${z}%`}
@@ -858,7 +858,7 @@ export function SpacingRulerStage({
           <div
             ref={stageContainerRef}
             dir="ltr"
-            className="relative w-full h-[288px] bg-[#16181D] select-none overflow-hidden"
+            className="relative w-full h-[288px] bg-[#0F1115] select-none overflow-hidden"
           >
             <svg
               ref={svgRef}
@@ -887,7 +887,7 @@ export function SpacingRulerStage({
                 y={TOP_RULER_H}
                 width={viewport.plotW}
                 height={viewport.plotH}
-                fill="#16181D"
+                fill="#0F1115"
               />
 
               {/* Clipped Plot Contents */}

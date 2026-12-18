@@ -514,7 +514,7 @@ export function VerticalMetricsRulerStage({
       {/* Top Instrument Control Strip: Presets + Zoom + Layer Toggles */}
       <div
         dir={locale === 'ar' ? 'rtl' : 'ltr'}
-        className="flex flex-wrap items-center justify-between gap-2 bg-[#1B1E24] border border-[#3A3E47] px-2 py-1.5"
+        className="flex flex-wrap items-center justify-between gap-2 bg-[#14171D] border border-white/[0.07] rounded-[6px] px-2.5 py-1.5"
       >
         {/* Arabic Proportions Presets */}
         <div
@@ -538,10 +538,10 @@ export function VerticalMetricsRulerStage({
                     const next = buildArabicMetricPreset(preset.id, metrics.unitsPerEm);
                     onApplyPreset(next, preset.id);
                   }}
-                  className={`px-2 py-1 text-[11px] font-medium rounded-none transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+                  className={`px-2 py-1 text-[11px] font-medium rounded-[5px] transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
                     isActive
-                      ? 'bg-[#28331B] border-[#8CC63F] text-[#DCE0E8]'
-                      : 'bg-[#16181D] border-[#323640] text-[#9EA5B2] hover:text-[#DCE0E8] hover:border-[#4A5160]'
+                      ? 'bg-[#8CC63F]/[0.12] border-[#8CC63F]/45 text-[#F5F7FA]'
+                      : 'bg-[#1A1E26] border-white/[0.07] text-[#A8B0BE] hover:text-[#F5F7FA] hover:border-white/[0.16]'
                   }`}
                 >
                   {locale === 'ar' ? preset.shortNameAr : preset.shortNameEn}
@@ -557,7 +557,7 @@ export function VerticalMetricsRulerStage({
             dir="ltr"
             role="group"
             aria-label={tr('Ruler zoom', 'تكبير المسطرة')}
-            className="flex items-center bg-[#16181D] border border-[#323640]"
+            className="flex items-center p-0.5 rounded-[5px] bg-[#111419] border border-white/[0.07]"
           >
             {(
               [
@@ -572,10 +572,10 @@ export function VerticalMetricsRulerStage({
                 data-testid={`metrics-stage-zoom-${z.id}`}
                 aria-pressed={zoomMode === z.id}
                 onClick={() => setZoomMode(z.id)}
-                className={`px-1.5 py-0.5 text-[10px] font-mono tabular-nums cursor-pointer whitespace-nowrap transition-colors ${
+                className={`px-2 py-0.5 rounded-[3px] text-[10px] font-mono tabular-nums cursor-pointer whitespace-nowrap transition-colors ${
                   zoomMode === z.id
-                    ? 'bg-[#2E3440] text-[#8CC63F] font-semibold'
-                    : 'text-[#8E95A2] hover:text-[#DCE0E8]'
+                    ? 'bg-[#232833] text-[#F5F7FA] font-semibold'
+                    : 'text-[#7D8594] hover:text-[#E6E9EF]'
                 }`}
               >
                 {z.id === 'fit' ? tr(z.labelEn, z.labelAr) : z.labelEn}
@@ -593,16 +593,16 @@ export function VerticalMetricsRulerStage({
               aria-pressed={showMarkZones}
               aria-label={tr('Toggle mark zones', 'إظهار أو إخفاء نطاقات التشكيل')}
               onClick={() => setShowMarkZones((v) => !v)}
-              className={`p-1 border rounded-none cursor-pointer transition-colors ${
+              className={`p-1 border rounded-[5px] cursor-pointer transition-colors ${
                 showMarkZones
-                  ? 'bg-[#28331B] border-[#8CC63F]/60 text-[#8CC63F]'
-                  : 'bg-[#16181D] border-[#323640] text-[#8E95A2] hover:text-[#DCE0E8]'
+                  ? 'bg-[#232833] border-white/[0.16] text-[#F5F7FA]'
+                  : 'bg-[#111419] border-white/[0.07] text-[#7D8594] hover:text-[#E6E9EF]'
               }`}
             >
               {showMarkZones ? (
-                <Eye weight="fill" className="w-3.5 h-3.5" />
+                <Eye weight="bold" className="w-3.5 h-3.5" />
               ) : (
-                <EyeSlash weight="fill" className="w-3.5 h-3.5" />
+                <EyeSlash weight="bold" className="w-3.5 h-3.5" />
               )}
             </button>
           </StudioTooltip>
@@ -614,13 +614,13 @@ export function VerticalMetricsRulerStage({
               aria-pressed={showGrid}
               aria-label={tr('Toggle fine grid', 'إظهار أو إخفاء الشبكة')}
               onClick={() => setShowGrid((v) => !v)}
-              className={`p-1 border rounded-none cursor-pointer transition-colors ${
+              className={`p-1 border rounded-[5px] cursor-pointer transition-colors ${
                 showGrid
-                  ? 'bg-[#2E3440] border-[#4A5160] text-[#DCE0E8]'
-                  : 'bg-[#16181D] border-[#323640] text-[#8E95A2] hover:text-[#DCE0E8]'
+                  ? 'bg-[#232833] border-white/[0.16] text-[#F5F7FA]'
+                  : 'bg-[#111419] border-white/[0.07] text-[#7D8594] hover:text-[#E6E9EF]'
               }`}
             >
-              <GridFour weight="fill" className="w-3.5 h-3.5" />
+              <GridFour weight="bold" className="w-3.5 h-3.5" />
             </button>
           </StudioTooltip>
 
@@ -632,7 +632,7 @@ export function VerticalMetricsRulerStage({
                 onClick={() =>
                   setZoomMode((cur) => (cur === '150' ? '100' : 'fit'))
                 }
-                className="p-1 bg-[#16181D] border border-[#323640] text-[#8E95A2] hover:text-[#DCE0E8] rounded-none cursor-pointer"
+                className="p-1 bg-[#111419] border border-white/[0.07] text-[#7D8594] hover:text-[#E6E9EF] rounded-[5px] cursor-pointer"
               >
                 <MagnifyingGlassMinus className="w-3 h-3" />
               </button>
@@ -644,7 +644,7 @@ export function VerticalMetricsRulerStage({
                 onClick={() =>
                   setZoomMode((cur) => (cur === 'fit' ? '100' : '150'))
                 }
-                className="p-1 bg-[#16181D] border border-[#323640] text-[#8E95A2] hover:text-[#DCE0E8] rounded-none cursor-pointer"
+                className="p-1 bg-[#111419] border border-white/[0.07] text-[#7D8594] hover:text-[#E6E9EF] rounded-[5px] cursor-pointer"
               >
                 <MagnifyingGlassPlus className="w-3 h-3" />
               </button>
@@ -657,8 +657,8 @@ export function VerticalMetricsRulerStage({
       <div
         ref={hostRef}
         dir="ltr"
-        className={`relative flex-1 min-h-[290px] xl:min-h-[330px] bg-[#16181D] border select-none overflow-hidden transition-colors ${
-          dragGuide ? 'border-[#8CC63F]' : 'border-[#3A3E47]'
+        className={`relative flex-1 min-h-[290px] xl:min-h-[330px] rounded-[8px] bg-[#0F1115] border select-none overflow-hidden transition-colors ${
+          dragGuide ? 'border-[#8CC63F]/70' : 'border-white/[0.08]'
         }`}
         onPointerMove={(e) => {
           if (dragGuide) return;
@@ -694,7 +694,7 @@ export function VerticalMetricsRulerStage({
           </defs>
 
           {/* Plot Background */}
-          <rect x={RULER_GUTTER_W} y={0} width={plotW} height={plotH} fill="#16181D" />
+          <rect x={RULER_GUTTER_W} y={0} width={plotW} height={plotH} fill="#0F1115" />
 
           {/* Clipped Plot Content */}
           <g clipPath="url(#metrics-stage-plot-clip)">
@@ -1104,13 +1104,13 @@ export function VerticalMetricsRulerStage({
 
           {/* Left Calibrated Vertical UPM Ruler Gutter */}
           <g data-testid="vertical-upm-ruler" pointerEvents="none">
-            <rect x={0} y={0} width={RULER_GUTTER_W} height={plotH} fill="#1B1E24" />
+            <rect x={0} y={0} width={RULER_GUTTER_W} height={plotH} fill="#15181F" />
             <line
               x1={RULER_GUTTER_W}
               y1={0}
               x2={RULER_GUTTER_W}
               y2={plotH}
-              stroke="#3A3E47"
+              stroke="rgba(255,255,255,0.08)"
               strokeWidth={1}
               shapeRendering="crispEdges"
             />
@@ -1125,7 +1125,7 @@ export function VerticalMetricsRulerStage({
                     y1={py}
                     x2={RULER_GUTTER_W}
                     y2={py}
-                    stroke={tick.isZero ? '#8CC63F' : tick.tier === 'major' ? '#8E95A2' : '#4A5160'}
+                    stroke={tick.isZero ? '#8CC63F' : tick.tier === 'major' ? '#7D8594' : '#3C4250'}
                     strokeWidth={tick.isZero ? 1.5 : 1}
                     shapeRendering="crispEdges"
                   />
@@ -1134,7 +1134,7 @@ export function VerticalMetricsRulerStage({
                       x={RULER_GUTTER_W - 13}
                       y={py + 3}
                       textAnchor="end"
-                      fill={tick.isZero ? '#8CC63F' : '#8E95A2'}
+                      fill={tick.isZero ? '#A8DC63' : '#7D8594'}
                       fontSize={9}
                       fontWeight={tick.isZero ? 700 : 400}
                       fontFamily="IBM Plex Mono, monospace"
@@ -1157,7 +1157,8 @@ export function VerticalMetricsRulerStage({
                     y={trackedRulerPx - 8}
                     width={RULER_GUTTER_W - 4}
                     height={16}
-                    fill={dragGuide ? '#8CC63F' : '#2E3440'}
+                    rx={3}
+                    fill={dragGuide ? '#8CC63F' : '#232833'}
                     stroke="#8CC63F"
                     strokeWidth={1}
                   />
@@ -1165,7 +1166,7 @@ export function VerticalMetricsRulerStage({
                     x={RULER_GUTTER_W * 0.5}
                     y={trackedRulerPx + 3}
                     textAnchor="middle"
-                    fill={dragGuide ? '#14171C' : '#DCE0E8'}
+                    fill={dragGuide ? '#0E1706' : '#F5F7FA'}
                     fontSize={9}
                     fontWeight={700}
                     fontFamily="IBM Plex Mono, monospace"
@@ -1178,13 +1179,13 @@ export function VerticalMetricsRulerStage({
 
           {/* Bottom Calibrated Horizontal UPM Scale Strip */}
           <g data-testid="horizontal-upm-ruler" pointerEvents="none">
-            <rect x={0} y={plotH} width={stageSize.width} height={BOTTOM_RULER_H} fill="#1B1E24" />
+            <rect x={0} y={plotH} width={stageSize.width} height={BOTTOM_RULER_H} fill="#15181F" />
             <line
               x1={0}
               y1={plotH}
               x2={stageSize.width}
               y2={plotH}
-              stroke="#3A3E47"
+              stroke="rgba(255,255,255,0.08)"
               strokeWidth={1}
               shapeRendering="crispEdges"
             />
@@ -1193,7 +1194,7 @@ export function VerticalMetricsRulerStage({
               y1={plotH}
               x2={RULER_GUTTER_W}
               y2={stageSize.height}
-              stroke="#3A3E47"
+              stroke="rgba(255,255,255,0.08)"
               strokeWidth={1}
               shapeRendering="crispEdges"
             />

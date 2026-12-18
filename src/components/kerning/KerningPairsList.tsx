@@ -30,7 +30,7 @@ export function KerningPairsList({
 
   return (
     <div className="flex-1 min-h-0 flex flex-col">
-      <div className="p-3 border-b border-[#3A3E47] shrink-0">
+      <div className="p-3 border-b border-white/[0.07] shrink-0">
         <StudioSearchInput
           wrapperClassName="w-full"
           data-testid="kern-pairs-search"
@@ -41,17 +41,17 @@ export function KerningPairsList({
         />
       </div>
 
-      <div data-testid="kern-pairs-list" className="flex-1 overflow-y-auto divide-y divide-[#2B303A]">
+      <div data-testid="kern-pairs-list" className="flex-1 overflow-y-auto divide-y divide-white/[0.05]">
         {filteredPairs.length === 0 ? (
           <div className="p-5 text-center space-y-2.5">
-            <p className="text-xs font-medium text-[#B8BEC9]">
+            <p className="text-xs font-medium text-[#C8CFD9]">
               {totalPairsCount === 0
                 ? tr('No kerning pairs saved yet', 'لا توجد أزواج تقارب محفوظة بعد')
                 : tr('No matching pairs', 'لا توجد أزواج مطابقة')}
             </p>
             {totalPairsCount === 0 && (
               <>
-                <p className="text-[11px] text-[#8E95A2] leading-relaxed">
+                <p className="text-[11px] text-[#8F98A8] leading-relaxed">
                   {tr(
                     'Pick a template above or drag the green left glyph on the stage to commit a pair.',
                     'اختر قالباً من الأعلى أو اسحب الحرف الأخضر الأيسر على المسرح لحفظ الزوج.',
@@ -61,7 +61,7 @@ export function KerningPairsList({
                   {['د ← ر', 'و ← ا', 'ر ← م'].map((ex) => (
                     <span
                       key={ex}
-                      className="px-2 py-0.5 bg-[#1B1E24] border border-[#3A3E47] rounded-none font-arabic-specimen text-xs text-[#DCE0E8]"
+                      className="px-2.5 py-0.5 bg-[#14171D] border border-white/[0.08] rounded-[5px] font-arabic-specimen text-xs text-[#E6E9EF]"
                     >
                       {ex}
                     </span>
@@ -80,7 +80,7 @@ export function KerningPairsList({
                 key={pair.id}
                 data-testid={`kern-pair-row-${pair.rightGlyph}__${pair.leftGlyph}`}
                 className={`px-3 py-2 flex items-center justify-between gap-2 text-xs transition-colors ${
-                  isActive ? 'bg-[#1D2817] border-s-2 border-[#8CC63F]' : 'hover:bg-[#2A2E37]'
+                  isActive ? 'bg-[#8CC63F]/[0.09] border-s-2 border-[#8CC63F]' : 'hover:bg-white/[0.03]'
                 }`}
               >
                 <button
@@ -91,21 +91,21 @@ export function KerningPairsList({
                   <div className="flex items-center gap-2 min-w-0">
                     <span
                       dir="rtl"
-                      className="font-arabic-specimen text-base text-[#DCE0E8] w-9 text-center shrink-0"
+                      className="font-arabic-specimen text-base text-[#E6E9EF] w-9 text-center shrink-0"
                     >
                       {rg?.baseChar ?? ''}
                       {lg?.baseChar ?? ''}
                     </span>
-                    <div dir="ltr" className="min-w-0 font-mono text-[11px] truncate text-[#DCE0E8]">
+                    <div dir="ltr" className="min-w-0 font-mono text-[11px] truncate text-[#E6E9EF]">
                       <span>{pair.rightGlyph}</span>
                       <span className="text-[#6E7582] mx-1">←</span>
-                      <span className="text-[#8CC63F]">{pair.leftGlyph}</span>
+                      <span className="text-[#A8DC63]">{pair.leftGlyph}</span>
                     </div>
                   </div>
                   <span
                     dir="ltr"
                     className={`font-mono tabular-nums text-[11px] shrink-0 ${
-                      pair.value !== 0 ? 'text-[#8CC63F] font-semibold' : 'text-[#6E7582]'
+                      pair.value !== 0 ? 'text-[#A8DC63] font-semibold' : 'text-[#6E7582]'
                     }`}
                   >
                     {pair.value > 0 ? `+${pair.value}` : pair.value}u
@@ -119,7 +119,7 @@ export function KerningPairsList({
                     `حذف زوج التقارب ${pair.rightGlyph} و ${pair.leftGlyph}`,
                   )}
                   onClick={() => onRemovePair(pair.id)}
-                  className="studio-btn p-1 hover:bg-[#522026] hover:text-[#FECACA] rounded-none cursor-pointer shrink-0"
+                  className="studio-btn p-1 hover:bg-[#522026] hover:text-[#FECACA] rounded-[5px] cursor-pointer shrink-0"
                 >
                   <Trash weight="fill" className="w-3.5 h-3.5" />
                 </button>

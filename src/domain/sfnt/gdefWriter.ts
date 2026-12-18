@@ -1,7 +1,11 @@
+import {
+  inspectItemVariationStoreBinary,
+  type InspectedItemVariationStore,
+} from './hvarMvarWriter';
 import { BinaryWriter, buildClassDefFormat2 } from './sfntContainer';
 
 // ---------------------------------------------------------------------------
-// GDEF Table Writer (v1.0)
+// GDEF Table Writer (v1.0 for static fonts, v1.3 with ItemVariationStore for VF)
 // ---------------------------------------------------------------------------
 
 export interface GdefGlyphClassification {
@@ -9,17 +13,88 @@ export interface GdefGlyphClassification {
   glyphClass: 1 | 2 | 3 | 4; // 1=Base, 2=Ligature, 3=Mark, 4=Component
 }
 
-export function buildGdefTable(classifications: GdefGlyphClassification[]): Uint8Array {
-  const classDefBytes = buildClassDefFormat2(classifications);
-  const w = new BinaryWriter(12 + classDefBytes.length);
+export interface BuildGdefOptions {
+  /** Optional serialized OpenType 1.9 ItemVariationStore (upgrades GDEF header from v1.0 to v1.3). */
+  itemVariationStoreBytes?: Uint8Array | null;
+}
+
+export function buildGdefTable(
+  classifications: GdefGlyphClassification[],
+  options: BuildGdefOptions = {},
+): Uint8Array {
+  const classDefBytes = classifications.length > 0 ? buildClassDefFormat2(classifications) : null;
+  const ivsBytes =
+    options.itemVariationStoreBytes && options.itemVariationStoreBytes.length > 0
+      ? options.itemVariationStoreBytes
+      : null;
+
+  if (!ivsBytes) {
+    // Classic GDEF v1.0 (12-byte header) — preserves 100% static font compatibility
+    const bytes = classDefBytes ?? buildClassDefFormat2([]);
+    const w = new BinaryWriter(12 + bytes.length);
+    w.writeUint16(1); // majorVersion
+    w.writeUint16(0); // minorVersion
+    w.writeUint16(12); // glyphClassDefOffset
+    w.writeUint16(0); // attachListOffset
+    w.writeUint16(0); // ligCaretListOffset
+    w.writeUint16(0); // markAttachClassDefOffset
+    w.writeBytes(bytes);
+    return w.toUint8Array();
+  }
+
+  // GDEF v1.3 (18-byte header: adds markGlyphSetsDefOffset [uint16] + itemVarStoreOffset [uint32])
+  const headerSize = 18;
+  const glyphClassDefOffset = classDefBytes ? headerSize : 0;
+  const rawAfterClassDef = headerSize + (classDefBytes ? classDefBytes.length : 0);
+  // Align ItemVariationStore to 4-byte boundary for clean SFNT memory access
+  const itemVarStoreOffset = (rawAfterClassDef + 3) & ~3;
+
+  const w = new BinaryWriter(itemVarStoreOffset + ivsBytes.length);
   w.writeUint16(1); // majorVersion
-  w.writeUint16(0); // minorVersion
-  w.writeUint16(12); // glyphClassDefOffset
+  w.writeUint16(3); // minorVersion
+  w.writeUint16(glyphClassDefOffset);
   w.writeUint16(0); // attachListOffset
   w.writeUint16(0); // ligCaretListOffset
   w.writeUint16(0); // markAttachClassDefOffset
-  w.writeBytes(classDefBytes);
+  w.writeUint16(0); // markGlyphSetsDefOffset (v1.2)
+  w.writeUint32(itemVarStoreOffset); // itemVarStoreOffset (v1.3)
+  if (classDefBytes) {
+    w.writeBytes(classDefBytes);
+  }
+  w.padTo(4);
+  w.writeBytes(ivsBytes);
   return w.toUint8Array();
+}
+
+export interface InspectedGdefTable {
+  majorVersion: number;
+  minorVersion: number;
+  glyphClassDefOffset: number;
+  markGlyphSetsDefOffset: number;
+  itemVarStoreOffset: number;
+  itemVariationStore: InspectedItemVariationStore | null;
+}
+
+export function inspectGdefTableBinary(bytes: Uint8Array): InspectedGdefTable {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const majorVersion = view.getUint16(0, false);
+  const minorVersion = view.getUint16(2, false);
+  const glyphClassDefOffset = view.getUint16(4, false);
+  const markGlyphSetsDefOffset = minorVersion >= 2 && bytes.byteLength >= 14 ? view.getUint16(12, false) : 0;
+  const itemVarStoreOffset = minorVersion >= 3 && bytes.byteLength >= 18 ? view.getUint32(14, false) : 0;
+  const itemVariationStore =
+    itemVarStoreOffset > 0 && itemVarStoreOffset < bytes.byteLength
+      ? inspectItemVariationStoreBinary(bytes, itemVarStoreOffset)
+      : null;
+
+  return {
+    majorVersion,
+    minorVersion,
+    glyphClassDefOffset,
+    markGlyphSetsDefOffset,
+    itemVarStoreOffset,
+    itemVariationStore,
+  };
 }
 
 // ---------------------------------------------------------------------------

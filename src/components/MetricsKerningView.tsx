@@ -62,13 +62,13 @@ export function MetricsKerningView({
   return (
     <div
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
-      className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#1B1E24]"
+      className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#14171D]"
     >
-      <div className="h-[38px] shrink-0 px-4 bg-[#242830] border-b border-[#3A3E47] flex items-center justify-between gap-3">
+      <div className="h-[40px] shrink-0 px-4 bg-[#171B22] border-b border-white/[0.07] flex items-center justify-between gap-3">
         <div
           role="tablist"
           aria-label={tr('Metrics & Kerning views', 'أقسام المقاييس والتقارب')}
-          className="inline-flex p-0.5 bg-[#16181D] border border-[#3A3E47] rounded-none gap-0.5"
+          className="inline-flex p-0.5 bg-[#111419] border border-white/[0.07] rounded-[6px] gap-0.5"
         >
           <button
             type="button"
@@ -76,11 +76,13 @@ export function MetricsKerningView({
             data-testid="metrics-tab-anchors"
             aria-selected={activeTab === 'metrics'}
             onClick={() => onSelectTab('metrics')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-none cursor-pointer transition-colors whitespace-nowrap ${
-              activeTab === 'metrics' ? 'studio-btn-active' : 'studio-btn border-transparent'
+            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-[4px] cursor-pointer transition-colors whitespace-nowrap ${
+              activeTab === 'metrics'
+                ? 'bg-[#232833] text-[#F5F7FA] shadow-sm'
+                : 'text-[#A8B0BE] hover:text-[#F5F7FA]'
             }`}
           >
-            <Ruler weight="fill" className="w-3.5 h-3.5" />
+            <Ruler weight="bold" className="w-3.5 h-3.5" />
             <span>{tr('Metrics & Anchors', 'المقاييس والأنكورز')}</span>
           </button>
           <button
@@ -89,25 +91,27 @@ export function MetricsKerningView({
             data-testid="metrics-tab-kerning"
             aria-selected={activeTab === 'kerning'}
             onClick={() => onSelectTab('kerning')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-none cursor-pointer transition-colors whitespace-nowrap ${
-              activeTab === 'kerning' ? 'studio-btn-active' : 'studio-btn border-transparent'
+            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-[4px] cursor-pointer transition-colors whitespace-nowrap ${
+              activeTab === 'kerning'
+                ? 'bg-[#232833] text-[#F5F7FA] shadow-sm'
+                : 'text-[#A8B0BE] hover:text-[#F5F7FA]'
             }`}
           >
-            <ArrowsLeftRight weight="fill" className="w-3.5 h-3.5" />
+            <ArrowsLeftRight weight="bold" className="w-3.5 h-3.5" />
             <span>
               {tr('Kerning', 'التقارب')} ({project.kerningPairs.length})
             </span>
           </button>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-[#8E95A2]">
-            <span dir="ltr" className="font-mono tabular-nums">
+        <div className="flex items-center gap-2.5 shrink-0">
+          <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-[#7D8594]">
+            <span dir="ltr" className="font-mono tabular-nums text-[#A8B0BE]">
               {project.metrics.unitsPerEm} UPM
             </span>
             <span aria-hidden="true">·</span>
             <span>
-              <span dir="ltr" className="font-mono tabular-nums">
+              <span dir="ltr" className="font-mono tabular-nums text-[#A8B0BE]">
                 {project.glyphs.length}
               </span>{' '}
               {tr('slots', 'خانة')}
@@ -121,9 +125,9 @@ export function MetricsKerningView({
               type="button"
               onClick={onGoToSettings}
               aria-label={tr('Project Settings', 'إعدادات المشروع')}
-              className="studio-btn p-1.5 rounded-none cursor-pointer shrink-0"
+              className="studio-btn p-1.5 rounded-[5px] cursor-pointer shrink-0"
             >
-              <SlidersHorizontal weight="fill" className="w-3.5 h-3.5" />
+              <SlidersHorizontal weight="bold" className="w-3.5 h-3.5" />
             </button>
           </StudioTooltip>
         </div>

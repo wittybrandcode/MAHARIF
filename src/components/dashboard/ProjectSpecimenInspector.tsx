@@ -7,7 +7,11 @@ import {
   PencilSimple,
 } from '@phosphor-icons/react';
 import { shapeArabicTextForPreview } from '../../domain/arabicShapingEngine';
-import { buildGlyphLookupMap, resolveGlyphComposite } from '../../domain/componentResolver';
+import {
+  buildGlyphLookupMap,
+  glyphHasResolvedArtwork,
+  resolveGlyphComposite,
+} from '../../domain/componentResolver';
 import { fontYToSvgY } from '../../domain/fontUnits';
 import {
   resolvePreviewDisplayPaths,
@@ -71,7 +75,7 @@ export function ProjectSpecimenInspector({
     return (
       <aside
         dir={locale === 'ar' ? 'rtl' : 'ltr'}
-        className="h-full bg-[#242830] flex items-center justify-center p-6 text-center text-xs text-[#8E95A2]"
+        className="h-full bg-[#171B22] flex items-center justify-center p-6 text-center text-xs text-[#7D8594]"
       >
         {tr('Select a font project to inspect specimen & metrics.', 'اختر مشروع خط لمعاينة عينة النص والمقاييس.')}
       </aside>
@@ -79,51 +83,60 @@ export function ProjectSpecimenInspector({
   }
 
   const progress = computeProjectProgress(project);
-  const outlinedTotal =
-    progress.counts.imported +
-    progress.counts.needs_review +
-    progress.counts.invalid +
-    progress.counts.ready;
+  const glyphsById = buildGlyphLookupMap(project.glyphs);
+  const outlinedTotal = project.glyphs.filter((g) =>
+    glyphHasResolvedArtwork(g, glyphsById),
+  ).length;
+  const vfAxesSummary = project.variableFont?.enabled
+    ? project.variableFont.axes
+        .map((a) => `${a.tag} ${Math.round(a.minValue)}–${Math.round(a.maxValue)}`)
+        .join(' · ')
+    : null;
 
   return (
     <aside
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
       data-testid="dashboard-specimen-inspector"
-      className="h-full bg-[#242830] flex flex-col overflow-y-auto text-xs select-none"
+      className="h-full bg-[#171B22] flex flex-col overflow-y-auto text-xs select-none"
     >
       {/* Inspector Header */}
-      <div className="px-3.5 py-3 border-b border-[#434853] bg-[#2A2E37] space-y-2">
+      <div className="px-4 py-3.5 border-b border-white/[0.07] bg-[#181C24] space-y-2">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="text-sm font-semibold text-[#DCE0E8] truncate">
+            <div className="text-sm font-semibold text-[#F2F5FA] truncate">
               {project.metadata.familyName}
             </div>
-            <div className="text-[11px] font-mono text-[#8E95A2] tabular-nums">
+            <div className="text-[11px] font-mono text-[#8F98A8] tabular-nums mt-0.5">
               {project.metadata.styleName} · v{project.metadata.version} · {project.metrics.unitsPerEm} UPM
             </div>
+            {vfAxesSummary && (
+              <div dir="ltr" className="text-[10.5px] font-mono text-[#A8DC63] tabular-nums mt-1">
+                VF · {vfAxesSummary}
+              </div>
+            )}
           </div>
           <button
             type="button"
             onClick={() => onOpenProject(project.id)}
-            className="h-[26px] px-2.5 inline-flex items-center gap-1.5 text-[11px] studio-btn-primary rounded-none cursor-pointer shrink-0"
+            className="h-[28px] px-3 inline-flex items-center gap-1.5 text-[11px] font-medium studio-btn-elevated rounded-[5px] cursor-pointer shrink-0"
           >
-            <FolderOpen weight="fill" className="w-3.5 h-3.5" />
+            <FolderOpen weight="regular" className="w-3.5 h-3.5 text-[#A8DC63]" />
             <span>{tr('Open', 'فتح')}</span>
           </button>
         </div>
       </div>
 
       {/* Live Specimen Well */}
-      <div className="p-3 border-b border-[#434853] bg-[#1B1E24]">
-        <div className="flex items-center justify-between text-[10px] font-mono text-[#8E95A2] mb-1.5">
-          <span>{tr('LIVE SPECIMEN', 'معاينة حيّة')}</span>
-          <span className="tabular-nums text-[#DCE0E8]">
+      <div className="p-3.5 border-b border-white/[0.07] bg-[#14171D]">
+        <div className="flex items-center justify-between text-[10.5px] text-[#7D8594] mb-2">
+          <span className="font-medium uppercase tracking-wider">{tr('Live Specimen', 'معاينة حيّة')}</span>
+          <span className="font-mono tabular-nums text-[#C8CFD9]">
             {outlinedTotal}/{progress.total} {tr('drawn', 'مرسوم')}
           </span>
         </div>
         <div
           dir="ltr"
-          className="h-[92px] bg-[#14171C] border border-[#3A3E47] rounded-none flex items-center justify-center px-2 overflow-hidden"
+          className="h-[100px] bg-[#0F1115] border border-white/[0.08] rounded-[8px] flex items-center justify-center px-2.5 overflow-hidden"
         >
           <svg
             viewBox={`${specimen.minX} 0 ${specimen.viewWidth} ${specimen.viewHeight}`}
@@ -220,74 +233,64 @@ export function ProjectSpecimenInspector({
       </div>
 
       {/* Metrics & Coverage Breakdown */}
-      <div className="p-3.5 space-y-3 border-b border-[#434853]">
+      <div className="p-4 space-y-3.5 border-b border-white/[0.07]">
         <div>
           <div className="flex items-center justify-between text-[11px] font-mono tabular-nums mb-1.5">
-            <span className="text-[#B8BEC9]">{tr('Readiness', 'الجاهزية')}</span>
-            <span className="text-[#8CC63F] font-semibold">{progress.percentReady}%</span>
+            <span className="text-[#A8B0BE] font-sans">{tr('Readiness', 'الجاهزية')}</span>
+            <span className="text-[#A8DC63] font-semibold">{progress.percentReady}%</span>
           </div>
-          <div className="h-1.5 bg-[#16181D] border border-[#3A3E47] rounded-none overflow-hidden">
+          <div className="h-1.5 bg-[#0F1115] border border-white/[0.07] rounded-full overflow-hidden">
             <div
-              className="h-full bg-[#8CC63F] transition-all"
+              className="h-full bg-[#8CC63F] rounded-full transition-all"
               style={{ width: `${progress.percentReady}%` }}
             />
           </div>
         </div>
 
-        <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px]">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[11px]">
           <div className="flex justify-between">
-            <dt className="text-[#8E95A2]">{tr('Ascender', 'الصاعد')}</dt>
-            <dd dir="ltr" className="font-mono tabular-nums text-[#DCE0E8]">
+            <dt className="text-[#7D8594]">{tr('Ascender', 'الصاعد')}</dt>
+            <dd dir="ltr" className="font-mono tabular-nums text-[#E6E9EF]">
               {project.metrics.ascender}u
             </dd>
           </div>
           <div className="flex justify-between">
-            <dt className="text-[#8E95A2]">{tr('Body', 'الجسم')}</dt>
-            <dd dir="ltr" className="font-mono tabular-nums text-[#DCE0E8]">
+            <dt className="text-[#7D8594]">{tr('Body', 'الجسم')}</dt>
+            <dd dir="ltr" className="font-mono tabular-nums text-[#E6E9EF]">
               {project.metrics.arabicBodyHeight}u
             </dd>
           </div>
           <div className="flex justify-between">
-            <dt className="text-[#8E95A2]">{tr('Descender', 'الهابط')}</dt>
-            <dd dir="ltr" className="font-mono tabular-nums text-[#DCE0E8]">
+            <dt className="text-[#7D8594]">{tr('Descender', 'الهابط')}</dt>
+            <dd dir="ltr" className="font-mono tabular-nums text-[#E6E9EF]">
               {project.metrics.descender}u
             </dd>
           </div>
           <div className="flex justify-between">
-            <dt className="text-[#8E95A2]">{tr('Kerning', 'التقارب')}</dt>
-            <dd dir="ltr" className="font-mono tabular-nums text-[#DCE0E8]">
+            <dt className="text-[#7D8594]">{tr('Kerning', 'التقارب')}</dt>
+            <dd dir="ltr" className="font-mono tabular-nums text-[#E6E9EF]">
               {project.kerningPairs.length}
             </dd>
           </div>
         </dl>
 
-        <div className="pt-2 border-t border-[#3A3E47] text-[11px] space-y-1.5">
-          <div className="text-[#8E95A2]">{tr('Script Coverage', 'التغطية')}</div>
-          <div className="flex flex-wrap gap-1">
-            {formatCoverageSummary(project)
-              .split(' · ')
-              .filter(Boolean)
-              .map((tag) => (
-                <span
-                  key={tag}
-                  className="px-1.5 py-0.5 bg-[#1B1E24] border border-[#3A3E47] rounded-none text-[10px] font-medium text-[#DCE0E8]"
-                >
-                  {tag}
-                </span>
-              ))}
+        <div className="pt-2.5 border-t border-white/[0.06] text-[11px] space-y-1">
+          <div className="text-[#7D8594]">{tr('Script Coverage', 'التغطية')}</div>
+          <div className="text-[11px] text-[#C8CFD9] leading-relaxed">
+            {formatCoverageSummary(project)}
           </div>
         </div>
       </div>
 
       {/* Quick Actions */}
-      <div className="p-3.5 space-y-1.5">
+      <div className="p-4 space-y-2">
         <button
           type="button"
           onClick={() => onOpenSnapshots(project)}
-          className="w-full h-[29px] px-2.5 flex items-center justify-between text-[11px] studio-btn-elevated rounded-none cursor-pointer"
+          className="w-full h-[30px] px-3 flex items-center justify-between text-[11px] studio-btn-elevated rounded-[5px] cursor-pointer"
         >
           <span className="inline-flex items-center gap-2">
-            <ClockCounterClockwise weight="fill" className="w-3.5 h-3.5 text-[#8CC63F]" />
+            <ClockCounterClockwise weight="regular" className="w-3.5 h-3.5 text-[#9AA2B1]" />
             <span>{tr('Restore Points (Snapshots)', 'نقاط الاسترجاع')}</span>
           </span>
         </button>
@@ -295,30 +298,30 @@ export function ProjectSpecimenInspector({
         <button
           type="button"
           onClick={() => onExportArchive(project)}
-          className="w-full h-[29px] px-2.5 flex items-center justify-between text-[11px] studio-btn rounded-none cursor-pointer"
+          className="w-full h-[30px] px-3 flex items-center justify-between text-[11px] studio-btn rounded-[5px] cursor-pointer"
         >
           <span className="inline-flex items-center gap-2">
-            <DownloadSimple weight="fill" className="w-3.5 h-3.5 text-[#B8BEC9]" />
+            <DownloadSimple weight="regular" className="w-3.5 h-3.5 text-[#9AA2B1]" />
             <span>{tr('Export .mft Archive', 'تصدير أرشيف .mft')}</span>
           </span>
         </button>
 
-        <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+        <div className="grid grid-cols-2 gap-2 pt-0.5">
           <button
             type="button"
             onClick={() => onOpenRenameDialog(project)}
-            className="h-[28px] px-2 flex items-center justify-center gap-1.5 text-[11px] studio-btn rounded-none cursor-pointer"
+            className="h-[28px] px-2 flex items-center justify-center gap-1.5 text-[11px] studio-btn rounded-[5px] cursor-pointer"
           >
-            <PencilSimple weight="fill" className="w-3 h-3" />
+            <PencilSimple weight="regular" className="w-3 h-3 text-[#9AA2B1]" />
             <span>{tr('Rename', 'تسمية')}</span>
           </button>
 
           <button
             type="button"
             onClick={() => void onToggleArchive(project.id)}
-            className="h-[28px] px-2 flex items-center justify-center gap-1.5 text-[11px] studio-btn rounded-none cursor-pointer"
+            className="h-[28px] px-2 flex items-center justify-center gap-1.5 text-[11px] studio-btn rounded-[5px] cursor-pointer"
           >
-            <Archive weight="fill" className="w-3 h-3" />
+            <Archive weight="regular" className="w-3 h-3 text-[#9AA2B1]" />
             <span>{project.archived ? tr('Restore', 'استعادة') : tr('Archive', 'أرشفة')}</span>
           </button>
         </div>

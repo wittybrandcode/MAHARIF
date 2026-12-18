@@ -52,7 +52,7 @@ export function getFontFormatDeliverables(project: FontProject): FontFormatDeliv
       titleEn: 'OpenType CFF',
       titleAr: 'OpenType CFF',
       useCaseEn: 'Print, Illustrator, Figma & macOS',
-      useCaseAr: 'للتصميم والطباعة وIllustrator وFigma',
+      useCaseAr: 'للتصميم والطباعة (Figma، Illustrator، macOS)',
       filename: buildLocalFontFilename(project, 'otf'),
     },
     {
@@ -79,7 +79,7 @@ export function getFontFormatDeliverables(project: FontProject): FontFormatDeliv
       titleEn: 'WOFF2 Modern Web',
       titleAr: 'ويب حديث WOFF2',
       useCaseEn: 'Brotli webfont (~40% lighter)',
-      useCaseAr: 'الأصغر حجماً للويب بضغط Brotli (أخف بـ ~40%)',
+      useCaseAr: 'الأصغر حجماً للويب بضغط Brotli (أخف بنحو 40%)',
       filename: buildLocalFontFilename(project, 'woff2'),
     },
   ];

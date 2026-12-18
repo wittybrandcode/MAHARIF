@@ -13,6 +13,7 @@ import {
 import {
   buildGlyphLookupMap,
   computeCompositeBounds,
+  glyphHasResolvedArtwork,
   resolveCompositeFontUnitPathsNonZero,
 } from '../../domain/componentResolver';
 import { computeProjectProgress, getProjectPreviewGlyphs } from '../../domain/projectFactory';
@@ -37,10 +38,10 @@ function MiniGlyphThumb({
 
   return (
     <StudioTooltip label={`${glyph.productionName} (${glyph.arabicName})`} side="top">
-      <div className="w-6 h-6 rounded-none bg-[#16181D] border border-[#3A3E47] flex items-center justify-center p-0.5 shrink-0">
+      <div className="w-6 h-6 rounded-[4px] bg-[#0F1115] border border-white/[0.07] flex items-center justify-center p-0.5 shrink-0">
         <svg viewBox={viewBox} className="w-full h-full" aria-hidden="true">
           <g transform="scale(1, -1)">
-            <path d={paths.join(' ')} fill="#DCE0E8" fillRule="nonzero" />
+            <path d={paths.join(' ')} fill="#E6E9EF" fillRule="nonzero" />
           </g>
         </svg>
       </div>
@@ -87,8 +88,8 @@ export function ProjectsTable({
 
   if (filteredProjects.length === 0) {
     return (
-      <div className="bg-[#242830] border border-[#434853] rounded-none py-14 px-6 text-center space-y-4">
-        <h2 className="text-sm font-medium text-[#DCE0E8]">
+      <div className="bg-[#1A1E26] border border-white/[0.08] rounded-[8px] py-14 px-6 text-center space-y-4">
+        <h2 className="text-sm font-medium text-[#E6E9EF]">
           {totalProjectCount === 0
             ? tr('No projects yet', 'لا توجد مشاريع بعد')
             : tr('No matching projects', 'لا توجد نتائج مطابقة')}
@@ -98,17 +99,17 @@ export function ProjectsTable({
             <button
               type="button"
               onClick={onCreateNew}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs studio-btn-primary rounded-none cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs studio-btn-primary rounded-[5px] cursor-pointer"
             >
-              <Plus weight="fill" className="w-3.5 h-3.5" />
+              <Plus weight="bold" className="w-3.5 h-3.5" />
               {tr('New Project', 'مشروع جديد')}
             </button>
             <button
               type="button"
               onClick={() => onOpenFontImport(null)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium studio-btn-elevated rounded-none cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium studio-btn-elevated rounded-[5px] cursor-pointer"
             >
-              <FileText weight="fill" className="w-3.5 h-3.5 text-[#8CC63F]" />
+              <FileText weight="regular" className="w-3.5 h-3.5 text-[#9AA2B1]" />
               {tr('Import Font', 'استيراد خط')}
             </button>
           </div>
@@ -118,30 +119,31 @@ export function ProjectsTable({
   }
 
   return (
-    <div className="bg-[#22252A] border border-[#434853] rounded-none overflow-x-auto">
+    <div className="bg-[#1A1E26] border border-white/[0.08] rounded-[8px] overflow-x-auto">
       <table className="w-full text-start border-collapse">
         <thead>
-          <tr className="border-b border-[#434853] text-[10.5px] font-medium text-[#8E95A2] bg-[#2A2E37]">
-            <th className="py-1.5 px-2.5 text-start">{tr('Typeface', 'الخط')}</th>
-            <th className="py-1.5 px-2 text-end w-12">UPM</th>
-            <th className="py-1.5 px-2 text-start">{tr('Coverage', 'التغطية')}</th>
-            <th className="py-1.5 px-2 text-start w-28">{tr('Progress', 'الإنجاز')}</th>
-            <th className="hidden 2xl:table-cell py-1.5 px-2 text-end w-24">{tr('Updated', 'التحديث')}</th>
-            <th className="py-1.5 px-2.5 text-end">{tr('Actions', 'إجراءات')}</th>
+          <tr className="border-b border-white/[0.07] text-[10.5px] font-medium text-[#8F98A8] bg-[#181C24]">
+            <th className="py-2 px-3 text-start">{tr('Typeface', 'الخط')}</th>
+            <th className="py-2 px-2.5 text-end w-12">UPM</th>
+            <th className="py-2 px-2.5 text-start">{tr('Coverage', 'التغطية')}</th>
+            <th className="py-2 px-2.5 text-start w-28">{tr('Progress', 'الإنجاز')}</th>
+            <th className="hidden 2xl:table-cell py-2 px-2.5 text-end w-24">{tr('Updated', 'التحديث')}</th>
+            <th className="py-2 px-3 text-end">{tr('Actions', 'إجراءات')}</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-[#343943] text-xs">
+        <tbody className="divide-y divide-white/[0.05] text-xs">
           {filteredProjects.map((project) => {
             const progress = computeProjectProgress(project);
             const previewGlyphs = getProjectPreviewGlyphs(project, 6);
             const glyphsById = buildGlyphLookupMap(project.glyphs);
-            const outlinedTotal =
-              progress.counts.imported +
-              progress.counts.needs_review +
-              progress.counts.invalid +
-              progress.counts.ready;
+            const outlinedTotal = project.glyphs.filter((g) =>
+              glyphHasResolvedArtwork(g, glyphsById),
+            ).length;
             const isCurrent = project.id === activeProjectId;
             const isSelected = project.id === selectedProjectId;
+            const vfAxesLabel = project.variableFont?.enabled
+              ? project.variableFont.axes.map((a) => a.tag).join('/')
+              : null;
             return (
               <tr
                 key={project.id}
@@ -149,13 +151,13 @@ export function ProjectsTable({
                 onDoubleClick={() => onOpenProject(project.id)}
                 className={`transition-colors cursor-pointer ${
                   isSelected
-                    ? 'bg-[#2A2E37]'
+                    ? 'bg-white/[0.055]'
                     : isCurrent
-                      ? 'bg-[#252932] hover:bg-[#2A2E37]'
-                      : 'hover:bg-[#272B33]'
+                      ? 'bg-white/[0.025] hover:bg-white/[0.045]'
+                      : 'hover:bg-white/[0.03]'
                 }`}
               >
-                <td className="py-2 px-2.5 min-w-[145px]">
+                <td className="py-3 px-3 min-w-[155px]">
                   <div className="flex items-baseline gap-1.5 whitespace-nowrap">
                     <button
                       type="button"
@@ -163,26 +165,34 @@ export function ProjectsTable({
                         e.stopPropagation();
                         onOpenProject(project.id);
                       }}
-                      className="text-[13px] font-semibold text-[#DCE0E8] hover:text-[#8CC63F] transition-colors cursor-pointer text-start whitespace-nowrap"
+                      className="text-[13px] font-semibold text-[#F2F5FA] hover:text-[#A8DC63] transition-colors cursor-pointer text-start whitespace-nowrap"
                     >
                       {project.metadata.familyName}
                     </button>
-                    <span className="text-[11px] text-[#8E95A2] whitespace-nowrap">
+                    <span className="text-[11px] text-[#8F98A8] whitespace-nowrap">
                       {project.metadata.styleName}
                     </span>
+                    {vfAxesLabel && (
+                      <span
+                        dir="ltr"
+                        className="text-[10.5px] font-mono text-[#A8DC63]/90 whitespace-nowrap"
+                      >
+                        · VF {vfAxesLabel}
+                      </span>
+                    )}
                     {project.archived && (
-                      <span className="text-[10.5px] font-mono text-[#8CC63F] whitespace-nowrap">
+                      <span className="text-[10.5px] font-mono text-[#9AA2B1] whitespace-nowrap">
                         {tr('· Archived', '· مؤرشف')}
                       </span>
                     )}
                   </div>
-                  <div className="text-[10.5px] text-[#8E95A2] mt-0.5 font-mono tabular-nums truncate max-w-[190px]">
+                  <div className="text-[10.5px] text-[#7D8594] mt-0.5 font-mono tabular-nums truncate max-w-[210px]">
                     v{project.metadata.version}
                     {project.metadata.designer ? ` · ${project.metadata.designer}` : ''}
                   </div>
                   <div
                     data-testid={`project-glyph-strip-${project.id}`}
-                    className="mt-1.5 flex items-center gap-1"
+                    className="mt-2 flex items-center gap-1"
                   >
                     {previewGlyphs.length > 0 ? (
                       <>
@@ -196,14 +206,14 @@ export function ProjectsTable({
                         {outlinedTotal > Math.min(previewGlyphs.length, 5) && (
                           <span
                             dir="ltr"
-                            className="text-[10px] font-mono tabular-nums text-[#8E95A2] ps-0.5"
+                            className="text-[10px] font-mono tabular-nums text-[#7D8594] ps-0.5"
                           >
                             +{outlinedTotal - Math.min(previewGlyphs.length, 5)}
                           </span>
                         )}
                       </>
                     ) : (
-                      <span className="text-[10.5px] text-[#8E95A2]">
+                      <span className="text-[10.5px] text-[#7D8594]">
                         {tr('No glyph outlines yet', 'لا توجد حروف مرسومة بعد')}
                       </span>
                     )}
@@ -212,29 +222,29 @@ export function ProjectsTable({
 
                 <td
                   dir="ltr"
-                  className="py-2 px-2 text-end font-mono tabular-nums text-[11px] text-[#DCE0E8] whitespace-nowrap"
+                  className="py-3 px-2.5 text-end font-mono tabular-nums text-[11px] text-[#D2D7E0] whitespace-nowrap"
                 >
                   {project.metrics.unitsPerEm}
                 </td>
 
-                <td className="py-2 px-2 text-[#B8BEC9] text-[11px] min-w-[125px]">
+                <td className="py-3 px-2.5 text-[#A8B0BE] text-[11px] min-w-[125px]">
                   <div className="leading-snug">{formatCoverageSummary(project)}</div>
-                  <div className="text-[10.5px] font-mono tabular-nums text-[#8E95A2] mt-0.5 whitespace-nowrap">
+                  <div className="text-[10.5px] font-mono tabular-nums text-[#7D8594] mt-0.5 whitespace-nowrap">
                     {progress.total} {tr('slots', 'خانة')} · {project.kerningPairs.length}{' '}
                     {tr('kern', 'كيرننغ')}
                   </div>
                 </td>
 
-                <td className="py-2 px-2 min-w-[100px] w-[108px]">
-                  <div className="flex items-center justify-between text-[10.5px] font-mono tabular-nums mb-1 gap-1.5 whitespace-nowrap">
-                    <span className="text-[#DCE0E8]">
+                <td className="py-3 px-2.5 min-w-[100px] w-[112px]">
+                  <div className="flex items-center justify-between text-[10.5px] font-mono tabular-nums mb-1.5 gap-1.5 whitespace-nowrap">
+                    <span className="text-[#E6E9EF]">
                       {outlinedTotal}/{progress.total}
                     </span>
-                    <span className="text-[#8CC63F]">{progress.percentReady}%</span>
+                    <span className="text-[#A8DC63]">{progress.percentReady}%</span>
                   </div>
-                  <div className="h-1.5 bg-[#16181D] border border-[#3A3E47] rounded-none overflow-hidden">
+                  <div className="h-1.5 bg-[#0F1115] border border-white/[0.07] rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-[#8CC63F] transition-all"
+                      className="h-full bg-[#8CC63F] rounded-full transition-all"
                       style={{ width: `${progress.percentReady}%` }}
                     />
                   </div>
@@ -242,7 +252,7 @@ export function ProjectsTable({
 
                 <td
                   dir="ltr"
-                  className="hidden 2xl:table-cell py-2 px-2 text-end font-mono tabular-nums text-[10.5px] text-[#8E95A2] whitespace-nowrap"
+                  className="hidden 2xl:table-cell py-3 px-2.5 text-end font-mono tabular-nums text-[10.5px] text-[#7D8594] whitespace-nowrap"
                 >
                   {new Date(project.updatedAt).toLocaleDateString([], {
                     month: 'short',
@@ -254,7 +264,7 @@ export function ProjectsTable({
                   })}
                 </td>
 
-                <td className="py-2 px-2.5 text-end whitespace-nowrap">
+                <td className="py-3 px-3 text-end whitespace-nowrap">
                   <div className="inline-flex items-center gap-1.5">
                     <StudioTooltip label={tr('Open Project', 'فتح المشروع')}>
                       <button
@@ -264,13 +274,13 @@ export function ProjectsTable({
                           `Open ${project.metadata.familyName} ${project.metadata.styleName}`,
                           `فتح ${project.metadata.familyName} ${project.metadata.styleName}`,
                         )}
-                        className="h-6 inline-flex items-center gap-1 px-2 text-[11px] studio-btn-primary rounded-none cursor-pointer"
+                        className="h-6 inline-flex items-center gap-1 px-2.5 text-[11px] font-medium studio-btn-elevated rounded-[5px] cursor-pointer"
                       >
-                        <FolderOpen weight="fill" className="w-3 h-3" />
+                        <FolderOpen weight="regular" className="w-3 h-3 text-[#A8DC63]" />
                         {tr('Open', 'فتح')}
                       </button>
                     </StudioTooltip>
-                    <div className="studio-segmented h-6">
+                    <div className="inline-flex items-center h-6 rounded-[5px] overflow-hidden bg-[#14171D] border border-white/[0.08] divide-x divide-white/[0.06]">
                       <StudioTooltip label={tr('Restore Points (Snapshots)', 'نقاط الاسترجاع (Snapshots)')}>
                         <button
                           type="button"
@@ -280,9 +290,9 @@ export function ProjectsTable({
                             `Restore points for ${project.metadata.familyName}`,
                             `نقاط استرجاع ${project.metadata.familyName}`,
                           )}
-                          className="w-[22px] h-full inline-flex items-center justify-center hover:bg-[#232731] cursor-pointer transition-colors"
+                          className="w-[24px] h-full inline-flex items-center justify-center text-[#9AA2B1] hover:bg-white/[0.06] hover:text-[#F2F5FA] cursor-pointer transition-colors"
                         >
-                          <ClockCounterClockwise weight="regular" className="w-3.5 h-3.5 text-[#8CC63F]" />
+                          <ClockCounterClockwise weight="regular" className="w-3.5 h-3.5" />
                         </button>
                       </StudioTooltip>
                       <StudioTooltip label={tr('Rename', 'إعادة التسمية')}>
@@ -293,7 +303,7 @@ export function ProjectsTable({
                             `Rename ${project.metadata.familyName}`,
                             `إعادة تسمية ${project.metadata.familyName}`,
                           )}
-                          className="w-[22px] h-full inline-flex items-center justify-center text-[#B8BEC9] hover:bg-[#232731] hover:text-[#FFFFFF] cursor-pointer transition-colors"
+                          className="w-[24px] h-full inline-flex items-center justify-center text-[#9AA2B1] hover:bg-white/[0.06] hover:text-[#F2F5FA] cursor-pointer transition-colors"
                         >
                           <PencilSimple weight="regular" className="w-3.5 h-3.5" />
                         </button>
@@ -306,7 +316,7 @@ export function ProjectsTable({
                             `Duplicate ${project.metadata.familyName}`,
                             `نسخ ${project.metadata.familyName}`,
                           )}
-                          className="w-[22px] h-full inline-flex items-center justify-center text-[#B8BEC9] hover:bg-[#232731] hover:text-[#FFFFFF] cursor-pointer transition-colors"
+                          className="w-[24px] h-full inline-flex items-center justify-center text-[#9AA2B1] hover:bg-white/[0.06] hover:text-[#F2F5FA] cursor-pointer transition-colors"
                         >
                           <Copy weight="regular" className="w-3.5 h-3.5" />
                         </button>
@@ -319,7 +329,7 @@ export function ProjectsTable({
                             `Export .mft for ${project.metadata.familyName}`,
                             `تصدير .mft لمشروع ${project.metadata.familyName}`,
                           )}
-                          className="w-[22px] h-full inline-flex items-center justify-center text-[#B8BEC9] hover:bg-[#232731] hover:text-[#FFFFFF] cursor-pointer transition-colors"
+                          className="w-[24px] h-full inline-flex items-center justify-center text-[#9AA2B1] hover:bg-white/[0.06] hover:text-[#F2F5FA] cursor-pointer transition-colors"
                         >
                           <DownloadSimple weight="regular" className="w-3.5 h-3.5" />
                         </button>
@@ -339,10 +349,10 @@ export function ProjectsTable({
                               ? tr(`Restore ${project.metadata.familyName}`, `استعادة ${project.metadata.familyName}`)
                               : tr(`Archive ${project.metadata.familyName}`, `أرشفة ${project.metadata.familyName}`)
                           }
-                          className="w-[22px] h-full inline-flex items-center justify-center text-[#B8BEC9] hover:bg-[#232731] hover:text-[#FFFFFF] cursor-pointer transition-colors"
+                          className="w-[24px] h-full inline-flex items-center justify-center text-[#9AA2B1] hover:bg-white/[0.06] hover:text-[#F2F5FA] cursor-pointer transition-colors"
                         >
                           {project.archived ? (
-                            <ArrowCounterClockwise weight="regular" className="w-3.5 h-3.5 text-[#8CC63F]" />
+                            <ArrowCounterClockwise weight="regular" className="w-3.5 h-3.5 text-[#A8DC63]" />
                           ) : (
                             <Archive weight="regular" className="w-3.5 h-3.5" />
                           )}
@@ -356,7 +366,7 @@ export function ProjectsTable({
                             `Delete ${project.metadata.familyName}`,
                             `حذف ${project.metadata.familyName}`,
                           )}
-                          className="w-[22px] h-full inline-flex items-center justify-center text-[#F87171] hover:bg-[#522026] hover:text-[#FECACA] cursor-pointer transition-colors"
+                          className="w-[24px] h-full inline-flex items-center justify-center text-[#F87171]/80 hover:bg-[#522026] hover:text-[#FECACA] cursor-pointer transition-colors"
                         >
                           <Trash weight="regular" className="w-3.5 h-3.5" />
                         </button>

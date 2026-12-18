@@ -285,10 +285,11 @@ function buildPlaneSlicedCap(params: {
   cfg: ResolvedTerminalConfig;
   isFlatStyle: boolean;
   fastPreview: boolean;
+  topologyLock?: boolean;
 }): Point2D[] {
-  const { fromPt, toPt, outwardTangent, cfg, isFlatStyle, fastPreview } = params;
+  const { fromPt, toPt, outwardTangent, cfg, isFlatStyle, fastPreview, topologyLock } = params;
   const span = dist(fromPt, toPt);
-  if (span < 0.75) return [];
+  if (span < (topologyLock ? 1e-4 : 0.75)) return [];
 
   // Exact zero-slant, zero-softness flat cap needs no intermediate points
   if (
@@ -343,6 +344,9 @@ function buildPlaneSlicedCap(params: {
   };
 
   if (cfg.cornerSoftness < 0.01) {
+    if (topologyLock) {
+      return [pFrom, pTo];
+    }
     const out: Point2D[] = [];
     if (dist(fromPt, pFrom) > 0.35) out.push(pFrom);
     if (dist(toPt, pTo) > 0.35) out.push(pTo);
@@ -399,10 +403,11 @@ function buildCurvedTaperCap(params: {
   outwardTangent: Point2D;
   cfg: ResolvedTerminalConfig;
   fastPreview: boolean;
+  topologyLock?: boolean;
 }): Point2D[] {
-  const { fromPt, toPt, outwardTangent, cfg, fastPreview } = params;
+  const { fromPt, toPt, outwardTangent, cfg, fastPreview, topologyLock } = params;
   const span = dist(fromPt, toPt);
-  if (span < 0.75) return [];
+  if (span < (topologyLock ? 1e-4 : 0.75)) return [];
   const latDir = normalizeVec({ x: toPt.x - fromPt.x, y: toPt.y - fromPt.y });
   if (!latDir) return [];
 
@@ -470,16 +475,21 @@ function buildCurvedTaperCap(params: {
     y: toPt.y + outwardTangent.y * (taperLen * shoulderForward),
   };
 
-  const segSteps = fastPreview ? 6 : clamp(Math.ceil(taperLen / 10), 8, 18);
+  const segSteps = topologyLock
+    ? 12
+    : fastPreview
+      ? 6
+      : clamp(Math.ceil(taperLen / 10), 8, 18);
   const pts: Point2D[] = [];
 
   for (let i = 1; i <= segSteps; i += 1) {
     pts.push(evalCubic(fromPt, c1From, c2From, tipFrom, i / segSteps));
   }
 
-  // Smooth rounded micro-tip if tipHalf > 0.6u
-  if (tipHalf > 0.6) {
-    const tipArcSteps = fastPreview ? 2 : 4;
+  // Smooth rounded micro-tip (width-independent condition when topologyLock is active)
+  const emitRoundedTip = topologyLock ? cfg.tipWidth > 0.01 : tipHalf > 0.6;
+  if (emitRoundedTip) {
+    const tipArcSteps = topologyLock ? 4 : fastPreview ? 2 : 4;
     for (let i = 1; i < tipArcSteps; i += 1) {
       const phi = (Math.PI * i) / tipArcSteps;
       const c = -Math.cos(phi);
@@ -509,10 +519,11 @@ function buildTarwisCap(params: {
   outwardTangent: Point2D;
   cfg: ResolvedTerminalConfig;
   fastPreview: boolean;
+  topologyLock?: boolean;
 }): Point2D[] {
-  const { fromPt, toPt, outwardTangent, cfg, fastPreview } = params;
+  const { fromPt, toPt, outwardTangent, cfg, fastPreview, topologyLock } = params;
   const span = dist(fromPt, toPt);
-  if (span < 0.75) return [];
+  if (span < (topologyLock ? 1e-4 : 0.75)) return [];
   const latDir = normalizeVec({ x: toPt.x - fromPt.x, y: toPt.y - fromPt.y });
   if (!latDir) return [];
 
@@ -653,10 +664,11 @@ function buildTeardropCap(params: {
   outwardTangent: Point2D;
   cfg: ResolvedTerminalConfig;
   fastPreview: boolean;
+  topologyLock?: boolean;
 }): Point2D[] {
-  const { fromPt, toPt, outwardTangent, cfg, fastPreview } = params;
+  const { fromPt, toPt, outwardTangent, cfg, fastPreview, topologyLock } = params;
   const span = dist(fromPt, toPt);
-  if (span < 0.75) return [];
+  if (span < (topologyLock ? 1e-4 : 0.75)) return [];
   const latDir = normalizeVec({ x: toPt.x - fromPt.x, y: toPt.y - fromPt.y });
   if (!latDir) return [];
 
@@ -691,8 +703,10 @@ function buildTeardropCap(params: {
     y: bulbCenter.y + latDir.y * bulbRadius - outwardTangent.y * (bulbRadius * 0.15),
   };
 
-  const neckSteps = fastPreview ? 3 : 5;
-  const arcSteps = computeAdaptiveArcSteps(Math.PI * 1.15, bulbRadius, fastPreview);
+  const neckSteps = topologyLock ? 5 : fastPreview ? 3 : 5;
+  const arcSteps = topologyLock
+    ? 14
+    : computeAdaptiveArcSteps(Math.PI * 1.15, bulbRadius, fastPreview);
   const pts: Point2D[] = [];
 
   const neckCtrlFrom = {
@@ -753,6 +767,7 @@ export function buildParametricTerminalPoints(params: {
     fastPreview: boolean,
   ) => Point2D[];
   fastPreview?: boolean;
+  topologyLock?: boolean;
 }): Point2D[] {
   const {
     style,
@@ -767,6 +782,7 @@ export function buildParametricTerminalPoints(params: {
     mode,
     sampleCalligraphicArc,
     fastPreview = false,
+    topologyLock = false,
   } = params;
 
   if (
@@ -790,6 +806,7 @@ export function buildParametricTerminalPoints(params: {
       cfg,
       isFlatStyle: style === 'flat',
       fastPreview,
+      topologyLock,
     });
   }
 
@@ -800,6 +817,7 @@ export function buildParametricTerminalPoints(params: {
       outwardTangent,
       cfg,
       fastPreview,
+      topologyLock,
     });
   }
 
@@ -810,6 +828,7 @@ export function buildParametricTerminalPoints(params: {
       outwardTangent,
       cfg,
       fastPreview,
+      topologyLock,
     });
   }
 
@@ -820,6 +839,7 @@ export function buildParametricTerminalPoints(params: {
       outwardTangent,
       cfg,
       fastPreview,
+      topologyLock,
     });
   }
 
@@ -843,9 +863,11 @@ export function buildParametricTerminalPoints(params: {
     y: (fromPt.y - toPt.y) * 0.5,
   };
   const r = Math.hypot(radialAxis.x, radialAxis.y);
-  if (r < 0.75) return [];
+  if (r < (topologyLock ? 1e-4 : 0.75)) return [];
   const forwardR = r * clamp(cfg.length, 0.35, 2.4);
-  const steps = computeAdaptiveArcSteps(Math.PI, Math.max(r, forwardR), fastPreview);
+  const steps = topologyLock
+    ? 12
+    : computeAdaptiveArcSteps(Math.PI, Math.max(r, forwardR), fastPreview);
   const pts: Point2D[] = [];
   for (let i = 1; i < steps; i += 1) {
     const phi = (Math.PI * i) / steps;

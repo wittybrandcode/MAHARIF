@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import { PROJECT_SCHEMA_VERSION } from './types.ts';
+import {
+  VARIATION_AXIS_TAG_REGEX,
+  validateVariableFontConfig,
+} from './variable/variableDesignSpace';
 
 export const UnitsPerEmSchema = z.union([z.literal(1000), z.literal(2048)]);
 
@@ -531,6 +535,92 @@ export const ShapeTestRequestSchema = z.object({
   features: z.array(z.string().regex(/^[a-z0-9]{4}$/)).max(20).optional(),
 });
 
+export const AxisMapSegmentSchema = z.object({
+  userValue: z.number().finite(),
+  designValue: z.number().finite(),
+});
+
+export const VariationAxisSchema = z.object({
+  tag: z
+    .string()
+    .regex(VARIATION_AXIS_TAG_REGEX, 'Axis tag must be exactly 4 printable ASCII characters'),
+  nameEn: z.string().trim().min(1).max(64),
+  nameAr: z.string().trim().min(1).max(64),
+  minValue: z.number().finite(),
+  defaultValue: z.number().finite(),
+  maxValue: z.number().finite(),
+  axisMap: z.array(AxisMapSegmentSchema).max(64).optional(),
+  hidden: z.boolean().optional(),
+});
+
+export const FontMasterLayerSchema = z.object({
+  glyphId: z.string().min(1),
+  normalizedPathData: z.array(z.string()).optional(),
+  liveSpines: z.array(LiveSpineStrokeSchema).optional(),
+  advanceWidth: z.number().finite().min(0).max(10000),
+  leftSideBearing: z.number().finite().min(-5000).max(5000),
+  anchors: z.array(AnchorSchema),
+  updatedAt: z.string().optional(),
+});
+
+const SafeKeySchema = z
+  .string()
+  .min(1)
+  .refine(
+    (k) => k !== '__proto__' && k !== 'constructor' && k !== 'prototype',
+    'Forbidden object key',
+  );
+
+export const FontMasterSchema = z.object({
+  id: z.string().min(1).max(80),
+  nameEn: z.string().trim().min(1).max(64),
+  nameAr: z.string().trim().min(1).max(64),
+  location: z.record(SafeKeySchema, z.number().finite()),
+  isDefault: z.boolean(),
+  sourceMode: z.enum(['auto_spine', 'manual_override']),
+  spineWeightMultiplier: z.number().finite().min(0.1).max(5).optional(),
+  spineContrastOverride: z.number().finite().min(0.05).max(1).optional(),
+  metrics: FontMetricsSchema,
+  glyphLayers: z.record(SafeKeySchema, FontMasterLayerSchema).default({}),
+  kerningDeltas: z.record(SafeKeySchema, z.number().finite().min(-4000).max(4000)).optional(),
+});
+
+export const NamedVariationInstanceSchema = z.object({
+  id: z.string().min(1).max(80),
+  nameEn: z.string().trim().min(1).max(64),
+  nameAr: z.string().trim().min(1).max(64),
+  postScriptSuffix: z
+    .string()
+    .trim()
+    .min(1)
+    .max(48)
+    .regex(/^[A-Za-z0-9_-]+$/, 'PostScript suffix must be ASCII alphanumeric'),
+  coordinates: z.record(SafeKeySchema, z.number().finite()),
+  weightClass: z.number().int().min(1).max(1000),
+  isDefault: z.boolean().optional(),
+});
+
+export const VariableFontConfigSchema = z
+  .object({
+    enabled: z.boolean(),
+    axes: z.array(VariationAxisSchema).max(8),
+    masters: z.array(FontMasterSchema).max(32),
+    instances: z.array(NamedVariationInstanceSchema).max(64),
+    activeMasterId: z.string().min(1).nullable(),
+    previewCoordinates: z.record(SafeKeySchema, z.number().finite()),
+  })
+  .superRefine((config, ctx) => {
+    const check = validateVariableFontConfig(config);
+    if (!check.ok) {
+      for (const message of check.errors) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message,
+        });
+      }
+    }
+  });
+
 export const FontProjectSchema = z.object({
   id: z.string().min(1),
   schemaVersion: z.number().int().min(1).max(PROJECT_SCHEMA_VERSION),
@@ -552,6 +642,7 @@ export const FontProjectSchema = z.object({
   kerningPairs: z.array(KerningPairSchema).default([]),
   kerningClasses: z.array(KerningClassSchema).optional().default([]),
   pinnedPartIds: z.array(z.string().min(1)).max(50).optional().default([]),
+  variableFont: VariableFontConfigSchema.optional(),
   buildJobs: z.array(BuildJobSchema),
 });
 

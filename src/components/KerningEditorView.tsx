@@ -442,43 +442,49 @@ export function KerningEditorView({
   const sidebarContent = (
     <aside
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
-      className="h-full bg-[#242830] flex flex-col min-h-0 overflow-hidden"
+      className="h-full bg-[#171B22] flex flex-col min-h-0 overflow-hidden"
     >
-      <div className="p-1.5 border-b border-[#3A3E47] grid grid-cols-3 gap-1 bg-[#1B1E24] shrink-0">
-        <button
-          type="button"
-          data-testid="kern-sidebar-tab-pairs"
-          onClick={() => setRightPanelTab('pairs')}
-          className={`py-1 px-1 text-[11px] rounded-none cursor-pointer whitespace-nowrap truncate ${
-            rightPanelTab === 'pairs' ? 'studio-btn-active' : 'studio-btn'
-          }`}
-        >
-          {tr('Pairs', 'الأزواج')} ({pairs.length})
-        </button>
-        <button
-          type="button"
-          data-testid="kern-sidebar-tab-scanner"
-          onClick={() => setRightPanelTab('scanner')}
-          className={`py-1 px-1 text-[11px] rounded-none cursor-pointer whitespace-nowrap truncate ${
-            rightPanelTab === 'scanner'
-              ? 'studio-btn-active'
-              : scanResult.collisionCount > 0
-                ? 'studio-btn text-[#FCA5A5] border-[#6E2D35]'
-                : 'studio-btn'
-          }`}
-        >
-          {tr('Scanner', 'الماسح')} ({scanResult.findings.length})
-        </button>
-        <button
-          type="button"
-          data-testid="kern-sidebar-tab-classes"
-          onClick={() => setRightPanelTab('classes')}
-          className={`py-1 px-1 text-[11px] rounded-none cursor-pointer whitespace-nowrap truncate ${
-            rightPanelTab === 'classes' ? 'studio-btn-active' : 'studio-btn'
-          }`}
-        >
-          {tr('Classes', 'الفئات')} ({classes.length})
-        </button>
+      <div className="p-2 border-b border-white/[0.07] bg-[#15181F] shrink-0">
+        <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded-[6px] bg-[#111419] border border-white/[0.07]">
+          <button
+            type="button"
+            data-testid="kern-sidebar-tab-pairs"
+            onClick={() => setRightPanelTab('pairs')}
+            className={`py-1 px-1.5 text-[11px] rounded-[4px] transition-colors cursor-pointer whitespace-nowrap truncate ${
+              rightPanelTab === 'pairs'
+                ? 'bg-[#232833] text-[#F5F7FA] font-semibold shadow-sm'
+                : 'text-[#8F98A8] hover:text-[#E6E9EF]'
+            }`}
+          >
+            {tr('Pairs', 'الأزواج')} ({pairs.length})
+          </button>
+          <button
+            type="button"
+            data-testid="kern-sidebar-tab-scanner"
+            onClick={() => setRightPanelTab('scanner')}
+            className={`py-1 px-1.5 text-[11px] rounded-[4px] transition-colors cursor-pointer whitespace-nowrap truncate ${
+              rightPanelTab === 'scanner'
+                ? 'bg-[#232833] text-[#F5F7FA] font-semibold shadow-sm'
+                : scanResult.collisionCount > 0
+                  ? 'text-[#FCA5A5] hover:bg-[#F87171]/10'
+                  : 'text-[#8F98A8] hover:text-[#E6E9EF]'
+            }`}
+          >
+            {tr('Scanner', 'الماسح')} ({scanResult.findings.length})
+          </button>
+          <button
+            type="button"
+            data-testid="kern-sidebar-tab-classes"
+            onClick={() => setRightPanelTab('classes')}
+            className={`py-1 px-1.5 text-[11px] rounded-[4px] transition-colors cursor-pointer whitespace-nowrap truncate ${
+              rightPanelTab === 'classes'
+                ? 'bg-[#232833] text-[#F5F7FA] font-semibold shadow-sm'
+                : 'text-[#8F98A8] hover:text-[#E6E9EF]'
+            }`}
+          >
+            {tr('Classes', 'الفئات')} ({classes.length})
+          </button>
+        </div>
       </div>
 
       {rightPanelTab === 'pairs' ? (
@@ -618,16 +624,16 @@ export function KerningEditorView({
   );
 
   return (
-    <div dir={locale === 'ar' ? 'rtl' : 'ltr'} className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#1B1E24]">
-      <div className="px-4 py-1.5 border-b border-[#3A3E47] bg-[#242830] flex flex-wrap items-center justify-between gap-2 shrink-0">
+    <div dir={locale === 'ar' ? 'rtl' : 'ltr'} className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#14171D]">
+      <div className="px-4 py-2 border-b border-white/[0.07] bg-[#171B22] flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <h1 className="sr-only">
             {tr('Kerning', 'التقارب')}
           </h1>
-          <span className="text-[11px] font-mono uppercase tracking-wider text-[#8E95A2]">
+          <span className="text-[11px] font-medium uppercase tracking-wider text-[#9AA2B1]">
             {tr('Pair Templates', 'قوالب الأزواج')}
           </span>
-          <span className="hidden md:inline text-[11px] font-mono tabular-nums text-[#8E95A2]">
+          <span className="hidden md:inline text-[11px] font-mono tabular-nums text-[#7D8594]">
             · {pairs.length} {tr('pairs', 'زوج')}
           </span>
         </div>
@@ -647,7 +653,7 @@ export function KerningEditorView({
                     setLeftName(tpl.leftGlyph.productionName);
                     setContextWord(tpl.template.contextWord);
                   }}
-                  className={`px-2 py-0.5 text-xs rounded-none border transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                  className={`px-2.5 py-1 text-xs rounded-[5px] border transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                     isSelected ? 'studio-btn-active' : 'studio-btn'
                   }`}
                 >
@@ -658,7 +664,7 @@ export function KerningEditorView({
                     <span
                       dir="ltr"
                       className={`text-[10px] font-mono tabular-nums ${
-                        isSelected ? 'text-[#0E1706] font-bold' : 'text-[#8CC63F]'
+                        isSelected ? 'text-[#A8DC63] font-semibold' : 'text-[#8CC63F]'
                       }`}
                     >
                       {tpl.currentValue > 0 ? `+${tpl.currentValue}` : tpl.currentValue}
@@ -673,7 +679,7 @@ export function KerningEditorView({
             type="button"
             data-testid="kerning-open-preview"
             onClick={onOpenPreview}
-            className="studio-btn-primary ms-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs rounded-none cursor-pointer whitespace-nowrap"
+            className="studio-btn-primary ms-1 inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-[5px] cursor-pointer whitespace-nowrap"
           >
             <Eye weight="fill" className="w-3.5 h-3.5" />
             <span>{tr('Preview', 'معاينة')}</span>
@@ -697,7 +703,7 @@ export function KerningEditorView({
       ) : (
         <div className="flex-1 min-h-0 flex flex-col overflow-y-auto">
           {stageWithSplitContext}
-          <div className="border-t border-[#3A3E47]">{sidebarContent}</div>
+          <div className="border-t border-white/[0.07]">{sidebarContent}</div>
         </div>
       )}
     </div>

@@ -53,6 +53,8 @@ export interface LocalFontCompileOptions {
   includeEmptySlots?: boolean;
   /** Run non-destructive evenodd->nonzero & Boolean Union overlap removal on transient export paths (default: project.exportConfig?.removeOverlapsOnExport ?? true). */
   removeOverlapsOnExport?: boolean;
+  /** Internal optimization for Variable Font compilation: build cmap/GSUB/name/OS2/kern skeleton without CFF outline serialization (since VF replaces outlines with synchronized TrueType glyf/gvar). */
+  skipOutlinePaths?: boolean;
 }
 
 export interface LocalFontGposSummary {
@@ -97,7 +99,7 @@ function sanitizePostScriptToken(raw: string, fallback: string): string {
   return cleaned.length > 0 ? cleaned.slice(0, 48) : fallback;
 }
 
-function buildNotdefNormalizedPaths(upm: number, ascender: number, descender: number): string[] {
+export function buildNotdefNormalizedPaths(upm: number, ascender: number, descender: number): string[] {
   const w = Math.round(upm * 0.48);
   const pad = Math.round(upm * 0.06);
   const top = Math.round(ascender * 0.85);
@@ -468,6 +470,11 @@ export function compileLocalFont(
     glyphIndexByName.set('space', otGlyphs.length - 1);
   }
 
+  const skipOutlinePaths = options.skipOutlinePaths ?? false;
+  const needsTrueTypeContours =
+    !skipOutlinePaths &&
+    (format === 'ttf' || (format === 'woff' && (options.woffFlavor ?? 'ttf') === 'ttf'));
+
   const seenCodePoints = new Set<number>(hasSpace ? [] : [0x0020]);
   let outlinedCount = 0;
   let cmapCount = hasSpace ? 0 : 1;
@@ -481,24 +488,41 @@ export function compileLocalFont(
       cmapCount += 1;
     }
 
-    const hasComps = glyphHasComponents(slot);
-    const resolvedExportPaths = resolveExportNormalizedPathsForGlyph(
-      slot,
-      removeOverlapsOnExport,
-      glyphsById,
-    );
-    const exportPathTransform = hasComps
-      ? { scaleX: 1, scaleY: 1, offsetX: 0, offsetY: 0 }
-      : slot.metrics;
-    const prepared =
-      resolvedExportPaths.length > 0
-        ? prepareNormalizedPathsForFontExport(resolvedExportPaths)
-        : null;
-    const path = prepared
-      ? buildOpenTypePathFromPreparedPaths(prepared.normalizedPathData, exportPathTransform)
-      : new opentype.Path();
-    if (glyphHasResolvedArtwork(slot, glyphsById)) {
+    const hasArtwork = glyphHasResolvedArtwork(slot, glyphsById);
+    if (hasArtwork) {
       outlinedCount += 1;
+    }
+
+    let path: opentypeNamespace.Path;
+    let ttfContours: ReturnType<typeof convertPathDataToTrueTypeContours> = [];
+    let hasOverlap = false;
+
+    if (skipOutlinePaths) {
+      path = new opentype.Path();
+    } else {
+      const hasComps = glyphHasComponents(slot);
+      const resolvedExportPaths = resolveExportNormalizedPathsForGlyph(
+        slot,
+        removeOverlapsOnExport,
+        glyphsById,
+      );
+      const exportPathTransform = hasComps
+        ? { scaleX: 1, scaleY: 1, offsetX: 0, offsetY: 0 }
+        : slot.metrics;
+      const prepared =
+        resolvedExportPaths.length > 0
+          ? prepareNormalizedPathsForFontExport(resolvedExportPaths)
+          : null;
+      path = prepared
+        ? buildOpenTypePathFromPreparedPaths(prepared.normalizedPathData, exportPathTransform)
+        : new opentype.Path();
+      if (needsTrueTypeContours && prepared && prepared.normalizedPathData.length > 0) {
+        ttfContours = convertPathDataToTrueTypeContours(
+          prepared.normalizedPathData,
+          exportPathTransform,
+        );
+      }
+      hasOverlap = prepared?.report.hasOverlapOrSelfIntersection ?? false;
     }
 
     const advanceWidth = Math.max(0, Math.round(slot.metrics.advanceWidth));
@@ -515,15 +539,14 @@ export function compileLocalFont(
         path,
       }),
     );
-    ttfGlyphInputs.push({
-      name: slot.productionName,
-      advanceWidth,
-      contours:
-        prepared && prepared.normalizedPathData.length > 0
-          ? convertPathDataToTrueTypeContours(prepared.normalizedPathData, exportPathTransform)
-          : [],
-      hasOverlap: prepared?.report.hasOverlapOrSelfIntersection ?? false,
-    });
+    if (needsTrueTypeContours) {
+      ttfGlyphInputs.push({
+        name: slot.productionName,
+        advanceWidth,
+        contours: ttfContours,
+        hasOverlap,
+      });
+    }
     glyphIndexByName.set(slot.productionName, gid);
     exportedEntries.push({ glyphId: gid, glyph: slot });
   }

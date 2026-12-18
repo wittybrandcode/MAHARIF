@@ -8,9 +8,11 @@ import {
   type LocalFontFormat,
 } from '../domain/localFontCompiler';
 import { encodeWoff2FromSfnt } from '../domain/sfnt/woff2Codec';
+import { compileLocalVariableFontAsync } from '../domain/variable/variableFontCompiler';
 import { buildWebfontKitAsync } from '../domain/webfontKit';
 import {
   collectLocalCompileTransferables,
+  collectVariableCompileTransferables,
   collectWebfontKitTransferables,
   type FontCompilerWorkerRequest,
   type FontCompilerWorkerResponse,
@@ -194,6 +196,16 @@ async function handleWorkerRequest(request: FontCompilerWorkerRequest): Promise<
 
         if (consumeCancelled(requestId)) return;
         postResponse({ type: 'matrixComplete', requestId });
+        return;
+      }
+
+      case 'compileVariableFont': {
+        const result = await compileLocalVariableFontAsync(request.project, request.options);
+        if (consumeCancelled(requestId)) return;
+        postResponse(
+          { type: 'compileVariableFontResult', requestId, result },
+          collectVariableCompileTransferables(result),
+        );
         return;
       }
 

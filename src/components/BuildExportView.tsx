@@ -52,15 +52,22 @@ import { BuildValidationCard } from './export/BuildValidationCard';
 import { LocalFontExportPanel } from './export/LocalFontExportPanel';
 import { RemoteFontEnginePanel } from './export/RemoteFontEnginePanel';
 import { SplitPaneContainer } from './ui/SplitPaneContainer';
+import { VariableFontSetupPanel } from './variable/VariableFontSetupPanel';
+import type { VariableFontCompileOptions } from '../domain/variable/variableFontCompiler';
 
 interface BuildExportViewProps {
   project: FontProject;
   localFontProof: LocalFontProofState | null;
   buildingLocalFont: boolean;
+  buildingVariableFont?: boolean;
   onUpdateExportConfig: (exportConfig: ProjectExportConfig) => void;
   onUpdateValidationConfig?: (validationConfig: ProjectValidationConfig) => void;
   onBuildAndDownloadLocalFont: (options?: LocalFontCompileOptions) => Promise<void>;
   onBuildAndPreviewLocalFont: (options?: LocalFontCompileOptions) => Promise<void>;
+  onSyncVariableMasters?: () => void;
+  onToggleContrastAxis?: (enable: boolean) => void;
+  onBuildAndPreviewVariableFont?: (options?: VariableFontCompileOptions) => Promise<void>;
+  onDownloadVariableFont?: (options?: VariableFontCompileOptions) => Promise<void>;
   onExportWebfontKit: (options?: WebfontKitOptions) => Promise<void>;
   onExportProjectArchive: () => void;
   onNavigate: (section: NavigationSection) => void;
@@ -91,10 +98,15 @@ export function BuildExportView({
   project,
   localFontProof,
   buildingLocalFont,
+  buildingVariableFont = false,
   onUpdateExportConfig,
   onUpdateValidationConfig,
   onBuildAndDownloadLocalFont,
   onBuildAndPreviewLocalFont,
+  onSyncVariableMasters,
+  onToggleContrastAxis,
+  onBuildAndPreviewVariableFont,
+  onDownloadVariableFont,
   onExportWebfontKit,
   onExportProjectArchive,
   onNavigate,
@@ -581,7 +593,7 @@ export function BuildExportView({
   const validationExpanded = showValidationDetails;
 
   const primaryCompilerColumn = (
-    <div className="min-w-0 xl:h-full xl:overflow-y-auto p-3.5 space-y-3 bg-[#1B1E24]">
+    <div className="min-w-0 xl:h-full xl:overflow-y-auto p-4 space-y-4 bg-[#14171D]">
       <LocalFontExportPanel
         project={project}
         outlinedGlyphCount={outlinedGlyphCount}
@@ -616,20 +628,31 @@ export function BuildExportView({
         onExportProjectArchive={onExportProjectArchive}
       />
 
+      <VariableFontSetupPanel
+        project={project}
+        staticWoff2Bytes={formatMatrix.woff2?.bytes.byteLength ?? null}
+        buildingVariableFont={buildingVariableFont}
+        formatBytes={formatBytes}
+        onSyncVariableMasters={onSyncVariableMasters}
+        onToggleContrastAxis={onToggleContrastAxis}
+        onBuildAndPreviewVariableFont={onBuildAndPreviewVariableFont}
+        onDownloadVariableFont={onDownloadVariableFont}
+      />
+
       {/* Weight Family Generator from Live Variable Spines */}
       {onCreateWeightVariant && (
         <section
           data-testid="build-weight-family-generator"
-          className="bg-[#242830] border border-[#434853] p-3.5 space-y-2.5"
+          className="bg-[#1A1E26] border border-white/[0.08] rounded-[8px] p-4 space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <SlidersHorizontal weight="bold" className="w-4 h-4 text-[#8CC63F]" />
+            <div className="flex items-center gap-2.5">
+              <SlidersHorizontal weight="bold" className="w-4 h-4 text-[#A8B0BE] shrink-0" />
               <div>
-                <h2 className="text-xs font-semibold text-[#DCE0E8]">
+                <h2 className="text-[12.5px] font-semibold text-[#F5F7FA]">
                   {tr('Weight Family Generator (Live Spines)', 'مولّد أوزان العائلة (من السبلاين الحي)')}
                 </h2>
-                <p className="text-[11px] text-[#8E95A2]">
+                <p className="text-[11px] text-[#7D8594] mt-0.5">
                   {liveSpineGlyphCount > 0
                     ? tr(
                         `Clone this project into new Light, Medium, Bold, or Black weights with auto-rebalanced spacing (${liveSpineGlyphCount} live-spine glyphs).`,
@@ -642,7 +665,7 @@ export function BuildExportView({
                 </p>
               </div>
             </div>
-            <label className="inline-flex items-center gap-1.5 text-[11px] text-[#B8BEC9] cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 text-[11px] text-[#A8B0BE] cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={openVariantAfterCreate}
@@ -672,16 +695,16 @@ export function BuildExportView({
                     setCreatingWeightId(null);
                   }
                 }}
-                className="studio-btn-elevated py-2 px-2.5 text-start flex flex-col gap-0.5 rounded-none cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:border-[#8CC63F]"
+                className="bg-[#14171D] border border-white/[0.07] hover:border-white/[0.18] hover:bg-[#1E232D] py-2.5 px-3 text-start flex flex-col gap-0.5 rounded-[6px] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                <span className="text-xs font-semibold text-[#DCE0E8]">
+                <span className="text-xs font-semibold text-[#F5F7FA]">
                   {creatingWeightId === preset.id
                     ? tr('Creating…', 'جارٍ الإنشاء…')
                     : locale === 'ar'
                       ? preset.labelAr
                       : preset.styleName}
                 </span>
-                <span dir="ltr" className="text-[10px] font-mono text-[#8CC63F] tabular-nums">
+                <span dir="ltr" className="text-[10.5px] font-mono text-[#A8B0BE] tabular-nums">
                   ×{preset.multiplier}
                 </span>
               </button>
@@ -693,7 +716,7 @@ export function BuildExportView({
   );
 
   const secondaryValidationColumn = (
-    <div className="min-w-0 xl:h-full xl:overflow-y-auto p-3.5 space-y-3 bg-[#22252A] border-t xl:border-t-0">
+    <div className="min-w-0 xl:h-full xl:overflow-y-auto p-4 space-y-4 bg-[#161920] border-t border-white/[0.07] xl:border-t-0">
       <BuildValidationCard
         readiness={readiness}
         mutedKeys={activeValidationConfig.mutedKeys}
@@ -770,23 +793,23 @@ export function BuildExportView({
 
   return (
     <div
-      className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#14171C]"
+      className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#14171D]"
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
     >
       {/* Slim Desktop Console Header */}
-      <div className="shrink-0 px-4 py-2 bg-[#2A2E37] border-b border-[#434853] flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-baseline gap-2.5 min-w-0">
-          <h1 className="text-sm font-semibold text-[#DCE0E8] whitespace-nowrap">
+      <div className="shrink-0 px-5 py-2.5 bg-[#171B22] border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-baseline gap-3 min-w-0">
+          <h1 className="text-[13.5px] font-semibold tracking-[-0.01em] text-[#F5F7FA] whitespace-nowrap">
             {tr('Build & Export', 'البناء والتصدير')}
           </h1>
-          <p className="text-[11px] text-[#8E95A2] flex flex-wrap items-center gap-x-1.5">
+          <p className="text-[11px] text-[#7D8594] flex flex-wrap items-center gap-x-1.5">
             <span dir="ltr" className="font-mono tabular-nums">
               {project.metadata.familyName} {project.metadata.styleName} · v{project.metadata.version} ·{' '}
               {project.metrics.unitsPerEm} UPM
             </span>
             <span aria-hidden="true">·</span>
             <span>
-              <span dir="ltr" className="font-mono tabular-nums">
+              <span dir="ltr" className="font-mono tabular-nums text-[#A8B0BE]">
                 {outlinedGlyphCount}/{project.glyphs.length}
               </span>{' '}
               {tr('drawn', 'مرسوم')}
@@ -794,12 +817,12 @@ export function BuildExportView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-3 text-xs">
           <button
             type="button"
             onClick={() => setShowValidationDetails(true)}
-            className={`text-[11px] cursor-pointer hover:underline ${
-              blockingErrors > 0 ? 'text-[#E6C47A]' : 'text-[#8CC63F]'
+            className={`text-[11px] font-medium cursor-pointer hover:underline ${
+              blockingErrors > 0 ? 'text-[#F2C97D]' : 'text-[#A8DC63]'
             }`}
           >
             {blockingErrors > 0
@@ -810,7 +833,7 @@ export function BuildExportView({
           <button
             type="button"
             onClick={() => onNavigate('settings')}
-            className="studio-btn-elevated h-[24px] px-2.5 text-[11px] font-medium rounded-none transition-colors cursor-pointer whitespace-nowrap"
+            className="studio-btn h-[26px] px-2.5 text-[11px] font-medium rounded-[5px] transition-colors cursor-pointer whitespace-nowrap"
           >
             {tr('Font Info & Metadata', 'بيانات الخط')}
           </button>

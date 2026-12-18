@@ -1,12 +1,19 @@
 import type { Anchor, AnchorClass, GlyphDefinition, KerningClass, KerningPair } from '../types';
-import type { CompiledKernPair } from './gdefWriter';
 import {
   buildCursivePosSubtable,
   buildMarkToAnchorSubtable,
   buildPairPosFormat1Subtable,
   buildPairPosFormat2Subtable,
   findAnchor,
+  type CompiledVariableKernPair,
 } from './gposSubtables';
+import {
+  resolveAnchorVariationIndices,
+  resolveKerningVariationIndex,
+  type GposVariableMasterData,
+  type GposVariationIndex,
+  type VariableAnchorVariations,
+} from './gposVariationTables';
 import { BinaryWriter } from './sfntContainer';
 
 // ---------------------------------------------------------------------------
@@ -26,6 +33,8 @@ export interface BuildGposContext {
   enableMarkToBase: boolean;
   enableMarkToMark: boolean;
   enableCursiveAttachment: boolean;
+  /** Optional Variable Font master variation context (emits Anchor Format 3 & PairPos XAdvDevice). */
+  variableMasters?: GposVariableMasterData;
 }
 
 export interface GposBuildStats {
@@ -38,6 +47,8 @@ export interface GposBuildStats {
   mkmkCount: number;
   cursCount: number;
   lookupCount: number;
+  variableAnchorCount?: number;
+  variableKernCount?: number;
 }
 
 interface BuiltGposLookup {
@@ -70,12 +81,39 @@ export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
     }
   }
 
+  // Merge default kerningPairs with any master-only kerningDeltas pairs (default value = 0)
+  const effectiveKerningPairs: KerningPair[] = [...ctx.kerningPairs];
+  if (ctx.variableMasters) {
+    const existingKeys = new Set(
+      ctx.kerningPairs.map((p) => `${p.rightGlyph}|${p.leftGlyph}`),
+    );
+    for (const master of ctx.variableMasters.masters) {
+      if (master.isDefault || !master.kerningDeltas) continue;
+      for (const [rawKey, deltaVal] of Object.entries(master.kerningDeltas)) {
+        if (!Number.isFinite(deltaVal) || Math.round(deltaVal) === 0) continue;
+        const sepIdx = rawKey.includes('|') ? rawKey.indexOf('|') : rawKey.indexOf(':');
+        if (sepIdx <= 0) continue;
+        const rightGlyph = rawKey.slice(0, sepIdx);
+        const leftGlyph = rawKey.slice(sepIdx + 1);
+        const normKey = `${rightGlyph}|${leftGlyph}`;
+        if (!rightGlyph || !leftGlyph || existingKeys.has(normKey)) continue;
+        existingKeys.add(normKey);
+        effectiveKerningPairs.push({
+          id: `vdelta_${normKey}`,
+          rightGlyph,
+          leftGlyph,
+          value: 0,
+        });
+      }
+    }
+  }
+
   const tier1Exact: KerningPair[] = [];
   const tier2RightExact: KerningPair[] = [];
   const tier3LeftExact: KerningPair[] = [];
   const tier4ClassClass: KerningPair[] = [];
 
-  for (const pair of ctx.kerningPairs) {
+  for (const pair of effectiveKerningPairs) {
     const rClass = pair.rightGlyph.startsWith('@');
     const lClass = pair.leftGlyph.startsWith('@');
     if (!rClass && !lClass) tier1Exact.push(pair);
@@ -88,14 +126,20 @@ export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
     tier4ClassClass,
     ctx.kerningClasses,
     ctx.glyphIdByName,
+    ctx.variableMasters,
   );
-  const lookupTier4 = format2Result?.lookupValue ?? (() => 0);
+  const lookupTier4HasRule = format2Result?.lookupHasRule ?? (() => false);
 
   // Merge Tiers 3 -> 2 -> 1 in ascending priority into Format 1 pair map
-  const format1Map = new Map<string, CompiledKernPair>();
-  const setFormat1 = (rId: number, lId: number, value: number) => {
+  const format1Map = new Map<string, CompiledVariableKernPair>();
+  const setFormat1 = (
+    rId: number,
+    lId: number,
+    value: number,
+    variation: GposVariationIndex | null,
+  ) => {
     if (rId <= 0 || lId <= 0) return;
-    format1Map.set(`${rId}:${lId}`, { rightGlyphId: rId, leftGlyphId: lId, value });
+    format1Map.set(`${rId}:${lId}`, { rightGlyphId: rId, leftGlyphId: lId, value, variation });
   };
 
   // Tier 3 (@class + exact): iterate in reverse so earlier rules win
@@ -103,9 +147,15 @@ export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
     const pair = tier3LeftExact[i];
     const lId = ctx.glyphIdByName.get(pair.leftGlyph);
     if (lId === undefined || lId <= 0) continue;
+    const variation = resolveKerningVariationIndex(
+      ctx.variableMasters,
+      pair.rightGlyph,
+      pair.leftGlyph,
+      pair.value,
+    );
     const rIds = classMembersByTag.get(pair.rightGlyph) ?? [];
     for (const rId of rIds) {
-      setFormat1(rId, lId, pair.value);
+      setFormat1(rId, lId, pair.value, variation);
     }
   }
 
@@ -114,9 +164,15 @@ export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
     const pair = tier2RightExact[i];
     const rId = ctx.glyphIdByName.get(pair.rightGlyph);
     if (rId === undefined || rId <= 0) continue;
+    const variation = resolveKerningVariationIndex(
+      ctx.variableMasters,
+      pair.rightGlyph,
+      pair.leftGlyph,
+      pair.value,
+    );
     const lIds = classMembersByTag.get(pair.leftGlyph) ?? [];
     for (const lId of lIds) {
-      setFormat1(rId, lId, pair.value);
+      setFormat1(rId, lId, pair.value, variation);
     }
   }
 
@@ -125,15 +181,27 @@ export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
     const rId = ctx.glyphIdByName.get(pair.rightGlyph);
     const lId = ctx.glyphIdByName.get(pair.leftGlyph);
     if (rId !== undefined && rId > 0 && lId !== undefined && lId > 0) {
-      setFormat1(rId, lId, pair.value);
+      const variation = resolveKerningVariationIndex(
+        ctx.variableMasters,
+        pair.rightGlyph,
+        pair.leftGlyph,
+        pair.value,
+      );
+      setFormat1(rId, lId, pair.value, variation);
     }
   }
 
-  // Keep non-zero pairs AND explicit 0u exceptions that cancel a non-zero Tier 4 class rule
-  const exactPairs: CompiledKernPair[] = [];
+  // Keep non-zero pairs, variable pairs, AND explicit 0u exceptions that cancel a Tier 4 class rule
+  const exactPairs: CompiledVariableKernPair[] = [];
+  let variableKernCount = format2Result?.variableCellCount ?? 0;
   for (const entry of format1Map.values()) {
-    if (entry.value !== 0 || lookupTier4(entry.rightGlyphId, entry.leftGlyphId) !== 0) {
+    if (
+      entry.value !== 0 ||
+      entry.variation !== null ||
+      lookupTier4HasRule(entry.rightGlyphId, entry.leftGlyphId)
+    ) {
       exactPairs.push(entry);
+      if (entry.variation) variableKernCount += 1;
     }
   }
 
@@ -150,6 +218,8 @@ export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
       subtables: kernSubtables,
     });
   }
+
+  let variableAnchorCount = 0;
 
   // 2. Mark-to-Base (`mark` LookupType 4)
   let markBaseCount = 0;
@@ -194,23 +264,54 @@ export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
     }
 
     if (classMapping.length > 0) {
-      const mEntries: Array<{ glyphId: number; anchorClass: number; anchor: Anchor }> = [];
+      const mEntries: Array<{
+        glyphId: number;
+        anchorClass: number;
+        anchor: Anchor;
+        variation?: VariableAnchorVariations | null;
+      }> = [];
       for (const m of markGlyphs) {
         for (const cm of classMapping) {
           const anc = findAnchor(m.glyph.anchors, cm.markClass);
           if (anc) {
-            mEntries.push({ glyphId: m.glyphId, anchorClass: cm.classIdx, anchor: anc });
+            mEntries.push({
+              glyphId: m.glyphId,
+              anchorClass: cm.classIdx,
+              anchor: anc,
+              variation: resolveAnchorVariationIndices(
+                ctx.variableMasters,
+                m.glyph.id,
+                cm.markClass,
+                anc,
+              ),
+            });
             break;
           }
         }
       }
 
-      const bEntries: Array<{ glyphId: number; anchorsByClass: Map<number, Anchor> }> = [];
+      const bEntries: Array<{
+        glyphId: number;
+        anchorsByClass: Map<number, { anchor: Anchor; variation?: VariableAnchorVariations | null }>;
+      }> = [];
       for (const b of baseGlyphs) {
-        const anchorsByClass = new Map<number, Anchor>();
+        const anchorsByClass = new Map<
+          number,
+          { anchor: Anchor; variation?: VariableAnchorVariations | null }
+        >();
         for (const cm of classMapping) {
           const anc = findAnchor(b.glyph.anchors, cm.baseClass);
-          if (anc) anchorsByClass.set(cm.classIdx, anc);
+          if (anc) {
+            anchorsByClass.set(cm.classIdx, {
+              anchor: anc,
+              variation: resolveAnchorVariationIndices(
+                ctx.variableMasters,
+                b.glyph.id,
+                cm.baseClass,
+                anc,
+              ),
+            });
+          }
         }
         if (anchorsByClass.size > 0) {
           bEntries.push({ glyphId: b.glyphId, anchorsByClass });
@@ -221,6 +322,7 @@ export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
       if (markRes) {
         markBaseCount = markRes.baseCount;
         markMarkCount = markRes.markCount;
+        variableAnchorCount += markRes.variableAnchorCount;
         lookups.push({
           featureTag: 'mark',
           lookupType: 4,
@@ -265,21 +367,52 @@ export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
     }
 
     if (stackClasses.length > 0) {
-      const m1Entries: Array<{ glyphId: number; anchorClass: number; anchor: Anchor }> = [];
-      const m2Entries: Array<{ glyphId: number; anchorsByClass: Map<number, Anchor> }> = [];
+      const m1Entries: Array<{
+        glyphId: number;
+        anchorClass: number;
+        anchor: Anchor;
+        variation?: VariableAnchorVariations | null;
+      }> = [];
+      const m2Entries: Array<{
+        glyphId: number;
+        anchorsByClass: Map<number, { anchor: Anchor; variation?: VariableAnchorVariations | null }>;
+      }> = [];
 
       for (const m of marks) {
         for (const sc of stackClasses) {
           const anc = findAnchor(m.glyph.anchors, sc.markClass);
           if (anc) {
-            m1Entries.push({ glyphId: m.glyphId, anchorClass: sc.classIdx, anchor: anc });
+            m1Entries.push({
+              glyphId: m.glyphId,
+              anchorClass: sc.classIdx,
+              anchor: anc,
+              variation: resolveAnchorVariationIndices(
+                ctx.variableMasters,
+                m.glyph.id,
+                sc.markClass,
+                anc,
+              ),
+            });
             break;
           }
         }
-        const m2Map = new Map<number, Anchor>();
+        const m2Map = new Map<
+          number,
+          { anchor: Anchor; variation?: VariableAnchorVariations | null }
+        >();
         for (const sc of stackClasses) {
           const anc = findAnchor(m.glyph.anchors, sc.baseClass);
-          if (anc) m2Map.set(sc.classIdx, anc);
+          if (anc) {
+            m2Map.set(sc.classIdx, {
+              anchor: anc,
+              variation: resolveAnchorVariationIndices(
+                ctx.variableMasters,
+                m.glyph.id,
+                sc.baseClass,
+                anc,
+              ),
+            });
+          }
         }
         if (m2Map.size > 0) {
           m2Entries.push({ glyphId: m.glyphId, anchorsByClass: m2Map });
@@ -289,6 +422,7 @@ export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
       const mkmkRes = buildMarkToAnchorSubtable(m1Entries, m2Entries, stackClasses.length);
       if (mkmkRes) {
         mkmkCount = mkmkRes.baseCount;
+        variableAnchorCount += mkmkRes.variableAnchorCount;
         lookups.push({
           featureTag: 'mkmk',
           lookupType: 6,
@@ -302,14 +436,25 @@ export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
   // 4. Cursive Attachment (`curs` LookupType 3)
   let cursCount = 0;
   if (ctx.enableCursiveAttachment) {
-    const cursEntries = ctx.glyphEntries.map((e) => ({
-      glyphId: e.glyphId,
-      entry: findAnchor(e.glyph.anchors, 'entry'),
-      exit: findAnchor(e.glyph.anchors, 'exit'),
-    }));
+    const cursEntries = ctx.glyphEntries.map((e) => {
+      const entryAnc = findAnchor(e.glyph.anchors, 'entry');
+      const exitAnc = findAnchor(e.glyph.anchors, 'exit');
+      return {
+        glyphId: e.glyphId,
+        entry: entryAnc,
+        entryVariation: entryAnc
+          ? resolveAnchorVariationIndices(ctx.variableMasters, e.glyph.id, 'entry', entryAnc)
+          : null,
+        exit: exitAnc,
+        exitVariation: exitAnc
+          ? resolveAnchorVariationIndices(ctx.variableMasters, e.glyph.id, 'exit', exitAnc)
+          : null,
+      };
+    });
     const cursRes = buildCursivePosSubtable(cursEntries);
     if (cursRes) {
       cursCount = cursRes.count;
+      variableAnchorCount += cursRes.variableAnchorCount;
       lookups.push({
         featureTag: 'curs',
         lookupType: 3,
@@ -330,6 +475,8 @@ export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
       mkmkCount: 0,
       cursCount: 0,
       lookupCount: 0,
+      variableAnchorCount: 0,
+      variableKernCount: 0,
     };
   }
 
@@ -453,6 +600,8 @@ export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
     mkmkCount,
     cursCount,
     lookupCount: lookups.length,
+    variableAnchorCount,
+    variableKernCount,
   };
 }
 

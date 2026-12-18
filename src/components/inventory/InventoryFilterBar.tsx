@@ -64,33 +64,33 @@ export function InventoryFilterBar({
   const { locale, tr } = useUiLocale();
 
   return (
-    <div className="px-3 py-1.5 border-b border-[#434853] bg-[#242830] shrink-0 space-y-1.5">
+    <div className="px-4 py-2 border-b border-white/[0.07] bg-[#171B22] shrink-0 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
-          <h1 className="text-xs font-semibold text-[#DCE0E8] whitespace-nowrap">
+          <h1 className="text-[12.5px] font-semibold text-[#F1F5F9] whitespace-nowrap">
             {tr('Glyph Inventory', 'مخزون الحروف')}
           </h1>
           <div className="flex items-center gap-1.5 text-[10.5px] text-[#8E95A2] font-mono tabular-nums">
-            <span className="text-[#DCE0E8]">{progress.total}</span>
-            <span aria-hidden="true">/</span>
-            <span className="text-[#8CC63F]">
+            <span className="text-[#E5E9F0] font-medium">{progress.total}</span>
+            <span aria-hidden="true" className="text-white/20">/</span>
+            <span className="text-[#A8DC63]">
               {progress.counts.ready} {tr('ready', 'جاهز')}
             </span>
-            <span aria-hidden="true">·</span>
+            <span aria-hidden="true" className="text-white/20">·</span>
             <span>
               {progress.counts.imported} {tr('imported', 'مستورد')}
             </span>
             {progress.counts.needs_review > 0 && (
               <>
-                <span aria-hidden="true">·</span>
-                <span className="text-[#B8BEC9]">
+                <span aria-hidden="true" className="text-white/20">·</span>
+                <span className="text-[#C7CDD8]">
                   {progress.counts.needs_review} {tr('review', 'مراجعة')}
                 </span>
               </>
             )}
             {progress.counts.invalid > 0 && (
               <>
-                <span aria-hidden="true">·</span>
+                <span aria-hidden="true" className="text-white/20">·</span>
                 <span className="text-[#F87171]">
                   {progress.counts.invalid} {tr('invalid', 'غير صالح')}
                 </span>
@@ -127,7 +127,7 @@ export function InventoryFilterBar({
           </StudioSelect>
 
           <div
-            className="studio-segmented h-6"
+            className="inline-flex items-center p-0.5 h-6 bg-[#111419] border border-white/[0.07] rounded-[6px]"
             role="group"
             aria-label={tr('Inventory layout mode', 'نمط عرض المخزون')}
           >
@@ -137,10 +137,10 @@ export function InventoryFilterBar({
                 onClick={() => onViewModeChange('grid')}
                 aria-label={tr('Grid view', 'عرض الشبكة')}
                 aria-pressed={viewMode === 'grid'}
-                className={`w-6 h-full inline-flex items-center justify-center transition-colors cursor-pointer ${
+                className={`w-6 h-full rounded-[4px] inline-flex items-center justify-center transition-colors cursor-pointer ${
                   viewMode === 'grid'
-                    ? 'bg-[#8CC63F]/20 text-[#8CC63F]'
-                    : 'text-[#8E95A2] hover:bg-[#232731] hover:text-[#FFFFFF]'
+                    ? 'bg-[#232833] text-[#F5F7FA]'
+                    : 'text-[#8E95A2] hover:text-[#DCE0E8]'
                 }`}
               >
                 <SquaresFour weight={viewMode === 'grid' ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
@@ -152,10 +152,10 @@ export function InventoryFilterBar({
                 onClick={() => onViewModeChange('table')}
                 aria-label={tr('Table view', 'عرض الجدول')}
                 aria-pressed={viewMode === 'table'}
-                className={`w-6 h-full inline-flex items-center justify-center transition-colors cursor-pointer ${
+                className={`w-6 h-full rounded-[4px] inline-flex items-center justify-center transition-colors cursor-pointer ${
                   viewMode === 'table'
-                    ? 'bg-[#8CC63F]/20 text-[#8CC63F]'
-                    : 'text-[#8E95A2] hover:bg-[#232731] hover:text-[#FFFFFF]'
+                    ? 'bg-[#232833] text-[#F5F7FA]'
+                    : 'text-[#8E95A2] hover:text-[#DCE0E8]'
                 }`}
               >
                 <ListBullets weight={viewMode === 'table' ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
@@ -167,9 +167,9 @@ export function InventoryFilterBar({
             type="button"
             onClick={() => onOpenBatchImportModal([])}
             data-testid="inventory-batch-import-btn"
-            className="h-6 inline-flex items-center gap-1.5 px-2 text-[11px] font-medium studio-btn-elevated rounded-none cursor-pointer whitespace-nowrap"
+            className="h-6 inline-flex items-center gap-1.5 px-2.5 text-[11px] font-medium studio-btn-elevated rounded-[5px] cursor-pointer whitespace-nowrap"
           >
-            <FolderPlus weight="regular" className="w-3.5 h-3.5 text-[#8CC63F]" />
+            <FolderPlus weight="regular" className="w-3.5 h-3.5 text-[#9AA2B1]" />
             {tr('Batch SVG', 'دفعة SVG')}
           </button>
 
@@ -180,9 +180,9 @@ export function InventoryFilterBar({
               aria-expanded={inspectorDrawerOpen}
               aria-label={tr('Toggle glyph inspector drawer', 'تبديل لوحة المفتش')}
               onClick={onToggleInspectorDrawer}
-              className="lg:hidden h-6 inline-flex items-center gap-1.5 px-2 text-[11px] font-medium studio-btn rounded-none cursor-pointer whitespace-nowrap"
+              className="lg:hidden h-6 inline-flex items-center gap-1.5 px-2.5 text-[11px] font-medium studio-btn rounded-[5px] cursor-pointer whitespace-nowrap"
             >
-              <SidebarSimple weight="regular" className="w-3.5 h-3.5 text-[#8CC63F]" />
+              <SidebarSimple weight="regular" className="w-3.5 h-3.5 text-[#9AA2B1]" />
               <span>{tr('Inspector', 'المفتش')}</span>
             </button>
           )}
@@ -194,7 +194,7 @@ export function InventoryFilterBar({
         role="tablist"
         aria-label={tr('Glyph categories', 'فئات الحروف')}
       >
-        <div className="studio-segmented h-[22px] inline-flex">
+        <div className="inline-flex items-center p-0.5 bg-[#111419] border border-white/[0.07] rounded-[6px] gap-0.5">
           {CATEGORIES.map((cat) => {
             const count = categoryCounts[cat] ?? 0;
             if (cat !== 'all' && count === 0) return null;
@@ -206,14 +206,14 @@ export function InventoryFilterBar({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onCategoryFilterChange(cat)}
-                className={`h-full px-2 text-[10.5px] transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
+                className={`h-[22px] px-2.5 text-[10.5px] rounded-[4px] transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
                   active
-                    ? 'bg-[#8CC63F]/20 text-[#8CC63F] font-semibold'
-                    : 'text-[#B8BEC9] hover:bg-[#232731] hover:text-[#FFFFFF]'
+                    ? 'bg-[#232833] text-[#F5F7FA] font-semibold'
+                    : 'text-[#9AA2B1] hover:text-[#E5E9F0]'
                 }`}
               >
                 {cat === 'all' ? tr('All', 'الكل') : localizeGlyphCategory(cat, locale)}{' '}
-                <span className="font-mono text-[9.5px] opacity-75">{count}</span>
+                <span className="font-mono text-[9.5px] opacity-70">{count}</span>
               </button>
             );
           })}

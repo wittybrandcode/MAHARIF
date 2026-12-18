@@ -504,7 +504,7 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
               <button
                 type="button"
                 onClick={() => onOpenImportModal(glyph.id)}
-                className="studio-btn-primary inline-flex items-center gap-1 px-2 h-6 text-[11px] rounded-none cursor-pointer whitespace-nowrap"
+                className="studio-btn-active inline-flex items-center gap-1 px-2.5 h-6 text-[11px] font-medium rounded-[5px] cursor-pointer whitespace-nowrap"
               >
                 <UploadSimple weight="bold" className="w-3 h-3" />
                 {hasComponents ? tr('Import SVG', 'استيراد SVG') : tr('Import', 'استيراد')}
@@ -513,9 +513,9 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
           ))}
       </div>
 
-      <div className="space-y-2 pt-2.5 border-t border-[#313640]">
+      <div className="space-y-2 pt-3 border-t border-white/[0.07]">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-[10.5px] font-bold uppercase tracking-wider text-[#A9B0BD]">
+          <h3 className="text-[10px] font-semibold uppercase tracking-[0.07em] text-[#8E95A2]">
             {tr('Horizontal Metrics', 'المقاييس الأفقية')}
           </h3>
           <button

@@ -87,10 +87,10 @@ export function WorkspaceTopRulerRow({
             'تبديل مؤشر التقاطع من زاوية المسطرة',
           )}
           aria-pressed={showCrosshair}
-          className={`shrink-0 border-r border-b border-[#434853] flex flex-col items-center justify-center text-[9px] font-mono cursor-pointer rounded-none transition-colors ${
+          className={`shrink-0 border-r border-b border-white/[0.07] flex flex-col items-center justify-center text-[9px] font-mono tabular-nums cursor-pointer rounded-none transition-colors ${
             showCrosshair
-              ? 'text-[#0E1706] bg-[#8CC63F] font-bold'
-              : 'text-[#B8BEC9] bg-[#242830] hover:text-[#FFFFFF] hover:bg-[#2C3038]'
+              ? 'text-[#0E1706] bg-[#8CC63F] font-semibold'
+              : 'text-[#8E95A2] bg-[#171B22] hover:text-[#F5F7FA] hover:bg-[#1E232D]'
           }`}
           style={{ width: RULER_LEFT_WIDTH }}
         >
@@ -128,26 +128,26 @@ export function WorkspaceTopRulerRow({
           'Drag down to add Vertical Guide · Drag pins to adjust · Right-click for presets',
           'اسحب للأسفل لإضافة دليل عمودي · اسحب الدبابيس للتعديل · زر أيمن للخيارات',
         )}
-        className="flex-1 bg-[#1B1E24] border-b border-[#434853] relative overflow-hidden cursor-row-resize"
+        className="flex-1 bg-[#14171D] border-b border-white/[0.07] relative overflow-hidden cursor-row-resize"
       >
         <svg width="100%" height={RULER_TOP_HEIGHT} className="block">
           {/* Advance Span & Outline Bounds Highlight on Horizontal Ruler */}
           <rect
             x={Math.min(originScreenX, awScreenX)}
-            y={RULER_TOP_HEIGHT - 3}
+            y={RULER_TOP_HEIGHT - 2.5}
             width={Math.max(1, Math.abs(awScreenX - originScreenX))}
-            height={3}
+            height={2.5}
             fill="#8CC63F"
-            fillOpacity={0.22}
+            fillOpacity={0.18}
           />
           {outlineScreenBox && (
             <rect
               x={outlineScreenBox.x}
-              y={RULER_TOP_HEIGHT - 3}
+              y={RULER_TOP_HEIGHT - 2.5}
               width={outlineScreenBox.width}
-              height={3}
+              height={2.5}
               fill="#8CC63F"
-              fillOpacity={0.85}
+              fillOpacity={0.78}
             />
           )}
 
@@ -163,19 +163,19 @@ export function WorkspaceTopRulerRow({
                   t.fontX === 0
                     ? '#8CC63F'
                     : t.tier === 'major'
-                      ? '#5A606D'
+                      ? 'rgba(255, 255, 255, 0.22)'
                       : t.tier === 'mid'
-                        ? '#434853'
-                        : '#2E333D'
+                        ? 'rgba(255, 255, 255, 0.12)'
+                        : 'rgba(255, 255, 255, 0.06)'
                 }
-                strokeWidth={t.fontX === 0 ? 1.5 : 1}
+                strokeWidth={t.fontX === 0 ? 1.25 : 1}
               />
               {t.tier === 'major' && (
                 <text
                   x={t.screenX + 3}
                   y={12}
-                  fill={t.fontX === 0 ? '#8CC63F' : '#8E95A2'}
-                  fontSize={9.5}
+                  fill={t.fontX === 0 ? '#8CC63F' : '#7C8596'}
+                  fontSize={9}
                   fontFamily="JetBrains Mono, monospace"
                 >
                   {t.fontX}
@@ -256,6 +256,7 @@ export function WorkspaceTopRulerRow({
                       y={1}
                       width={tagW}
                       height={13}
+                      rx={3}
                       fill="#8CC63F"
                     />
                     <text
@@ -353,26 +354,26 @@ export function WorkspaceVerticalRuler({
         'اسحب لليمين لإضافة دليل أفقي · اسحب الدبابيس للتعديل · زر أيمن للخيارات',
       )}
       style={{ width: RULER_LEFT_WIDTH }}
-      className="shrink-0 bg-[#1B1E24] border-r border-[#434853] relative overflow-hidden cursor-col-resize"
+      className="shrink-0 bg-[#14171D] border-r border-white/[0.07] relative overflow-hidden cursor-col-resize"
     >
       <svg width={RULER_LEFT_WIDTH} height="100%" className="block">
         {/* Ascender..Descender & Active Glyph Y-Span Highlight */}
         <rect
-          x={RULER_LEFT_WIDTH - 3}
+          x={RULER_LEFT_WIDTH - 2.5}
           y={Math.min(ascenderY, descenderY)}
-          width={3}
+          width={2.5}
           height={Math.max(1, Math.abs(descenderY - ascenderY))}
           fill="#8CC63F"
-          fillOpacity={0.22}
+          fillOpacity={0.18}
         />
         {outlineScreenBox && (
           <rect
-            x={RULER_LEFT_WIDTH - 3}
+            x={RULER_LEFT_WIDTH - 2.5}
             y={outlineScreenBox.y}
-            width={3}
+            width={2.5}
             height={outlineScreenBox.height}
             fill="#8CC63F"
-            fillOpacity={0.85}
+            fillOpacity={0.78}
           />
         )}
 
@@ -388,19 +389,19 @@ export function WorkspaceVerticalRuler({
                 t.fontY === 0
                   ? '#8CC63F'
                   : t.tier === 'major'
-                    ? '#5A606D'
+                    ? 'rgba(255, 255, 255, 0.22)'
                     : t.tier === 'mid'
-                      ? '#434853'
-                      : '#2E333D'
+                      ? 'rgba(255, 255, 255, 0.12)'
+                      : 'rgba(255, 255, 255, 0.06)'
               }
-              strokeWidth={t.fontY === 0 ? 1.5 : 1}
+              strokeWidth={t.fontY === 0 ? 1.25 : 1}
             />
             {t.tier === 'major' && (
               <text
                 x={RULER_LEFT_WIDTH - 5}
                 y={t.screenY - 3}
                 textAnchor="end"
-                fill={t.fontY === 0 ? '#8CC63F' : '#8E95A2'}
+                fill={t.fontY === 0 ? '#8CC63F' : '#7C8596'}
                 fontSize={9}
                 fontFamily="JetBrains Mono, monospace"
               >
@@ -481,6 +482,7 @@ export function WorkspaceVerticalRuler({
                     y={sy - 7}
                     width={RULER_LEFT_WIDTH - 6}
                     height={14}
+                    rx={3}
                     fill="#8CC63F"
                   />
                   <text

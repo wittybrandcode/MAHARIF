@@ -241,7 +241,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
     <div
       ref={dialogRef}
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 backdrop-blur-[2px] p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="new-project-modal-title"
@@ -249,9 +249,9 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-2xl bg-[#242830] border border-[#494F5C] rounded-none shadow-2xl overflow-hidden my-auto flex flex-col max-h-[90vh]">
-        <div className="flex items-center justify-between px-6 py-3 bg-[#2A2E37] border-b border-[#434853] shrink-0">
-          <h2 id="new-project-modal-title" className="text-sm font-semibold text-[#DCE0E8]">
+      <div className="w-full max-w-2xl bg-[#1A1E26] border border-white/[0.11] rounded-[12px] shadow-[0_24px_64px_rgba(0,0,0,0.62)] overflow-hidden my-auto flex flex-col max-h-[90vh]">
+        <div className="flex items-center justify-between px-6 py-3.5 bg-[#181C24] border-b border-white/[0.07] shrink-0">
+          <h2 id="new-project-modal-title" className="text-sm font-semibold text-[#ECEFF4]">
             {tr('New MAHARIF Project', 'مشروع محارف جديد')}
           </h2>
           <StudioTooltip label={tr('Close', 'إغلاق')} side={locale === 'ar' ? 'right' : 'left'}>
@@ -259,19 +259,19 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
               type="button"
               onClick={onClose}
               aria-label={tr('Close new project dialog', 'إغلاق نافذة مشروع جديد')}
-              className="studio-btn p-1.5 rounded-none cursor-pointer"
+              className="studio-btn p-1.5 cursor-pointer"
             >
-              <X weight="fill" className="w-4 h-4" />
+              <X weight="bold" className="w-3.5 h-3.5" />
             </button>
           </StudioTooltip>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1 bg-[#1B1E24]">
+        <form onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1 bg-[#14171D]">
           <div className="p-5 space-y-4 overflow-y-auto flex-1">
             {errors.form && (
               <div
                 role="alert"
-                className="px-3.5 py-2.5 text-xs text-[#FECACA] bg-[#522026] border border-[#7F2D36] rounded-none"
+                className="px-3.5 py-2.5 text-xs text-[#FECACA] bg-[#EF4444]/12 border border-[#EF4444]/35 rounded-[6px]"
               >
                 {errors.form}
               </div>
@@ -381,8 +381,8 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
           </fieldset>
 
           {/* Section 2: Arabic Metric Templates & UPM */}
-          <fieldset className="pt-4 border-t border-[#3A3E47] space-y-3">
-            <legend className="text-xs font-semibold text-[#DCE0E8]">
+          <fieldset className="pt-4 border-t border-white/[0.07] space-y-3">
+            <legend className="text-xs font-semibold text-[#ECEFF4]">
               {tr('Metric Template', 'قالب المقاييس')}
             </legend>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -395,9 +395,9 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
                     data-testid={`template-card-${tpl.id}`}
                     onClick={() => handleSelectTemplate(tpl.id)}
                     aria-pressed={selected}
-                    className={`text-start px-3.5 py-2.5 rounded-none border transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                    className={`text-start px-3.5 py-2.5 rounded-[6px] border transition-colors cursor-pointer flex items-center justify-between gap-2 ${
                       selected
-                        ? 'bg-[#1D2817] border-[#4A6B29] text-[#DCE0E8]'
+                        ? 'bg-[#8CC63F]/[0.12] border-[#8CC63F]/45 text-[#F2F5FA]'
                         : 'studio-btn text-[#B8BEC9]'
                     }`}
                   >
@@ -407,7 +407,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
                     <span
                       dir="ltr"
                       className={`text-[10px] font-mono tabular-nums shrink-0 ${
-                        selected ? 'text-[#8CC63F]' : 'text-[#8E95A2]'
+                        selected ? 'text-[#9ED94F]' : 'text-[#8E95A2]'
                       }`}
                     >
                       {tpl.id === 'custom'
@@ -422,7 +422,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
             {templateId === 'custom' && (
               <div
                 data-testid="custom-metrics-fields"
-                className="bg-[#242830] border border-[#434853] rounded-none p-3.5 space-y-3"
+                className="bg-[#1A1E26] border border-white/[0.08] rounded-[8px] p-3.5 space-y-3"
               >
                 <div className="grid grid-cols-2 gap-2.5">
                   {([1000, 2048] as UnitsPerEm[]).map((upm) => {
@@ -433,7 +433,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
                         type="button"
                         onClick={() => handleSelectUnitsPerEm(upm)}
                         aria-pressed={selected}
-                        className={`px-3 py-1.5 rounded-none text-xs font-mono tabular-nums cursor-pointer transition-colors ${
+                        className={`px-3 py-1.5 text-xs font-mono tabular-nums cursor-pointer transition-colors ${
                           selected
                             ? 'studio-btn-active'
                             : 'studio-btn text-[#B8BEC9]'
@@ -475,8 +475,8 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
           </fieldset>
 
           {/* Section 3: Arabic Coverage */}
-          <fieldset className="pt-4 border-t border-[#3A3E47] space-y-3">
-            <legend className="text-xs font-semibold text-[#DCE0E8]">
+          <fieldset className="pt-4 border-t border-white/[0.07] space-y-3">
+            <legend className="text-xs font-semibold text-[#ECEFF4]">
               {tr('Coverage', 'التغطية')}
             </legend>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -488,9 +488,9 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
                       type="button"
                       onClick={() => handlePresetSelect(preset.id)}
                       aria-pressed={active}
-                      className={`text-start px-3 py-2 rounded-none border transition-colors cursor-pointer ${
+                      className={`text-start px-3 py-2 rounded-[6px] border transition-colors cursor-pointer ${
                         active
-                          ? 'bg-[#1D2817] border-[#4A6B29] text-[#DCE0E8]'
+                          ? 'bg-[#8CC63F]/[0.12] border-[#8CC63F]/45 text-[#F2F5FA]'
                           : 'studio-btn text-[#B8BEC9]'
                       }`}
                     >
@@ -504,7 +504,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2">
-              <label className="flex items-center gap-2 text-xs text-[#8E95A2] bg-[#16181D] border border-[#3A3E47] rounded-none px-3 py-2 cursor-not-allowed">
+              <label className="flex items-center gap-2 text-xs text-[#7C8596] bg-[#111419] border border-white/[0.06] rounded-[6px] px-3 py-2 cursor-not-allowed">
                 <StudioCheckbox checked disabled onChange={() => {}} />
                 <span>{tr('Core Arabic Letters (28)', 'الحروف العربية (28)')}</span>
               </label>
@@ -521,7 +521,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
               ).map(([key, label]) => (
                 <label
                   key={key}
-                  className="flex items-center gap-2 text-xs text-[#DCE0E8] bg-[#242830] border border-[#434853] hover:border-[#59606F] rounded-none px-3 py-2 cursor-pointer"
+                  className="flex items-center gap-2 text-xs text-[#DCE0E8] bg-[#1A1E26] border border-white/[0.08] hover:border-white/[0.14] rounded-[6px] px-3 py-2 cursor-pointer transition-colors"
                 >
                   <StudioCheckbox
                     checked={coverage[key]}
@@ -534,9 +534,9 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
           </fieldset>
 
           {/* Live Calculated Inventory Preview */}
-          <div className="border-t border-[#3A3E47] pt-3 flex flex-wrap items-center justify-between gap-3 text-[11px] font-mono tabular-nums text-[#8E95A2]">
+          <div className="border-t border-white/[0.07] pt-3 flex flex-wrap items-center justify-between gap-3 text-[11px] font-mono tabular-nums text-[#8E95A2]">
             <span>
-              <strong className="text-[#8CC63F] font-semibold">{previewSummary.total}</strong>{' '}
+              <strong className="text-[#ECEFF4] font-semibold">{previewSummary.total}</strong>{' '}
               {tr('slots', 'خانة')} · {previewSummary.nominalCount} cmap · {previewSummary.contextualCount} GSUB
             </span>
             <span dir="ltr">
@@ -546,18 +546,18 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
           </div>
           </div>
 
-          <div className="flex items-center justify-end gap-3 px-5 py-3 border-t border-[#434853] bg-[#2A2E37] shrink-0">
+          <div className="flex items-center justify-end gap-2.5 px-5 py-3 border-t border-white/[0.07] bg-[#181C24] shrink-0">
             <button
               type="button"
               onClick={onClose}
-              className="studio-btn px-4 py-1.5 text-xs font-medium rounded-none transition-colors cursor-pointer"
+              className="studio-btn px-4 py-1.5 text-xs font-medium transition-colors cursor-pointer"
             >
               {tr('Cancel', 'إلغاء')}
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="studio-btn-primary px-4 py-1.5 text-xs rounded-none transition-colors cursor-pointer disabled:opacity-50"
+              className="studio-btn-primary px-4 py-1.5 text-xs transition-colors cursor-pointer disabled:opacity-50"
             >
               {isSubmitting ? tr('Creating…', 'جارٍ الإنشاء…') : tr('Create Project', 'إنشاء المشروع')}
             </button>

@@ -26,6 +26,7 @@ import { stepGlyphInProject } from './domain/glyphTabs';
 import type { LocalFontCompileOptions } from './domain/localFontCompiler';
 import type { NavigationSection } from './domain/types';
 import { validateProject } from './domain/validation';
+import type { VariableFontCompileOptions } from './domain/variable/variableFontCompiler';
 import type { WebfontKitOptions } from './domain/webfontKit';
 import {
   persistWelcomeStartupPreference,
@@ -35,7 +36,10 @@ import {
 } from './domain/welcomeScreenModel';
 import { PwaStatusBar } from './components/pwa/PwaStatusBar';
 import { getActiveUiLocale, UiLocaleProvider, useUiLocale } from './i18n/uiLocale';
-import type { LocalFontProofState } from './services/localFontProof';
+import type {
+  LocalFontProofState,
+  VariableFontProofState,
+} from './services/localFontProof';
 import {
   classifyLaunchedFileKind,
   registerLaunchQueueHandler,
@@ -87,6 +91,8 @@ function StudioApp({ skipWelcomeOnMount = false }: { skipWelcomeOnMount?: boolea
   const [aboutModalOpen, setAboutModalOpen] = useState(false);
   const [localFontProof, setLocalFontProof] = useState<LocalFontProofState | null>(null);
   const [buildingLocalFont, setBuildingLocalFont] = useState(false);
+  const [variableFontProof, setVariableFontProof] = useState<VariableFontProofState | null>(null);
+  const [buildingVariableFont, setBuildingVariableFont] = useState(false);
   const [importModalState, setImportModalState] = useState<{
     open: boolean;
     glyphId: string | null;
@@ -161,13 +167,19 @@ function StudioApp({ skipWelcomeOnMount = false }: { skipWelcomeOnMount?: boolea
 
   const latestProofRef = useRef<LocalFontProofState | null>(null);
   latestProofRef.current = localFontProof;
+  const latestVariableProofRef = useRef<VariableFontProofState | null>(null);
+  latestVariableProofRef.current = variableFontProof;
 
   useEffect(() => {
     return () => {
-      if (latestProofRef.current) {
-        const proofToUnload = latestProofRef.current;
-        void import('./services/localFontProof').then(({ unloadLocalFontProof }) =>
-          unloadLocalFontProof(proofToUnload),
+      const staticToUnload = latestProofRef.current;
+      const vfToUnload = latestVariableProofRef.current;
+      if (staticToUnload || vfToUnload) {
+        void import('./services/localFontProof').then(
+          ({ unloadLocalFontProof, unloadVariableFontProof }) => {
+            if (staticToUnload) unloadLocalFontProof(staticToUnload);
+            if (vfToUnload) unloadVariableFontProof(vfToUnload);
+          },
         );
       }
     };
@@ -232,6 +244,70 @@ function StudioApp({ skipWelcomeOnMount = false }: { skipWelcomeOnMount?: boolea
       );
     } finally {
       setBuildingLocalFont(false);
+    }
+  };
+
+  const handleBuildVariableProof = async (options?: {
+    download?: boolean;
+    openPreview?: boolean;
+    compileOptions?: VariableFontCompileOptions;
+  }) => {
+    const project = store.activeProject;
+    if (!project || buildingVariableFont) return;
+    setBuildingVariableFont(true);
+    try {
+      const { buildAndLoadVariableFontProof, downloadVariableFont } = await import(
+        './services/localFontProof'
+      );
+      const next = await buildAndLoadVariableFontProof(
+        project,
+        variableFontProof,
+        options?.compileOptions,
+      );
+      setVariableFontProof(next);
+      if (options?.download) {
+        downloadVariableFont(next.result);
+      }
+      if (options?.openPreview) {
+        store.setActiveSection('preview');
+      }
+      const ar = getActiveUiLocale() === 'ar';
+      if (next.error) {
+        store.notify(
+          'warning',
+          ar
+            ? `تم بناء ${next.result.filename}، لكن معاينة الخط المتغير أبلغت عن: ${next.error}`
+            : `Built ${next.result.filename}, but Variable Font proof reported: ${next.error}`,
+        );
+      } else {
+        const vfAxes = project.variableFont?.axes ?? [];
+        const axesSummary =
+          vfAxes.length > 0
+            ? vfAxes.map((a) => `${a.tag} ${a.minValue}–${a.maxValue}`).join(' · ')
+            : `${next.weightMin}–${next.weightMax}`;
+        store.notify(
+          'success',
+          options?.download
+            ? ar
+              ? `تم تصدير الخط المتغير ${next.result.filename} (${next.result.variableGlyphCount} حرفاً متغيراً).`
+              : `Exported Variable Font ${next.result.filename} (${next.result.variableGlyphCount} variable glyphs).`
+            : ar
+              ? `تم تحميل الخط المتغير ${next.result.filename} في المعاينة الحية (${axesSummary}).`
+              : `Loaded Variable Font ${next.result.filename} into live preview (${axesSummary}).`,
+        );
+      }
+    } catch (err) {
+      const ar = getActiveUiLocale() === 'ar';
+      store.notify(
+        'error',
+        err instanceof Error
+          ? err.message
+          : ar
+            ? 'تعذر بناء ملف الخط المتغير.'
+            : 'Failed to compile Variable Font binary.',
+      );
+    } finally {
+      setBuildingVariableFont(false);
     }
   };
 
@@ -558,6 +634,8 @@ function StudioApp({ skipWelcomeOnMount = false }: { skipWelcomeOnMount?: boolea
             onOpenImportModal={openImportModal}
             onRemoveArtwork={store.removeGlyphArtwork}
             onSetGlyphStatus={store.setGlyphStatus}
+            onSelectVariableMaster={store.setActiveVariableMaster}
+            onSyncVariableMasters={() => store.syncVariableFontMasters()}
             onGoToInventory={() => store.setActiveSection('inventory')}
           />
         );
@@ -590,12 +668,22 @@ function StudioApp({ skipWelcomeOnMount = false }: { skipWelcomeOnMount?: boolea
           <TextPreviewView
             project={project}
             localFontProof={localFontProof}
+            variableFontProof={variableFontProof}
             buildingLocalFont={buildingLocalFont}
+            buildingVariableFont={buildingVariableFont}
             initialShapingOpen={store.activeSection === 'shaping'}
             onBuildLocalFontProof={(compileOptions) => handleBuildLocalProof({ compileOptions })}
             onDownloadLocalOtf={(compileOptions) =>
               handleBuildLocalProof({ download: true, compileOptions })
             }
+            onBuildVariableFontProof={(compileOptions) =>
+              handleBuildVariableProof({ compileOptions })
+            }
+            onDownloadVariableFont={(compileOptions) =>
+              handleBuildVariableProof({ download: true, compileOptions })
+            }
+            onSyncVariableMasters={() => store.syncVariableFontMasters()}
+            onSetVariablePreviewCoords={store.setVariablePreviewCoordinates}
             onOpenGlyph={(glyphId) => store.openGlyphInSection(glyphId, 'workspace')}
             onUpdateShaping={store.updateShapingConfig}
             onAddCustomGlyphSlot={store.addCustomGlyphSlot}
@@ -612,6 +700,7 @@ function StudioApp({ skipWelcomeOnMount = false }: { skipWelcomeOnMount?: boolea
             project={project}
             localFontProof={localFontProof}
             buildingLocalFont={buildingLocalFont}
+            buildingVariableFont={buildingVariableFont}
             onUpdateExportConfig={store.updateExportConfig}
             onUpdateValidationConfig={store.updateValidationConfig}
             onBuildAndDownloadLocalFont={(compileOptions) =>
@@ -619,6 +708,16 @@ function StudioApp({ skipWelcomeOnMount = false }: { skipWelcomeOnMount?: boolea
             }
             onBuildAndPreviewLocalFont={(compileOptions) =>
               handleBuildLocalProof({ openPreview: true, compileOptions })
+            }
+            onSyncVariableMasters={() => store.syncVariableFontMasters()}
+            onToggleContrastAxis={(enable) =>
+              store.syncVariableFontMasters({ enableContrastAxis: enable })
+            }
+            onBuildAndPreviewVariableFont={(compileOptions) =>
+              handleBuildVariableProof({ openPreview: true, compileOptions })
+            }
+            onDownloadVariableFont={(compileOptions) =>
+              handleBuildVariableProof({ download: true, compileOptions })
             }
             onExportWebfontKit={(kitOptions) => handleExportWebfontKit(kitOptions)}
             onExportProjectArchive={() => void store.exportProjectArchive()}
@@ -746,11 +845,16 @@ function StudioApp({ skipWelcomeOnMount = false }: { skipWelcomeOnMount?: boolea
         onDeleteSnapshot={(snapId, projId) => store.deleteSnapshot(snapId, projId)}
         exportModalOpen={exportModalOpen}
         buildingLocalFont={buildingLocalFont}
+        buildingVariableFont={buildingVariableFont}
         onCloseExportModal={() => setExportModalOpen(false)}
         onUpdateExportConfig={store.updateExportConfig}
         onDownloadLocalFont={(compileOptions) =>
           handleBuildLocalProof({ download: true, compileOptions })
         }
+        onDownloadVariableFont={(compileOptions) =>
+          handleBuildVariableProof({ download: true, compileOptions })
+        }
+        onSyncVariableMasters={() => store.syncVariableFontMasters()}
         onExportWebfontKit={(kitOptions) => handleExportWebfontKit(kitOptions)}
         onExportProjectArchive={() => void store.exportProjectArchive()}
         onOpenBuildWorkspace={() => store.setActiveSection('build')}

@@ -15,6 +15,8 @@ import {
 // Cubic-to-Quadratic Curve Conversion & TrueType (.ttf) Binary Writer
 // ---------------------------------------------------------------------------
 
+export const GLYPH_FLAG_OVERLAP_SIMPLE = 0x40;
+
 export interface TtfContourPoint {
   x: number;
   y: number;
@@ -76,18 +78,18 @@ function splitCubicAtRange(c: CubicCurveSegment, t0: number, t1: number): CubicC
 }
 
 /**
- * Converts a cubic Bezier segment to one or more quadratic Bezier segments
- * using midpoint-optimal approximation within `tolerance` font units.
+ * Computes the minimum number of quadratic subdivisions (1..maxSteps) needed to
+ * approximate a cubic Bezier segment within `tolerance` font units.
  */
-export function convertCubicToQuadratic(
+export function computeCubicToQuadraticStepCount(
   seg: CubicCurveSegment,
   tolerance = 1.0,
-): QuadraticSegment[] {
+  maxSteps = 8,
+): number {
   const errCoef = Math.sqrt(3) / 36;
-  const maxSteps = 8;
+  const clampedMax = Math.max(1, Math.min(32, Math.round(maxSteps)));
 
-  let chosenN = maxSteps;
-  for (let n = 1; n <= maxSteps; n += 1) {
+  for (let n = 1; n <= clampedMax; n += 1) {
     let maxErr = 0;
     for (let i = 0; i < n; i += 1) {
       const sub = splitCubicAtRange(seg, i / n, (i + 1) / n);
@@ -97,11 +99,22 @@ export function convertCubicToQuadratic(
       if (err > maxErr) maxErr = err;
     }
     if (maxErr <= tolerance) {
-      chosenN = n;
-      break;
+      return n;
     }
   }
+  return clampedMax;
+}
 
+/**
+ * Converts a cubic Bezier segment into an exact, locked number of quadratic segments.
+ * Used by synchronized Variable Font master conversion so all masters emit identical
+ * point counts and onCurve flags for `gvar`.
+ */
+export function convertCubicToQuadraticFixedSteps(
+  seg: CubicCurveSegment,
+  steps: number,
+): QuadraticSegment[] {
+  const chosenN = Math.max(1, Math.round(steps));
   const out: QuadraticSegment[] = [];
   for (let i = 0; i < chosenN; i += 1) {
     const sub = splitCubicAtRange(seg, i / chosenN, (i + 1) / chosenN);
@@ -110,6 +123,18 @@ export function convertCubicToQuadratic(
     out.push({ cx, cy, x: sub.x3, y: sub.y3 });
   }
   return out;
+}
+
+/**
+ * Converts a cubic Bezier segment to one or more quadratic Bezier segments
+ * using midpoint-optimal approximation within `tolerance` font units.
+ */
+export function convertCubicToQuadratic(
+  seg: CubicCurveSegment,
+  tolerance = 1.0,
+): QuadraticSegment[] {
+  const chosenN = computeCubicToQuadraticStepCount(seg, tolerance, 8);
+  return convertCubicToQuadraticFixedSteps(seg, chosenN);
 }
 
 /**
@@ -197,7 +222,7 @@ export function convertPathDataToTrueTypeContours(
   return contours;
 }
 
-function encodeSimpleGlyfEntry(
+export function encodeSimpleGlyfEntry(
   contours: TtfContourPoint[][],
   hasOverlap = false,
 ): {
@@ -256,7 +281,7 @@ function encodeSimpleGlyfEntry(
     let flag = pt.onCurve ? 0x01 : 0x00;
     if (i === 0 && hasOverlap) {
       // OpenType glyf OVERLAP_SIMPLE bit (0x40) on first point flag
-      flag |= 0x40;
+      flag |= GLYPH_FLAG_OVERLAP_SIMPLE;
     }
     if (dx === 0) {
       flag |= 0x10;

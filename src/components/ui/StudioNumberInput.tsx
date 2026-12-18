@@ -250,10 +250,10 @@ export const StudioNumberInput = forwardRef<HTMLInputElement, StudioNumberInputP
     return (
       <div
         dir="ltr"
-        className={`group/num inline-flex min-w-0 items-stretch overflow-hidden rounded-none border bg-[#16181D] ${heightClass} ${
+        className={`group/num inline-flex min-w-0 items-stretch overflow-hidden rounded-[5px] border bg-[#111419] ${heightClass} ${
           scrubbing
-            ? 'border-[#8CC63F] ring-1 ring-[#8CC63F]/25'
-            : 'border-[#3A3E47] hover:border-[#535A68] focus-within:border-[#8CC63F] focus-within:ring-1 focus-within:ring-[#8CC63F]/25'
+            ? 'border-[#8CC63F]/80 ring-1 ring-[#8CC63F]/25'
+            : 'border-white/[0.08] hover:border-white/[0.16] focus-within:border-[#8CC63F]/80 focus-within:ring-1 focus-within:ring-[#8CC63F]/25'
         } transition-colors ${disabled ? 'opacity-45 pointer-events-none' : ''} ${className}`}
       >
         {prefix !== undefined && prefix !== null && (
@@ -266,12 +266,12 @@ export const StudioNumberInput = forwardRef<HTMLInputElement, StudioNumberInputP
                 'اسحب أفقياً لتعديل القيمة · Shift ×10 · Alt ×0.1',
               )
             }
-            className={`inline-flex items-center justify-center shrink-0 select-none font-mono font-semibold border-r border-[#2B2F38] bg-[#1A1D24] ${prefixSizeClass} ${
+            className={`inline-flex items-center justify-center shrink-0 select-none font-mono font-semibold border-r border-white/[0.06] bg-white/[0.03] ${prefixSizeClass} ${
               disabled || readOnly
                 ? 'text-[#6E7582]'
                 : scrubbing
-                  ? 'cursor-ew-resize text-[#8CC63F] bg-[#1D2817]/70'
-                  : 'cursor-ew-resize text-[#8E95A2] hover:text-[#DCE0E8] hover:bg-[#232731]'
+                  ? 'cursor-ew-resize text-[#C7EE8A] bg-[#8CC63F]/15'
+                  : 'cursor-ew-resize text-[#8E95A2] hover:text-[#ECEFF4] hover:bg-white/[0.07]'
             } transition-colors`}
           >
             {prefix}
@@ -290,20 +290,20 @@ export const StudioNumberInput = forwardRef<HTMLInputElement, StudioNumberInputP
           disabled={disabled}
           readOnly={readOnly}
           onKeyDown={handleKeyDown}
-          className={`flex-1 min-w-0 h-full bg-transparent font-mono tabular-nums text-[#DCE0E8] placeholder:text-[#7D8593] outline-none ${inputSizeClass} ${inputClassName}`}
+          className={`flex-1 min-w-0 h-full bg-transparent font-mono tabular-nums text-[#ECEFF4] placeholder:text-[#7C8596] outline-none ${inputSizeClass} ${inputClassName}`}
         />
 
         {unit && (
           <span
             aria-hidden="true"
-            className="self-center pe-1 text-[9.5px] font-mono text-[#7D8593] select-none shrink-0"
+            className="self-center pe-1 text-[9.5px] font-mono text-[#7C8596] select-none shrink-0"
           >
             {unit}
           </span>
         )}
 
         <div
-          className={`${stepperWidth} shrink-0 flex flex-col border-l border-[#2B2F38] group-hover/num:border-[#3A3E47] group-focus-within/num:border-[#4A6B29]/55 bg-[#1B1E25]/85 transition-colors`}
+          className={`${stepperWidth} shrink-0 flex flex-col border-l border-white/[0.06] group-hover/num:border-white/[0.1] bg-white/[0.02] transition-colors`}
         >
           <button
             type="button"
@@ -315,7 +315,7 @@ export const StudioNumberInput = forwardRef<HTMLInputElement, StudioNumberInputP
             onPointerCancel={stopRepeat}
             aria-label={tr('Increase value (Shift ×10, Alt ×0.1)', 'زيادة القيمة (Shift ×10 · Alt ×0.1)')}
             title={tr('Increase (Hold to repeat · Shift ×10 · Alt ×0.1)', 'زيادة (اضغط مطولاً · Shift ×10 · Alt ×0.1)')}
-            className="flex-1 flex items-center justify-center text-[#6E7582] group-hover/num:text-[#9AA2B1] hover:!text-[#FFFFFF] hover:bg-[#313642] active:!bg-[#8CC63F] active:!text-[#0E1706] border-b border-[#2B2F38] transition-colors cursor-pointer disabled:opacity-20 disabled:pointer-events-none"
+            className="flex-1 flex items-center justify-center rounded-none text-[#7C8596] group-hover/num:text-[#A8B0BE] hover:!text-[#FFFFFF] hover:bg-white/[0.1] active:!bg-[#8CC63F] active:!text-[#0B1205] border-b border-white/[0.06] transition-colors cursor-pointer disabled:opacity-20 disabled:pointer-events-none"
           >
             <CaretUp weight="bold" className="w-[8px] h-[8px]" />
           </button>
@@ -329,7 +329,7 @@ export const StudioNumberInput = forwardRef<HTMLInputElement, StudioNumberInputP
             onPointerCancel={stopRepeat}
             aria-label={tr('Decrease value (Shift ×10, Alt ×0.1)', 'إنقاص القيمة (Shift ×10 · Alt ×0.1)')}
             title={tr('Decrease (Hold to repeat · Shift ×10 · Alt ×0.1)', 'إنقاص (اضغط مطولاً · Shift ×10 · Alt ×0.1)')}
-            className="flex-1 flex items-center justify-center text-[#6E7582] group-hover/num:text-[#9AA2B1] hover:!text-[#FFFFFF] hover:bg-[#313642] active:!bg-[#8CC63F] active:!text-[#0E1706] transition-colors cursor-pointer disabled:opacity-20 disabled:pointer-events-none"
+            className="flex-1 flex items-center justify-center rounded-none text-[#7C8596] group-hover/num:text-[#A8B0BE] hover:!text-[#FFFFFF] hover:bg-white/[0.1] active:!bg-[#8CC63F] active:!text-[#0B1205] transition-colors cursor-pointer disabled:opacity-20 disabled:pointer-events-none"
           >
             <CaretDown weight="bold" className="w-[8px] h-[8px]" />
           </button>

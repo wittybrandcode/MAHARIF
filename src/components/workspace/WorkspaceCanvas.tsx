@@ -63,9 +63,12 @@ import type {
   SimplifyGraphResult,
 } from '../../domain/proVectorTools';
 
+import type { ActiveMasterCanvasPreview } from './MasterSwitcherStrip';
+
 interface WorkspaceCanvasProps {
   project: FontProject;
   glyph: GlyphDefinition;
+  activeMasterOverlay?: ActiveMasterCanvasPreview | null;
   canvasHostRef: RefObject<HTMLDivElement | null>;
   canvasSize: { width: number; height: number };
   viewport: WorkspaceViewport;
@@ -447,7 +450,7 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
       onDragLeave={onDragLeave}
       onDrop={onDrop}
       className={`flex-1 min-w-0 min-h-0 relative overflow-hidden ${cursorClass} ${
-        isDraggingSvg ? 'ring-2 ring-inset ring-[#8CC63F] bg-[#1D2817]' : ''
+        isDraggingSvg ? 'ring-2 ring-inset ring-[#8CC63F] bg-[#162112]' : 'bg-[#0F1115]'
       }`}
     >
       <svg
@@ -593,6 +596,54 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
           onOpenContextMenu={onOpenContextMenu}
           onFindClosestSegmentHit={onFindClosestSegmentHit}
         />
+
+        {props.activeMasterOverlay && !props.activeMasterOverlay.isDefault && (
+          <g data-testid="workspace-master-canvas-overlay" pointerEvents="none">
+            <g
+              transform={`translate(${viewport.originScreenX}, ${viewport.originScreenY}) scale(${viewport.pixelsPerUnit}, ${-viewport.pixelsPerUnit})`}
+            >
+              {props.activeMasterOverlay.normalizedPathData.map((d, idx) => (
+                <path
+                  key={`master-ov-${idx}`}
+                  d={d}
+                  fill="#8CC63F"
+                  fillOpacity={props.activeMasterOverlay?.showDefaultGhost ? 0.2 : 0.34}
+                  stroke="#8CC63F"
+                  strokeWidth={Math.max(1.2, 1.5 / Math.max(0.05, viewport.pixelsPerUnit))}
+                  strokeDasharray={
+                    props.activeMasterOverlay?.showDefaultGhost
+                      ? `${6 / Math.max(0.05, viewport.pixelsPerUnit)} ${4 / Math.max(0.05, viewport.pixelsPerUnit)}`
+                      : undefined
+                  }
+                />
+              ))}
+              {props.activeMasterOverlay.anchors.map((anc) => {
+                const r = 4.5 / Math.max(0.05, viewport.pixelsPerUnit);
+                return (
+                  <g key={`m-anc-${anc.id}`} transform={`translate(${anc.x}, ${anc.y})`}>
+                    <circle
+                      r={r}
+                      fill="none"
+                      stroke="#E6C47A"
+                      strokeWidth={1.4 / Math.max(0.05, viewport.pixelsPerUnit)}
+                    />
+                  </g>
+                );
+              })}
+            </g>
+            {/* Active master advance width guide */}
+            <line
+              x1={viewport.originScreenX + props.activeMasterOverlay.advanceWidth * viewport.pixelsPerUnit}
+              y1={0}
+              x2={viewport.originScreenX + props.activeMasterOverlay.advanceWidth * viewport.pixelsPerUnit}
+              y2={canvasSize.height}
+              stroke="#8CC63F"
+              strokeWidth={1}
+              strokeOpacity={0.75}
+              strokeDasharray="4 3"
+            />
+          </g>
+        )}
 
         <CanvasCurvatureAndSimplifyLayer
           viewport={viewport}

@@ -60,39 +60,40 @@ export function PreviewVectorCanvas({
   }, [shaped.tokens.length, shaped.totalAdvanceWidth, zoomHeightPx]);
 
   return (
-    <section className="w-full min-w-0 bg-[#1B1E24] border border-[#434853] rounded-none overflow-hidden">
-      <div className="px-3.5 py-1.5 border-b border-[#3A3E47] bg-[#2A2E37] flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums text-[#8E95A2]">
+    <section className="w-full min-w-0 bg-[#0F1115] border border-white/[0.07] rounded-[8px] overflow-hidden">
+      <div className="px-4 py-2 border-b border-white/[0.06] bg-[#181C24] flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums text-[#7C8596]">
         <div className="flex flex-wrap items-center gap-2">
           <span dir="ltr" className="font-mono text-[#DCE0E8]">
             {project.metadata.familyName} {project.metadata.styleName} · {m.unitsPerEm} UPM
           </span>
+          <span aria-hidden="true" className="text-white/20">·</span>
           <span
             data-testid="preview-vector-engine-badge"
-            className="text-[#B8BEC9] border-s border-[#434853] ps-2"
+            className="text-[#8E95A2]"
           >
             {tr('JS Preview Engine', 'محرك المعاينة السريع (JS)')}
           </span>
         </div>
         <span className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[#8CC63F]">
+          <span className="text-[#DCE0E8]">
             <span className="font-mono">{shaped.stats.artworkImportedOrReady}</span> {tr('outlined', 'مرسوم')}
           </span>
-          <span>·</span>
-          <span className="text-[#B8BEC9]">
+          <span className="text-white/20">·</span>
+          <span>
             <span className="font-mono">{shaped.stats.missingArtwork}</span> {tr('empty', 'فارغ')}
           </span>
-          <span>·</span>
+          <span className="text-white/20">·</span>
           <span>
             <span className="font-mono">{shaped.stats.ligaturesFormed}</span> {tr('lig', 'رباط')}
           </span>
-          <span>·</span>
+          <span className="text-white/20">·</span>
           <span>
             <span className="font-mono">{shaped.stats.marksAnchored}/{shaped.stats.marksAttached}</span> {tr('marks', 'تشكيل')}
           </span>
         </span>
       </div>
 
-      <div ref={scrollContainerRef} dir="rtl" className="overflow-x-auto p-4">
+      <div ref={scrollContainerRef} dir="rtl" className="overflow-x-auto px-5 py-5">
         <svg
           data-testid="text-preview-svg-canvas"
           direction="ltr"
@@ -113,51 +114,47 @@ export function PreviewVectorCanvas({
                 y={Math.min(svgGeometry.topMarkTopSvgY, svgGeometry.topMarkBottomSvgY)}
                 width={svgGeometry.viewWidth}
                 height={Math.abs(svgGeometry.topMarkBottomSvgY - svgGeometry.topMarkTopSvgY)}
-                fill="rgba(140, 198, 63, 0.05)"
+                fill="rgba(255, 255, 255, 0.025)"
               />
               <rect
                 x={svgGeometry.minX}
                 y={Math.min(svgGeometry.bottomMarkTopSvgY, svgGeometry.bottomMarkBottomSvgY)}
                 width={svgGeometry.viewWidth}
                 height={Math.abs(svgGeometry.bottomMarkBottomSvgY - svgGeometry.bottomMarkTopSvgY)}
-                fill="rgba(140, 198, 63, 0.05)"
+                fill="rgba(255, 255, 255, 0.025)"
               />
               <line
                 x1={svgGeometry.minX}
                 y1={svgGeometry.ascenderSvgY}
                 x2={svgGeometry.minX + svgGeometry.viewWidth}
                 y2={svgGeometry.ascenderSvgY}
-                stroke="#6D7482"
-                strokeOpacity={0.45}
-                strokeWidth={3}
+                stroke="rgba(255, 255, 255, 0.14)"
+                strokeWidth={2.5}
               />
               <line
                 x1={svgGeometry.minX}
                 y1={svgGeometry.bodySvgY}
                 x2={svgGeometry.minX + svgGeometry.viewWidth}
                 y2={svgGeometry.bodySvgY}
-                stroke="#8CC63F"
-                strokeOpacity={0.35}
+                stroke="rgba(140, 198, 63, 0.24)"
                 strokeDasharray="12 10"
-                strokeWidth={2.5}
+                strokeWidth={2}
               />
               <line
                 x1={svgGeometry.minX}
                 y1={svgGeometry.baselineSvgY}
                 x2={svgGeometry.minX + svgGeometry.viewWidth}
                 y2={svgGeometry.baselineSvgY}
-                stroke="#DCE0E8"
-                strokeOpacity={0.7}
-                strokeWidth={3}
+                stroke="rgba(255, 255, 255, 0.42)"
+                strokeWidth={2.5}
               />
               <line
                 x1={svgGeometry.minX}
                 y1={svgGeometry.descenderSvgY}
                 x2={svgGeometry.minX + svgGeometry.viewWidth}
                 y2={svgGeometry.descenderSvgY}
-                stroke="#6D7482"
-                strokeOpacity={0.45}
-                strokeWidth={3}
+                stroke="rgba(255, 255, 255, 0.14)"
+                strokeWidth={2.5}
               />
             </g>
           )}
@@ -187,25 +184,25 @@ export function PreviewVectorCanvas({
                       height={Math.max(40, svgGeometry.descenderSvgY - svgGeometry.ascenderSvgY)}
                       fill={
                         tok.hasArtwork || isSpace
-                          ? 'rgba(140, 198, 63, 0.03)'
-                          : 'rgba(142, 149, 162, 0.04)'
+                          ? 'rgba(255, 255, 255, 0.015)'
+                          : 'rgba(255, 255, 255, 0.02)'
                       }
                       stroke={
                         tok.kind === 'uncovered'
-                          ? '#EF4444'
+                          ? 'rgba(239, 68, 68, 0.65)'
                           : tok.hasArtwork || isSpace
-                            ? '#4A5160'
-                            : '#3A3E47'
+                            ? 'rgba(255, 255, 255, 0.13)'
+                            : 'rgba(255, 255, 255, 0.08)'
                       }
                       strokeDasharray={tok.hasArtwork || isSpace ? undefined : '14 10'}
-                      strokeWidth={2.5}
+                      strokeWidth={2}
                     />
                     <text
                       x={tokenX + tok.advanceWidth / 2}
                       y={svgGeometry.descenderSvgY + 48}
                       textAnchor="middle"
-                      fill={tok.hasArtwork ? '#8CC63F' : '#8E95A2'}
-                      fontSize={34}
+                      fill={tok.hasArtwork ? '#9FA7B5' : '#6D7482'}
+                      fontSize={32}
                       fontFamily="JetBrains Mono, monospace"
                     >
                       {tok.expectedProductionName}

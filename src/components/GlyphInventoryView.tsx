@@ -301,15 +301,15 @@ export function GlyphInventoryView({
           }}
         >
           {batchDragOver && !dragOverGlyphId && (
-            <div className="mb-4 px-4 py-3 rounded-none border border-[#8CC63F] bg-[#1D2817] flex items-center gap-2.5 text-xs text-[#DCE0E8]">
-              <FolderPlus weight="fill" className="w-4 h-4 text-[#8CC63F] shrink-0" />
+            <div className="mb-4 px-4 py-3 rounded-[8px] border border-[#8CC63F]/60 bg-[#8CC63F]/[0.08] flex items-center gap-2.5 text-xs text-[#F1F5F9]">
+              <FolderPlus weight="fill" className="w-4 h-4 text-[#A8DC63] shrink-0" />
               <span>{tr('Drop .svg files for Batch Import', 'أفلت ملفات .svg للاستيراد المجمع')}</span>
             </div>
           )}
 
           {filteredGlyphs.length === 0 ? (
-            <div className="bg-[#242830] border border-[#434853] rounded-none py-10 px-6 text-center space-y-2.5">
-              <p className="text-xs font-medium text-[#DCE0E8]">
+            <div className="bg-[#1A1E26] border border-white/[0.08] rounded-[8px] py-12 px-6 text-center space-y-3">
+              <p className="text-xs font-medium text-[#E5E9F0]">
                 {tr('No matching glyph slots', 'لا توجد خانات حروف مطابقة')}
               </p>
               <button
@@ -320,7 +320,7 @@ export function GlyphInventoryView({
                   setStatusFilter('all');
                   setRootsOnlyFilter(false);
                 }}
-                className="px-3 py-1.5 text-xs font-medium studio-btn-elevated rounded-none cursor-pointer"
+                className="px-3.5 py-1.5 text-xs font-medium studio-btn-elevated rounded-[5px] cursor-pointer"
               >
                 {tr('Reset Filters', 'إعادة ضبط المرشحات')}
               </button>
@@ -363,7 +363,7 @@ export function GlyphInventoryView({
   );
 
   return (
-    <div dir={locale === 'ar' ? 'rtl' : 'ltr'} className="flex-1 min-h-0 flex overflow-hidden bg-[#1B1E24]">
+    <div dir={locale === 'ar' ? 'rtl' : 'ltr'} className="flex-1 min-h-0 flex overflow-hidden bg-[#14171D]">
       {selectedGlyph && isDesktopLg ? (
         <SplitPaneContainer
           testId="inventory-inspector-split"

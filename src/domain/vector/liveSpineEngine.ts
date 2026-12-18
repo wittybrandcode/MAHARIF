@@ -34,7 +34,11 @@ import {
   prepareProfileTables,
   sampleLiveSpine,
   type EvaluatedSpineProfile,
+  type SampledSpinePoint,
 } from './liveSpine/liveSpineSampling';
+
+export const LOCKED_CORNER_ARC_STEPS = 8;
+export const LOCKED_CAP_ARC_STEPS = 12;
 
 export type { SpineTerminalHandleGeometry };
 
@@ -174,8 +178,9 @@ function samplePerpArc(
   ccw: boolean,
   steps?: number,
   fastPreview = false,
+  topologyLock = false,
 ): Point2D[] {
-  if (radius < 0.75) return [];
+  if (radius < (topologyLock ? 1e-4 : 0.75)) return [];
   const a0 = Math.atan2(fromDir.y, fromDir.x);
   const a1 = Math.atan2(toDir.y, toDir.x);
   let delta = a1 - a0;
@@ -275,9 +280,12 @@ function buildCapPoints(params: {
   profile: EvaluatedSpineProfile;
   mode: SpineWidthMode;
   fastPreview?: boolean;
+  topologyLock?: boolean;
 }): Point2D[] {
+  const locked = Boolean(params.topologyLock);
   return buildParametricTerminalPoints({
     ...params,
+    topologyLock: locked,
     sampleCalligraphicArc: (
       center,
       startNormal,
@@ -296,10 +304,22 @@ function buildCapPoints(params: {
         totalWidth,
         angleDeg,
         contrast,
-        undefined,
+        locked ? LOCKED_CAP_ARC_STEPS : undefined,
         fastPreview,
       ),
   });
+}
+
+export interface ExpandLiveSpineRingsOptions {
+  fastPreview?: boolean;
+  /** Locks arc step counts, terminal points, and skips distance-based deduplication for Variable Font master compatibility. */
+  topologyLock?: boolean;
+  /** Optional shared centerline samples so all weight/contrast masters evaluate the exact same spine sample layout. */
+  precomputedSamples?: readonly SampledSpinePoint[];
+  /** Optional deterministic outer-rail selection for closed spines across masters. */
+  outerRailPreference?: 'left' | 'right';
+  /** Optional per-ring reversal booleans locked from the default master so non-default masters never flip index order. */
+  ringReverseFlags?: readonly boolean[];
 }
 
 /**
@@ -309,33 +329,37 @@ function buildCapPoints(params: {
  */
 export function expandLiveSpineToRings(
   spine: LiveSpineStroke,
-  options?: { fastPreview?: boolean },
+  options?: ExpandLiveSpineRingsOptions,
 ): Point2D[][] {
   if (spine.nodes.length < 2) return [];
   const fastPreview = Boolean(options?.fastPreview);
-  const maxHalfWidth = computeSpineMaxHalfWidth(spine);
-  const samples = sampleLiveSpine(
-    spine,
-    fastPreview
-      ? {
-          maxFlatness: 0.9,
-          maxSegmentLen: 26,
-          maxTurnRad: 0.15,
-          maxOffsetSagitta: 0.7,
-          maxOuterChord: 24,
-          maxHalfWidth,
-          maxDepth: 7,
-        }
-      : {
-          maxFlatness: 0.3,
-          maxSegmentLen: 16,
-          maxTurnRad: 0.08,
-          maxOffsetSagitta: 0.18,
-          maxOuterChord: 12,
-          maxHalfWidth,
-          maxDepth: 9,
-        },
-  );
+  const topologyLock = Boolean(options?.topologyLock);
+  const lockedArcSteps = topologyLock ? LOCKED_CORNER_ARC_STEPS : undefined;
+  const maxHalfWidth = topologyLock ? 48 : computeSpineMaxHalfWidth(spine);
+  const samples =
+    options?.precomputedSamples ??
+    sampleLiveSpine(
+      spine,
+      fastPreview
+        ? {
+            maxFlatness: 0.9,
+            maxSegmentLen: 26,
+            maxTurnRad: 0.15,
+            maxOffsetSagitta: 0.7,
+            maxOuterChord: 24,
+            maxHalfWidth,
+            maxDepth: 7,
+          }
+        : {
+            maxFlatness: 0.3,
+            maxSegmentLen: 16,
+            maxTurnRad: 0.08,
+            maxOffsetSagitta: 0.18,
+            maxOuterChord: 12,
+            maxHalfWidth,
+            maxDepth: 9,
+          },
+    );
   if (samples.length < 2) return [];
 
   const tables = prepareProfileTables(spine);
@@ -373,7 +397,7 @@ export function expandLiveSpineToRings(
                     midProf.widthLeft * 2,
                     midProf.angleDeg,
                     midProf.contrast,
-                    undefined,
+                    lockedArcSteps,
                     fastPreview,
                   )
                 : samplePerpArc(
@@ -382,8 +406,9 @@ export function expandLiveSpineToRings(
                     curNL,
                     midProf.widthLeft,
                     false,
-                    undefined,
+                    lockedArcSteps,
                     fastPreview,
+                    topologyLock,
                   );
             leftRail.push(...arc);
           } else if (cross > 1e-4) {
@@ -399,7 +424,7 @@ export function expandLiveSpineToRings(
                     midProf.widthRight * 2,
                     midProf.angleDeg,
                     midProf.contrast,
-                    undefined,
+                    lockedArcSteps,
                     fastPreview,
                   )
                 : samplePerpArc(
@@ -408,8 +433,9 @@ export function expandLiveSpineToRings(
                     curNR,
                     midProf.widthRight,
                     true,
-                    undefined,
+                    lockedArcSteps,
                     fastPreview,
+                    topologyLock,
                   );
             rightRail.push(...arc);
           }
@@ -445,10 +471,19 @@ export function expandLiveSpineToRings(
                 prof.widthLeft * 2,
                 prof.angleDeg,
                 prof.contrast,
-                undefined,
+                lockedArcSteps,
                 fastPreview,
               )
-            : samplePerpArc(center, nInL, nOutL, prof.widthLeft, false, undefined, fastPreview);
+            : samplePerpArc(
+                center,
+                nInL,
+                nOutL,
+                prof.widthLeft,
+                false,
+                lockedArcSteps,
+                fastPreview,
+                topologyLock,
+              );
         leftRail.push(...arc);
       } else if (cross > 1e-4) {
         // Left turn -> right rail is outer
@@ -462,10 +497,19 @@ export function expandLiveSpineToRings(
                 prof.widthRight * 2,
                 prof.angleDeg,
                 prof.contrast,
-                undefined,
+                lockedArcSteps,
                 fastPreview,
               )
-            : samplePerpArc(center, nInR, nOutR, prof.widthRight, true, undefined, fastPreview);
+            : samplePerpArc(
+                center,
+                nInR,
+                nOutR,
+                prof.widthRight,
+                true,
+                lockedArcSteps,
+                fastPreview,
+                topologyLock,
+              );
         rightRail.push(...arc);
       } else if (dotTurn < -0.5) {
         // Exact or near-180° hairpin reversal: wrap outer cap cleanly around center to avoid bowtie jump
@@ -479,7 +523,7 @@ export function expandLiveSpineToRings(
                 Math.max(prof.widthLeft, prof.widthRight) * 2,
                 prof.angleDeg,
                 prof.contrast,
-                undefined,
+                lockedArcSteps,
                 fastPreview,
               )
             : samplePerpArc(
@@ -488,8 +532,9 @@ export function expandLiveSpineToRings(
                 nOutR,
                 Math.max(prof.widthLeft, prof.widthRight),
                 true,
-                undefined,
+                lockedArcSteps,
                 fastPreview,
+                topologyLock,
               );
         rightRail.push(...arc);
       }
@@ -509,6 +554,39 @@ export function expandLiveSpineToRings(
   }
 
   if (spine.closed) {
+    if (topologyLock) {
+      const lockedLeft = leftRail.map((p) => ({ x: round2(p.x), y: round2(p.y) }));
+      const lockedRight = rightRail.map((p) => ({ x: round2(p.x), y: round2(p.y) }));
+      const areaLeft = polygonSignedArea(lockedLeft);
+      const areaRight = polygonSignedArea(lockedRight);
+      const leftIsOuter =
+        options?.outerRailPreference === 'left'
+          ? true
+          : options?.outerRailPreference === 'right'
+            ? false
+            : Math.abs(areaLeft) >= Math.abs(areaRight);
+      const outer = leftIsOuter ? lockedLeft : lockedRight;
+      const inner = leftIsOuter ? lockedRight : lockedLeft;
+      const outerArea = leftIsOuter ? areaLeft : areaRight;
+      const innerArea = leftIsOuter ? areaRight : areaLeft;
+      const rings: Point2D[][] = [];
+      if (outer.length >= 3) {
+        const revOuter =
+          options?.ringReverseFlags?.[0] !== undefined
+            ? options.ringReverseFlags[0]
+            : outerArea < 0;
+        rings.push(revOuter ? [...outer].reverse() : outer);
+      }
+      if (inner.length >= 3) {
+        const revInner =
+          options?.ringReverseFlags?.[1] !== undefined
+            ? options.ringReverseFlags[1]
+            : innerArea > 0;
+        rings.push(revInner ? [...inner].reverse() : inner);
+      }
+      return rings;
+    }
+
     const cleanLeft = dedupeRingPoints(leftRail);
     const cleanRight = dedupeRingPoints(rightRail);
     const areaLeft = polygonSignedArea(cleanLeft);
@@ -549,6 +627,7 @@ export function expandLiveSpineToRings(
     profile: lastProf,
     mode: spine.mode,
     fastPreview,
+    topologyLock,
   });
 
   const startCap = buildCapPoints({
@@ -563,17 +642,25 @@ export function expandLiveSpineToRings(
     profile: firstProf,
     mode: spine.mode,
     fastPreview,
+    topologyLock,
   });
 
-  const combined = dedupeRingPoints([
+  const rawCombined = [
     ...rightRail,
     ...endCap,
     ...[...leftRail].reverse(),
     ...startCap,
-  ]);
+  ];
+  const combined = topologyLock
+    ? rawCombined.map((p) => ({ x: round2(p.x), y: round2(p.y) }))
+    : dedupeRingPoints(rawCombined);
   if (combined.length < 3) return [];
   const area = polygonSignedArea(combined);
-  return [area >= 0 ? combined : [...combined].reverse()];
+  const rev =
+    topologyLock && options?.ringReverseFlags?.[0] !== undefined
+      ? options.ringReverseFlags[0]
+      : area < 0;
+  return [rev ? [...combined].reverse() : combined];
 }
 
 /**
@@ -659,9 +746,38 @@ function ringToRawContour(
 export function buildLiveSpineContours(
   spine: LiveSpineStroke,
   basePathIndex = 0,
+  options?: { topologyLock?: boolean },
 ): EditableContour[] {
-  const rings = expandLiveSpineToRings(spine, { fastPreview: false });
+  const topologyLock = Boolean(options?.topologyLock);
+  const rings = expandLiveSpineToRings(spine, { fastPreview: false, topologyLock });
   if (rings.length === 0) return [];
+
+  if (topologyLock) {
+    // Emit synchronized deterministic contours with uniform point count regardless of widthMultiplier
+    const synced = fitSynchronizedRingsToPathStrings({ single: rings }, 'single', {
+      fitTolerance: Math.min(clamp(spine.fitTolerance ?? 0.85, 0.35, 12), 1.1),
+      closedSpine: spine.closed,
+    });
+    const contours = synced.contoursByMaster.single ?? [];
+    return contours.map((c, idx) => ({
+      ...c,
+      id: `contour_ls_${spine.id}_${idx}`,
+      pathIndex: basePathIndex + idx,
+      subpathIndex: 0,
+      nodes: c.nodes.map((n, nIdx) => ({
+        ...n,
+        id: `ls_${spine.id}_${idx}_n${nIdx}`,
+      })),
+      layerMeta: {
+        id: `layer_ls_${spine.id}_${idx}`,
+        name: idx === 0 ? spine.name : `${spine.name} ${idx + 1}`,
+        visible: spine.visible,
+        locked: spine.locked,
+        exportable: spine.exportable,
+        sourceSpineId: spine.id,
+      },
+    }));
+  }
 
   const safeTol = clamp(spine.fitTolerance ?? 0.85, 0.35, 12);
   const fitTol = Math.min(safeTol, 0.9);
@@ -832,5 +948,520 @@ export function computeSpineTerminalHandles(
     }),
   ];
 }
+
+// ---------------------------------------------------------------------------
+// Synchronized Multi-Master Topology-Locked Cubic Fitter (Variable Fonts V2.1)
+// ---------------------------------------------------------------------------
+
+interface SyncFittedSegment {
+  type: 'L' | 'C';
+  p0: Point2D;
+  p1?: Point2D;
+  p2?: Point2D;
+  p3: Point2D;
+}
+
+function unitVec2(dx: number, dy: number): Point2D | null {
+  const len = Math.hypot(dx, dy);
+  if (len <= 1e-7) return null;
+  return { x: dx / len, y: dy / len };
+}
+
+function evalCubicPt(p0: Point2D, p1: Point2D, p2: Point2D, p3: Point2D, t: number): Point2D {
+  const mt = 1 - t;
+  const mt2 = mt * mt;
+  const t2 = t * t;
+  return {
+    x: mt2 * mt * p0.x + 3 * mt2 * t * p1.x + 3 * mt * t2 * p2.x + t2 * t * p3.x,
+    y: mt2 * mt * p0.y + 3 * mt2 * t * p1.y + 3 * mt * t2 * p2.y + t2 * t * p3.y,
+  };
+}
+
+function findPrevDistinctPoint(ring: readonly Point2D[], idx: number): Point2D {
+  const n = ring.length;
+  const cur = ring[idx];
+  for (let step = 1; step < n; step += 1) {
+    const p = ring[(idx - step + n) % n];
+    if (dist(p, cur) > 0.25) return p;
+  }
+  return ring[(idx - 1 + n) % n];
+}
+
+function findNextDistinctPoint(ring: readonly Point2D[], idx: number): Point2D {
+  const n = ring.length;
+  const cur = ring[idx];
+  for (let step = 1; step < n; step += 1) {
+    const p = ring[(idx + step) % n];
+    if (dist(p, cur) > 0.25) return p;
+  }
+  return ring[(idx + 1) % n];
+}
+
+function detectRingCornerIndices(ring: readonly Point2D[], cornerAngleDeg = 36): number[] {
+  const n = ring.length;
+  if (n < 4) return [0];
+  const cosThresh = Math.cos((cornerAngleDeg * Math.PI) / 180);
+  const corners: number[] = [];
+
+  for (let i = 0; i < n; i += 1) {
+    const prev = findPrevDistinctPoint(ring, i);
+    const cur = ring[i];
+    const next = findNextDistinctPoint(ring, i);
+    const vIn = unitVec2(cur.x - prev.x, cur.y - prev.y);
+    const vOut = unitVec2(next.x - cur.x, next.y - cur.y);
+    if (!vIn || !vOut) continue;
+    const dot = vIn.x * vOut.x + vIn.y * vOut.y;
+    if (dot < cosThresh) {
+      if (corners.length === 0 || i - corners[corners.length - 1] >= 2) {
+        corners.push(i);
+      }
+    }
+  }
+
+  if (corners.length === 0) {
+    // Smooth closed loop: anchor at opposite indices so cubic fitting closes cleanly
+    return [0, Math.floor(n / 2)];
+  }
+  if (corners.length === 1) {
+    const opp = (corners[0] + Math.floor(n / 2)) % n;
+    return [corners[0], opp].sort((a, b) => a - b);
+  }
+  return corners;
+}
+
+function chordParameterize(pts: readonly Point2D[]): number[] {
+  const n = pts.length;
+  if (n <= 1) return [0];
+  const u = new Array<number>(n).fill(0);
+  let total = 0;
+  for (let i = 1; i < n; i += 1) {
+    total += dist(pts[i - 1], pts[i]);
+    u[i] = total;
+  }
+  if (total <= 1e-6) {
+    for (let i = 0; i < n; i += 1) u[i] = i / (n - 1);
+    return u;
+  }
+  for (let i = 0; i < n; i += 1) u[i] /= total;
+  u[n - 1] = 1;
+  return u;
+}
+
+function computeSpanEndpointTangents(pts: readonly Point2D[]): { tHat1: Point2D; tHat2: Point2D } {
+  const n = pts.length;
+  const p0 = pts[0];
+  const pEnd = pts[n - 1];
+  const chordDir = unitVec2(pEnd.x - p0.x, pEnd.y - p0.y) ?? { x: 1, y: 0 };
+
+  let tHat1: Point2D | null = null;
+  for (let i = 1; i < n; i += 1) {
+    if (dist(p0, pts[i]) > 0.25) {
+      tHat1 = unitVec2(pts[i].x - p0.x, pts[i].y - p0.y);
+      break;
+    }
+  }
+  let tHat2: Point2D | null = null;
+  for (let i = n - 2; i >= 0; i -= 1) {
+    if (dist(pEnd, pts[i]) > 0.25) {
+      tHat2 = unitVec2(pts[i].x - pEnd.x, pts[i].y - pEnd.y);
+      break;
+    }
+  }
+
+  return {
+    tHat1: tHat1 ?? chordDir,
+    tHat2: tHat2 ?? { x: -chordDir.x, y: -chordDir.y },
+  };
+}
+
+function fitSingleCubicLeastSquares(
+  pts: readonly Point2D[],
+  us: readonly number[],
+): { p0: Point2D; p1: Point2D; p2: Point2D; p3: Point2D; maxErr: number; worstIdx: number } {
+  const n = pts.length;
+  const p0 = pts[0];
+  const p3 = pts[n - 1];
+  const chord = dist(p0, p3);
+  const { tHat1, tHat2 } = computeSpanEndpointTangents(pts);
+
+  let c00 = 0;
+  let c01 = 0;
+  let c11 = 0;
+  let x0 = 0;
+  let x1 = 0;
+
+  for (let i = 0; i < n; i += 1) {
+    const t = us[i];
+    const mt = 1 - t;
+    const b0 = mt * mt * mt;
+    const b1 = 3 * mt * mt * t;
+    const b2 = 3 * mt * t * t;
+    const b3 = t * t * t;
+
+    const a1x = tHat1.x * b1;
+    const a1y = tHat1.y * b1;
+    const a2x = tHat2.x * b2;
+    const a2y = tHat2.y * b2;
+
+    c00 += a1x * a1x + a1y * a1y;
+    c01 += a1x * a2x + a1y * a2y;
+    c11 += a2x * a2x + a2y * a2y;
+
+    const baseX = p0.x * (b0 + b1) + p3.x * (b2 + b3);
+    const baseY = p0.y * (b0 + b1) + p3.y * (b2 + b3);
+    const rx = pts[i].x - baseX;
+    const ry = pts[i].y - baseY;
+
+    x0 += a1x * rx + a1y * ry;
+    x1 += a2x * rx + a2y * ry;
+  }
+
+  const det = c00 * c11 - c01 * c01;
+  let alpha1 = Math.abs(det) > 1e-8 ? (c11 * x0 - c01 * x1) / det : -1;
+  let alpha2 = Math.abs(det) > 1e-8 ? (c00 * x1 - c01 * x0) / det : -1;
+
+  const minAlpha = 1e-4 * chord;
+  const maxAlpha = Math.max(4, chord * 1.45);
+  if (
+    !Number.isFinite(alpha1) ||
+    !Number.isFinite(alpha2) ||
+    alpha1 < minAlpha ||
+    alpha2 < minAlpha ||
+    alpha1 > maxAlpha ||
+    alpha2 > maxAlpha
+  ) {
+    const safeAlpha = chord / 3;
+    alpha1 = safeAlpha;
+    alpha2 = safeAlpha;
+  }
+
+  const p1: Point2D = { x: p0.x + tHat1.x * alpha1, y: p0.y + tHat1.y * alpha1 };
+  const p2: Point2D = { x: p3.x + tHat2.x * alpha2, y: p3.y + tHat2.y * alpha2 };
+
+  let maxErr = 0;
+  let worstIdx = Math.floor(n / 2);
+  for (let i = 1; i < n - 1; i += 1) {
+    const q = evalCubicPt(p0, p1, p2, p3, us[i]);
+    const err = dist(pts[i], q);
+    if (err > maxErr) {
+      maxErr = err;
+      worstIdx = i;
+    }
+  }
+
+  return { p0, p1, p2, p3, maxErr, worstIdx };
+}
+
+function maxLineDeviation(pts: readonly Point2D[]): number {
+  const n = pts.length;
+  if (n <= 2) return 0;
+  const a = pts[0];
+  const b = pts[n - 1];
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lenSq = dx * dx + dy * dy;
+  let worst = 0;
+  for (let i = 1; i < n - 1; i += 1) {
+    const p = pts[i];
+    const t = lenSq > 1e-9 ? clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq, 0, 1) : 0;
+    const d = Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
+    if (d > worst) worst = d;
+  }
+  return worst;
+}
+
+function fitSpanSynchronizedRecursive(
+  slicesByMaster: Record<string, readonly Point2D[]>,
+  masterIds: readonly string[],
+  refMasterId: string,
+  fitTolerance: number,
+  depth: number,
+  outByMaster: Record<string, SyncFittedSegment[]>,
+): void {
+  const refPts = slicesByMaster[refMasterId];
+  const n = refPts.length;
+  if (n < 2) return;
+
+  // If ALL masters are straight within 0.15u, emit a compact `L` segment uniformly across all masters
+  if (masterIds.every((id) => maxLineDeviation(slicesByMaster[id]) <= 0.15)) {
+    for (const id of masterIds) {
+      const s = slicesByMaster[id];
+      outByMaster[id].push({ type: 'L', p0: s[0], p3: s[s.length - 1] });
+    }
+    return;
+  }
+
+  const us = chordParameterize(refPts);
+  let worstErr = 0;
+  let worstIdx = Math.floor(n / 2);
+  const fitsByMaster: Record<string, ReturnType<typeof fitSingleCubicLeastSquares>> = {};
+
+  for (const id of masterIds) {
+    const fit = fitSingleCubicLeastSquares(slicesByMaster[id], us);
+    fitsByMaster[id] = fit;
+    if (fit.maxErr > worstErr) {
+      worstErr = fit.maxErr;
+      worstIdx = fit.worstIdx;
+    }
+  }
+
+  if (worstErr <= fitTolerance || n <= 3 || depth >= 8) {
+    for (const id of masterIds) {
+      const f = fitsByMaster[id];
+      outByMaster[id].push({
+        type: 'C',
+        p0: f.p0,
+        p1: f.p1,
+        p2: f.p2,
+        p3: f.p3,
+      });
+    }
+    return;
+  }
+
+  const split = clamp(worstIdx, 1, n - 2);
+  const leftSlices: Record<string, readonly Point2D[]> = {};
+  const rightSlices: Record<string, readonly Point2D[]> = {};
+  for (const id of masterIds) {
+    const s = slicesByMaster[id];
+    leftSlices[id] = s.slice(0, split + 1);
+    rightSlices[id] = s.slice(split);
+  }
+
+  fitSpanSynchronizedRecursive(leftSlices, masterIds, refMasterId, fitTolerance, depth + 1, outByMaster);
+  fitSpanSynchronizedRecursive(rightSlices, masterIds, refMasterId, fitTolerance, depth + 1, outByMaster);
+}
+
+function syncSegmentsToEditableContour(
+  segs: readonly SyncFittedSegment[],
+  contourId: string,
+  pathIndex: number,
+): EditableContour {
+  const nodes: EditableNode[] = segs.map((seg, i) => {
+    const prevSeg = segs[(i - 1 + segs.length) % segs.length];
+    const node: EditableNode = {
+      id: `${contourId}_n${i}`,
+      x: round2(seg.p0.x),
+      y: round2(seg.p0.y),
+      handleIn:
+        prevSeg.type === 'C' && prevSeg.p2
+          ? { x: round2(prevSeg.p2.x), y: round2(prevSeg.p2.y) }
+          : null,
+      handleOut:
+        seg.type === 'C' && seg.p1
+          ? { x: round2(seg.p1.x), y: round2(seg.p1.y) }
+          : null,
+      nodeType: 'corner',
+    };
+    node.nodeType = inferNodeType(node);
+    return node;
+  });
+
+  return {
+    id: contourId,
+    pathIndex,
+    subpathIndex: 0,
+    closed: true,
+    nodes,
+  };
+}
+
+function syncSegmentsToSvgPath(segs: readonly SyncFittedSegment[]): string {
+  if (segs.length === 0) return '';
+  const parts: string[] = [`M ${round2(segs[0].p0.x)} ${round2(segs[0].p0.y)}`];
+  for (const seg of segs) {
+    if (seg.type === 'L') {
+      parts.push(`L ${round2(seg.p3.x)} ${round2(seg.p3.y)}`);
+    } else {
+      const p1 = seg.p1 ?? seg.p0;
+      const p2 = seg.p2 ?? seg.p3;
+      parts.push(
+        `C ${round2(p1.x)} ${round2(p1.y)} ${round2(p2.x)} ${round2(p2.y)} ${round2(seg.p3.x)} ${round2(seg.p3.y)}`,
+      );
+    }
+  }
+  parts.push('Z');
+  return parts.join(' ');
+}
+
+export interface SynchronizedFittedRingsResult {
+  pathStringsByMaster: Record<string, string[]>;
+  contoursByMaster: Record<string, EditableContour[]>;
+}
+
+/**
+ * Fits synchronized cubic Bézier contours across multiple masters whose rings have
+ * identical 1-to-1 point correspondence (`ringsByMaster[m][r].length === ref[r].length`).
+ * Guarantees 100% identical contour count, segment count, and `L`/`C` types across all masters.
+ */
+export function fitSynchronizedRingsToPathStrings(
+  ringsByMaster: Record<string, Point2D[][]>,
+  refMasterId: string,
+  options?: { fitTolerance?: number; cornerAngleDeg?: number; closedSpine?: boolean },
+): SynchronizedFittedRingsResult {
+  const masterIds = Object.keys(ringsByMaster);
+  const refRings = ringsByMaster[refMasterId] ?? [];
+  const fitTol = clamp(options?.fitTolerance ?? 1.1, 0.35, 12);
+  const cornerAngleDeg = options?.cornerAngleDeg ?? 36;
+
+  const pathStringsByMaster: Record<string, string[]> = {};
+  const contoursByMaster: Record<string, EditableContour[]> = {};
+  for (const id of masterIds) {
+    pathStringsByMaster[id] = [];
+    contoursByMaster[id] = [];
+  }
+
+  for (let rIdx = 0; rIdx < refRings.length; rIdx += 1) {
+    const refRing = refRings[rIdx];
+    const n = refRing.length;
+    if (n < 3) continue;
+
+    // Verify exact ring length parity across all masters
+    if (masterIds.some((id) => (ringsByMaster[id]?.[rIdx]?.length ?? 0) !== n)) {
+      throw new Error(
+        `Ring #${rIdx} point count mismatch across masters during synchronized spine fitting.`,
+      );
+    }
+
+    const corners = detectRingCornerIndices(refRing, cornerAngleDeg);
+    const outSegsByMaster: Record<string, SyncFittedSegment[]> = {};
+    for (const id of masterIds) {
+      outSegsByMaster[id] = [];
+    }
+
+    for (let c = 0; c < corners.length; c += 1) {
+      const startIdx = corners[c];
+      const endIdx = corners[(c + 1) % corners.length];
+      const spanLen = endIdx > startIdx ? endIdx - startIdx : n - startIdx + endIdx;
+      const slicesByMaster: Record<string, Point2D[]> = {};
+
+      for (const id of masterIds) {
+        const ring = ringsByMaster[id][rIdx];
+        const slice: Point2D[] = [];
+        for (let k = 0; k <= spanLen; k += 1) {
+          slice.push(ring[(startIdx + k) % n]);
+        }
+        slicesByMaster[id] = slice;
+      }
+
+      fitSpanSynchronizedRecursive(
+        slicesByMaster,
+        masterIds,
+        refMasterId,
+        fitTol,
+        0,
+        outSegsByMaster,
+      );
+    }
+
+    for (const id of masterIds) {
+      const segs = outSegsByMaster[id];
+      if (segs.length === 0) continue;
+      pathStringsByMaster[id].push(syncSegmentsToSvgPath(segs));
+      contoursByMaster[id].push(
+        syncSegmentsToEditableContour(segs, `contour_sync_${id}_${rIdx}`, rIdx),
+      );
+    }
+  }
+
+  return { pathStringsByMaster, contoursByMaster };
+}
+
+/**
+ * Expands a family of per-master `LiveSpineStroke` variants (sharing centerline structure
+ * across weights/contrasts) into 100% topologically compatible normalized cubic SVG paths.
+ */
+export function expandLiveSpineMastersLocked(
+  masterSpinesById: Record<string, LiveSpineStroke>,
+  defaultMasterId: string,
+  options?: { fitTolerance?: number; cornerAngleDeg?: number },
+): SynchronizedFittedRingsResult {
+  const masterIds = Object.keys(masterSpinesById);
+  const defaultSpine = masterSpinesById[defaultMasterId];
+  if (!defaultSpine || defaultSpine.nodes.length < 2) {
+    const emptyPaths: Record<string, string[]> = {};
+    const emptyContours: Record<string, EditableContour[]> = {};
+    for (const id of masterIds) {
+      emptyPaths[id] = [];
+      emptyContours[id] = [];
+    }
+    return { pathStringsByMaster: emptyPaths, contoursByMaster: emptyContours };
+  }
+
+  // Use maximum half-width across all masters for shared centerline curvature sampling
+  // so even the heaviest Black 900 master has silky-smooth outer curves.
+  let maxHalfWidth = 24;
+  for (const id of masterIds) {
+    const hw = computeSpineMaxHalfWidth(masterSpinesById[id]);
+    if (hw > maxHalfWidth) maxHalfWidth = hw;
+  }
+
+  const sharedSamples = sampleLiveSpine(defaultSpine, {
+    maxFlatness: 0.35,
+    maxSegmentLen: 16,
+    maxTurnRad: 0.085,
+    maxOffsetSagitta: 0.22,
+    maxOuterChord: 14,
+    maxHalfWidth,
+    maxDepth: 8,
+  });
+
+  // Expand default master first to lock outer-rail choice & ring winding reversal booleans
+  const defaultRingsRaw = expandLiveSpineToRings(defaultSpine, {
+    topologyLock: true,
+    precomputedSamples: sharedSamples,
+  });
+
+  let outerRailPreference: 'left' | 'right' | undefined;
+  let ringReverseFlags: boolean[] = [];
+
+  if (defaultSpine.closed && sharedSamples.length >= 2) {
+    const tables = prepareProfileTables(defaultSpine);
+    const leftTest: Point2D[] = [];
+    const rightTest: Point2D[] = [];
+    for (const s of sharedSamples) {
+      const prof = evalPreparedProfile(tables, s.u);
+      leftTest.push(
+        computeOffsetPoint({ x: s.x, y: s.y }, { x: s.nx, y: s.ny }, prof.widthLeft, defaultSpine.mode, prof.angleDeg, prof.contrast),
+      );
+      rightTest.push(
+        computeOffsetPoint({ x: s.x, y: s.y }, { x: -s.nx, y: -s.ny }, prof.widthRight, defaultSpine.mode, prof.angleDeg, prof.contrast),
+      );
+    }
+    const areaL = polygonSignedArea(leftTest);
+    const areaR = polygonSignedArea(rightTest);
+    const leftIsOuter = Math.abs(areaL) >= Math.abs(areaR);
+    outerRailPreference = leftIsOuter ? 'left' : 'right';
+    const outerArea = leftIsOuter ? areaL : areaR;
+    const innerArea = leftIsOuter ? areaR : areaL;
+    ringReverseFlags = [outerArea < 0, innerArea > 0];
+  } else if (defaultRingsRaw.length > 0) {
+    // Open spine: defaultRingsRaw[0] is already CCW; lock reversal decision uniformly
+    const unreversed = expandLiveSpineToRings(defaultSpine, {
+      topologyLock: true,
+      precomputedSamples: sharedSamples,
+      ringReverseFlags: [false],
+    });
+    const rawArea = unreversed[0] ? polygonSignedArea(unreversed[0]) : 1;
+    ringReverseFlags = [rawArea < 0];
+  }
+
+  const ringsByMaster: Record<string, Point2D[][]> = {};
+  for (const id of masterIds) {
+    ringsByMaster[id] = expandLiveSpineToRings(masterSpinesById[id], {
+      topologyLock: true,
+      precomputedSamples: sharedSamples,
+      outerRailPreference,
+      ringReverseFlags,
+    });
+  }
+
+  return fitSynchronizedRingsToPathStrings(ringsByMaster, defaultMasterId, {
+    fitTolerance: options?.fitTolerance ?? Math.min(clamp(defaultSpine.fitTolerance ?? 0.9, 0.45, 12), 1.15),
+    cornerAngleDeg: options?.cornerAngleDeg ?? 36,
+    closedSpine: defaultSpine.closed,
+  });
+}
+
 
 

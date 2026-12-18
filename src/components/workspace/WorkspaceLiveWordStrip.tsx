@@ -95,14 +95,14 @@ export function WorkspaceLiveWordStrip({
     <section
       data-testid="workspace-live-word-strip"
       aria-label={tr('Live Arabic word strip', 'شريط الكلمة الحية')}
-      className={`border-t border-[#434853] bg-[#242830] select-none flex flex-col ${
+      className={`border-t border-white/[0.07] bg-[#181C24] select-none flex flex-col ${
         collapsed ? 'shrink-0' : 'flex-1 min-h-0'
       }`}
     >
       {/* Strip Header / Toolbar */}
       <div
         dir={locale === 'ar' ? 'rtl' : 'ltr'}
-        className="h-7 shrink-0 px-2.5 flex items-center justify-between gap-2 border-b border-[#3A3E47]"
+        className="h-8 shrink-0 px-3 flex items-center justify-between gap-2 border-b border-white/[0.06]"
       >
         <div className="flex items-center gap-2 min-w-0">
           <button
@@ -110,12 +110,12 @@ export function WorkspaceLiveWordStrip({
             data-testid="live-word-strip-toggle"
             onClick={toggleCollapsed}
             aria-expanded={!collapsed}
-            className="inline-flex items-center gap-1.5 px-1.5 py-0.5 text-[11px] font-medium studio-btn rounded-none cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-medium studio-btn rounded-[5px] cursor-pointer whitespace-nowrap"
           >
             {collapsed ? (
-              <CaretUp weight="fill" className="w-3 h-3 text-[#8CC63F]" />
+              <CaretUp weight="bold" className="w-3 h-3 text-[#8E95A2]" />
             ) : (
-              <CaretDown weight="fill" className="w-3 h-3 text-[#8CC63F]" />
+              <CaretDown weight="bold" className="w-3 h-3 text-[#8E95A2]" />
             )}
             <span>{tr('Live Word Strip', 'شريط الكلمة الحية')}</span>
           </button>
@@ -140,11 +140,13 @@ export function WorkspaceLiveWordStrip({
                   type="button"
                   data-testid="live-word-strip-auto"
                   onClick={() => setMode('auto')}
-                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium rounded-none cursor-pointer ${
-                    mode === 'auto' ? 'studio-btn-active' : 'studio-btn'
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-medium rounded-[5px] cursor-pointer transition-colors border ${
+                    mode === 'auto'
+                      ? 'bg-white/[0.10] border-white/[0.15] text-[#F5F7FA]'
+                      : 'studio-btn'
                   }`}
                 >
-                  <Sparkle weight="fill" className="w-2.5 h-2.5" />
+                  <Sparkle weight="fill" className={`w-2.5 h-2.5 ${mode === 'auto' ? 'text-[#8CC63F]' : 'text-[#8E95A2]'}`} />
                   <span>{tr('Auto', 'تلقائي')}</span>
                 </button>
               </StudioTooltip>
@@ -159,9 +161,9 @@ export function WorkspaceLiveWordStrip({
                       setMode('custom');
                       setCustomText(word);
                     }}
-                    className={`px-1.5 py-0.5 text-[11px] font-arabic-specimen rounded-none cursor-pointer ${
+                    className={`px-2 py-0.5 text-[11px] font-arabic-specimen rounded-[5px] cursor-pointer transition-colors border ${
                       mode === 'custom' && customText === word
-                        ? 'studio-btn-active'
+                        ? 'bg-white/[0.10] border-white/[0.15] text-[#F5F7FA]'
                         : 'studio-chip'
                     }`}
                   >
@@ -210,8 +212,10 @@ export function WorkspaceLiveWordStrip({
                 )}
                 aria-pressed={showBoxes}
                 onClick={() => setShowBoxes((prev) => !prev)}
-                className={`p-1 rounded-none cursor-pointer ${
-                  showBoxes ? 'studio-btn-active' : 'studio-btn'
+                className={`p-1 rounded-[5px] cursor-pointer transition-colors border ${
+                  showBoxes
+                    ? 'bg-white/[0.10] border-white/[0.15] text-[#F5F7FA]'
+                    : 'studio-btn'
                 }`}
               >
                 <Selection weight="fill" className="w-3 h-3" />
@@ -225,7 +229,7 @@ export function WorkspaceLiveWordStrip({
       {!collapsed && (
         <div
           dir="ltr"
-          className="flex-1 min-h-[56px] bg-[#16181D] overflow-x-auto overflow-y-hidden flex items-center justify-center px-3"
+          className="flex-1 min-h-[56px] bg-[#0F1115] overflow-x-auto overflow-y-hidden flex items-center justify-center px-3"
         >
           <svg
             data-testid="live-word-strip-svg"
@@ -241,7 +245,7 @@ export function WorkspaceLiveWordStrip({
               y1={svgGeometry.bodySvgY}
               x2={svgGeometry.minX + svgGeometry.viewWidth}
               y2={svgGeometry.bodySvgY}
-              stroke="#3A3E47"
+              stroke="rgba(255, 255, 255, 0.11)"
               strokeDasharray="10 10"
               strokeWidth={2}
             />
@@ -250,7 +254,7 @@ export function WorkspaceLiveWordStrip({
               y1={svgGeometry.baselineSvgY}
               x2={svgGeometry.minX + svgGeometry.viewWidth}
               y2={svgGeometry.baselineSvgY}
-              stroke="#494F5C"
+              stroke="rgba(255, 255, 255, 0.24)"
               strokeWidth={2.5}
             />
 
@@ -278,10 +282,10 @@ export function WorkspaceLiveWordStrip({
                       y={svgGeometry.ascenderSvgY}
                       width={tok.advanceWidth}
                       height={Math.max(40, svgGeometry.descenderSvgY - svgGeometry.ascenderSvgY)}
-                      fill={isActive ? 'rgba(140, 198, 63, 0.10)' : 'transparent'}
-                      stroke={isActive ? '#8CC63F' : '#3A3E47'}
+                      fill={isActive ? 'rgba(140, 198, 63, 0.08)' : 'transparent'}
+                      stroke={isActive ? 'rgba(140, 198, 63, 0.72)' : 'rgba(255, 255, 255, 0.12)'}
                       strokeDasharray={isActive ? undefined : '10 8'}
-                      strokeWidth={isActive ? 3 : 2}
+                      strokeWidth={isActive ? 2.5 : 2}
                     />
                   )}
 

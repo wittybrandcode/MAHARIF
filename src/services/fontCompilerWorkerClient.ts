@@ -7,6 +7,10 @@ import type {
 import type { FontProject } from '../domain/types';
 import type { CompiledLocalFormatMatrix } from '../domain/compiledMatrixCache';
 import type {
+  VariableFontCompileOptions,
+  VariableFontCompileResult,
+} from '../domain/variable/variableFontCompiler';
+import type {
   WebfontKitBuildResult,
   WebfontKitOptions,
 } from '../domain/webfontKit';
@@ -37,7 +41,12 @@ export interface CompileMatrixWorkerOptions {
 }
 
 interface PendingJob {
-  kind: 'compileFormat' | 'compileMatrix' | 'buildWebfontKit' | 'inspectFontBinary';
+  kind:
+    | 'compileFormat'
+    | 'compileMatrix'
+    | 'compileVariableFont'
+    | 'buildWebfontKit'
+    | 'inspectFontBinary';
   resolve: (value: never) => void;
   reject: (reason?: unknown) => void;
   cleanup: () => void;
@@ -154,6 +163,9 @@ export function createFontCompilerWorkerClient(
             }
             return;
           }
+          case 'compileVariableFontResult':
+            (job.resolve as (val: VariableFontCompileResult) => void)(msg.result);
+            return;
           case 'buildWebfontKitResult':
             (job.resolve as (val: WebfontKitBuildResult) => void)(msg.result);
             return;
@@ -364,6 +376,28 @@ export function createFontCompilerWorkerClient(
     return { otf, ttf, woff, woff2 };
   };
 
+  const compileVariableFont = async (
+    project: FontProject,
+    options: VariableFontCompileOptions = {},
+    signal?: AbortSignal,
+  ): Promise<VariableFontCompileResult> => {
+    throwIfAborted(signal);
+    const workerPromise = dispatchToWorker<VariableFontCompileResult>(
+      'compileVariableFont',
+      (requestId) => ({
+        request: { type: 'compileVariableFont', requestId, project, options },
+      }),
+      signal,
+    );
+    if (workerPromise) return workerPromise;
+
+    const { compileLocalVariableFontAsync } = await import(
+      '../domain/variable/variableFontCompiler'
+    );
+    throwIfAborted(signal);
+    return compileLocalVariableFontAsync(project, options);
+  };
+
   const buildWebfontKit = async (
     project: FontProject,
     options: WebfontKitOptions = {},
@@ -443,6 +477,7 @@ export function createFontCompilerWorkerClient(
   return {
     compileLocalFont,
     compileFormatMatrix,
+    compileVariableFont,
     buildWebfontKit,
     inspectFontBinary,
     dispose,
@@ -454,6 +489,7 @@ const defaultClient = createFontCompilerWorkerClient();
 
 export const compileLocalFontInWorker = defaultClient.compileLocalFont;
 export const compileFormatMatrixInWorker = defaultClient.compileFormatMatrix;
+export const compileVariableFontInWorker = defaultClient.compileVariableFont;
 export const buildWebfontKitInWorker = defaultClient.buildWebfontKit;
 export const inspectFontBinaryInWorker = defaultClient.inspectFontBinary;
 export const disposeFontCompilerWorker = defaultClient.dispose;

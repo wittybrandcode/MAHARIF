@@ -89,43 +89,43 @@ export function BuildValidationCard({
 
   const gradeColor =
     readiness.grade === 'ready'
-      ? 'text-[#8CC63F] border-[#4A6B29] bg-[#1D2817]'
+      ? 'text-[#A8DC63] border-[#8CC63F]/30 bg-[#8CC63F]/[0.10]'
       : readiness.grade === 'attention'
-        ? 'text-[#E6C47A] border-[#6E5324] bg-[#2A2217]'
-        : 'text-[#F08A8A] border-[#7A3535] bg-[#2B1919]';
+        ? 'text-[#F2C97D] border-[#F59E0B]/30 bg-[#F59E0B]/[0.10]'
+        : 'text-[#FCA5A5] border-[#EF4444]/30 bg-[#EF4444]/[0.10]';
 
   return (
     <section
       data-testid="build-validation-card"
-      className="border border-[#434853] bg-[#1B1E24] divide-y divide-[#3A3E47]"
+      className="rounded-[8px] border border-white/[0.08] bg-[#1A1E26] overflow-hidden divide-y divide-white/[0.06]"
     >
       {/* Header */}
-      <div className="px-3.5 py-2.5 bg-[#2A2E37] flex flex-wrap items-center justify-between gap-2">
+      <div className="px-4 py-3 bg-[#181C24] flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
           onClick={onToggleExpanded}
-          className="flex items-center gap-1.5 text-xs font-semibold text-[#DCE0E8] cursor-pointer"
+          className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[#F5F7FA] cursor-pointer"
         >
           {validationExpanded ? (
-            <CaretDown className="w-3.5 h-3.5 text-[#8CC63F]" />
+            <CaretDown className="w-3.5 h-3.5 text-[#A8B0BE]" />
           ) : (
-            <CaretRight className="w-3.5 h-3.5 text-[#8CC63F]" />
+            <CaretRight className="w-3.5 h-3.5 text-[#A8B0BE]" />
           )}
-          <ShieldCheck className="w-4 h-4 text-[#8CC63F]" />
+          <ShieldCheck className="w-4 h-4 text-[#A8B0BE]" />
           <span>{tr('Readiness & QA Validation', 'فحص الجاهزية والجودة')}</span>
         </button>
 
         <div className="flex items-center gap-1.5">
           <span
             dir="ltr"
-            className={`px-2 py-0.5 text-[11px] font-mono tabular-nums border ${gradeColor}`}
+            className={`px-2 py-0.5 rounded-[5px] text-[11px] font-mono tabular-nums border ${gradeColor}`}
           >
             {readiness.score}/100
           </span>
           <button
             type="button"
             onClick={() => onExportReport('json')}
-            className="studio-btn h-6 px-2 text-[10px] font-mono cursor-pointer flex items-center gap-1"
+            className="studio-btn h-6 px-2 text-[10px] font-mono rounded-[5px] cursor-pointer flex items-center gap-1"
             title={tr('Export JSON QA report', 'تصدير التقرير بصيغة JSON')}
           >
             <DownloadSimple className="w-3 h-3" />
@@ -134,7 +134,7 @@ export function BuildValidationCard({
           <button
             type="button"
             onClick={() => onExportReport('md')}
-            className="studio-btn h-6 px-2 text-[10px] font-mono cursor-pointer flex items-center gap-1"
+            className="studio-btn h-6 px-2 text-[10px] font-mono rounded-[5px] cursor-pointer flex items-center gap-1"
             title={tr('Export Markdown QA report', 'تصدير التقرير بصيغة Markdown')}
           >
             <DownloadSimple className="w-3 h-3" />
@@ -144,20 +144,20 @@ export function BuildValidationCard({
       </div>
 
       {/* Profile Selector & Filter Bar */}
-      <div className="px-3.5 py-2.5 space-y-2.5">
+      <div className="px-4 py-3 space-y-2.5">
         {onSelectProfile && (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] text-[#8E95A2]">{tr('Profile', 'مستوى الفحص')}</span>
-            <div className="flex items-center border border-[#434853] bg-[#16181D]">
+            <span className="text-[11px] text-[#7D8594]">{tr('Profile', 'مستوى الفحص')}</span>
+            <div className="flex items-center gap-0.5 p-0.5 rounded-[6px] border border-white/[0.07] bg-[#111419]">
               {PROFILES.map((p) => (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => onSelectProfile(p.id)}
-                  className={`h-6 px-2 text-[10px] font-medium cursor-pointer transition-colors ${
+                  className={`h-6 px-2.5 rounded-[4px] text-[10.5px] font-medium cursor-pointer transition-colors ${
                     readiness.profile === p.id
-                      ? 'bg-[#8CC63F] text-[#0E1706] font-semibold'
-                      : 'text-[#B8BEC9] hover:text-white'
+                      ? 'bg-[#232833] text-[#F5F7FA] shadow-sm'
+                      : 'text-[#A8B0BE] hover:text-[#F5F7FA]'
                   }`}
                 >
                   {locale === 'ar' ? p.ar : p.en}
@@ -169,7 +169,7 @@ export function BuildValidationCard({
 
         {/* Filter Chips */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1 text-[10px]">
+          <div className="flex flex-wrap items-center gap-1 text-[10.5px]">
             {(
               [
                 { id: 'all', label: tr('All', 'الكل'), count: readiness.activeIssues.length },
@@ -183,14 +183,14 @@ export function BuildValidationCard({
                 type="button"
                 data-testid={`build-validation-filter-${f.id}`}
                 onClick={() => onSelectFilter(f.id)}
-                className={`h-6 px-2 border cursor-pointer flex items-center gap-1.5 ${
+                className={`h-6 px-2.5 rounded-[5px] border cursor-pointer flex items-center gap-1.5 transition-colors ${
                   severityFilter === f.id
-                    ? 'border-[#8CC63F] bg-[#1D2817] text-[#ECFCCB]'
-                    : 'border-[#3A3E47] bg-[#22252A] text-[#B8BEC9] hover:text-white'
+                    ? 'border-white/[0.18] bg-white/[0.10] text-[#F5F7FA] font-medium'
+                    : 'border-white/[0.06] bg-[#14171D] text-[#A8B0BE] hover:text-[#F5F7FA] hover:border-white/[0.14]'
                 }`}
               >
                 <span>{f.label}</span>
-                <span dir="ltr" className="font-mono tabular-nums">
+                <span dir="ltr" className="font-mono tabular-nums text-[10px] opacity-80">
                   {f.count}
                 </span>
               </button>
@@ -201,16 +201,16 @@ export function BuildValidationCard({
             <button
               type="button"
               onClick={onBatchAutoFix}
-              className="studio-btn-elevated h-6 px-2.5 text-[10px] font-medium flex items-center gap-1 cursor-pointer"
+              className="studio-btn h-6 px-2.5 text-[10.5px] font-medium rounded-[5px] flex items-center gap-1 cursor-pointer"
             >
-              <Wrench className="w-3 h-3 text-[#8CC63F]" />
+              <Wrench className="w-3 h-3 text-[#A8B0BE]" />
               <span>{tr('Auto-Fix Outlines', 'إصلاح تلقائي')}</span>
             </button>
           )}
         </div>
 
         {lastAutoFixReport && (
-          <div className="px-2.5 py-2 bg-[#1D2817] border border-[#4A6B29] text-[11px] text-[#DCE0E8] flex items-center justify-between gap-2">
+          <div className="px-3 py-2 rounded-[6px] bg-[#8CC63F]/[0.08] border border-[#8CC63F]/25 text-[11px] text-[#E6E9EF] flex items-center justify-between gap-2">
             <span>
               {tr(
                 `Auto-fixed ${lastAutoFixReport.fixedGlyphCount} glyph(s) (winding: ${lastAutoFixReport.windingFixedCount}, closed: ${lastAutoFixReport.closedContoursCount}, extrema: +${lastAutoFixReport.extremaAddedCount ?? 0}, overlaps: ${lastAutoFixReport.overlapsRemovedCount ?? 0}, anchors: +${lastAutoFixReport.anchorsAddedCount ?? 0}).`,
@@ -220,7 +220,7 @@ export function BuildValidationCard({
             <button
               type="button"
               onClick={onDismissAutoFixReport}
-              className="text-[#8E95A2] hover:text-white cursor-pointer"
+              className="text-[#A8B0BE] hover:text-white cursor-pointer"
               aria-label={tr('Dismiss', 'إغلاق')}
             >
               <X className="w-3.5 h-3.5" />
@@ -230,16 +230,16 @@ export function BuildValidationCard({
       </div>
 
       {/* Binary Smoke Audit */}
-      <div className="px-3.5 py-2.5 space-y-2">
+      <div className="px-4 py-3.5 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-semibold text-[#DCE0E8]">
+          <span className="text-[11.5px] font-semibold text-[#F5F7FA]">
             {tr('Post-Compile SFNT & HarfBuzz Smoke Gate', 'فحص الملف المصرّف وربط HarfBuzz')}
           </span>
           <button
             type="button"
             disabled={!canRunBinarySmoke || binarySmokeRunning}
             onClick={onRerunBinarySmoke}
-            className="studio-btn h-6 px-2 text-[10px] disabled:opacity-40 flex items-center gap-1 cursor-pointer"
+            className="studio-btn h-6 px-2.5 text-[10.5px] rounded-[5px] disabled:opacity-40 flex items-center gap-1 cursor-pointer"
           >
             <ArrowClockwise className={`w-3 h-3 ${binarySmokeRunning ? 'animate-spin' : ''}`} />
             <span>{binarySmokeRunning ? tr('Checking…', 'جارٍ الفحص…') : tr('Re-run', 'إعادة')}</span>
@@ -247,29 +247,30 @@ export function BuildValidationCard({
         </div>
 
         {binarySmokeReport ? (
-          <div className="space-y-1">
+          <div className="rounded-[6px] bg-[#14171D] border border-white/[0.06] divide-y divide-white/[0.06] overflow-hidden">
             {binarySmokeReport.checks.map((chk) => (
               <div
                 key={chk.id}
-                className="px-2 py-1.5 bg-[#22252A] border border-[#313640] flex items-start justify-between gap-2 text-[11px]"
+                className="px-3 py-2 flex items-start justify-between gap-3 text-[11px]"
               >
                 <div className="min-w-0">
-                  <div className="font-medium text-[#DCE0E8]">
+                  <div className="font-medium text-[#E6E9EF]">
                     {locale === 'ar' ? chk.titleAr : chk.titleEn}
                   </div>
-                  <div className="text-[10px] text-[#8E95A2]">
+                  <div className="text-[10.5px] text-[#7D8594] mt-0.5">
                     {locale === 'ar' ? chk.detailAr : chk.detailEn}
                   </div>
                 </div>
                 <span
-                  className={`shrink-0 text-[10px] font-mono uppercase ${
+                  dir="ltr"
+                  className={`shrink-0 text-[10px] font-mono uppercase tracking-[0.04em] mt-0.5 ${
                     chk.status === 'pass'
-                      ? 'text-[#8CC63F]'
+                      ? 'text-[#A8DC63]'
                       : chk.status === 'warning'
-                        ? 'text-[#E6C47A]'
+                        ? 'text-[#F2C97D]'
                         : chk.status === 'fail'
-                          ? 'text-[#F08A8A]'
-                          : 'text-[#8E95A2]'
+                          ? 'text-[#F87171]'
+                          : 'text-[#7D8594]'
                   }`}
                 >
                   {chk.status}
@@ -278,7 +279,7 @@ export function BuildValidationCard({
             ))}
           </div>
         ) : (
-          <p className="text-[11px] text-[#8E95A2]">
+          <p className="text-[11px] text-[#7D8594]">
             {tr('Waiting for local font compilation…', 'بانتظار إتمام التصريف المحلي…')}
           </p>
         )}
@@ -286,9 +287,9 @@ export function BuildValidationCard({
 
       {/* Grouped Issues List */}
       {validationExpanded && (
-        <div className="p-3.5 space-y-2 max-h-[420px] overflow-y-auto">
+        <div className="p-4 space-y-2.5 max-h-[420px] overflow-y-auto">
           {visibleGroups.length === 0 ? (
-            <div className="py-4 text-center text-xs text-[#8CC63F] flex items-center justify-center gap-1.5">
+            <div className="py-5 text-center text-xs text-[#A8DC63] flex items-center justify-center gap-1.5">
               <CheckCircle className="w-4 h-4" />
               <span>{tr('No issues in this view.', 'لا توجد ملاحظات في هذا القسم.')}</span>
             </div>
@@ -301,25 +302,25 @@ export function BuildValidationCard({
               return (
                 <div
                   key={group.code}
-                  className="p-2.5 bg-[#22252A] border border-[#3A3E47] space-y-1.5"
+                  className="p-3 rounded-[6px] bg-[#14171D] border border-white/[0.06] space-y-2"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-start gap-1.5 min-w-0">
+                    <div className="flex items-start gap-2 min-w-0">
                       {group.severity === 'error' ? (
-                        <WarningCircle className="w-3.5 h-3.5 text-[#F08A8A] shrink-0 mt-0.5" />
+                        <WarningCircle className="w-3.5 h-3.5 text-[#F87171] shrink-0 mt-0.5" />
                       ) : group.severity === 'warning' ? (
-                        <Warning className="w-3.5 h-3.5 text-[#E6C47A] shrink-0 mt-0.5" />
+                        <Warning className="w-3.5 h-3.5 text-[#F2C97D] shrink-0 mt-0.5" />
                       ) : (
-                        <Info className="w-3.5 h-3.5 text-[#8E95A2] shrink-0 mt-0.5" />
+                        <Info className="w-3.5 h-3.5 text-[#7D8594] shrink-0 mt-0.5" />
                       )}
                       <div className="min-w-0">
-                        <div className="text-[11px] font-semibold text-[#DCE0E8]">
+                        <div className="text-[11.5px] font-semibold text-[#F5F7FA]">
                           {group.title}{' '}
-                          <span dir="ltr" className="font-mono text-[10px] text-[#8E95A2]">
+                          <span dir="ltr" className="font-mono text-[10.5px] text-[#7D8594]">
                             ({group.count})
                           </span>
                         </div>
-                        <p className="text-[10px] text-[#8E95A2] leading-snug">
+                        <p className="text-[10.5px] text-[#7D8594] leading-snug mt-0.5">
                           {group.remediation}
                         </p>
                       </div>
@@ -335,7 +336,7 @@ export function BuildValidationCard({
                               glyphIds.length > 0 ? glyphIds : undefined,
                             )
                           }
-                          className="studio-btn-elevated h-6 px-2 text-[10px] cursor-pointer"
+                          className="studio-btn-elevated h-6 px-2.5 text-[10.5px] rounded-[4px] cursor-pointer"
                         >
                           {group.fixLabel || tr('Fix', 'إصلاح')}
                         </button>
@@ -344,7 +345,7 @@ export function BuildValidationCard({
                         <button
                           type="button"
                           onClick={() => onMuteKey(group.ruleMuteKey)}
-                          className="studio-btn h-6 w-6 flex items-center justify-center cursor-pointer"
+                          className="studio-btn h-6 w-6 rounded-[4px] flex items-center justify-center cursor-pointer"
                           title={tr('Mute rule', 'كتم القاعدة')}
                         >
                           <EyeSlash className="w-3 h-3" />
@@ -361,7 +362,7 @@ export function BuildValidationCard({
                             key={issue.id}
                             type="button"
                             onClick={() => onOpenGlyph(issue.glyphId!)}
-                            className="px-1.5 py-0.5 text-[10px] font-mono bg-[#16181D] border border-[#3A3E47] text-[#B8BEC9] hover:text-white hover:border-[#8CC63F] cursor-pointer"
+                            className="px-1.5 py-0.5 rounded-[4px] text-[10px] font-mono bg-[#1C212A] border border-white/[0.07] text-[#A8B0BE] hover:text-[#F5F7FA] hover:border-white/[0.20] cursor-pointer transition-colors"
                           >
                             {issue.productionName || issue.glyphId}
                           </button>
@@ -372,7 +373,7 @@ export function BuildValidationCard({
                     <button
                       type="button"
                       onClick={() => onNavigate('settings')}
-                      className="text-[10px] text-[#8CC63F] hover:underline cursor-pointer"
+                      className="text-[10.5px] text-[#A8DC63] hover:underline cursor-pointer"
                     >
                       {tr('Open Font Info & Metadata →', 'فتح بيانات الخط ←')}
                     </button>
@@ -383,14 +384,14 @@ export function BuildValidationCard({
           )}
 
           {mutedKeys.length > 0 && onUnmuteAll && (
-            <div className="pt-1 flex items-center justify-between text-[10px] text-[#8E95A2]">
+            <div className="pt-1 flex items-center justify-between text-[10.5px] text-[#7D8594]">
               <span>
                 {tr(`${mutedKeys.length} muted rule(s)`, `${mutedKeys.length} قواعد مكتومة`)}
               </span>
               <button
                 type="button"
                 onClick={onUnmuteAll}
-                className="text-[#8CC63F] hover:underline cursor-pointer"
+                className="text-[#A8DC63] hover:underline cursor-pointer"
               >
                 {tr('Restore all', 'استعادة الكل')}
               </button>

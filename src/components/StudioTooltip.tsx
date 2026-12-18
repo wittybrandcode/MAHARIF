@@ -175,13 +175,13 @@ export function StudioTooltip({
             role="tooltip"
             dir={getActiveUiLocale() === 'ar' ? 'rtl' : 'ltr'}
             style={{ top: `${coords.top}px`, left: `${coords.left}px` }}
-            className={`fixed z-[120] pointer-events-none ${transformClass} px-2.5 py-1 bg-[#1F232B] border border-[#494F5C] text-[#DCE0E8] text-[11px] font-medium rounded-none shadow-2xl whitespace-nowrap flex items-center gap-2`}
+            className={`fixed z-[120] pointer-events-none ${transformClass} px-2.5 py-1.5 bg-[#181C24]/95 backdrop-blur-md border border-white/[0.12] text-[#ECEFF4] text-[11px] font-medium rounded-[6px] shadow-[0_12px_32px_rgba(0,0,0,0.52)] whitespace-nowrap flex items-center gap-2`}
           >
             <span>{label}</span>
             {shortcut && (
               <kbd
                 dir="ltr"
-                className="px-1 py-0.25 bg-[#14171C] border border-[#434853] rounded-none text-[10px] font-mono text-[#8CC63F]"
+                className="px-1.5 py-0.5 bg-white/[0.06] border border-white/[0.08] rounded-[4px] text-[10px] font-mono text-[#A8B0BE]"
               >
                 {shortcut}
               </kbd>

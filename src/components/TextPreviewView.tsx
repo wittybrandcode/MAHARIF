@@ -7,11 +7,15 @@ import {
   stripKashidaFromText,
 } from '../domain/arabicShapingEngine';
 import { fontYToSvgY } from '../domain/fontUnits';
-import type { LocalFontCompileOptions, LocalFontFormat } from '../domain/localFontCompiler';
+import type { LocalFontCompileOptions } from '../domain/localFontCompiler';
 import type { FontProject, OpenTypeFeatureTag, ShapingConfig } from '../domain/types';
+import type { VariableFontCompileOptions } from '../domain/variable/variableFontCompiler';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useUiLocale } from '../i18n/uiLocale';
-import type { LocalFontProofState } from '../services/localFontProof';
+import type {
+  LocalFontProofState,
+  VariableFontProofState,
+} from '../services/localFontProof';
 import {
   shapeTextWithLocalHarfBuzz,
   type LocalHarfBuzzShapeResult,
@@ -19,8 +23,10 @@ import {
 import { ArabicShapingPanel } from './ArabicShapingView';
 import type { AddCustomGlyphSlotFn } from './preview/PreviewAdvancedOpenTypePanel';
 import {
+  isVariableProofFormat,
   PreviewFontProofSection,
   PreviewRtlSequenceStrip,
+  type PreviewProofFormat,
 } from './preview/PreviewFontProofSection';
 import { PreviewSpecimenPanel } from './preview/PreviewSpecimenPanel';
 import { PreviewToolbar, type PreviewTestSuite } from './preview/PreviewToolbar';
@@ -31,11 +37,17 @@ import { STUDIO_TEXT_INPUT_BASE } from './ui/studioFieldClasses';
 interface TextPreviewViewProps {
   project: FontProject;
   localFontProof: LocalFontProofState | null;
+  variableFontProof?: VariableFontProofState | null;
   buildingLocalFont: boolean;
+  buildingVariableFont?: boolean;
   initialShapingOpen?: boolean;
   onUpdateShaping: (config: ShapingConfig) => void;
   onBuildLocalFontProof: (options?: LocalFontCompileOptions) => Promise<void>;
   onDownloadLocalOtf: (options?: LocalFontCompileOptions) => Promise<void>;
+  onBuildVariableFontProof?: (options?: VariableFontCompileOptions) => Promise<void>;
+  onDownloadVariableFont?: (options?: VariableFontCompileOptions) => Promise<void>;
+  onSyncVariableMasters?: () => void;
+  onSetVariablePreviewCoords?: (coords: Record<string, number>) => void;
   onOpenGlyph: (glyphId: string) => void;
   onAddCustomGlyphSlot?: AddCustomGlyphSlotFn;
   onOpenKerning?: () => void;
@@ -81,11 +93,17 @@ const INTERACTIVE_FEATURES: readonly InteractiveFeatureTag[] = [
 export function TextPreviewView({
   project,
   localFontProof,
+  variableFontProof = null,
   buildingLocalFont,
+  buildingVariableFont = false,
   initialShapingOpen = false,
   onUpdateShaping,
   onBuildLocalFontProof,
   onDownloadLocalOtf,
+  onBuildVariableFontProof,
+  onDownloadVariableFont,
+  onSyncVariableMasters,
+  onSetVariablePreviewCoords: _onSetVariablePreviewCoords,
   onOpenGlyph,
   onAddCustomGlyphSlot,
   onOpenKerning,
@@ -99,7 +117,45 @@ export function TextPreviewView({
   const [showAdvanceBoxes, setShowAdvanceBoxes] = useState(true);
   const [showSystemReference, setShowSystemReference] = useState(false);
   const [showShapingPanel, setShowShapingPanel] = useState(initialShapingOpen);
-  const [proofFormat, setProofFormat] = useState<LocalFontFormat>('otf');
+
+  const defaultAxisCoords = useMemo<Record<string, number>>(() => {
+    const out: Record<string, number> = {};
+    const axes = project.variableFont?.axes ?? [];
+    for (const axis of axes) {
+      out[axis.tag] = Math.round(
+        project.variableFont?.previewCoordinates?.[axis.tag] ?? axis.defaultValue,
+      );
+    }
+    if (Object.keys(out).length === 0) {
+      out.wght = 400;
+    }
+    return out;
+  }, [project.variableFont?.axes, project.variableFont?.previewCoordinates]);
+
+  const axisSignature = useMemo(
+    () =>
+      (project.variableFont?.axes ?? [])
+        .map((a) => `${a.tag}:${a.minValue}:${a.defaultValue}:${a.maxValue}`)
+        .join('|'),
+    [project.variableFont?.axes],
+  );
+
+  const activeProof =
+    localFontProof && localFontProof.projectId === project.id ? localFontProof : null;
+  const activeVariableProof =
+    variableFontProof && variableFontProof.projectId === project.id ? variableFontProof : null;
+
+  const [proofFormat, setProofFormat] = useState<PreviewProofFormat>(() => {
+    if (
+      activeVariableProof?.loaded &&
+      (!activeProof?.loaded || activeVariableProof.builtAt >= activeProof.builtAt)
+    ) {
+      return activeVariableProof.result.format;
+    }
+    return activeProof?.result.format ?? (project.variableFont?.enabled ? 'vf-ttf' : 'otf');
+  });
+  const [liveCoords, setLiveCoords] = useState<Record<string, number>>(defaultAxisCoords);
+  const [showVariableWaterfall, setShowVariableWaterfall] = useState(false);
   const [harfBuzzResult, setHarfBuzzResult] = useState<LocalHarfBuzzShapeResult | null>(null);
   const [harfBuzzLoading, setHarfBuzzLoading] = useState(false);
   const [kashidaCount, setKashidaCount] = useState<1 | 2 | 3>(1);
@@ -148,19 +204,51 @@ export function TextPreviewView({
     }
   };
 
-  const activeProof =
-    localFontProof && localFontProof.projectId === project.id ? localFontProof : null;
   const isProofStale =
     activeProof !== null && activeProof.builtForUpdatedAt !== project.updatedAt;
+  const isVariableProofStale =
+    activeVariableProof !== null && activeVariableProof.builtForUpdatedAt !== project.updatedAt;
 
   useEffect(() => {
-    if (activeProof?.result.format) {
+    setLiveCoords((prev) => {
+      const next: Record<string, number> = {};
+      for (const [tag, defVal] of Object.entries(defaultAxisCoords)) {
+        next[tag] = prev[tag] ?? defVal;
+      }
+      return next;
+    });
+  }, [axisSignature, defaultAxisCoords]);
+
+  useEffect(() => {
+    if (
+      activeVariableProof?.loaded &&
+      (!activeProof?.loaded || activeVariableProof.builtAt >= activeProof.builtAt)
+    ) {
+      setProofFormat(activeVariableProof.result.format);
+    } else if (activeProof?.result.format) {
       setProofFormat(activeProof.result.format);
     }
-  }, [activeProof?.builtAt, activeProof?.result.format]);
+  }, [
+    activeProof?.builtAt,
+    activeProof?.loaded,
+    activeProof?.result.format,
+    activeVariableProof?.builtAt,
+    activeVariableProof?.loaded,
+    activeVariableProof?.result.format,
+  ]);
+
+  const isVfMode = isVariableProofFormat(proofFormat);
 
   useEffect(() => {
-    if (!activeProof?.loaded || !sampleText) {
+    const activeBytes = isVfMode
+      ? activeVariableProof?.loaded
+        ? activeVariableProof.result.bytes
+        : null
+      : activeProof?.loaded
+        ? activeProof.result.bytes
+        : null;
+
+    if (!activeBytes || !sampleText) {
       setHarfBuzzResult(null);
       setHarfBuzzLoading(false);
       return;
@@ -168,28 +256,42 @@ export function TextPreviewView({
 
     let cancelled = false;
     setHarfBuzzLoading(true);
-    shapeTextWithLocalHarfBuzz(activeProof.result.bytes, sampleText, {
-      features: activeFeatureTags,
-      disabledFeatures: disabledFeatureTags,
-      preferAlternates: featureToggles.salt,
-    })
-      .then((res) => {
-        if (!cancelled) {
-          setHarfBuzzResult(res);
-          setHarfBuzzLoading(false);
-        }
+    const delayMs = isVfMode ? 40 : 0;
+    const timer = window.setTimeout(() => {
+      shapeTextWithLocalHarfBuzz(activeBytes, sampleText, {
+        features: activeFeatureTags,
+        disabledFeatures: disabledFeatureTags,
+        preferAlternates: featureToggles.salt,
+        variations: isVfMode ? liveCoords : undefined,
       })
-      .catch(() => {
-        if (!cancelled) {
-          setHarfBuzzResult(null);
-          setHarfBuzzLoading(false);
-        }
-      });
+        .then((res) => {
+          if (!cancelled) {
+            setHarfBuzzResult(res);
+            setHarfBuzzLoading(false);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setHarfBuzzResult(null);
+            setHarfBuzzLoading(false);
+          }
+        });
+    }, delayMs);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
-  }, [activeFeatureTags, activeProof, disabledFeatureTags, featureToggles.salt, sampleText]);
+  }, [
+    activeFeatureTags,
+    activeProof,
+    activeVariableProof,
+    disabledFeatureTags,
+    featureToggles.salt,
+    isVfMode,
+    liveCoords,
+    sampleText,
+  ]);
 
   const shaped = useMemo(
     () =>
@@ -237,8 +339,8 @@ export function TextPreviewView({
       data-testid="preview-shaping-panel"
       className={
         isDesktopXl
-          ? 'h-full bg-[#242830] p-3.5 overflow-y-auto'
-          : 'bg-[#242830] border border-[#434853] rounded-none p-3.5'
+          ? 'h-full bg-[#1A1E26] p-4 overflow-y-auto'
+          : 'bg-[#1A1E26] border border-white/[0.08] rounded-[8px] p-4'
       }
     >
       <ArabicShapingPanel
@@ -254,8 +356,8 @@ export function TextPreviewView({
   ) : null;
 
   const mainPreviewScrollBody = (
-    <div className="flex-1 w-full min-w-0 min-h-0 overflow-y-auto overflow-x-hidden px-4 py-3 bg-[#14171C]">
-      <div className="w-full min-w-0 space-y-3">
+    <div className="flex-1 w-full min-w-0 min-h-0 overflow-y-auto overflow-x-hidden px-5 py-4 bg-[#14171D]">
+      <div className="w-full min-w-0 space-y-3.5">
         <PreviewToolbar
           testSuites={TEST_SUITES}
           sampleText={sampleText}
@@ -285,17 +387,17 @@ export function TextPreviewView({
           value={sampleText}
           onChange={(e) => setSampleText(e.target.value)}
           aria-label={tr('Arabic test string input', 'إدخال نص الاختبار العربي')}
-          className={`w-full px-4 py-2 text-right text-xl font-arabic-specimen ${STUDIO_TEXT_INPUT_BASE}`}
+          className={`w-full px-4 py-2.5 text-right text-xl font-arabic-specimen rounded-[8px] ${STUDIO_TEXT_INPUT_BASE}`}
         />
 
         {/* OpenType Interactive Feature Toggles + Kashida Elongation Bar */}
         <div
           data-testid="preview-opentype-feature-bar"
-          className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[#242830] border border-[#434853] rounded-none"
+          className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2 bg-[#1A1E26] border border-white/[0.07] rounded-[8px]"
         >
-          <div className="flex flex-wrap items-center gap-1.5" dir="ltr">
-            <span className="text-[11px] font-medium text-[#8E95A2] me-1">
-              {tr('OpenType:', 'ميزات OpenType:')}
+          <div className="flex flex-wrap items-center gap-1" dir="ltr">
+            <span className="text-[11px] font-medium text-[#7C8596] me-1.5">
+              {tr('OpenType', 'ميزات OpenType')}
             </span>
             {INTERACTIVE_FEATURES.map((tag) => {
               const active = featureToggles[tag];
@@ -309,10 +411,10 @@ export function TextPreviewView({
                   aria-pressed={active}
                   title={ssLabel || tag}
                   onClick={() => toggleFeatureTag(tag)}
-                  className={`px-2 py-0.5 text-[11px] font-mono rounded-none cursor-pointer transition-colors whitespace-nowrap ${
+                  className={`px-2 py-0.5 text-[11px] font-mono rounded-[5px] border cursor-pointer transition-colors whitespace-nowrap ${
                     active
-                      ? 'studio-btn-active'
-                      : 'studio-btn text-[#B8BEC9]'
+                      ? 'bg-white/[0.11] border-white/[0.16] text-[#F5F7FA] font-medium'
+                      : 'bg-transparent border-white/[0.06] text-[#8E95A2] hover:bg-white/[0.05] hover:text-[#ECEFF4]'
                   }`}
                 >
                   {tag}
@@ -323,22 +425,22 @@ export function TextPreviewView({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] text-[#8E95A2]">
-              {tr('Kashida:', 'كشيدة:')}
+            <span className="text-[11px] text-[#7C8596]">
+              {tr('Kashida', 'كشيدة')}
             </span>
             <div
               dir="ltr"
-              className="inline-flex p-0.5 bg-[#1B1E24] border border-[#434853] rounded-none text-[10px] font-mono gap-0.5"
+              className="inline-flex p-0.5 bg-[#111419] border border-white/[0.08] rounded-[6px] text-[10px] font-mono gap-0.5"
             >
               {([1, 2, 3] as const).map((cnt) => (
                 <button
                   key={cnt}
                   type="button"
                   onClick={() => setKashidaCount(cnt)}
-                  className={`px-1.5 py-0.5 rounded-none cursor-pointer tabular-nums ${
+                  className={`px-1.5 py-0.5 rounded-[4px] cursor-pointer tabular-nums transition-colors ${
                     kashidaCount === cnt
-                      ? 'studio-btn-active'
-                      : 'studio-btn text-[#B8BEC9]'
+                      ? 'bg-[#232833] text-[#F5F7FA] font-medium'
+                      : 'text-[#8E95A2] hover:text-[#ECEFF4]'
                   }`}
                 >
                   {cnt}×
@@ -351,7 +453,7 @@ export function TextPreviewView({
               onClick={() =>
                 setSampleText(insertKashidaIntoArabicText(sampleText, kashidaCount, project))
               }
-              className="studio-btn-elevated px-2.5 py-1 text-[11px] rounded-none cursor-pointer whitespace-nowrap"
+              className="studio-btn px-2.5 py-1 text-[11px] rounded-[5px] cursor-pointer whitespace-nowrap"
             >
               {tr('Insert ـ', 'إدراج ـ')}
             </button>
@@ -360,7 +462,7 @@ export function TextPreviewView({
               data-testid="preview-strip-kashida-btn"
               disabled={!sampleText.includes(KASHIDA_CHAR)}
               onClick={() => setSampleText(stripKashidaFromText(sampleText))}
-              className="studio-btn px-2 py-1 text-[11px] rounded-none disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+              className="studio-btn px-2 py-1 text-[11px] rounded-[5px] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
             >
               {tr('Clear', 'مسح')}
             </button>
@@ -378,14 +480,20 @@ export function TextPreviewView({
         />
 
         <PreviewFontProofSection
+          project={project}
           sampleText={sampleText}
           zoomHeightPx={zoomHeightPx}
           proofFormat={proofFormat}
           buildingLocalFont={buildingLocalFont}
+          buildingVariableFont={buildingVariableFont}
           activeProof={activeProof}
+          activeVariableProof={activeVariableProof}
           isProofStale={isProofStale}
+          isVariableProofStale={isVariableProofStale}
           showSystemReference={showSystemReference}
           fontFeatureSettings={cssFontFeatureSettings}
+          liveCoords={liveCoords}
+          showVariableWaterfall={showVariableWaterfall}
           shaped={shaped}
           harfBuzzResult={harfBuzzResult}
           harfBuzzLoading={harfBuzzLoading}
@@ -409,6 +517,13 @@ export function TextPreviewView({
                 true,
             })
           }
+          onBuildVariableFontProof={onBuildVariableFontProof}
+          onDownloadVariableFont={onDownloadVariableFont}
+          onSyncVariableMasters={onSyncVariableMasters}
+          onChangeLiveCoords={(patch) => {
+            setLiveCoords((prev) => ({ ...prev, ...patch }));
+          }}
+          onToggleVariableWaterfall={() => setShowVariableWaterfall((v) => !v)}
           onOpenGlyph={onOpenGlyph}
         />
       </div>
@@ -442,14 +557,14 @@ export function TextPreviewView({
   return (
     <div
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
-      className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#14171C]"
+      className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#14171D]"
     >
       {/* Slim Mode Switcher: Shaping Proof vs Waterfall & Specimen */}
-      <div className="h-[38px] shrink-0 px-4 bg-[#242830] border-b border-[#3A3E47] flex items-center justify-between gap-3">
+      <div className="h-[38px] shrink-0 px-5 bg-[#171B22] border-b border-white/[0.07] flex items-center justify-between gap-3">
         <div
           role="tablist"
           aria-label={tr('Preview workspace mode', 'وضع معاينة الخط')}
-          className="inline-flex p-0.5 bg-[#16181D] border border-[#3A3E47] rounded-none gap-0.5"
+          className="inline-flex p-0.5 bg-[#111419] border border-white/[0.08] rounded-[6px] gap-0.5"
         >
           <button
             type="button"
@@ -457,11 +572,13 @@ export function TextPreviewView({
             data-testid="preview-mode-proof"
             aria-selected={previewMode === 'proof'}
             onClick={() => setPreviewMode('proof')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-none cursor-pointer transition-colors whitespace-nowrap ${
-              previewMode === 'proof' ? 'studio-btn-active' : 'studio-btn border-transparent'
+            className={`inline-flex items-center gap-1.5 px-3 py-1 text-[11.5px] font-medium rounded-[4px] cursor-pointer transition-colors whitespace-nowrap ${
+              previewMode === 'proof'
+                ? 'bg-[#232833] text-[#F5F7FA] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+                : 'text-[#8E95A2] hover:text-[#ECEFF4]'
             }`}
           >
-            <TextAa weight="fill" className="w-3.5 h-3.5" />
+            <TextAa weight={previewMode === 'proof' ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
             <span>{tr('Shaping & Proof', 'معاينة التشكيل والربط')}</span>
           </button>
           <button
@@ -470,16 +587,18 @@ export function TextPreviewView({
             data-testid="preview-mode-specimen"
             aria-selected={previewMode === 'specimen'}
             onClick={() => setPreviewMode('specimen')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-none cursor-pointer transition-colors whitespace-nowrap ${
-              previewMode === 'specimen' ? 'studio-btn-active' : 'studio-btn border-transparent'
+            className={`inline-flex items-center gap-1.5 px-3 py-1 text-[11.5px] font-medium rounded-[4px] cursor-pointer transition-colors whitespace-nowrap ${
+              previewMode === 'specimen'
+                ? 'bg-[#232833] text-[#F5F7FA] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+                : 'text-[#8E95A2] hover:text-[#ECEFF4]'
             }`}
           >
-            <Article weight="fill" className="w-3.5 h-3.5" />
+            <Article weight={previewMode === 'specimen' ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
             <span>{tr('Waterfall & Specimen', 'عينة الخط والتدرّج')}</span>
           </button>
         </div>
 
-        <span dir="ltr" className="hidden sm:inline text-[11px] font-mono tabular-nums text-[#8E95A2]">
+        <span dir="ltr" className="hidden sm:inline text-[11px] font-mono tabular-nums text-[#7C8596]">
           {project.metadata.familyName} {project.metadata.styleName} · {m.unitsPerEm} UPM
         </span>
       </div>

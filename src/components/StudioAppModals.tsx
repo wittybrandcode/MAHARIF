@@ -10,6 +10,7 @@ import type {
   ProjectExportConfig,
   ProjectSnapshot,
 } from '../domain/types';
+import type { VariableFontCompileOptions } from '../domain/variable/variableFontCompiler';
 import type { WebfontKitOptions } from '../domain/webfontKit';
 import { useUiLocale } from '../i18n/uiLocale';
 import type { StudioToast } from '../state/useStudioStore';
@@ -67,9 +68,12 @@ interface StudioAppModalsProps {
   onDeleteSnapshot: (snapshotId: string, projectId: string) => Promise<void>;
   exportModalOpen: boolean;
   buildingLocalFont: boolean;
+  buildingVariableFont?: boolean;
   onCloseExportModal: () => void;
   onUpdateExportConfig: (exportConfig: ProjectExportConfig) => void;
   onDownloadLocalFont: (options?: LocalFontCompileOptions) => Promise<void>;
+  onDownloadVariableFont?: (options?: VariableFontCompileOptions) => Promise<void>;
+  onSyncVariableMasters?: () => void;
   onExportWebfontKit: (options?: WebfontKitOptions) => Promise<void>;
   onExportProjectArchive: () => void;
   onOpenBuildWorkspace: () => void;
@@ -103,9 +107,12 @@ export function StudioAppModals({
   onDeleteSnapshot,
   exportModalOpen,
   buildingLocalFont,
+  buildingVariableFont = false,
   onCloseExportModal,
   onUpdateExportConfig,
   onDownloadLocalFont,
+  onDownloadVariableFont,
+  onSyncVariableMasters,
   onExportWebfontKit,
   onExportProjectArchive,
   onOpenBuildWorkspace,
@@ -193,9 +200,12 @@ export function StudioAppModals({
             open
             project={activeProject}
             buildingLocalFont={buildingLocalFont}
+            buildingVariableFont={buildingVariableFont}
             onClose={onCloseExportModal}
             onUpdateExportConfig={onUpdateExportConfig}
             onDownloadLocalFont={onDownloadLocalFont}
+            onDownloadVariableFont={onDownloadVariableFont}
+            onSyncVariableMasters={onSyncVariableMasters}
             onExportWebfontKit={onExportWebfontKit}
             onExportProjectArchive={onExportProjectArchive}
             onOpenBuildWorkspace={onOpenBuildWorkspace}
@@ -208,14 +218,14 @@ export function StudioAppModals({
           role="status"
           aria-live="polite"
           dir={locale === 'ar' ? 'rtl' : 'ltr'}
-          className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-50 max-w-md px-4 py-2.5 rounded-none border shadow-2xl text-xs flex items-center gap-3 ${
+          className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-50 max-w-md px-3.5 py-2.5 rounded-[10px] border backdrop-blur-md shadow-[0_16px_48px_rgba(0,0,0,0.55)] text-xs flex items-center gap-3 ${
             toast.tone === 'error'
-              ? 'bg-[#522026] border-[#7F2D36] text-[#FECACA]'
+              ? 'bg-[#28161A]/95 border-[#F87171]/35 text-[#FECACA]'
               : toast.tone === 'warning'
-                ? 'bg-[#2C2618] border-[#6B5A2E] text-[#E6C47A]'
+                ? 'bg-[#241E14]/95 border-[#F59E0B]/35 text-[#FDE68A]'
                 : toast.tone === 'success'
-                  ? 'bg-[#1D2817] border-[#4A6B29] text-[#D9F99D]'
-                  : 'bg-[#242830] border-[#494F5C] text-[#DCE0E8]'
+                  ? 'bg-[#172116]/95 border-[#8CC63F]/35 text-[#E4F7C5]'
+                  : 'bg-[#1A1E26]/95 border-white/[0.12] text-[#E5E9F0]'
           }`}
         >
           <span>{toast.message}</span>
@@ -226,7 +236,7 @@ export function StudioAppModals({
               onClick={() => {
                 toast.action?.onClick();
               }}
-              className="px-2 py-1 text-[11px] font-semibold bg-[#10141A] border border-[#8CC63F] text-[#C8F08D] hover:bg-[#1E2B16] hover:text-white rounded-none whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              className="px-2.5 py-1 text-[11px] font-semibold bg-[#10141A]/90 border border-[#8CC63F]/50 text-[#C8F08D] hover:bg-[#1E2B16] hover:text-white rounded-[5px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               {toast.action.label}
             </button>
@@ -235,9 +245,9 @@ export function StudioAppModals({
             type="button"
             onClick={onDismissToast}
             aria-label={tr('Dismiss notification', 'إغلاق الإشعار')}
-            className="studio-btn p-1 rounded-none cursor-pointer"
+            className="studio-btn p-1 rounded-[5px] cursor-pointer"
           >
-            <X weight="fill" className="w-3.5 h-3.5" />
+            <X weight="regular" className="w-3.5 h-3.5" />
           </button>
         </div>
       )}

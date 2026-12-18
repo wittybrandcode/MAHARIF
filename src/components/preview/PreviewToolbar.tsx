@@ -60,23 +60,23 @@ export function PreviewToolbar({
   const { locale, tr } = useUiLocale();
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#3A3E47]">
-      <h1 className="text-base font-semibold text-[#DCE0E8]">
+    <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
+      <h1 className="text-[15px] font-semibold tracking-tight text-[#F2F5FA]">
         {tr('Shaping & Preview', 'الربط والمعاينة')}
       </h1>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <div className="inline-flex p-0.5 bg-[#1B1E24] border border-[#434853] rounded-none me-1 gap-0.5">
+        <div className="inline-flex p-0.5 bg-[#111419] border border-white/[0.08] rounded-[6px] me-1 gap-0.5">
           {testSuites.map((suite) => (
             <button
               key={suite.id}
               type="button"
               data-testid={`preview-suite-${suite.id}`}
               onClick={() => onSelectSuiteText(suite.text)}
-              className={`px-2.5 py-1 text-[11px] font-medium rounded-none cursor-pointer whitespace-nowrap ${
+              className={`px-2.5 py-1 text-[11px] font-medium rounded-[4px] cursor-pointer whitespace-nowrap transition-colors ${
                 sampleText === suite.text
-                  ? 'studio-btn-active'
-                  : 'studio-btn text-[#B8BEC9]'
+                  ? 'bg-[#232833] text-[#F5F7FA]'
+                  : 'text-[#8E95A2] hover:text-[#ECEFF4]'
               }`}
             >
               {locale === 'ar' ? suite.labelAr : suite.label}
@@ -90,11 +90,13 @@ export function PreviewToolbar({
             aria-label={tr('Metrics', 'المقاييس')}
             aria-pressed={showMetricGuides}
             onClick={onToggleMetricGuides}
-            className={`w-7 h-7 flex items-center justify-center rounded-none cursor-pointer ${
-              showMetricGuides ? 'studio-btn-active' : 'studio-btn'
+            className={`w-7 h-7 flex items-center justify-center rounded-[5px] border cursor-pointer transition-colors ${
+              showMetricGuides
+                ? 'bg-white/[0.11] border-white/[0.16] text-[#F5F7FA]'
+                : 'studio-btn text-[#8E95A2]'
             }`}
           >
-            <AlignBottomSimple weight="fill" className="w-3.5 h-3.5" />
+            <AlignBottomSimple weight={showMetricGuides ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
           </button>
         </StudioTooltip>
 
@@ -104,11 +106,13 @@ export function PreviewToolbar({
             aria-label={tr('Advance Boxes', 'صناديق العرض')}
             aria-pressed={showAdvanceBoxes}
             onClick={onToggleAdvanceBoxes}
-            className={`w-7 h-7 flex items-center justify-center rounded-none cursor-pointer ${
-              showAdvanceBoxes ? 'studio-btn-active' : 'studio-btn'
+            className={`w-7 h-7 flex items-center justify-center rounded-[5px] border cursor-pointer transition-colors ${
+              showAdvanceBoxes
+                ? 'bg-white/[0.11] border-white/[0.16] text-[#F5F7FA]'
+                : 'studio-btn text-[#8E95A2]'
             }`}
           >
-            <Selection weight="fill" className="w-3.5 h-3.5" />
+            <Selection weight={showAdvanceBoxes ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
           </button>
         </StudioTooltip>
 
@@ -119,15 +123,15 @@ export function PreviewToolbar({
             disabled={!enableStylisticAlternates}
             aria-pressed={preferAlternates}
             onClick={onTogglePreferAlternates}
-            className={`w-7 h-7 flex items-center justify-center rounded-none ${
+            className={`w-7 h-7 flex items-center justify-center rounded-[5px] border transition-colors ${
               !enableStylisticAlternates
-                ? 'bg-[#1B1E24] border border-[#3A3E47] text-[#525866] cursor-not-allowed'
+                ? 'bg-[#111419] border-white/[0.06] text-[#4E5563] cursor-not-allowed'
                 : preferAlternates
-                  ? 'studio-btn-active cursor-pointer'
-                  : 'studio-btn cursor-pointer'
+                  ? 'bg-white/[0.11] border-white/[0.16] text-[#F5F7FA] cursor-pointer'
+                  : 'studio-btn text-[#8E95A2] cursor-pointer'
             }`}
           >
-            <Sparkle weight="fill" className="w-3.5 h-3.5" />
+            <Sparkle weight={preferAlternates ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
           </button>
         </StudioTooltip>
 
@@ -137,16 +141,18 @@ export function PreviewToolbar({
             aria-label={tr('System Reference', 'مرجع خط النظام')}
             aria-pressed={showSystemReference}
             onClick={onToggleSystemReference}
-            className={`w-7 h-7 flex items-center justify-center rounded-none cursor-pointer ${
-              showSystemReference ? 'studio-btn-active' : 'studio-btn'
+            className={`w-7 h-7 flex items-center justify-center rounded-[5px] border cursor-pointer transition-colors ${
+              showSystemReference
+                ? 'bg-white/[0.11] border-white/[0.16] text-[#F5F7FA]'
+                : 'studio-btn text-[#8E95A2]'
             }`}
           >
-            <TextT weight="fill" className="w-3.5 h-3.5" />
+            <TextT weight={showSystemReference ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
           </button>
         </StudioTooltip>
 
         <StudioTooltip label={tr('Specimen Scale', 'حجم العينة')} side="bottom">
-          <div className="flex items-center px-2 h-7 bg-[#1B1E24] border border-[#434853] rounded-none">
+          <div className="flex items-center px-2 h-7 bg-[#111419] border border-white/[0.08] rounded-[5px]">
             <input
               id="preview-canvas-height"
               type="range"
@@ -168,9 +174,9 @@ export function PreviewToolbar({
               data-testid="preview-open-kerning"
               onClick={onOpenKerning}
               aria-label={tr('Open Kerning Editor', 'فتح محرر التقارب')}
-              className="studio-btn-elevated w-7 h-7 flex items-center justify-center rounded-none cursor-pointer"
+              className="studio-btn w-7 h-7 flex items-center justify-center rounded-[5px] cursor-pointer"
             >
-              <ArrowsLeftRight weight="fill" className="w-3.5 h-3.5" />
+              <ArrowsLeftRight weight="regular" className="w-3.5 h-3.5" />
             </button>
           </StudioTooltip>
         )}
@@ -183,11 +189,13 @@ export function PreviewToolbar({
             aria-pressed={showShapingPanel}
             onClick={onToggleShapingPanel}
             aria-label={tr('Configure Shaping', 'إعدادات الربط')}
-            className={`h-7 px-2.5 inline-flex items-center gap-1.5 text-[11px] font-medium rounded-none cursor-pointer transition-colors whitespace-nowrap ${
-              showShapingPanel ? 'studio-btn-active' : 'studio-btn-elevated'
+            className={`h-7 px-2.5 inline-flex items-center gap-1.5 text-[11px] font-medium rounded-[5px] border cursor-pointer transition-colors whitespace-nowrap ${
+              showShapingPanel
+                ? 'bg-white/[0.11] border-white/[0.16] text-[#F5F7FA]'
+                : 'studio-btn text-[#C7CDD8]'
             }`}
           >
-            <SlidersHorizontal weight="fill" className="w-3.5 h-3.5" />
+            <SlidersHorizontal weight={showShapingPanel ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
             <span>{tr('Shaping Config', 'إعدادات الربط')}</span>
           </button>
         </StudioTooltip>

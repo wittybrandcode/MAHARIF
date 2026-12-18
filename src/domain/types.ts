@@ -1,4 +1,18 @@
-export const PROJECT_SCHEMA_VERSION = 2;
+import type { VariableFontConfig } from './variable/variableTypes';
+
+export type {
+  AxisMapSegment,
+  FontMaster,
+  FontMasterLayer,
+  FontMasterSourceMode,
+  NamedVariationInstance,
+  StandardVariationAxisTag,
+  VariableFontConfig,
+  VariationAxis,
+  VariationAxisTag,
+} from './variable/variableTypes';
+
+export const PROJECT_SCHEMA_VERSION = 3;
 
 export type UnitsPerEm = 1000 | 2048;
 
@@ -543,6 +557,7 @@ export interface FontProject {
   kerningPairs: KerningPair[];
   kerningClasses?: KerningClass[];
   pinnedPartIds?: string[];
+  variableFont?: VariableFontConfig;
   buildJobs: BuildJob[];
 }
 

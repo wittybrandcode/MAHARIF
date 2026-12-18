@@ -263,14 +263,14 @@ export function GlyphTabBar({
     <div
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
       data-testid="glyph-tab-bar"
-      className="h-[28px] shrink-0 bg-[#1E2127] border-b border-[#3A3E47] flex items-stretch select-none relative z-20"
+      className="h-[28px] shrink-0 bg-[#14171D] border-b border-white/[0.07] flex items-stretch select-none relative z-20"
     >
       {/* Active Glyph Stepper, Picker Badge & Unicode Identity */}
       {activeGlyph && (
-        <div className="shrink-0 flex items-center gap-1.5 px-2 border-e border-[#3A3E47] bg-[#242830]">
+        <div className="shrink-0 flex items-center gap-2 px-2 border-e border-white/[0.07] bg-[#161A22]">
           <div
             dir="ltr"
-            className="h-[22px] flex items-center bg-[#181B20] border border-[#3A3E47] rounded-none overflow-hidden shrink-0"
+            className="h-[22px] flex items-center bg-[#111419] border border-white/[0.08] rounded-[5px] overflow-hidden shrink-0"
           >
             <StudioTooltip label={tr('Previous Glyph', 'الحرف السابق')} shortcut="[" side="bottom">
               <button
@@ -279,7 +279,7 @@ export function GlyphTabBar({
                 disabled={!onStepGlyph}
                 onClick={() => onStepGlyph?.(-1)}
                 aria-label={tr('Previous glyph', 'الحرف السابق')}
-                className="h-full px-1.5 bg-[#262A32] text-[#B8BEC9] hover:text-white hover:bg-[#353B47] disabled:opacity-35 cursor-pointer transition-colors"
+                className="h-full px-1.5 bg-transparent text-[#8E95A2] hover:text-white hover:bg-white/[0.06] disabled:opacity-35 cursor-pointer transition-colors"
               >
                 <CaretLeft weight="bold" className="w-3 h-3" />
               </button>
@@ -296,19 +296,19 @@ export function GlyphTabBar({
                   setListOpen(false);
                   setPickerOpen(true);
                 }}
-                className="h-full px-2 border-x border-[#313640] flex items-center gap-1.5 text-[11px] bg-[#16181D] hover:bg-[#242830] cursor-pointer min-w-0 transition-colors"
+                className="h-full px-2 border-x border-white/[0.07] flex items-center gap-1.5 text-[11px] bg-transparent hover:bg-white/[0.05] cursor-pointer min-w-0 transition-colors"
               >
-                <span dir="ltr" className="font-mono font-bold text-[#8CC63F] whitespace-nowrap">
+                <span dir="ltr" className="font-mono font-semibold text-[#ECEFF4] whitespace-nowrap">
                   {activeGlyph.productionName}
                 </span>
                 <span
                   dir={locale === 'ar' ? 'rtl' : 'ltr'}
-                  className="hidden xl:inline text-[10px] text-[#9AA2B1] whitespace-nowrap truncate max-w-[136px]"
+                  className="hidden xl:inline text-[10px] text-[#8E95A2] whitespace-nowrap truncate max-w-[136px]"
                 >
                   {locale === 'ar' ? activeGlyph.arabicName : activeGlyph.transliteration} ·{' '}
                   {localizeGlyphForm(activeGlyph.form, locale)}
                 </span>
-                <MagnifyingGlass weight="regular" className="w-3 h-3 text-[#8CC63F] shrink-0" aria-hidden="true" />
+                <MagnifyingGlass weight="regular" className="w-3 h-3 text-[#7C8596] shrink-0" aria-hidden="true" />
               </button>
             </StudioTooltip>
 
@@ -319,19 +319,19 @@ export function GlyphTabBar({
                 disabled={!onStepGlyph}
                 onClick={() => onStepGlyph?.(1)}
                 aria-label={tr('Next glyph', 'الحرف التالي')}
-                className="h-full px-1.5 bg-[#262A32] text-[#B8BEC9] hover:text-white hover:bg-[#353B47] disabled:opacity-35 cursor-pointer transition-colors"
+                className="h-full px-1.5 bg-transparent text-[#8E95A2] hover:text-white hover:bg-white/[0.06] disabled:opacity-35 cursor-pointer transition-colors"
               >
                 <CaretRight weight="bold" className="w-3 h-3" />
               </button>
             </StudioTooltip>
           </div>
 
-          <span className="hidden lg:inline-flex items-center gap-1.5 text-[10.5px] font-mono text-[#9AA2B1] whitespace-nowrap">
+          <span className="hidden lg:inline-flex items-center gap-1.5 text-[10.5px] font-mono text-[#8E95A2] whitespace-nowrap">
             <span dir="ltr">
               {activeGlyph.unicode ?? `GSUB:${activeGlyph.openTypeFeature ?? 'sub'}`}
             </span>
-            <span aria-hidden="true" className="text-[#494F5C]">·</span>
-            <span className="font-arabic-specimen text-[13px] leading-none text-[#DCE0E8]" dir="rtl">
+            <span aria-hidden="true" className="text-white/20">·</span>
+            <span className="font-arabic-specimen text-[13px] leading-none text-[#ECEFF4]" dir="rtl">
               {activeGlyph.referenceDisplay}
             </span>
           </span>
@@ -413,29 +413,29 @@ export function GlyphTabBar({
                   setDragSourceId(null);
                   setDragOverId(null);
                 }}
-                className={`group relative h-full min-w-[108px] max-w-[164px] shrink-0 px-2 border-e border-[#313640] flex items-center justify-between gap-1.5 transition-colors cursor-pointer ${
+                className={`group relative h-full min-w-[108px] max-w-[164px] shrink-0 px-2 border-e border-white/[0.06] flex items-center justify-between gap-1.5 transition-colors cursor-pointer ${
                   isWorkspaceFocused
-                    ? 'bg-[#2B303A] text-white'
+                    ? 'bg-[#1D222B] text-[#F5F7FA]'
                     : isCurrent
-                      ? 'bg-[#252931] text-[#DCE0E8]'
-                      : 'bg-[#1E2127] text-[#9AA2B1] hover:bg-[#262A33] hover:text-white'
-                } ${isDropTarget ? 'ring-1 ring-inset ring-[#8CC63F]' : ''}`}
+                      ? 'bg-[#181C23] text-[#C7CDD8]'
+                      : 'bg-transparent text-[#8E95A2] hover:bg-white/[0.04] hover:text-[#ECEFF4]'
+                } ${isDropTarget ? 'ring-1 ring-inset ring-[#8CC63F]/80' : ''}`}
               >
                 {isWorkspaceFocused && (
                   <span
                     aria-hidden="true"
-                    className="absolute inset-x-0 top-0 h-[2px] bg-[#8CC63F]"
+                    className="absolute inset-x-0 top-0 h-[1.5px] bg-[#8CC63F]/85"
                   />
                 )}
                 {!isWorkspaceFocused && isCurrent && (
                   <span
                     aria-hidden="true"
-                    className="absolute inset-x-0 top-0 h-[2px] bg-[#6E7582]"
+                    className="absolute inset-x-0 top-0 h-[1.5px] bg-white/25"
                   />
                 )}
 
                 <span className="flex items-center gap-1.5 min-w-0">
-                  <span className="w-4 h-4 shrink-0 rounded-none bg-[#14171C] border border-[#313640] flex items-center justify-center overflow-hidden">
+                  <span className="w-4 h-4 shrink-0 rounded-[3px] bg-[#0F1115] border border-white/[0.08] flex items-center justify-center overflow-hidden">
                     {glyphHasResolvedArtwork(glyph, glyphMap) ? (
                       <GlyphOutlineThumb
                         glyph={glyph}
@@ -446,7 +446,7 @@ export function GlyphTabBar({
                     ) : (
                       <span
                         dir="rtl"
-                        className="font-arabic-specimen text-[10px] leading-none text-[#9AA2B1]"
+                        className="font-arabic-specimen text-[10px] leading-none text-[#8E95A2]"
                       >
                         {glyph.referenceDisplay}
                       </span>
@@ -473,7 +473,7 @@ export function GlyphTabBar({
                     e.stopPropagation();
                     onCloseTab(glyph.id);
                   }}
-                  className="w-4 h-4 rounded-none flex items-center justify-center shrink-0 text-[#7D8593] hover:text-white hover:bg-[#3A404B] opacity-70 group-hover:opacity-100 transition-colors cursor-pointer"
+                  className="w-4 h-4 rounded-[3px] flex items-center justify-center shrink-0 text-[#6F7785] hover:text-white hover:bg-white/[0.08] opacity-60 group-hover:opacity-100 transition-colors cursor-pointer"
                 >
                   <X weight="bold" className="w-2.5 h-2.5" />
                 </button>
@@ -494,10 +494,10 @@ export function GlyphTabBar({
                 setListOpen(false);
                 setPickerOpen(true);
               }}
-              className={`w-[28px] h-full border-e border-[#313640] flex items-center justify-center transition-colors cursor-pointer ${
+              className={`w-[28px] h-full border-e border-white/[0.06] flex items-center justify-center transition-colors cursor-pointer ${
                 pickerOpen
-                  ? 'bg-[#8CC63F] text-[#0E1706]'
-                  : 'bg-[#22262E] text-[#8CC63F] hover:bg-[#313642] hover:text-[#ECFCCB]'
+                  ? 'bg-white/[0.1] text-white'
+                  : 'bg-transparent text-[#8E95A2] hover:bg-white/[0.06] hover:text-white'
               }`}
             >
               <Plus weight="bold" className="w-3 h-3" />
@@ -522,7 +522,7 @@ export function GlyphTabBar({
                 setListOpen((prev) => !prev);
                 setPickerOpen(false);
               }}
-              className="px-2 h-full border-s border-[#3A3E47] flex items-center gap-1 text-[10.5px] font-mono tabular-nums bg-[#242830] text-[#B8BEC9] hover:text-white hover:bg-[#313642] transition-colors cursor-pointer"
+              className="px-2 h-full border-s border-white/[0.07] flex items-center gap-1 text-[10.5px] font-mono tabular-nums bg-[#161A22] text-[#9AA2B1] hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
             >
               <span>{openTabs.length}</span>
               <CaretDown weight="bold" className="w-2.5 h-2.5" />
@@ -533,9 +533,9 @@ export function GlyphTabBar({
             <div
               dir={locale === 'ar' ? 'rtl' : 'ltr'}
               data-testid="glyph-tab-list-popover"
-              className="absolute end-0 top-full mt-1 w-64 bg-[#202328] border border-[#494F5C] rounded-none shadow-2xl z-[125] py-1"
+              className="absolute end-0 top-full mt-1 w-64 studio-popover-surface z-[125] py-1"
             >
-              <div className="px-3 py-1.5 border-b border-[#3A3E47] flex items-center justify-between text-[10px] text-[#B8BEC9]">
+              <div className="px-3 py-1.5 border-b border-white/[0.07] flex items-center justify-between text-[10px] text-[#9AA2B1]">
                 <span>
                   {tr('Open Tabs', 'الألسنة المفتوحة')}{' '}
                   <span dir="ltr" className="font-mono tabular-nums">
@@ -553,14 +553,14 @@ export function GlyphTabBar({
                   {tr('Close All', 'إغلاق الكل')}
                 </button>
               </div>
-              <div className="max-h-64 overflow-y-auto py-1">
+              <div className="max-h-64 overflow-y-auto py-1 space-y-0.5">
                 {openTabs.map((g) => {
                   const isCurrent = g.id === activeGlyphId;
                   return (
                     <div
                       key={g.id}
-                      className={`px-2.5 py-1 flex items-center justify-between gap-2 text-xs ${
-                        isCurrent ? 'bg-[#1D2817] text-[#ECFCCB]' : 'text-[#DCE0E8] hover:bg-[#2C3038]'
+                      className={`mx-1 px-2 py-1 rounded-[5px] flex items-center justify-between gap-2 text-xs ${
+                        isCurrent ? 'bg-white/[0.09] text-white' : 'text-[#DCE0E8] hover:bg-white/[0.05]'
                       }`}
                     >
                       <button
@@ -583,7 +583,7 @@ export function GlyphTabBar({
                         type="button"
                         aria-label={tr(`Close ${g.productionName}`, `إغلاق ${g.productionName}`)}
                         onClick={() => onCloseTab(g.id)}
-                        className="p-1 studio-btn cursor-pointer"
+                        className="p-1 rounded-[4px] text-[#8E95A2] hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
                       >
                         <X weight="bold" className="w-3 h-3" />
                       </button>

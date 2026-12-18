@@ -45,11 +45,11 @@ export function KerningContextStrip({
   const hasAnyArtwork = contextShaped.tokens.some((t) => t.hasArtwork);
 
   return (
-    <div className="h-full bg-[#242830] flex flex-col overflow-hidden">
-      <div className="h-[32px] shrink-0 px-3.5 border-b border-[#3A3E47] flex items-center justify-between gap-2">
+    <div className="h-full bg-[#1A1E26] flex flex-col overflow-hidden">
+      <div className="h-[34px] shrink-0 px-3.5 border-b border-white/[0.07] bg-[#181C24] flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#B8BEC9]">{tr('Context', 'سياق')}</span>
-          <span dir="ltr" className="text-[11px] font-mono tabular-nums text-[#8E95A2]">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#A8B0BE]">{tr('Context', 'سياق')}</span>
+          <span dir="ltr" className="text-[11px] font-mono tabular-nums text-[#7D8594]">
             {contextShaped.totalAdvanceWidth}u
           </span>
         </div>
@@ -64,7 +64,7 @@ export function KerningContextStrip({
         />
       </div>
 
-      <div dir="ltr" className="flex-1 min-h-[58px] bg-[#16181D] px-3 py-1 flex items-center justify-center overflow-x-auto">
+      <div dir="ltr" className="flex-1 min-h-[58px] bg-[#0F1115] px-3 py-1 flex items-center justify-center overflow-x-auto">
         <svg
           data-testid="kerning-context-svg"
           viewBox={`${contextSvgGeometry.minX} 0 ${contextSvgGeometry.viewWidth} ${contextSvgGeometry.viewHeight}`}

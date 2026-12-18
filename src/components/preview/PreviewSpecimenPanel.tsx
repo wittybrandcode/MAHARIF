@@ -309,11 +309,11 @@ export function PreviewSpecimenPanel({
   return (
     <div
       data-testid="preview-specimen-panel"
-      className="flex-1 min-h-0 overflow-y-auto px-4 py-3.5 bg-[#14171C]"
+      className="flex-1 min-h-0 overflow-y-auto px-5 py-4 bg-[#14171D]"
     >
-      <div className="w-full max-w-6xl mx-auto space-y-3.5">
+      <div className="w-full max-w-6xl mx-auto space-y-4">
         {/* Specimen Controls Toolbar */}
-        <div className="bg-[#242830] border border-[#434853] p-3 space-y-2.5">
+        <div className="bg-[#1A1E26] border border-white/[0.08] rounded-[8px] p-3.5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               {SPECIMEN_PRESETS.map((preset) => {
@@ -324,8 +324,10 @@ export function PreviewSpecimenPanel({
                     type="button"
                     data-testid={`specimen-preset-${preset.id}`}
                     onClick={() => onChangeSampleText(preset.text)}
-                    className={`px-2.5 py-1 text-xs rounded-none cursor-pointer transition-colors ${
-                      active ? 'studio-btn-active' : 'studio-btn text-[#B8BEC9]'
+                    className={`px-2.5 py-1 text-xs rounded-[5px] border cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-white/[0.11] border-white/[0.16] text-[#F5F7FA] font-medium'
+                        : 'studio-btn text-[#A8B0BE]'
                     }`}
                   >
                     {locale === 'ar' ? preset.labelAr : preset.labelEn}
@@ -336,12 +338,12 @@ export function PreviewSpecimenPanel({
 
             <div className="flex flex-wrap items-center gap-1.5">
               {hasLoadedFontFace && (
-                <div className="inline-flex p-0.5 bg-[#16181D] border border-[#3A3E47] gap-0.5">
+                <div className="inline-flex p-0.5 bg-[#111419] border border-white/[0.08] rounded-[6px] gap-0.5">
                   <button
                     type="button"
                     onClick={() => setRenderEngine('vector')}
-                    className={`px-2 py-0.5 text-[11px] cursor-pointer ${
-                      !useFontFace ? 'studio-btn-active' : 'studio-btn border-transparent'
+                    className={`px-2 py-0.5 text-[11px] rounded-[4px] cursor-pointer transition-colors ${
+                      !useFontFace ? 'bg-[#232833] text-[#F5F7FA] font-medium' : 'text-[#8E95A2] hover:text-[#ECEFF4]'
                     }`}
                   >
                     {tr('Vector', 'متجهي')}
@@ -349,8 +351,8 @@ export function PreviewSpecimenPanel({
                   <button
                     type="button"
                     onClick={() => setRenderEngine('fontface')}
-                    className={`px-2 py-0.5 text-[11px] font-mono cursor-pointer ${
-                      useFontFace ? 'studio-btn-active' : 'studio-btn border-transparent'
+                    className={`px-2 py-0.5 text-[11px] font-mono rounded-[4px] cursor-pointer transition-colors ${
+                      useFontFace ? 'bg-[#232833] text-[#F5F7FA] font-medium' : 'text-[#8E95A2] hover:text-[#ECEFF4]'
                     }`}
                   >
                     @font-face
@@ -362,16 +364,16 @@ export function PreviewSpecimenPanel({
                 type="button"
                 data-testid="specimen-theme-toggle"
                 onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-                className="studio-btn-elevated inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-none cursor-pointer"
+                className="studio-btn inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-[5px] cursor-pointer"
               >
                 {isDark ? (
                   <>
-                    <Sun weight="fill" className="w-3.5 h-3.5 text-[#E6C47A]" />
+                    <Sun weight="regular" className="w-3.5 h-3.5 text-[#E6C47A]" />
                     <span>{tr('Light Sheet', 'خلفية فاتحة')}</span>
                   </>
                 ) : (
                   <>
-                    <Moon weight="fill" className="w-3.5 h-3.5 text-[#38BDF8]" />
+                    <Moon weight="regular" className="w-3.5 h-3.5 text-[#93C5FD]" />
                     <span>{tr('Dark Sheet', 'خلفية داكنة')}</span>
                   </>
                 )}
@@ -381,7 +383,7 @@ export function PreviewSpecimenPanel({
                 type="button"
                 data-testid="specimen-export-svg-btn"
                 onClick={handleExportSvg}
-                className="studio-btn-primary inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-none cursor-pointer"
+                className="studio-btn-primary inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-[5px] cursor-pointer"
               >
                 <DownloadSimple weight="bold" className="w-3.5 h-3.5" />
                 <span>{tr('Export SVG', 'تصدير SVG')}</span>
@@ -391,9 +393,9 @@ export function PreviewSpecimenPanel({
                 type="button"
                 data-testid="specimen-export-pdf-btn"
                 onClick={handleExportPdf}
-                className="studio-btn-elevated inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-none cursor-pointer"
+                className="studio-btn inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-[5px] cursor-pointer"
               >
-                <Printer weight="fill" className="w-3.5 h-3.5" />
+                <Printer weight="regular" className="w-3.5 h-3.5 text-[#8E95A2]" />
                 <span>{tr('Print / PDF', 'طباعة / PDF')}</span>
               </button>
             </div>
@@ -407,12 +409,12 @@ export function PreviewSpecimenPanel({
               value={sampleText}
               onChange={(e) => onChangeSampleText(e.target.value)}
               aria-label={tr('Specimen waterfall text', 'نص عينة التدرج')}
-              className={`flex-1 min-w-[240px] px-3.5 py-1.5 text-right text-lg font-arabic-specimen ${STUDIO_TEXT_INPUT_BASE}`}
+              className={`flex-1 min-w-[240px] px-3.5 py-1.5 text-right text-lg font-arabic-specimen rounded-[6px] ${STUDIO_TEXT_INPUT_BASE}`}
             />
             {exportStatus && (
               <span
                 data-testid="specimen-export-feedback"
-                className="inline-flex items-center gap-1 text-[11px] text-[#8CC63F]"
+                className="inline-flex items-center gap-1 text-[11px] text-[#A8DF5C]"
               >
                 <Check weight="bold" className="w-3.5 h-3.5" />
                 {exportStatus}
@@ -425,23 +427,23 @@ export function PreviewSpecimenPanel({
         <article
           data-testid="specimen-sheet"
           data-specimen-theme={theme}
-          className={`border transition-colors p-6 sm:p-8 space-y-6 ${
+          className={`border rounded-[10px] transition-colors p-7 sm:p-9 space-y-7 ${
             isDark
-              ? 'bg-[#181B22] border-[#3A3E47] text-[#F2F5FA]'
-              : 'bg-[#FAF9F6] border-[#D8D4CB] text-[#15181E]'
+              ? 'bg-[#0F1115] border-white/[0.08] text-[#F2F5FA]'
+              : 'bg-[#FAF9F6] border-[#DFDCD4] text-[#15181E]'
           }`}
         >
           {/* Editorial Specimen Header */}
           <header
             className={`pb-5 border-b flex flex-wrap items-end justify-between gap-4 ${
-              isDark ? 'border-[#343944]' : 'border-[#D8D4CB]'
+              isDark ? 'border-white/[0.07]' : 'border-[#DFDCD4]'
             }`}
           >
             <div>
               <div
-                className={`text-[11px] font-bold ${
-                  locale === 'en' ? 'font-mono uppercase tracking-[0.18em]' : ''
-                } ${isDark ? 'text-[#8CC63F]' : 'text-[#4E8219]'}`}
+                className={`text-[10.5px] font-semibold ${
+                  locale === 'en' ? 'font-mono uppercase tracking-[0.16em]' : ''
+                } ${isDark ? 'text-[#8E95A2]' : 'text-[#5D6472]'}`}
               >
                 {tr('Arabic Type Specimen', 'بطاقة عينة الخط العربي')}
               </div>
@@ -535,10 +537,10 @@ export function PreviewSpecimenPanel({
 
             <div
               data-testid="specimen-waterfall-list"
-              className={`divide-y border ${
+              className={`divide-y border rounded-[8px] overflow-hidden ${
                 isDark
-                  ? 'divide-[#2C313C] border-[#2E3440] bg-[#14171C]'
-                  : 'divide-[#E3DFD7] border-[#D8D4CB] bg-[#FFFFFF]'
+                  ? 'divide-white/[0.06] border-white/[0.07] bg-[#14171D]'
+                  : 'divide-[#E6E2DA] border-[#DFDCD4] bg-[#FFFFFF]'
               }`}
             >
               {WATERFALL_SIZES.map((sizePx) => (
@@ -550,7 +552,7 @@ export function PreviewSpecimenPanel({
                   <span
                     dir="ltr"
                     className={`w-12 shrink-0 text-[11px] font-mono tabular-nums ${
-                      isDark ? 'text-[#8E95A2]' : 'text-[#6A7180]'
+                      isDark ? 'text-[#7C8596]' : 'text-[#6A7180]'
                     }`}
                   >
                     {sizePx}px
@@ -581,13 +583,13 @@ export function PreviewSpecimenPanel({
           <section data-testid="specimen-real-world-section" className="space-y-2.5">
             <div className="flex items-center justify-between">
               <h3
-                className={`text-[11px] font-bold flex items-center gap-1.5 ${
+                className={`text-[10.5px] font-semibold flex items-center gap-1.5 ${
                   locale === 'en' ? 'font-mono uppercase tracking-[0.14em]' : ''
-                } ${isDark ? 'text-[#8CC63F]' : 'text-[#4E8219]'}`}
+                } ${isDark ? 'text-[#8E95A2]' : 'text-[#5D6472]'}`}
               >
                 <span>{tr('Real-World Context Proof', 'معاينة الاستخدام الواقعي')}</span>
               </h3>
-              <span className={`text-[11px] ${isDark ? 'text-[#8E95A2]' : 'text-[#5D6472]'}`}>
+              <span className={`text-[11px] ${isDark ? 'text-[#7C8596]' : 'text-[#5D6472]'}`}>
                 {tr('UI · Editorial · Tashkeel', 'واجهة تطبيق · مقال · تشكيل كامل')}
               </span>
             </div>
@@ -597,10 +599,10 @@ export function PreviewSpecimenPanel({
                 <div
                   key={card.id}
                   data-testid={`specimen-context-card-${card.id}`}
-                  className={`p-3.5 border space-y-2 ${
+                  className={`p-4 border rounded-[8px] space-y-2.5 ${
                     isDark
-                      ? 'bg-[#14171C] border-[#2E3440]'
-                      : 'bg-[#FFFFFF] border-[#D8D4CB]'
+                      ? 'bg-[#14171D] border-white/[0.07]'
+                      : 'bg-[#FFFFFF] border-[#DFDCD4]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-current/10">
@@ -610,7 +612,7 @@ export function PreviewSpecimenPanel({
                     <span
                       dir="ltr"
                       className={`font-mono text-[10px] ${
-                        isDark ? 'text-[#8CC63F]' : 'text-[#4E8219]'
+                        isDark ? 'text-[#8E95A2]' : 'text-[#5D6472]'
                       }`}
                     >
                       {card.sizePx}px
@@ -668,22 +670,22 @@ export function PreviewSpecimenPanel({
           <section data-testid="specimen-joining-matrix-section" className="space-y-2.5">
             <div className="flex items-center justify-between">
               <h3
-                className={`text-[11px] font-bold flex items-center gap-1.5 ${
+                className={`text-[10.5px] font-semibold flex items-center gap-1.5 ${
                   locale === 'en' ? 'font-mono uppercase tracking-[0.14em]' : ''
-                } ${isDark ? 'text-[#8CC63F]' : 'text-[#4E8219]'}`}
+                } ${isDark ? 'text-[#8E95A2]' : 'text-[#5D6472]'}`}
               >
                 <span>{tr('Arabic Joining Matrix', 'مصفوفة فحص الوصلات العربية')}</span>
               </h3>
-              <span className={`text-[11px] ${isDark ? 'text-[#8E95A2]' : 'text-[#5D6472]'}`}>
+              <span className={`text-[11px] ${isDark ? 'text-[#7C8596]' : 'text-[#5D6472]'}`}>
                 {tr('Click any row to load into waterfall', 'انقر على أي صف لتحميله في تدرّج الأحجام')}
               </span>
             </div>
 
             <div
-              className={`divide-y border ${
+              className={`divide-y border rounded-[8px] overflow-hidden ${
                 isDark
-                  ? 'divide-[#2C313C] border-[#2E3440] bg-[#14171C]'
-                  : 'divide-[#E3DFD7] border-[#D8D4CB] bg-[#FFFFFF]'
+                  ? 'divide-white/[0.06] border-white/[0.07] bg-[#14171D]'
+                  : 'divide-[#E6E2DA] border-[#DFDCD4] bg-[#FFFFFF]'
               }`}
             >
               {JOINING_MATRIX_ROWS.map((row) => (
@@ -693,7 +695,7 @@ export function PreviewSpecimenPanel({
                   data-testid={`joining-matrix-row-${row.id}`}
                   onClick={() => onChangeSampleText(row.text)}
                   className={`w-full px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 text-start cursor-pointer transition-colors ${
-                    isDark ? 'hover:bg-[#1D222B]' : 'hover:bg-[#F3F1EC]'
+                    isDark ? 'hover:bg-white/[0.03]' : 'hover:bg-[#F3F1EC]'
                   }`}
                 >
                   <span
@@ -727,9 +729,9 @@ export function PreviewSpecimenPanel({
           <section className="space-y-2.5">
             <div className="flex items-center justify-between">
               <h3
-                className={`text-[11px] font-bold flex items-center gap-1.5 ${
+                className={`text-[10.5px] font-semibold flex items-center gap-1.5 ${
                   locale === 'en' ? 'font-mono uppercase tracking-[0.14em]' : ''
-                } ${isDark ? 'text-[#8CC63F]' : 'text-[#4E8219]'}`}
+                } ${isDark ? 'text-[#8E95A2]' : 'text-[#5D6472]'}`}
               >
                 <span>{tr('Outlined Character Set', 'جدول المحارف المرسومة')}</span>
                 <span dir="ltr" className="font-mono tabular-nums normal-case tracking-normal">
@@ -737,7 +739,7 @@ export function PreviewSpecimenPanel({
                 </span>
               </h3>
               <span
-                className={`text-[11px] ${isDark ? 'text-[#8E95A2]' : 'text-[#5D6472]'}`}
+                className={`text-[11px] ${isDark ? 'text-[#7C8596]' : 'text-[#5D6472]'}`}
               >
                 {tr('Click any glyph to inspect in Workspace', 'انقر على أي حرف لفتحه في مساحة الرسم')}
               </span>
@@ -745,10 +747,10 @@ export function PreviewSpecimenPanel({
 
             {outlinedGlyphs.length === 0 ? (
               <div
-                className={`p-6 text-center text-xs border ${
+                className={`p-6 text-center text-xs border rounded-[8px] ${
                   isDark
-                    ? 'border-[#2E3440] text-[#8E95A2]'
-                    : 'border-[#D8D4CB] text-[#5D6472]'
+                    ? 'border-white/[0.07] text-[#7C8596]'
+                    : 'border-[#DFDCD4] text-[#5D6472]'
                 }`}
               >
                 {tr(
@@ -766,10 +768,10 @@ export function PreviewSpecimenPanel({
                     key={glyph.id}
                     type="button"
                     onClick={() => onOpenGlyph(glyph.id)}
-                    className={`p-2 border text-center flex flex-col items-center gap-1.5 transition-colors cursor-pointer ${
+                    className={`p-2 border rounded-[6px] text-center flex flex-col items-center gap-1.5 transition-colors cursor-pointer ${
                       isDark
-                        ? 'bg-[#14171C] border-[#2E3440] hover:border-[#8CC63F]'
-                        : 'bg-[#FFFFFF] border-[#D8D4CB] hover:border-[#4E8219]'
+                        ? 'bg-[#14171D] border-white/[0.06] hover:bg-[#1B202A] hover:border-white/[0.16]'
+                        : 'bg-[#FFFFFF] border-[#DFDCD4] hover:border-[#4E8219]'
                     }`}
                   >
                     <div
@@ -782,7 +784,7 @@ export function PreviewSpecimenPanel({
                         fontMetrics={m}
                         glyphsById={glyphsById}
                         fillColor={isDark ? '#F2F5FA' : '#15181E'}
-                        baselineColor={isDark ? '#2E3440' : '#D8D4CB'}
+                        baselineColor={isDark ? 'rgba(255,255,255,0.12)' : '#D8D4CB'}
                       />
                     </div>
                     <span

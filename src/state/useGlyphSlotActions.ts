@@ -37,6 +37,11 @@ import {
 import { createDefaultGlyphMetrics } from '../domain/fontUnits';
 import { propagateLinkedMetrics } from '../domain/metricsLinking';
 import {
+  generateVariableMastersFromSpines,
+  type GenerateVariableMastersResult,
+} from '../domain/variable/spineMasterGenerator';
+import type { VariableFontConfig } from '../domain/variable/variableTypes';
+import {
   createProjectSnapshotRecord,
   MAX_SNAPSHOTS_PER_PROJECT,
 } from '../domain/projectSnapshots';
@@ -195,6 +200,105 @@ export function useGlyphSlotActions({
   const updateValidationConfig = useCallback(
     (validationConfig: ProjectValidationConfig) => {
       updateActiveProject((project) => ({ ...project, validationConfig }), true);
+    },
+    [updateActiveProject],
+  );
+
+  const updateVariableFontConfig = useCallback(
+    (variableFont: VariableFontConfig | undefined) => {
+      updateActiveProject((project) => ({ ...project, variableFont }), true);
+    },
+    [updateActiveProject],
+  );
+
+  const syncVariableFontMasters = useCallback(
+    (options?: {
+      preserveManualGlyphLayers?: boolean;
+      enableContrastAxis?: boolean;
+    }): GenerateVariableMastersResult | null => {
+      const currentProject = projectsRef.current.find(
+        (p) => p.id === activeProjectIdRef.current,
+      );
+      if (!currentProject) return null;
+      const generated = generateVariableMastersFromSpines(currentProject, {
+        preserveManualGlyphLayers: options?.preserveManualGlyphLayers ?? true,
+        enableContrastAxis: options?.enableContrastAxis,
+      });
+      updateActiveProject(
+        (project) => ({
+          ...project,
+          variableFont: generated.variableFont,
+        }),
+        true,
+      );
+      const axisTags = generated.variableFont.axes.map((a) => a.tag).join(' + ');
+      if (options?.enableContrastAxis === true) {
+        notify(
+          'success',
+          trStore(
+            `Enabled 2nd Arabic axis CNTR (Nib Contrast 0–100) across ${generated.summary.masterCount} masters (${axisTags}).`,
+            `تم تفعيل المحور العربي الثاني CNTR (تباين القلم 0–100) عبر ${generated.summary.masterCount} ماسترز (${axisTags}).`,
+          ),
+        );
+      } else if (options?.enableContrastAxis === false) {
+        notify(
+          'success',
+          trStore(
+            `Switched back to single-axis Weight (${axisTags}) with ${generated.summary.masterCount} masters.`,
+            `تم العودة إلى محور السماكة الأحادي (${axisTags}) مع ${generated.summary.masterCount} ماسترز.`,
+          ),
+        );
+      } else {
+        notify(
+          'success',
+          trStore(
+            `Synced ${generated.summary.masterCount} Variable Font masters (${axisTags} · ${generated.summary.compatibleGlyphCount} topologically compatible glyphs).`,
+            `تمت مزامنة ${generated.summary.masterCount} ماسترز للخط المتغير (${axisTags} · ${generated.summary.compatibleGlyphCount} محرفاً متوافقاً طوبولوجياً).`,
+          ),
+        );
+      }
+      return generated;
+    },
+    [activeProjectIdRef, notify, projectsRef, updateActiveProject],
+  );
+
+  const setActiveVariableMaster = useCallback(
+    (masterId: string | null) => {
+      updateActiveProject(
+        (project) => {
+          if (!project.variableFont) return project;
+          return {
+            ...project,
+            variableFont: {
+              ...project.variableFont,
+              activeMasterId: masterId,
+            },
+          };
+        },
+        false,
+      );
+    },
+    [updateActiveProject],
+  );
+
+  const setVariablePreviewCoordinates = useCallback(
+    (coordinates: Record<string, number>) => {
+      updateActiveProject(
+        (project) => {
+          if (!project.variableFont) return project;
+          return {
+            ...project,
+            variableFont: {
+              ...project.variableFont,
+              previewCoordinates: {
+                ...project.variableFont.previewCoordinates,
+                ...coordinates,
+              },
+            },
+          };
+        },
+        false,
+      );
     },
     [updateActiveProject],
   );
@@ -1209,6 +1313,10 @@ export function useGlyphSlotActions({
     updateShapingConfig,
     updateExportConfig,
     updateValidationConfig,
+    updateVariableFontConfig,
+    syncVariableFontMasters,
+    setActiveVariableMaster,
+    setVariablePreviewCoordinates,
     updateKerningPairs,
     updateKerningClasses,
     updateGlyphSlot,

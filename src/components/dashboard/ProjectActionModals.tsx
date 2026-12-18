@@ -36,19 +36,19 @@ export function ProjectActionModals({
     <>
       {renameTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-[2px] p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="rename-project-title"
           dir={locale === 'ar' ? 'rtl' : 'ltr'}
         >
-          <div className="w-full max-w-md bg-[#242830] border border-[#494F5C] rounded-none p-5 space-y-4">
-            <h2 id="rename-project-title" className="text-sm font-semibold text-[#DCE0E8]">
+          <div className="w-full max-w-md bg-[#1A1E26] border border-white/[0.11] rounded-[12px] shadow-[0_24px_64px_rgba(0,0,0,0.6)] p-5 space-y-4">
+            <h2 id="rename-project-title" className="text-sm font-semibold text-[#F2F5FA]">
               {tr('Rename Font Project', 'إعادة تسمية مشروع الخط')}
             </h2>
             <form onSubmit={onSubmitRename} className="space-y-3.5">
               <div>
-                <label htmlFor="rename-family" className="block text-xs text-[#B8BEC9] mb-1">
+                <label htmlFor="rename-family" className="block text-xs text-[#A8B0BE] mb-1">
                   {tr('Family Name', 'اسم العائلة')}
                 </label>
                 <input
@@ -61,7 +61,7 @@ export function ProjectActionModals({
                 />
               </div>
               <div>
-                <label htmlFor="rename-style" className="block text-xs text-[#B8BEC9] mb-1">
+                <label htmlFor="rename-style" className="block text-xs text-[#A8B0BE] mb-1">
                   {tr('Style Name', 'النمط / الوزن')}
                 </label>
                 <input
@@ -78,13 +78,13 @@ export function ProjectActionModals({
                 <button
                   type="button"
                   onClick={onCloseRename}
-                  className="px-3.5 py-1.5 text-xs studio-btn rounded-none cursor-pointer"
+                  className="px-3.5 py-1.5 text-xs studio-btn rounded-[5px] cursor-pointer"
                 >
                   {tr('Cancel', 'إلغاء')}
                 </button>
                 <button
                   type="submit"
-                  className="px-3.5 py-1.5 text-xs studio-btn-primary rounded-none cursor-pointer"
+                  className="px-3.5 py-1.5 text-xs studio-btn-primary rounded-[5px] cursor-pointer"
                 >
                   {tr('Save Name', 'حفظ الاسم')}
                 </button>
@@ -96,20 +96,20 @@ export function ProjectActionModals({
 
       {deleteTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-[2px] p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-project-title"
           dir={locale === 'ar' ? 'rtl' : 'ltr'}
         >
-          <div className="w-full max-w-sm bg-[#242830] border border-[#494F5C] rounded-none p-5 space-y-4">
-            <h2 id="delete-project-title" className="text-sm font-semibold text-[#DCE0E8]">
+          <div className="w-full max-w-sm bg-[#1A1E26] border border-white/[0.11] rounded-[12px] shadow-[0_24px_64px_rgba(0,0,0,0.6)] p-5 space-y-4">
+            <h2 id="delete-project-title" className="text-sm font-semibold text-[#F2F5FA]">
               {tr(
                 `Delete "${deleteTarget.metadata.familyName} ${deleteTarget.metadata.styleName}"?`,
                 `حذف "${deleteTarget.metadata.familyName} ${deleteTarget.metadata.styleName}"؟`,
               )}
             </h2>
-            <p className="text-xs text-[#B8BEC9]">
+            <p className="text-xs text-[#A8B0BE]">
               {tr(
                 `Removes ${deleteTarget.glyphs.length} slots permanently.`,
                 `سيتم حذف ${deleteTarget.glyphs.length} خانة نهائياً.`,
@@ -119,7 +119,7 @@ export function ProjectActionModals({
               <button
                 type="button"
                 onClick={onCloseDelete}
-                className="px-3.5 py-1.5 text-xs studio-btn rounded-none cursor-pointer"
+                className="px-3.5 py-1.5 text-xs studio-btn rounded-[5px] cursor-pointer"
               >
                 {tr('Cancel', 'إلغاء')}
               </button>
@@ -130,7 +130,7 @@ export function ProjectActionModals({
                   onCloseDelete();
                   await onConfirmDelete(id);
                 }}
-                className="px-3.5 py-1.5 text-xs studio-btn-danger rounded-none cursor-pointer"
+                className="px-3.5 py-1.5 text-xs studio-btn-danger rounded-[5px] cursor-pointer"
               >
                 {tr('Delete', 'حذف')}
               </button>

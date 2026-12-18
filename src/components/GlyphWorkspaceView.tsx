@@ -12,6 +12,10 @@ import { WorkspaceLiveWordStrip } from './workspace/WorkspaceLiveWordStrip';
 import { WorkspaceTopRulerRow, WorkspaceVerticalRuler } from './workspace/WorkspaceRulers';
 import { WorkspaceToolDock } from './workspace/WorkspaceToolDock';
 import { WorkspaceToolRail } from './workspace/WorkspaceToolRail';
+import {
+  MasterSwitcherStrip,
+  useActiveMasterPreview,
+} from './workspace/MasterSwitcherStrip';
 import type { GlyphWorkspaceViewProps } from './workspace/workspaceTypes';
 
 export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
@@ -26,14 +30,22 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
     onGoToInventory,
     hasOpenTabs = true,
     onReopenGlyph,
+    onSelectVariableMaster,
+    onSyncVariableMasters,
   } = props;
 
   const isDesktopLg = useMediaQuery('(min-width: 1024px)');
   const [inspectorDrawerOpen, setInspectorDrawerOpen] = useState(false);
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
   const [liveWordCollapsed, setLiveWordCollapsed] = useState(false);
+  const [showMasterOverlay, setShowMasterOverlay] = useState(true);
   const ws = useWorkspaceInteraction(props);
   const { setWorkspaceStatus, clearWorkspaceStatus } = useStudioStatus();
+  const { overlay: activeMasterOverlay } = useActiveMasterPreview(
+    project,
+    ws.glyph,
+    showMasterOverlay,
+  );
 
   // Desktop focus shortcuts: Ctrl/Cmd+\ toggles docked inspector; Tab toggles Zen focus mode
   // (in Nodes mode with an editable outline, Tab/Shift+Tab is reserved for cycling vector nodes)
@@ -136,7 +148,7 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
               <button
                 type="button"
                 onClick={() => onReopenGlyph(glyph.id)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs studio-btn-primary rounded-none cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs studio-btn-primary cursor-pointer"
               >
                 <PenNib weight="fill" className="w-3.5 h-3.5" />
                 <span>{glyph.productionName}</span>
@@ -149,7 +161,17 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
   }
 
   const canvasDrawingArea = (
-    <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden bg-[#14171C] select-none">
+    <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden bg-[#0F1115] select-none">
+        {project.variableFont?.enabled && onSelectVariableMaster && onSyncVariableMasters && (
+          <MasterSwitcherStrip
+            project={project}
+            glyph={glyph}
+            showMasterOverlay={showMasterOverlay}
+            onToggleMasterOverlay={() => setShowMasterOverlay((prev) => !prev)}
+            onSelectMaster={(masterId) => onSelectVariableMaster(masterId)}
+            onSyncMasters={onSyncVariableMasters}
+          />
+        )}
         <WorkspaceTopRulerRow
           fontMetrics={project.metrics}
           viewport={ws.viewport}
@@ -197,6 +219,7 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
           <WorkspaceCanvas
             project={project}
             glyph={glyph}
+            activeMasterOverlay={activeMasterOverlay}
             canvasHostRef={ws.canvasHostRef}
             canvasSize={ws.canvasSize}
             viewport={ws.viewport}
@@ -353,7 +376,7 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
   );
 
   const canvasViewportStack = (
-    <div dir={locale === 'ar' ? 'rtl' : 'ltr'} className="flex-1 min-w-0 min-h-0 flex overflow-hidden bg-[#14171C]">
+    <div dir={locale === 'ar' ? 'rtl' : 'ltr'} className="flex-1 min-w-0 min-h-0 flex overflow-hidden bg-[#0F1115]">
       <WorkspaceToolDock
         effectiveTool={ws.effectiveTool}
         showNodes={ws.showNodes}

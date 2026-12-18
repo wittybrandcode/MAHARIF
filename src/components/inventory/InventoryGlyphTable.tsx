@@ -61,22 +61,22 @@ export function InventoryGlyphTable({
       data-virtualized={range.virtualized ? 'true' : 'false'}
       data-total-count={glyphs.length}
       data-rendered-count={visibleGlyphs.length}
-      className="bg-[#22252A] border border-[#434853] rounded-none overflow-x-auto"
+      className="bg-[#1A1E26] border border-white/[0.08] rounded-[8px] overflow-x-auto"
     >
       <table className="w-full text-start border-collapse text-xs">
         <thead className="sticky top-0 z-10">
-          <tr className="border-b border-[#434853] bg-[#2A2E37] text-[11px] font-medium text-[#8E95A2]">
-            <th className="py-2 px-3 text-start">{tr('Ref', 'المرجع')}</th>
-            <th className="py-2 px-3 text-start">{tr('Production Name', 'الاسم البرمجي')}</th>
-            <th className="py-2 px-3 text-start">{tr('Arabic / Name', 'العربي / الاسم')}</th>
-            <th className="py-2 px-3 text-start">{tr('Form', 'الشكل')}</th>
-            <th className="py-2 px-3 text-start">{tr('Encoding', 'الترميز')}</th>
-            <th className="py-2 px-3 text-start">{tr('Status', 'الحالة')}</th>
-            <th className="py-2 px-3 text-end">{tr('Advance', 'العرض')}</th>
-            <th className="py-2 px-3 text-end">{tr('Action', 'إجراء')}</th>
+          <tr className="border-b border-white/[0.07] bg-[#181C24] text-[10.5px] font-medium text-[#8E95A2]">
+            <th className="py-2.5 px-3 text-start">{tr('Ref', 'المرجع')}</th>
+            <th className="py-2.5 px-3 text-start">{tr('Production Name', 'الاسم البرمجي')}</th>
+            <th className="py-2.5 px-3 text-start">{tr('Arabic / Name', 'العربي / الاسم')}</th>
+            <th className="py-2.5 px-3 text-start">{tr('Form', 'الشكل')}</th>
+            <th className="py-2.5 px-3 text-start">{tr('Encoding', 'الترميز')}</th>
+            <th className="py-2.5 px-3 text-start">{tr('Status', 'الحالة')}</th>
+            <th className="py-2.5 px-3 text-end">{tr('Advance', 'العرض')}</th>
+            <th className="py-2.5 px-3 text-end">{tr('Action', 'إجراء')}</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-[#343943]">
+        <tbody className="divide-y divide-white/[0.05]">
           {range.paddingTop > 0 && (
             <tr aria-hidden="true">
               <td colSpan={8} className="p-0 border-0" style={{ height: range.paddingTop }} />
@@ -95,12 +95,12 @@ export function InventoryGlyphTable({
                   onOpenCardContextMenu(e.clientX, e.clientY, glyph.id);
                 }}
                 className={`h-[49px] cursor-pointer transition-colors ${
-                  isSelected ? 'bg-[#2A2E37]' : 'hover:bg-[#262A32]'
+                  isSelected ? 'bg-white/[0.05]' : 'hover:bg-white/[0.025]'
                 }`}
               >
                 <td className="py-2 px-3">
                   {glyphHasResolvedArtwork(glyph, glyphsById) ? (
-                    <div className="w-8 h-8 bg-[#16181D] border border-[#3A3E47] rounded-none overflow-hidden">
+                    <div className="w-8 h-8 bg-[#0F1115] border border-white/[0.08] rounded-[4px] overflow-hidden">
                       <GlyphOutlineThumb
                         glyph={glyph}
                         fontMetrics={project.metrics}
@@ -117,12 +117,12 @@ export function InventoryGlyphTable({
                 <td
                   dir="ltr"
                   className={`py-2 px-3 font-mono text-start ${
-                    isSelected ? 'text-[#8CC63F] font-semibold' : 'text-[#DCE0E8]'
+                    isSelected ? 'text-[#A8DC63] font-semibold' : 'text-[#E5E9F0]'
                   }`}
                 >
                   {glyph.productionName}
                 </td>
-                <td className="py-2 px-3 text-[#B8BEC9]">
+                <td className="py-2 px-3 text-[#C7CDD8]">
                   {glyph.transliteration}{' '}
                   <span className="text-[#8E95A2]" dir="rtl">
                     ({glyph.arabicName})
@@ -139,7 +139,7 @@ export function InventoryGlyphTable({
                 <td className="py-2 px-3">
                   <InventoryStatusIndicator status={glyph.status} locale={locale} />
                 </td>
-                <td dir="ltr" className="py-2 px-3 text-end font-mono tabular-nums text-[#DCE0E8]">
+                <td dir="ltr" className="py-2 px-3 text-end font-mono tabular-nums text-[#E5E9F0]">
                   {glyph.metrics.advanceWidth}
                 </td>
                 <td className="py-2 px-3 text-end">
@@ -159,12 +159,12 @@ export function InventoryGlyphTable({
                           onSelectGlyph(glyph.id);
                           onOpenImportModal(glyph.id);
                         }}
-                        className="p-1.5 studio-btn rounded-none cursor-pointer"
+                        className="p-1.5 studio-btn rounded-[5px] cursor-pointer"
                       >
                         {glyph.asset ? (
-                          <ArrowsClockwise weight="fill" className="w-3.5 h-3.5" />
+                          <ArrowsClockwise weight="regular" className="w-3.5 h-3.5" />
                         ) : (
-                          <UploadSimple weight="fill" className="w-3.5 h-3.5" />
+                          <UploadSimple weight="regular" className="w-3.5 h-3.5" />
                         )}
                       </button>
                     </StudioTooltip>
@@ -182,7 +182,7 @@ export function InventoryGlyphTable({
                           e.stopPropagation();
                           onOpenWorkspace(glyph.id);
                         }}
-                        className="p-1.5 studio-btn-primary rounded-none cursor-pointer"
+                        className="p-1.5 studio-btn-elevated text-[#A8DC63] rounded-[5px] cursor-pointer"
                       >
                         <PenNib weight="fill" className="w-3.5 h-3.5" />
                       </button>

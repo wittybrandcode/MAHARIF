@@ -239,8 +239,8 @@ export function GlyphAnchorsMatrixSection({
   };
 
   return (
-    <section className="space-y-3">
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-px bg-[#3A3E47] border border-[#434853] rounded-none overflow-hidden">
+    <section className="space-y-4">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-px bg-white/[0.06] border border-white/[0.08] rounded-[8px] overflow-hidden">
         {[
           [tr('Outlined', 'مرسوم'), `${stats.importedCount} / ${totalGlyphs}`],
           [tr('With Anchors', 'بأنكورز'), `${stats.withAnchors}`],
@@ -248,9 +248,9 @@ export function GlyphAnchorsMatrixSection({
           [tr('Linked Metrics', 'مقاييس مرتبطة'), `${stats.linkedMetricsCount}`],
           [tr('Avg Advance', 'متوسط العرض'), `${stats.avgAdvance}u`],
         ].map(([lbl, val]) => (
-          <div key={lbl} className="bg-[#242830] px-4 py-2.5">
-            <div className="text-[11px] text-[#8E95A2]">{lbl}</div>
-            <div className="text-sm font-mono font-bold tabular-nums text-[#DCE0E8] mt-0.5">
+          <div key={lbl} className="bg-[#1A1E26] px-4 py-3">
+            <div className="text-[11px] text-[#7D8594]">{lbl}</div>
+            <div className="text-[14px] font-mono font-semibold tabular-nums text-[#F5F7FA] mt-0.5">
               {val}
             </div>
           </div>
@@ -301,7 +301,7 @@ export function GlyphAnchorsMatrixSection({
             data-testid="toggle-family-optical-balance"
             aria-expanded={showOpticalBalance}
             onClick={() => setShowOpticalBalance((v) => !v)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-none cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium rounded-[5px] cursor-pointer whitespace-nowrap ${
               showOpticalBalance ? 'studio-btn-active' : 'studio-btn'
             }`}
           >
@@ -314,7 +314,7 @@ export function GlyphAnchorsMatrixSection({
             data-testid="batch-auto-place-anchors"
             disabled={pendingBatchUpdatesCount === 0}
             onClick={onBatchAutoPlace}
-            className="studio-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-none cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+            className="studio-btn-primary inline-flex items-center gap-1.5 h-8 px-3 text-xs rounded-[5px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
           >
             <Sparkle weight="fill" className="w-3.5 h-3.5" />
             {tr('Auto-Place', 'وضع تلقائي')} ({pendingBatchUpdatesCount})
@@ -366,21 +366,21 @@ export function GlyphAnchorsMatrixSection({
         data-virtualized={range.virtualized ? 'true' : 'false'}
         data-total-count={filteredRows.length}
         data-rendered-count={visibleRows.length}
-        className="bg-[#242830] border border-[#434853] rounded-none overflow-x-auto max-h-[540px] overflow-y-auto"
+        className="bg-[#1A1E26] border border-white/[0.08] rounded-[8px] overflow-x-auto max-h-[540px] overflow-y-auto"
       >
         <table className="w-full text-start border-collapse text-xs">
-          <thead className="sticky top-0 z-10 bg-[#2A2E37] border-b border-[#3A3E47] text-[11px] font-bold uppercase tracking-wider text-[#B8BEC9]">
+          <thead className="sticky top-0 z-10 bg-[#181C24] border-b border-white/[0.07] text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#A8B0BE]">
             <tr>
-              <th className="py-2 px-3 text-start">{tr('Glyph', 'الحرف')}</th>
-              <th className="py-2 px-3 text-start">{tr('Form', 'الشكل')}</th>
-              <th className="py-2 px-3 text-end">{tr('Advance', 'العرض')}</th>
-              <th className="py-2 px-3 text-end">LSB</th>
-              <th className="py-2 px-3 text-end">RSB</th>
-              <th className="py-2 px-3 text-start">{tr('Anchors', 'الأنكورز')}</th>
-              <th className="py-2 px-3 text-end">{tr('Actions', 'إجراء')}</th>
+              <th className="py-2.5 px-3 text-start">{tr('Glyph', 'الحرف')}</th>
+              <th className="py-2.5 px-3 text-start">{tr('Form', 'الشكل')}</th>
+              <th className="py-2.5 px-3 text-end">{tr('Advance', 'العرض')}</th>
+              <th className="py-2.5 px-3 text-end">LSB</th>
+              <th className="py-2.5 px-3 text-end">RSB</th>
+              <th className="py-2.5 px-3 text-start">{tr('Anchors', 'الأنكورز')}</th>
+              <th className="py-2.5 px-3 text-end">{tr('Actions', 'إجراء')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#2B303A]">
+          <tbody className="divide-y divide-white/[0.05]">
             {range.paddingTop > 0 && (
               <tr aria-hidden="true">
                 <td colSpan={7} className="p-0 border-0" style={{ height: range.paddingTop }} />
@@ -408,15 +408,15 @@ export function GlyphAnchorsMatrixSection({
                     onClick={() => setSelectedGlyphId(glyph.id)}
                     className={`cursor-pointer transition-colors ${
                       isSelectedRow
-                        ? 'bg-[#25301B]/65 hover:bg-[#29351E]/80'
+                        ? 'bg-[#8CC63F]/[0.08] hover:bg-[#8CC63F]/[0.11]'
                         : isLinkEditorOpen
-                          ? 'bg-[#282D37] hover:bg-[#2A2E37]'
-                          : 'hover:bg-[#2A2E37]'
+                          ? 'bg-white/[0.04] hover:bg-white/[0.05]'
+                          : 'hover:bg-white/[0.03]'
                     }`}
                   >
                     <td className="py-2 px-3">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-7 h-7 rounded-none bg-[#16181D] border border-[#3A3E47] flex items-center justify-center shrink-0 overflow-hidden">
+                        <div className="w-7 h-7 rounded-[5px] bg-[#111419] border border-white/[0.07] flex items-center justify-center shrink-0 overflow-hidden">
                           {glyphHasResolvedArtwork(glyph, glyphsById) ? (
                             <GlyphOutlineThumb
                               glyph={glyph}
@@ -433,10 +433,10 @@ export function GlyphAnchorsMatrixSection({
                           )}
                         </div>
                         <div className="min-w-0">
-                          <div dir="ltr" className="font-mono text-[#DCE0E8] truncate text-start">
+                          <div dir="ltr" className="font-mono text-[#F5F7FA] truncate text-start">
                             {glyph.productionName}
                           </div>
-                          <div className="text-[11px] text-[#8E95A2] truncate">
+                          <div className="text-[11px] text-[#7D8594] truncate">
                             {locale === 'ar' ? glyph.arabicName : glyph.transliteration}
                             {glyph.unicode ? ` · ${glyph.unicode}` : ''}
                           </div>
@@ -574,9 +574,9 @@ export function GlyphAnchorsMatrixSection({
                         >
                           {glyph.anchors.map((anc) => (
                             <span key={anc.id} className="inline-flex items-center gap-1">
-                              <span className="w-1.5 h-1.5 rounded-none shrink-0 bg-[#8CC63F]" />
+                              <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-[#8CC63F]" />
                               <span>{anc.name}</span>
-                              <span className="text-[#8E95A2]">
+                              <span className="text-[#7D8594]">
                                 ({anc.x},{anc.y})
                               </span>
                             </span>
@@ -603,9 +603,9 @@ export function GlyphAnchorsMatrixSection({
                                 `ربط مقاييس العائلة العربية بالمرجع ${glyph.productionName}`,
                               )}
                               onClick={() => handleLinkArabicFamily(glyph)}
-                              className="studio-btn p-1.5 text-[#38BDF8] hover:text-white rounded-none cursor-pointer"
+                              className="studio-btn p-1.5 text-[#38BDF8] hover:text-white rounded-[5px] cursor-pointer"
                             >
-                              <UsersThree weight="fill" className="w-3.5 h-3.5" />
+                              <UsersThree weight="bold" className="w-3.5 h-3.5" />
                             </button>
                           </StudioTooltip>
                         )}
@@ -628,10 +628,10 @@ export function GlyphAnchorsMatrixSection({
                             onClick={() =>
                               setExpandedLinkGlyphId(isLinkEditorOpen ? null : glyph.id)
                             }
-                            className={`p-1.5 rounded-none cursor-pointer border ${
+                            className={`p-1.5 rounded-[5px] cursor-pointer border transition-colors ${
                               hasAnyLink || isLinkEditorOpen
-                                ? 'bg-[#152431] border-[#38BDF8] text-[#38BDF8]'
-                                : 'studio-btn text-[#9BA2B0] hover:text-[#38BDF8]'
+                                ? 'bg-[#38BDF8]/[0.12] border-[#38BDF8]/45 text-[#7DD3FC]'
+                                : 'studio-btn text-[#A8B0BE] hover:text-[#7DD3FC]'
                             }`}
                           >
                             <LinkSimple weight="bold" className="w-3.5 h-3.5" />
@@ -656,7 +656,7 @@ export function GlyphAnchorsMatrixSection({
                               onClick={() =>
                                 onUpdateGlyph(glyph.id, { anchors: recommended })
                               }
-                              className="studio-btn p-1.5 text-[#8CC63F] rounded-none cursor-pointer"
+                              className="studio-btn p-1.5 text-[#A8DC63] rounded-[5px] cursor-pointer"
                             >
                               <Sparkle weight="fill" className="w-3.5 h-3.5" />
                             </button>
@@ -674,9 +674,9 @@ export function GlyphAnchorsMatrixSection({
                               `فتح ${glyph.productionName} في مساحة الرسم`,
                             )}
                             onClick={() => onOpenWorkspace(glyph.id)}
-                            className="studio-btn-elevated p-1.5 hover:text-[#8CC63F] rounded-none cursor-pointer"
+                            className="studio-btn p-1.5 hover:text-[#F5F7FA] rounded-[5px] cursor-pointer"
                           >
-                            <PenNib weight="fill" className="w-3.5 h-3.5" />
+                            <PenNib weight="bold" className="w-3.5 h-3.5" />
                           </button>
                         </StudioTooltip>
                       </div>
@@ -686,9 +686,9 @@ export function GlyphAnchorsMatrixSection({
                   {isLinkEditorOpen && (
                     <tr
                       data-testid={`metrics-link-editor-${glyph.productionName}`}
-                      className="bg-[#1B1F27]"
+                      className="bg-[#14171D]"
                     >
-                      <td colSpan={7} className="px-4 py-2.5 border-t border-[#3A3E47]">
+                      <td colSpan={7} className="px-4 py-2.5 border-t border-white/[0.06]">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="flex flex-wrap items-center gap-4">
                             {(
@@ -756,7 +756,7 @@ export function GlyphAnchorsMatrixSection({
                                         `فك ربط ${label} للحرف ${glyph.productionName}`,
                                       )}
                                       onClick={() => handleSetSideLink(glyph, side, '')}
-                                      className="studio-btn p-1 text-[#9BA2B0] hover:text-[#F87171] rounded-none cursor-pointer"
+                                      className="studio-btn p-1 text-[#A8B0BE] hover:text-[#F87171] rounded-[5px] cursor-pointer"
                                     >
                                       <LinkBreak weight="bold" className="w-3.5 h-3.5" />
                                     </button>
@@ -769,7 +769,7 @@ export function GlyphAnchorsMatrixSection({
                           <button
                             type="button"
                             onClick={() => setExpandedLinkGlyphId(null)}
-                            className="studio-btn px-2.5 py-1 text-[11px] rounded-none cursor-pointer"
+                            className="studio-btn px-2.5 py-1 text-[11px] rounded-[5px] cursor-pointer"
                           >
                             {tr('Done', 'تم')}
                           </button>

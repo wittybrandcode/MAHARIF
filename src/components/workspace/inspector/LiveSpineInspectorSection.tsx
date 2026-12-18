@@ -84,6 +84,7 @@ export function LiveSpineInspectorSection({
 }: LiveSpineInspectorSectionProps) {
   const { locale, tr } = useUiLocale();
   const [open, setOpen] = useState(true);
+  const [presetsOpen, setPresetsOpen] = useState(false);
   const [scalerOpen, setScalerOpen] = useState(false);
   const [weightMultiplier, setWeightMultiplier] = useState('1.15');
   const [confirmBakeSpineId, setConfirmBakeSpineId] = useState<string | null>(null);
@@ -228,18 +229,18 @@ export function LiveSpineInspectorSection({
   return (
     <div
       data-testid="live-spine-inspector-section"
-      className="space-y-2.5 pb-3 border-b border-[#3A3E47]"
+      className="space-y-2.5 pb-3.5 border-b border-white/[0.07]"
     >
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           data-testid="live-spine-section-toggle"
           onClick={() => setOpen((prev) => !prev)}
-          className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#38BDF8] hover:text-white cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#ECEFF4] hover:text-white cursor-pointer"
         >
           <CaretRight
-            weight="fill"
-            className={`w-3 h-3 text-[#38BDF8] transition-transform ${
+            weight="bold"
+            className={`w-3 h-3 text-[#7C8596] transition-transform ${
               open ? 'rotate-90' : locale === 'ar' ? 'rotate-180' : ''
             }`}
           />
@@ -249,7 +250,7 @@ export function LiveSpineInspectorSection({
           {fontLiveSpines.length > 0 && (
             <span
               dir="ltr"
-              className="px-1.5 py-0.5 bg-[#162733] border border-[#38BDF8]/60 font-mono text-[9.5px] text-[#BAE6FD]"
+              className="px-1.5 py-0.5 rounded-[4px] bg-white/[0.06] border border-white/[0.08] font-mono text-[9.5px] text-[#C7CDD8] tabular-nums"
             >
               {fontLiveSpines.length}
             </span>
@@ -260,9 +261,9 @@ export function LiveSpineInspectorSection({
               data-testid="live-spine-activate-width-tool"
               onClick={onSelectWidthTool}
               title={tr('Switch to Width Tool (W)', 'تفعيل أداة السماكة (W)')}
-              className="studio-btn px-1.5 py-0.5 text-[10px] inline-flex items-center gap-1 rounded-none cursor-pointer"
+              className="studio-btn px-1.5 py-0.5 text-[10px] inline-flex items-center gap-1 cursor-pointer"
             >
-              <ArrowsOutLineHorizontal weight="bold" className="w-3 h-3 text-[#38BDF8]" />
+              <ArrowsOutLineHorizontal weight="bold" className="w-3 h-3 text-[#9AA2B1]" />
               <span>W</span>
             </button>
           )}
@@ -285,7 +286,7 @@ export function LiveSpineInspectorSection({
                       onSelectSpineId(sp.id);
                       onSelectWidthStopId(sp.widthStops[0]?.id ?? null);
                     }}
-                    className={`px-2 py-0.5 text-[10px] font-mono rounded-none cursor-pointer ${
+                    className={`px-2 py-0.5 text-[10px] font-mono cursor-pointer ${
                       isSel ? 'studio-btn-active' : 'studio-btn'
                     }`}
                   >
@@ -298,9 +299,9 @@ export function LiveSpineInspectorSection({
                   type="button"
                   data-testid="inspector-add-new-spine"
                   onClick={onStartDrawLiveSpine}
-                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] rounded-none bg-[#162733] border border-[#38BDF8]/70 text-[#BAE6FD] hover:bg-[#1E3647] cursor-pointer"
+                  className="inline-flex items-center gap-0.5 px-2 py-0.5 text-[10px] studio-btn cursor-pointer"
                 >
-                  <Plus weight="bold" className="w-2.5 h-2.5" />
+                  <Plus weight="bold" className="w-2.5 h-2.5 text-[#9AA2B1]" />
                   <span>{tr('New', 'جديد')}</span>
                 </button>
               )}
@@ -308,14 +309,14 @@ export function LiveSpineInspectorSection({
           )}
 
           {activeSpine ? (
-            <div className="space-y-2.5 p-2 bg-[#16181D] border border-[#2E333D]">
+            <div className="space-y-2.5 p-2.5 bg-[#14171D] border border-white/[0.07] rounded-[8px]">
               {/* Non-destructive status badge + Continue Spine button */}
-              <div className="flex items-center justify-between gap-1.5 pb-1.5 border-b border-[#262B34]">
+              <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-white/[0.06]">
                 <span
                   data-testid="live-spine-non-destructive-badge"
-                  className="inline-flex items-center gap-1.5 px-1.5 py-0.5 bg-[#16231D] text-[9.5px] font-medium text-[#6EE7B7]"
+                  className="inline-flex items-center gap-1.5 text-[10px] font-medium text-[#9AA2B1]"
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#34D399] shrink-0" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#8CC63F] shrink-0" />
                   <span>
                     {tr('Live · Auto-expands on Export', 'حي · يُصدَّر تلقائياً بدون Bake')}
                   </span>
@@ -325,9 +326,9 @@ export function LiveSpineInspectorSection({
                     type="button"
                     data-testid="live-spine-continue"
                     onClick={() => onContinueLiveSpine(activeSpine.id)}
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-none studio-chip text-[9.5px] font-medium text-[#BAE6FD] hover:text-white cursor-pointer shrink-0"
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 studio-chip text-[9.5px] font-medium text-[#C7CDD8] hover:text-white cursor-pointer shrink-0"
                   >
-                    <PenNib weight="fill" className="w-2.5 h-2.5 text-[#38BDF8]" />
+                    <PenNib weight="regular" className="w-2.5 h-2.5 text-[#9AA2B1]" />
                     <span>{tr('Continue', 'متابعة')}</span>
                   </button>
                 )}
@@ -335,7 +336,7 @@ export function LiveSpineInspectorSection({
 
               {/* Mode toggle + visibility / lock */}
               <div className="flex items-center justify-between gap-1.5">
-                <div className="studio-segmented flex flex-1 h-6">
+                <div className="studio-segmented flex flex-1 h-6 p-[2px] gap-[2px]">
                   {(
                     [
                       ['perpendicular', tr('Geometric', 'هندسي')],
@@ -352,17 +353,17 @@ export function LiveSpineInspectorSection({
                           draft.mode = mode;
                         })
                       }
-                      className={`flex-1 h-full text-[10.5px] cursor-pointer transition-colors ${
+                      className={`flex-1 h-full rounded-[3px] text-[10.5px] cursor-pointer transition-colors ${
                         activeSpine.mode === mode
-                          ? 'bg-[#1E2B16] text-[#A3E052] font-semibold shadow-[inset_0_-1.5px_0_#8CC63F]'
-                          : 'bg-transparent text-[#9FA6B4] font-medium hover:text-white hover:bg-[#2B303B]'
+                          ? 'bg-[#252B36] text-[#F5F7FA] font-semibold'
+                          : 'bg-transparent text-[#8E95A2] font-medium hover:text-white hover:bg-white/[0.04]'
                       }`}
                     >
                       {label}
                     </button>
                   ))}
                 </div>
-                <div className="studio-segmented h-6 shrink-0">
+                <div className="studio-segmented h-6 p-[2px] gap-[1px] shrink-0">
                   <button
                     type="button"
                     aria-label={tr('Toggle spine visibility', 'إظهار/إخفاء السبلاين')}
@@ -371,12 +372,12 @@ export function LiveSpineInspectorSection({
                         draft.visible = !draft.visible;
                       })
                     }
-                    className="w-6 h-full flex items-center justify-center bg-transparent text-[#B8BEC9] hover:text-white hover:bg-[#2F3440] cursor-pointer"
+                    className="w-6 h-full rounded-[3px] flex items-center justify-center bg-transparent text-[#9AA2B1] hover:text-white hover:bg-white/[0.06] cursor-pointer"
                   >
                     {activeSpine.visible ? (
                       <Eye weight="fill" className="w-3.5 h-3.5 text-[#8CC63F]" />
                     ) : (
-                      <EyeSlash weight="regular" className="w-3.5 h-3.5 text-[#7D8593]" />
+                      <EyeSlash weight="regular" className="w-3.5 h-3.5 text-[#6F7785]" />
                     )}
                   </button>
                   <button
@@ -387,10 +388,10 @@ export function LiveSpineInspectorSection({
                         draft.locked = !draft.locked;
                       })
                     }
-                    className="w-6 h-full flex items-center justify-center bg-transparent text-[#B8BEC9] hover:text-white hover:bg-[#2F3440] cursor-pointer"
+                    className="w-6 h-full rounded-[3px] flex items-center justify-center bg-transparent text-[#9AA2B1] hover:text-white hover:bg-white/[0.06] cursor-pointer"
                   >
                     {activeSpine.locked ? (
-                      <Lock weight="fill" className="w-3.5 h-3.5 text-[#FBBF24]" />
+                      <Lock weight="fill" className="w-3.5 h-3.5 text-[#F59E0B]" />
                     ) : (
                       <LockOpen weight="regular" className="w-3.5 h-3.5" />
                     )}
@@ -510,20 +511,19 @@ export function LiveSpineInspectorSection({
                   <svg
                     data-testid="live-spine-profile-chart"
                     viewBox={`0 0 ${profileChart.W} ${profileChart.H}`}
-                    className="w-full h-[68px] bg-[#14171C] border border-[#3A3E47] block"
+                    className="w-full h-[60px] bg-[#0F1115] border border-white/[0.07] rounded-[6px] block"
                   >
                     <line
                       x1={profileChart.padX}
                       y1={profileChart.midY}
                       x2={profileChart.W - profileChart.padX}
                       y2={profileChart.midY}
-                      stroke="#38BDF8"
-                      strokeOpacity={0.35}
+                      stroke="rgba(255, 255, 255, 0.16)"
                       strokeDasharray="3 3"
                     />
-                    <path d={profileChart.areaPath} fill="#38BDF8" fillOpacity={0.18} />
-                    <path d={profileChart.topLine} fill="none" stroke="#8CC63F" strokeWidth={1.5} />
-                    <path d={profileChart.botLine} fill="none" stroke="#8CC63F" strokeWidth={1.5} />
+                    <path d={profileChart.areaPath} fill="#8CC63F" fillOpacity={0.14} />
+                    <path d={profileChart.topLine} fill="none" stroke="#8CC63F" strokeWidth={1.4} />
+                    <path d={profileChart.botLine} fill="none" stroke="#8CC63F" strokeWidth={1.4} />
                     {profileChart.stopDots.map(({ stop, cx, topY, botY }) => {
                       const isSel = activeStop?.id === stop.id;
                       return (
@@ -538,24 +538,24 @@ export function LiveSpineInspectorSection({
                             x2={cx}
                             y2={botY}
                             stroke={isSel ? '#FFFFFF' : '#8CC63F'}
-                            strokeWidth={isSel ? 1.5 : 1}
-                            strokeOpacity={0.7}
+                            strokeWidth={isSel ? 1.4 : 1}
+                            strokeOpacity={0.65}
                           />
                           <circle
                             cx={cx}
                             cy={topY}
-                            r={isSel ? 3.5 : 2.6}
-                            fill={isSel ? '#A3E635' : '#14171C'}
+                            r={isSel ? 3.5 : 2.5}
+                            fill={isSel ? '#A8DF5C' : '#0F1115'}
                             stroke="#8CC63F"
-                            strokeWidth={1.3}
+                            strokeWidth={1.25}
                           />
                           <circle
                             cx={cx}
                             cy={botY}
-                            r={isSel ? 3.5 : 2.6}
-                            fill={isSel ? '#A3E635' : '#14171C'}
+                            r={isSel ? 3.5 : 2.5}
+                            fill={isSel ? '#A8DF5C' : '#0F1115'}
                             stroke="#8CC63F"
-                            strokeWidth={1.3}
+                            strokeWidth={1.25}
                           />
                         </g>
                       );
@@ -630,34 +630,53 @@ export function LiveSpineInspectorSection({
                 </div>
               )}
 
-              {/* Built-in Presets */}
-              <div className="space-y-1">
-                <div className="text-[9.5px] font-semibold uppercase tracking-wider text-[#8E95A2]">
-                  {tr('Profile Presets', 'قوالب السماكة')}
-                </div>
-                <div className="grid grid-cols-2 gap-1">
-                  {SPINE_WIDTH_PROFILE_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      data-testid={`spine-preset-${preset.id}`}
-                      onClick={() => onApplySpinePreset(activeSpine.id, preset.id)}
-                      className="px-1.5 py-1 text-[10px] studio-chip rounded-none text-start truncate cursor-pointer hover:text-[#A3E052]"
-                    >
-                      {locale === 'ar' ? preset.labelAr : preset.labelEn}
-                    </button>
-                  ))}
-                </div>
+              {/* Built-in Presets (Progressive Disclosure) */}
+              <div className="rounded-[6px] bg-[#111419] border border-white/[0.07] overflow-hidden">
+                <button
+                  type="button"
+                  data-testid="live-spine-presets-toggle"
+                  aria-expanded={presetsOpen}
+                  onClick={() => setPresetsOpen((prev) => !prev)}
+                  className="w-full px-2 py-1.5 flex items-center justify-between gap-2 text-[10px] font-medium text-[#C7CDD8] hover:text-white hover:bg-white/[0.03] transition-colors cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <CaretRight
+                      weight="bold"
+                      className={`w-2.5 h-2.5 text-[#7C8596] transition-transform ${
+                        presetsOpen ? 'rotate-90' : locale === 'ar' ? 'rotate-180' : ''
+                      }`}
+                    />
+                    <span>{tr('Profile Presets', 'قوالب السماكة')}</span>
+                  </span>
+                  <span dir="ltr" className="text-[9.5px] font-mono text-[#7C8596] tabular-nums">
+                    {SPINE_WIDTH_PROFILE_PRESETS.length}
+                  </span>
+                </button>
+                {presetsOpen && (
+                  <div className="px-2 pb-2 pt-1.5 border-t border-white/[0.06] grid grid-cols-2 gap-1">
+                    {SPINE_WIDTH_PROFILE_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        data-testid={`spine-preset-${preset.id}`}
+                        onClick={() => onApplySpinePreset(activeSpine.id, preset.id)}
+                        className="px-2 py-1 text-[10px] studio-chip text-start truncate cursor-pointer hover:text-white"
+                      >
+                        {locale === 'ar' ? preset.labelAr : preset.labelEn}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Action buttons */}
-              <div className="space-y-1.5 pt-1 border-t border-[#3A3E47]">
+              <div className="space-y-1.5 pt-2 border-t border-white/[0.06]">
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
                     data-testid="live-spine-flip"
                     onClick={() => onFlipSpineProfile(activeSpine.id)}
-                    className="py-1 px-1.5 studio-btn rounded-none inline-flex items-center justify-center gap-1 text-[10px] cursor-pointer"
+                    className="py-1 px-2 studio-btn inline-flex items-center justify-center gap-1 text-[10px] cursor-pointer"
                   >
                     <ArrowsLeftRight weight="bold" className="w-3 h-3" />
                     <span>{tr('Flip Profile', 'عكس البروفايل')}</span>
@@ -666,9 +685,9 @@ export function LiveSpineInspectorSection({
                     type="button"
                     data-testid="live-spine-delete"
                     onClick={() => onDeleteLiveSpine(activeSpine.id)}
-                    className="py-1 px-1.5 studio-btn-danger rounded-none inline-flex items-center justify-center gap-1 text-[10px] cursor-pointer"
+                    className="py-1 px-2 studio-btn-danger inline-flex items-center justify-center gap-1 text-[10px] cursor-pointer"
                   >
-                    <Trash weight="fill" className="w-3 h-3" />
+                    <Trash weight="regular" className="w-3 h-3" />
                     <span>{tr('Delete', 'حذف')}</span>
                   </button>
                 </div>
@@ -684,14 +703,14 @@ export function LiveSpineInspectorSection({
                         'Selectively sync Qalam angle, contrast, caps, or relative width across every live spine in the font',
                         'توحيد انتقائي لزاوية القلم أو التباين أو النهايات أو السماكة النسبية عبر جميع حروف السبلاين الحي',
                       )}
-                      className={`w-full py-1 px-1.5 rounded-none inline-flex items-center justify-between gap-1.5 text-[10px] cursor-pointer ${
+                      className={`w-full py-1 px-2 inline-flex items-center justify-between gap-1.5 text-[10px] cursor-pointer ${
                         qalamSyncOpen
-                          ? 'studio-btn-active text-[#C8F08D]'
-                          : 'studio-btn-elevated text-[#BAE6FD] hover:text-white'
+                          ? 'studio-btn-active'
+                          : 'studio-btn-elevated text-[#DCE0E8] hover:text-white'
                       }`}
                     >
                       <span className="inline-flex items-center gap-1.5">
-                        <PenNib weight="fill" className="w-3 h-3 text-[#38BDF8]" />
+                        <PenNib weight="regular" className="w-3 h-3 text-[#9AA2B1]" />
                         <span>
                           {tr(
                             `Sync Qalam to All (${projectSpineStats.glyphCount}g)`,
@@ -701,7 +720,7 @@ export function LiveSpineInspectorSection({
                       </span>
                       <CaretRight
                         weight="bold"
-                        className={`w-2.5 h-2.5 transition-transform ${
+                        className={`w-2.5 h-2.5 text-[#7C8596] transition-transform ${
                           qalamSyncOpen ? 'rotate-90' : locale === 'ar' ? 'rotate-180' : ''
                         }`}
                       />
@@ -710,7 +729,7 @@ export function LiveSpineInspectorSection({
                     {qalamSyncOpen && (
                       <div
                         data-testid="live-spine-sync-qalam-panel"
-                        className="p-2 bg-[#161920] border border-[#343A46] space-y-2 text-[10px]"
+                        className="p-2.5 bg-[#111419] border border-white/[0.07] rounded-[6px] space-y-2 text-[10px]"
                       >
                         <div className="grid grid-cols-3 gap-1">
                           <label className="inline-flex items-center gap-1 text-[#DCE0E8] cursor-pointer">
@@ -748,7 +767,7 @@ export function LiveSpineInspectorSection({
                         <div className="space-y-1">
                           <div className="flex items-center justify-between text-[9.5px] text-[#8E95A2]">
                             <span>{tr('Relative Width Scale', 'تعديل نسبي للسماكة')}</span>
-                            <span dir="ltr" className="font-mono text-[#8CC63F]">
+                            <span dir="ltr" className="font-mono text-[#B5E472] tabular-nums">
                               {Math.round(syncWidthScale * 100)}%
                             </span>
                           </div>
@@ -764,7 +783,7 @@ export function LiveSpineInspectorSection({
                                 type="button"
                                 data-testid={`qalam-sync-scale-${Math.round(opt.val * 100)}`}
                                 onClick={() => setSyncWidthScale(opt.val)}
-                                className={`py-0.5 text-[9.5px] font-mono rounded-none cursor-pointer ${
+                                className={`py-0.5 text-[9.5px] font-mono cursor-pointer ${
                                   Math.abs(syncWidthScale - opt.val) < 1e-3
                                     ? 'studio-btn-active'
                                     : 'studio-chip text-[#A4ABB8] hover:text-white'
@@ -801,7 +820,7 @@ export function LiveSpineInspectorSection({
                             setSyncWidthScale(1);
                             setQalamSyncOpen(false);
                           }}
-                          className="w-full py-1 px-2 bg-[#1E2B16] border border-[#5B8728] text-[#C8F08D] hover:bg-[#25361B] disabled:opacity-40 rounded-none font-semibold text-[10px] inline-flex items-center justify-center gap-1 cursor-pointer"
+                          className="w-full py-1 px-2 studio-btn-active disabled:opacity-40 font-semibold text-[10px] inline-flex items-center justify-center gap-1 cursor-pointer"
                         >
                           <Check weight="bold" className="w-3 h-3 text-[#8CC63F]" />
                           <span>
@@ -820,7 +839,7 @@ export function LiveSpineInspectorSection({
                 {confirmBakeSpineId === activeSpine.id ? (
                   <div
                     data-testid="live-spine-bake-confirm-box"
-                    className="p-1.5 bg-[#2A1F12] border border-[#FBBF24]/70 space-y-1.5"
+                    className="p-2 bg-[#F59E0B]/[0.1] border border-[#F59E0B]/35 rounded-[6px] space-y-1.5"
                   >
                     <div className="text-[9.5px] text-[#FDE68A] leading-snug">
                       {tr(
@@ -828,7 +847,7 @@ export function LiveSpineInspectorSection({
                         'تحويل نهائي لمحيط ثابت؟ التصدير لا يتطلب Bake ويبقى السبلاين حياً.',
                       )}
                     </div>
-                    <div className="grid grid-cols-2 gap-1">
+                    <div className="grid grid-cols-2 gap-1.5">
                       <button
                         type="button"
                         data-testid="live-spine-bake-confirm"
@@ -836,7 +855,7 @@ export function LiveSpineInspectorSection({
                           setConfirmBakeSpineId(null);
                           onBakeLiveSpine(activeSpine.id);
                         }}
-                        className="py-1 px-1.5 bg-[#B45309] hover:bg-[#D97706] text-white text-[10px] font-semibold rounded-none cursor-pointer"
+                        className="py-1 px-2 bg-[#B45309] hover:bg-[#D97706] text-white text-[10px] font-semibold rounded-[5px] cursor-pointer"
                       >
                         {tr('Confirm Bake', 'تأكيد التحويل')}
                       </button>
@@ -844,7 +863,7 @@ export function LiveSpineInspectorSection({
                         type="button"
                         data-testid="live-spine-bake-cancel"
                         onClick={() => setConfirmBakeSpineId(null)}
-                        className="py-1 px-1.5 studio-btn text-[10px] rounded-none cursor-pointer"
+                        className="py-1 px-2 studio-btn text-[10px] cursor-pointer"
                       >
                         {tr('Cancel', 'إلغاء')}
                       </button>
@@ -859,20 +878,20 @@ export function LiveSpineInspectorSection({
                       'Optional: flatten into static contours for manual outline node sculpting',
                       'اختياري: تسطيح نهائي إلى محيط ثابت للنحت اليدوي',
                     )}
-                    className="w-full py-1 px-1.5 studio-btn rounded-none inline-flex items-center justify-center gap-1 text-[10px] text-[#D9A441] hover:text-[#FBBF24] cursor-pointer"
+                    className="w-full py-1 px-2 studio-btn inline-flex items-center justify-center gap-1 text-[10px] text-[#B8BEC9] hover:text-[#FCD34D] cursor-pointer"
                   >
-                    <Flame weight="fill" className="w-3 h-3" />
+                    <Flame weight="regular" className="w-3 h-3" />
                     <span>{tr('Flatten / Bake Outline (Optional)', 'تحويل نهائي لمحيط ثابت (اختياري)')}</span>
                   </button>
                 )}
               </div>
             </div>
           ) : (
-            <div className="p-2.5 bg-[#16181D] border border-[#3A3E47] space-y-2">
-              <div className="text-[10.5px] text-[#DCE0E8] font-semibold">
+            <div className="p-2.5 bg-[#14171D] border border-white/[0.07] rounded-[8px] space-y-2">
+              <div className="text-[10.5px] text-[#ECEFF4] font-semibold">
                 {tr('How to use Live Variable Spine', 'كيف تستخدم السبلاين الحي المتغير')}
               </div>
-              <ol className="space-y-1 text-[10px] text-[#9BA2B0] leading-relaxed list-decimal list-inside">
+              <ol className="space-y-1 text-[10px] text-[#8E95A2] leading-relaxed list-decimal list-inside">
                 <li>
                   {tr(
                     'Click "Draw New Live Spine" below and place points on canvas.',
@@ -897,9 +916,9 @@ export function LiveSpineInspectorSection({
                   type="button"
                   data-testid="inspector-start-draw-spine"
                   onClick={onStartDrawLiveSpine}
-                  className="w-full py-1.5 px-2 bg-[#162733] border border-[#38BDF8] text-[#BAE6FD] hover:bg-[#1E3647] rounded-none inline-flex items-center justify-center gap-1.5 text-[10.5px] font-semibold cursor-pointer"
+                  className="w-full py-1.5 px-2 studio-btn-elevated inline-flex items-center justify-center gap-1.5 text-[10.5px] font-medium cursor-pointer"
                 >
-                  <PenNib weight="fill" className="w-3.5 h-3.5 text-[#38BDF8]" />
+                  <PenNib weight="regular" className="w-3.5 h-3.5 text-[#8CC63F]" />
                   <span>{tr('Draw New Live Spine', 'ارسم سبلاين حي جديد')}</span>
                 </button>
               )}
@@ -912,9 +931,9 @@ export function LiveSpineInspectorSection({
               type="button"
               data-testid="convert-open-contour-to-spine"
               onClick={() => onConvertOpenContourToLiveSpine(openManualContours[0].id)}
-              className="w-full py-1.5 px-2 studio-btn-primary rounded-none inline-flex items-center justify-center gap-1.5 text-[10.5px] font-semibold cursor-pointer"
+              className="w-full py-1.5 px-2 studio-btn-primary inline-flex items-center justify-center gap-1.5 text-[10.5px] font-semibold cursor-pointer"
             >
-              <MagicWand weight="fill" className="w-3.5 h-3.5" />
+              <MagicWand weight="bold" className="w-3.5 h-3.5" />
               <span>
                 {tr(
                   'Convert Open Path → Live Spine',
@@ -926,24 +945,24 @@ export function LiveSpineInspectorSection({
 
           {/* Project-Wide Spine Weight Scaler */}
           {onScaleProjectLiveSpinesWeight && projectSpineStats.spineCount > 0 && (
-            <div className="bg-[#16181D] border border-[#3A3E47] p-2 space-y-2">
+            <div className="bg-[#14171D] border border-white/[0.07] rounded-[8px] p-2.5 space-y-2">
               <button
                 type="button"
                 data-testid="project-weight-scaler-toggle"
                 onClick={() => setScalerOpen((prev) => !prev)}
-                className="w-full flex items-center justify-between gap-1 text-[10.5px] font-semibold text-[#DCE0E8] cursor-pointer"
+                className="w-full flex items-center justify-between gap-1 text-[10.5px] font-medium text-[#ECEFF4] cursor-pointer"
               >
                 <span className="inline-flex items-center gap-1.5">
-                  <SlidersHorizontal weight="bold" className="w-3.5 h-3.5 text-[#8CC63F]" />
+                  <SlidersHorizontal weight="regular" className="w-3.5 h-3.5 text-[#8E95A2]" />
                   <span>{tr('Project Weight Scaler', 'تعديل وزن المشروع بالكامل')}</span>
                 </span>
-                <span dir="ltr" className="font-mono text-[9.5px] text-[#8E95A2]">
+                <span dir="ltr" className="font-mono text-[9.5px] text-[#7C8596] tabular-nums">
                   {projectSpineStats.spineCount}s / {projectSpineStats.glyphCount}g
                 </span>
               </button>
 
               {scalerOpen && (
-                <div data-testid="project-weight-scaler-panel" className="space-y-2 pt-1 border-t border-[#3A3E47]">
+                <div data-testid="project-weight-scaler-panel" className="space-y-2 pt-2 border-t border-white/[0.06]">
                   <div className="grid grid-cols-4 gap-1" dir="ltr">
                     {['0.75', '0.85', '1.15', '1.25'].map((val) => (
                       <button
@@ -951,7 +970,7 @@ export function LiveSpineInspectorSection({
                         type="button"
                         data-testid={`weight-scale-preset-${val}`}
                         onClick={() => setWeightMultiplier(val)}
-                        className={`py-0.5 font-mono text-[10px] rounded-none cursor-pointer ${
+                        className={`py-0.5 font-mono text-[10px] cursor-pointer ${
                           weightMultiplier === val ? 'studio-btn-active' : 'studio-btn'
                         }`}
                       >
@@ -976,7 +995,7 @@ export function LiveSpineInspectorSection({
                       type="button"
                       data-testid="apply-project-spine-weight-scale"
                       onClick={handleApplyWeightScale}
-                      className="flex-1 h-6 px-2 studio-btn-primary rounded-none inline-flex items-center justify-center gap-1 text-[10.5px] font-semibold cursor-pointer"
+                      className="flex-1 h-6 px-2 studio-btn-primary inline-flex items-center justify-center gap-1 text-[10.5px] font-semibold cursor-pointer"
                     >
                       <Check weight="bold" className="w-3 h-3" />
                       <span>{tr('Scale All Spines', 'تطبيق على الجميع')}</span>

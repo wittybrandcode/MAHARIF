@@ -364,17 +364,17 @@ export function KerningStageCanvas({
   const bridgeHitXPx = seamCenterPx - bridgeHitWidthPx / 2;
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col overflow-y-auto p-3.5 gap-3">
+    <div className="flex-1 min-h-0 flex flex-col overflow-y-auto p-4 gap-3.5 bg-[#14171D]">
       <div
         dir="ltr"
         data-testid="kerning-pair-selector-bar"
-        className="w-full max-w-4xl mx-auto bg-[#242830] border border-[#434853] rounded-none p-2.5 flex flex-wrap items-center gap-2.5"
+        className="w-full max-w-4xl mx-auto bg-[#1A1E26] border border-white/[0.08] rounded-[8px] p-3 flex flex-wrap items-center gap-3"
       >
         <div className="flex-1 min-w-[200px]">
           <label
             htmlFor="kern-left-select"
             dir={locale === 'ar' ? 'rtl' : 'ltr'}
-            className="block text-[10px] font-bold text-[#8CC63F] mb-1"
+            className="block text-[10px] font-semibold uppercase tracking-wider text-[#A8DC63] mb-1"
           >
             {tr('Left (2nd RTL)', 'اليسار (الثاني RTL)')}
           </label>
@@ -398,7 +398,7 @@ export function KerningStageCanvas({
               data-testid="kern-swap-pair"
               aria-label={tr('Swap pair order', 'تبديل ترتيب الزوج')}
               onClick={onSwapPair}
-              className="studio-btn p-2 rounded-none cursor-pointer"
+              className="studio-btn p-2 rounded-[5px] cursor-pointer"
             >
               <ArrowsLeftRight weight="fill" className="w-3.5 h-3.5" />
             </button>
@@ -409,7 +409,7 @@ export function KerningStageCanvas({
           <label
             htmlFor="kern-right-select"
             dir={locale === 'ar' ? 'rtl' : 'ltr'}
-            className="block text-[10px] font-bold text-[#B8BEC9] mb-1"
+            className="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA2B1] mb-1"
           >
             {tr('Right (1st RTL)', 'اليمين (الأول RTL)')}
           </label>
@@ -458,47 +458,47 @@ export function KerningStageCanvas({
             onStepPair?.(action.direction);
           }
         }}
-        className={`bg-[#16181D] border focus:outline-none rounded-none overflow-hidden flex flex-col transition-colors ${
+        className={`bg-[#0F1115] border focus:outline-none rounded-[8px] overflow-hidden flex flex-col transition-colors ${
           isDragging
-            ? 'border-[#8CC63F]'
-            : 'border-[#434853] focus:border-[#8CC63F]'
+            ? 'border-[#8CC63F]/85'
+            : 'border-white/[0.08] focus:border-[#8CC63F]/65'
         }`}
       >
         <div
           dir={locale === 'ar' ? 'rtl' : 'ltr'}
-          className="px-3 py-1.5 border-b border-[#3A3E47] bg-[#242830] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8E95A2]"
+          className="px-3.5 py-2 border-b border-white/[0.07] bg-[#181C24] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#9AA2B1]"
         >
           <div className="flex flex-wrap items-center gap-2">
             <span>{tr('RTL Pair:', 'زوج RTL:')}</span>
             <span dir="ltr" className="inline-flex items-center gap-1.5 font-mono">
-              <span className="text-[#DCE0E8]">{rightName}</span>
+              <span className="text-[#E6E9EF]">{rightName}</span>
               <span className="text-[#6E7582]">←</span>
-              <span className="text-[#8CC63F] font-semibold">{leftName}</span>
+              <span className="text-[#A8DC63] font-semibold">{leftName}</span>
             </span>
             {!exactPair && !isDragging && effectiveKern !== 0 && (
-              <span className="text-[#B8BEC9]">
+              <span className="text-[#A8B0BE]">
                 {tr('· inherited from class', '· موروث من الفئة')}
               </span>
             )}
-            <span className="hidden xl:inline text-[10px] text-[#6E7582]">
+            <span className="hidden xl:inline text-[10px] text-[#7D8594]">
               · {tr('←/→ 1u · Shift 10u · 0 reset · Tab next', '←/→ 1u · Shift 10u · 0 تصفير · Tab التالي')}
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Optical Ink Caliper & Sidebearing Guides Toggles */}
-            <div className="inline-flex items-center border border-[#3A3E47] bg-[#16181D]">
+            <div className="inline-flex items-center rounded-[5px] overflow-hidden border border-white/[0.08] bg-[#111419]">
               <button
                 type="button"
                 data-testid="kern-toggle-caliper"
                 aria-pressed={showCaliper}
                 onClick={() => setShowCaliper((v) => !v)}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] cursor-pointer border-e border-[#2E333D] ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] transition-colors cursor-pointer border-e border-white/[0.07] ${
                   showCaliper
                     ? caliper?.classification === 'collision'
-                      ? 'bg-[#36181C] text-[#FCA5A5] font-semibold'
-                      : 'bg-[#253118] text-[#A3D95B] font-semibold'
-                    : 'text-[#8E95A2] hover:text-[#DCE0E8]'
+                      ? 'bg-[#F87171]/[0.15] text-[#FCA5A5] font-semibold'
+                      : 'bg-[#8CC63F]/[0.14] text-[#A8DC63] font-semibold'
+                    : 'text-[#8F98A8] hover:text-[#E6E9EF]'
                 }`}
               >
                 <Ruler weight="bold" className="w-3 h-3" />
@@ -509,10 +509,10 @@ export function KerningStageCanvas({
                 data-testid="kern-toggle-sidebearings"
                 aria-pressed={showSidebearings}
                 onClick={() => setShowSidebearings((v) => !v)}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] transition-colors cursor-pointer ${
                   showSidebearings
-                    ? 'bg-[#172838] text-[#7DD3FC] font-semibold'
-                    : 'text-[#8E95A2] hover:text-[#DCE0E8]'
+                    ? 'bg-[#38BDF8]/[0.14] text-[#7DD3FC] font-semibold'
+                    : 'text-[#8F98A8] hover:text-[#E6E9EF]'
                 }`}
               >
                 <Columns weight="bold" className="w-3 h-3" />
@@ -520,7 +520,7 @@ export function KerningStageCanvas({
               </button>
             </div>
 
-            <span aria-hidden="true" className="hidden sm:inline-block h-3.5 w-px bg-[#3A3E47]" />
+            <span aria-hidden="true" className="hidden sm:inline-block h-3.5 w-px bg-white/[0.08]" />
 
             {caliper && (
               <span
@@ -569,7 +569,7 @@ export function KerningStageCanvas({
         <div
           ref={stagePlotContainerRef}
           dir="ltr"
-          className="relative w-full h-[348px] bg-[#16181D] overflow-hidden select-none"
+          className="relative w-full h-[348px] bg-[#0F1115] overflow-hidden select-none"
         >
           <svg
             ref={stageSvgRef}
@@ -604,7 +604,7 @@ export function KerningStageCanvas({
               y={viewport.topRulerH}
               width={viewport.plotW}
               height={viewport.plotH}
-              fill="#16181D"
+              fill="#0F1115"
             />
 
             {/* Clipped Interactive Plot Area */}
@@ -871,7 +871,7 @@ export function KerningStageCanvas({
 
         <div
           dir={locale === 'ar' ? 'rtl' : 'ltr'}
-          className="px-3.5 py-2.5 border-t border-[#3A3E47] bg-[#242830] flex flex-wrap items-center justify-between gap-2.5"
+          className="px-3.5 py-2.5 border-t border-white/[0.07] bg-[#181C24] flex flex-wrap items-center justify-between gap-2.5"
         >
           <div dir="ltr" className="flex flex-wrap items-center gap-1">
             {[-20, -5, -1].map((delta) => (
@@ -880,7 +880,7 @@ export function KerningStageCanvas({
                 type="button"
                 data-testid={`kern-step-${delta}`}
                 onClick={() => onCommitKernValue(effectiveKern + delta, true)}
-                className="studio-btn px-2 py-1 text-xs font-mono tabular-nums rounded-none cursor-pointer"
+                className="studio-btn px-2 py-1 text-xs font-mono tabular-nums rounded-[5px] cursor-pointer"
               >
                 {delta}
               </button>
@@ -919,7 +919,7 @@ export function KerningStageCanvas({
                 type="button"
                 data-testid={`kern-step-+${delta}`}
                 onClick={() => onCommitKernValue(effectiveKern + delta, true)}
-                className="studio-btn px-2 py-1 text-xs font-mono tabular-nums rounded-none cursor-pointer"
+                className="studio-btn px-2 py-1 text-xs font-mono tabular-nums rounded-[5px] cursor-pointer"
               >
                 +{delta}
               </button>
@@ -931,7 +931,7 @@ export function KerningStageCanvas({
               type="button"
               data-testid="kern-reset-zero"
               onClick={() => onCommitKernValue(0, true)}
-              className="studio-btn inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-none cursor-pointer"
+              className="studio-btn inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-[5px] cursor-pointer"
             >
               <ArrowCounterClockwise weight="fill" className="w-3 h-3" />
               <span>0u</span>
@@ -940,7 +940,7 @@ export function KerningStageCanvas({
               <button
                 type="button"
                 onClick={() => onRemovePair(exactPair.id)}
-                className="studio-btn-danger inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-none cursor-pointer"
+                className="studio-btn-danger inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-[5px] cursor-pointer"
               >
                 <Trash weight="fill" className="w-3 h-3" />
                 <span>{tr('Remove', 'حذف')}</span>

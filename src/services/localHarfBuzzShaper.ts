@@ -10,8 +10,16 @@ const opentype: typeof opentypeNamespace =
 
 export type ShaperEngineKind = 'js_preview' | 'harfbuzz_wasm' | 'remote_server';
 
+export interface LocalHarfBuzzGlyphExtents {
+  xBearing: number;
+  yBearing: number;
+  width: number;
+  height: number;
+}
+
 export interface LocalHarfBuzzGlyphRun extends ShapeTestGlyphRun {
   glyphId: number;
+  extents?: LocalHarfBuzzGlyphExtents;
 }
 
 export interface LocalHarfBuzzShapeOptions {
@@ -25,6 +33,10 @@ export interface LocalHarfBuzzShapeOptions {
   script?: string;
   /** BCP 47 language tag passed to HarfBuzz (default `'ar'`). */
   language?: string;
+  /** Variable Font DesignSpace axis coordinates (e.g. `{ wght: 700 }` or `{ wght: 900, CNTR: 50 }`). */
+  variations?: Record<string, number>;
+  /** Include HarfBuzz evaluated glyph bounding extents (`xBearing, yBearing, width, height`) per run. */
+  includeGlyphExtents?: boolean;
 }
 
 export interface LocalHarfBuzzShapeResult {
@@ -172,6 +184,15 @@ export async function shapeTextWithLocalHarfBuzz(
   const hbFont = new hb.Font(face);
   hbFont.setScale(upem, upem);
 
+  if (options.variations) {
+    const variationList = Object.entries(options.variations)
+      .filter(([tag, val]) => tag.length === 4 && typeof val === 'number' && Number.isFinite(val))
+      .map(([tag, val]) => new hb.Variation(tag, val));
+    if (variationList.length > 0) {
+      hbFont.setVariations(variationList);
+    }
+  }
+
   const { featureList, tags } = buildHarfBuzzFeatures(hb, options);
   const bidiRuns = splitIntoBidiRuns(text, 'rtl');
   const visualRuns =
@@ -209,6 +230,7 @@ export async function shapeTextWithLocalHarfBuzz(
       const yOffset = item.yOffset ?? 0;
       totalAdvanceWidth += xAdvance;
 
+      const extents = options.includeGlyphExtents ? hbFont.glyphExtents(glyphId) : undefined;
       glyphs.push({
         glyphId,
         glyphName: glyphNames.get(glyphId) ?? hbFont.glyphName(glyphId) ?? `gid${glyphId}`,
@@ -217,6 +239,7 @@ export async function shapeTextWithLocalHarfBuzz(
         yAdvance,
         xOffset,
         yOffset,
+        ...(extents ? { extents } : {}),
       });
     }
 

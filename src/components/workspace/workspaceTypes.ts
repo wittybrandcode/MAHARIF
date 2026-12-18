@@ -54,6 +54,8 @@ export interface GlyphWorkspaceViewProps {
   onGoToInventory: () => void;
   hasOpenTabs?: boolean;
   onReopenGlyph?: (glyphId: string) => void;
+  onSelectVariableMaster?: (masterId: string | null) => void;
+  onSyncVariableMasters?: () => void;
 }
 
 export type ActiveTool =

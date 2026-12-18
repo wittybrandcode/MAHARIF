@@ -42,25 +42,20 @@ export function WorkspaceToolDock({
   const { locale, tr } = useUiLocale();
   const tooltipSide = locale === 'ar' ? 'left' : 'right';
 
-  const activeEdgeShadow =
-    locale === 'ar'
-      ? 'shadow-[inset_-2px_0_0_#8CC63F]'
-      : 'shadow-[inset_2px_0_0_#8CC63F]';
-
   const toolBtnClass = (active: boolean) =>
-    `w-[30px] h-[30px] flex items-center justify-center rounded-none cursor-pointer transition-colors ${
+    `w-[30px] h-[30px] flex items-center justify-center rounded-[6px] cursor-pointer transition-colors ${
       active
-        ? `bg-[#1E2B16] border border-[#446326] text-[#9BE048] ${activeEdgeShadow}`
-        : 'bg-transparent border border-transparent text-[#9FA6B4] hover:bg-[#2C313C] hover:text-white'
+        ? 'bg-[#8CC63F]/[0.15] border border-[#8CC63F]/35 text-[#A8DF5C]'
+        : 'bg-transparent border border-transparent text-[#8E95A2] hover:bg-white/[0.06] hover:text-[#F5F7FA]'
     }`;
 
   return (
     <aside
       aria-label={tr('CAD drawing tools dock', 'شريط أدوات الرسم الجانبي')}
       data-testid="workspace-tool-dock"
-      className="w-[38px] shrink-0 bg-[#1F232B] border-e border-[#343944] py-1.5 flex flex-col items-center justify-between gap-1.5 select-none"
+      className="w-[40px] shrink-0 bg-[#171B22] border-e border-white/[0.07] py-2 flex flex-col items-center justify-between gap-2 select-none"
     >
-      <div className="flex flex-col items-center gap-0.5">
+      <div className="flex flex-col items-center gap-1">
         <StudioTooltip label={tr('Select & Transform', 'تحديد وتحويل')} shortcut="V" side={tooltipSide}>
           <button
             type="button"
@@ -80,12 +75,12 @@ export function WorkspaceToolDock({
             onClick={onToggleNodes}
             aria-label="Node editing tool"
             aria-pressed={effectiveTool === 'nodes' || showNodes}
-            className={`w-[30px] h-[30px] flex items-center justify-center rounded-none cursor-pointer transition-colors ${
+            className={`w-[30px] h-[30px] flex items-center justify-center rounded-[6px] cursor-pointer transition-colors ${
               effectiveTool === 'nodes'
-                ? `bg-[#1E2B16] border border-[#446326] text-[#9BE048] ${activeEdgeShadow}`
+                ? 'bg-[#8CC63F]/[0.15] border border-[#8CC63F]/35 text-[#A8DF5C]'
                 : showNodes
-                  ? 'bg-[#1A2414] border border-[#364F20] text-[#8CC63F]'
-                  : 'bg-transparent border border-transparent text-[#9FA6B4] hover:bg-[#2C313C] hover:text-white'
+                  ? 'bg-[#8CC63F]/[0.09] border border-[#8CC63F]/25 text-[#8CC63F]'
+                  : 'bg-transparent border border-transparent text-[#8E95A2] hover:bg-white/[0.06] hover:text-[#F5F7FA]'
             }`}
           >
             <BezierCurve weight={effectiveTool === 'nodes' || showNodes ? 'fill' : 'regular'} className="w-4 h-4" />
@@ -157,7 +152,7 @@ export function WorkspaceToolDock({
           </button>
         </StudioTooltip>
 
-        <div className="w-5 h-px bg-[#3A3E47] my-1" aria-hidden="true" />
+        <div className="w-5 h-px bg-white/[0.08] my-1" aria-hidden="true" />
 
         <StudioTooltip label={tr('Place & Edit Anchors', 'تحديد وتعديل نقاط الربط Anchors')} shortcut="A" side={tooltipSide}>
           <button
@@ -199,14 +194,14 @@ export function WorkspaceToolDock({
       </div>
 
       {/* Bottom History Stack */}
-      <div className="flex flex-col items-center gap-0.5 pt-1.5 border-t border-[#3A3E47]">
+      <div className="flex flex-col items-center gap-1 pt-2 border-t border-white/[0.07]">
         <StudioTooltip label={tr('Undo', 'تراجع')} shortcut="Ctrl+Z" side={tooltipSide}>
           <button
             type="button"
             onClick={onUndo}
             disabled={!canUndo}
             aria-label="Undo workspace edit"
-            className="w-[30px] h-[26px] flex items-center justify-center studio-icon-btn rounded-none disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+            className="w-[30px] h-[26px] flex items-center justify-center studio-icon-btn rounded-[5px] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
           >
             <ArrowUUpLeft weight="bold" className="w-3.5 h-3.5" />
           </button>
@@ -218,7 +213,7 @@ export function WorkspaceToolDock({
             onClick={onRedo}
             disabled={!canRedo}
             aria-label="Redo workspace edit"
-            className="w-[30px] h-[26px] flex items-center justify-center studio-icon-btn rounded-none disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+            className="w-[30px] h-[26px] flex items-center justify-center studio-icon-btn rounded-[5px] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
           >
             <ArrowUUpRight weight="bold" className="w-3.5 h-3.5" />
           </button>

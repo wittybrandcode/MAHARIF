@@ -22,7 +22,9 @@ export {
 export {
   auditCompiledSfntTables,
   runBinaryAndHarfBuzzSmokeAudit,
+  runVariableFontSmokeAudit,
   type HarfBuzzShaperFn,
+  type VariableHarfBuzzShaperFn,
 } from './validation/binarySmokeAudit';
 export {
   buildValidationReportJson,

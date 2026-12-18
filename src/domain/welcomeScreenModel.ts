@@ -137,9 +137,9 @@ export const WELCOME_SHORTCUT_ITEMS: readonly WelcomeShortcutItem[] = [
     requiresProject: true,
     titleEn: 'Build & Export',
     titleAr: 'البناء والتصدير',
-    descriptionEn: 'Validate outlines and compile production OTF, TTF, and WOFF2 web kits.',
-    descriptionAr: 'فحص المسارات وتصدير ملفات OTF و TTF وحزم الويب WOFF2.',
-    shortcutHint: 'OTF / TTF',
+    descriptionEn: 'Validate outlines and compile OTF, TTF, Variable Fonts, and WOFF2 web kits.',
+    descriptionAr: 'فحص المسارات وتصدير OTF و TTF والخطوط المتغيرة وحزم الويب WOFF2.',
+    shortcutHint: 'OTF / VF',
   },
   {
     id: 'projects',

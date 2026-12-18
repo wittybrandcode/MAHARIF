@@ -88,8 +88,8 @@ function SubmenuPanel({
       ref={panelRef}
       data-testid="workspace-context-submenu"
       style={{ top: `${topOffset}px` }}
-      className={`absolute z-[135] w-56 max-h-[calc(100vh-16px)] overflow-y-auto bg-[#1F232B] border border-[#494F5C] rounded-none shadow-2xl py-1 ${
-        openSubmenuLeft ? 'right-full mr-1' : 'left-full ml-1'
+      className={`absolute z-[135] w-56 max-h-[calc(100vh-16px)] overflow-y-auto studio-popover-surface py-1 ${
+        openSubmenuLeft ? 'right-full mr-1.5' : 'left-full ml-1.5'
       }`}
     >
       <MenuRows
@@ -123,18 +123,18 @@ function MenuRows({
           return (
             <div
               key={`hdr_${idx}`}
-              className="px-3 py-1.5 flex items-center justify-between gap-3 border-b border-[#3A3E47] mb-1 text-[10px] font-mono text-[#B8BEC9] select-none"
+              className="px-3 py-1.5 flex items-center justify-between gap-3 border-b border-white/[0.07] mb-1 text-[10px] font-mono text-[#8E95A2] select-none"
             >
-              <span dir="auto" className="truncate font-bold text-[#DCE0E8]">{entry.label}</span>
+              <span dir="auto" className="truncate font-semibold text-[#ECEFF4]">{entry.label}</span>
               {entry.badge && (
-                <span dir="ltr" className="shrink-0 text-[#8CC63F] tabular-nums">{entry.badge}</span>
+                <span dir="ltr" className="shrink-0 text-[#9AA2B1] tabular-nums">{entry.badge}</span>
               )}
             </div>
           );
         }
 
         if (entry.type === 'separator') {
-          return <div key={`sep_${idx}`} className="my-1 border-t border-[#3A3E47]" />;
+          return <div key={`sep_${idx}`} className="my-1 border-t border-white/[0.07]" />;
         }
 
         if (entry.type === 'submenu') {
@@ -159,24 +159,24 @@ function MenuRows({
                     onOpenSubmenu(isSubOpen ? null : entry.id);
                   }
                 }}
-                className={`w-full px-2.5 py-1.5 text-start text-xs flex items-center justify-between gap-3 transition-colors ${
+                className={`mx-1 w-[calc(100%-8px)] px-2 py-1.5 rounded-[5px] text-start text-xs flex items-center justify-between gap-3 transition-colors ${
                   entry.disabled
-                    ? 'text-[#5C6370] cursor-not-allowed'
+                    ? 'text-[#545B68] cursor-not-allowed'
                     : isSubOpen
-                      ? 'bg-[#353A45] text-white cursor-pointer'
-                      : 'text-[#DCE0E8] hover:bg-[#2C3038] hover:text-white cursor-pointer'
+                      ? 'bg-white/[0.09] text-white cursor-pointer'
+                      : 'text-[#DCE0E8] hover:bg-white/[0.06] hover:text-white cursor-pointer'
                 }`}
               >
                 <span className="flex items-center gap-2 min-w-0">
-                  <span className="w-3.5 h-3.5 flex items-center justify-center shrink-0 text-[#8CC63F]">
+                  <span className="w-3.5 h-3.5 flex items-center justify-center shrink-0 text-[#9AA2B1]">
                     {entry.icon ?? null}
                   </span>
                   <span className="truncate">{entry.label}</span>
                 </span>
                 {openSubmenuLeft ? (
-                  <CaretLeft weight="fill" className="w-3.5 h-3.5 text-[#B8BEC9] shrink-0" />
+                  <CaretLeft weight="bold" className="w-3 h-3 text-[#8E95A2] shrink-0" />
                 ) : (
-                  <CaretRight weight="fill" className="w-3.5 h-3.5 text-[#B8BEC9] shrink-0" />
+                  <CaretRight weight="bold" className="w-3 h-3 text-[#8E95A2] shrink-0" />
                 )}
               </button>
 
@@ -204,12 +204,12 @@ function MenuRows({
               entry.onSelect();
               onClose();
             }}
-            className={`w-full px-2.5 py-1.5 text-start text-xs flex items-center justify-between gap-3 transition-colors ${
+            className={`mx-1 w-[calc(100%-8px)] px-2 py-1.5 rounded-[5px] text-start text-xs flex items-center justify-between gap-3 transition-colors ${
               entry.disabled
-                ? 'text-[#5C6370] cursor-not-allowed'
+                ? 'text-[#545B68] cursor-not-allowed'
                 : entry.danger
-                  ? 'text-[#FECACA] hover:bg-[#522026] hover:text-white cursor-pointer'
-                  : 'text-[#DCE0E8] hover:bg-[#2C3038] hover:text-white cursor-pointer'
+                  ? 'text-[#FCA5A5] hover:bg-[#EF4444]/15 hover:text-[#FEE2E2] cursor-pointer'
+                  : 'text-[#DCE0E8] hover:bg-white/[0.06] hover:text-white cursor-pointer'
             }`}
           >
             <span className="flex items-center gap-2 min-w-0">
@@ -219,7 +219,7 @@ function MenuRows({
                     ? 'text-[#4B5260]'
                     : entry.danger
                       ? 'text-[#F87171]'
-                      : 'text-[#8CC63F]'
+                      : 'text-[#9AA2B1]'
                 }`}
               >
                 {entry.checked ? (
@@ -239,7 +239,7 @@ function MenuRows({
                   </span>
                 )}
                 {entry.shortcut && (
-                  <kbd className="px-1 py-0.25 bg-[#14171C] border border-[#434853] rounded-none text-[10px] font-mono text-[#B8BEC9]">
+                  <kbd className="px-1.5 py-0.5 bg-[#111419] border border-white/[0.09] rounded-[4px] text-[10px] font-mono text-[#9AA2B1]">
                     {entry.shortcut}
                   </kbd>
                 )}
@@ -331,7 +331,7 @@ export function StudioContextMenu({
         e.preventDefault();
         e.stopPropagation();
       }}
-      className="fixed z-[130] w-60 bg-[#1F232B] border border-[#494F5C] rounded-none shadow-2xl py-1 select-none"
+      className="fixed z-[130] w-60 studio-popover-surface py-1 select-none"
     >
       <MenuRows
         entries={entries}

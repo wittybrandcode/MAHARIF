@@ -18,6 +18,7 @@ import { analyzeGlyphWinding } from './pathGeometry';
 import { createStarterProject } from './projectFactory';
 import { buildGlyphAssetForOutline } from './nodeToolEngine';
 import { parseProjectArchive, serializeProjectArchive } from './serialization';
+import { PROJECT_SCHEMA_VERSION } from './types';
 import type { FontProject, GlyphDefinition } from './types';
 import { validateProject } from './validation';
 
@@ -261,7 +262,7 @@ test('schema v1 -> v2 migration and .mft package round-trip preserve glyph compo
   assert.equal(migrated.ok, true);
   if (migrated.ok) {
     assert.equal(migrated.migratedFromVersion, 1);
-    assert.equal(migrated.project.schemaVersion, 2);
+    assert.equal(migrated.project.schemaVersion, PROJECT_SCHEMA_VERSION);
     assert.ok(Array.isArray(migrated.project.glyphs[0].components));
   }
 

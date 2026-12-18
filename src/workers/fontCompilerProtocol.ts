@@ -5,6 +5,10 @@ import type {
   LocalFontFormat,
 } from '../domain/localFontCompiler';
 import type { FontProject } from '../domain/types';
+import type {
+  VariableFontCompileOptions,
+  VariableFontCompileResult,
+} from '../domain/variable/variableFontCompiler';
 import type { WebfontKitBuildResult, WebfontKitOptions } from '../domain/webfontKit';
 
 export type MatrixCompileOptions = Omit<LocalFontCompileOptions, 'format'>;
@@ -21,6 +25,12 @@ export type FontCompilerWorkerRequest =
       requestId: string;
       project: FontProject;
       options: MatrixCompileOptions;
+    }
+  | {
+      type: 'compileVariableFont';
+      requestId: string;
+      project: FontProject;
+      options: VariableFontCompileOptions;
     }
   | {
       type: 'buildWebfontKit';
@@ -54,6 +64,11 @@ export type FontCompilerWorkerResponse =
   | {
       type: 'matrixComplete';
       requestId: string;
+    }
+  | {
+      type: 'compileVariableFontResult';
+      requestId: string;
+      result: VariableFontCompileResult;
     }
   | {
       type: 'buildWebfontKitResult';
@@ -95,6 +110,12 @@ export function collectUniqueTransferables(
 
 export function collectLocalCompileTransferables(
   result: LocalFontCompileResult,
+): Transferable[] {
+  return collectUniqueTransferables(result.bytes, result.arrayBuffer);
+}
+
+export function collectVariableCompileTransferables(
+  result: VariableFontCompileResult,
 ): Transferable[] {
   return collectUniqueTransferables(result.bytes, result.arrayBuffer);
 }

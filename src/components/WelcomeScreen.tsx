@@ -105,57 +105,57 @@ export function WelcomeScreen({
       aria-modal="true"
       aria-labelledby="maharif-welcome-heading"
       data-testid="welcome-screen"
-      className="fixed inset-0 z-40 flex flex-col bg-[#16191F] text-[#DCE0E8] overflow-y-auto"
+      className="fixed inset-0 z-40 flex flex-col bg-[#0F1115] text-[#E6E9EF] overflow-y-auto"
     >
       {/* Subtle architectural CAD baseline grid matching the glyph canvas */}
       <svg
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 w-full h-full opacity-[0.14]"
+        className="pointer-events-none fixed inset-0 w-full h-full opacity-[0.09]"
       >
         <defs>
           <pattern
             id="maharif-welcome-grid"
-            width="40"
-            height="40"
+            width="44"
+            height="44"
             patternUnits="userSpaceOnUse"
           >
             <path
-              d="M 40 0 L 0 0 0 40"
+              d="M 44 0 L 0 0 0 44"
               fill="none"
-              stroke="#434853"
+              stroke="rgba(255,255,255,0.28)"
               strokeWidth="0.75"
             />
           </pattern>
         </defs>
         <rect width="100%" height="100%" fill="url(#maharif-welcome-grid)" />
-        <line x1="0" y1="22%" x2="100%" y2="22%" stroke="#8CC63F" strokeOpacity="0.28" strokeDasharray="4 6" />
-        <line x1="0" y1="78%" x2="100%" y2="78%" stroke="#8CC63F" strokeOpacity="0.22" strokeDasharray="4 6" />
+        <line x1="0" y1="22%" x2="100%" y2="22%" stroke="#8CC63F" strokeOpacity="0.22" strokeDasharray="4 8" />
+        <line x1="0" y1="78%" x2="100%" y2="78%" stroke="#8CC63F" strokeOpacity="0.16" strokeDasharray="4 8" />
       </svg>
 
       {/* Top Studio Launch Strip */}
-      <header className="relative z-10 h-[40px] shrink-0 px-4 sm:px-6 border-b border-[#2E333D] bg-[#1C2027]/95 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-[11px] text-[#9BA3B2] min-w-0">
-          <span className="font-semibold text-[#DCE0E8] whitespace-nowrap">
+      <header className="relative z-10 h-[44px] shrink-0 px-5 sm:px-7 border-b border-white/[0.07] bg-[#14171D]/90 backdrop-blur-md flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-[11.5px] text-[#8F98A8] min-w-0">
+          <span className="font-semibold text-[#F2F5FA] whitespace-nowrap">
             {tr(APP_RELEASE_INFO.brandEn, APP_RELEASE_INFO.brandAr)}
           </span>
-          <span aria-hidden="true" className="text-[#4E5563]">·</span>
+          <span aria-hidden="true" className="text-white/20">·</span>
           <span className="truncate hidden sm:inline">
             {tr(APP_RELEASE_INFO.editionEn, APP_RELEASE_INFO.editionAr)}
           </span>
-          <span aria-hidden="true" className="text-[#4E5563] hidden sm:inline">·</span>
+          <span aria-hidden="true" className="text-white/20 hidden sm:inline">·</span>
           <button
             type="button"
             data-testid="welcome-about-btn"
             onClick={onOpenAbout}
             dir="ltr"
             title={tr('About MAHARIF & Release Notes', 'حول محارف وملاحظات الإصدار')}
-            className="font-mono tabular-nums text-[#8CC63F] hover:text-[#B5E472] whitespace-nowrap cursor-pointer underline-offset-2 hover:underline"
+            className="font-mono tabular-nums text-[#A8B0BE] hover:text-[#F2F5FA] whitespace-nowrap cursor-pointer transition-colors"
           >
             {APP_RELEASE_INFO.releaseTag}
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           {onOpenShortcuts && (
             <StudioTooltip label={tr('Keyboard Shortcuts', 'اختصارات لوحة المفاتيح')} shortcut="?" side="bottom">
               <button
@@ -163,9 +163,9 @@ export function WelcomeScreen({
                 data-testid="welcome-shortcuts-btn"
                 onClick={onOpenShortcuts}
                 aria-label={tr('Keyboard Shortcuts', 'اختصارات لوحة المفاتيح')}
-                className="h-6 px-2 inline-flex items-center gap-1 text-[11px] studio-btn whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-7 px-2 inline-flex items-center gap-1.5 text-[11px] text-[#9AA2B1] hover:text-[#F2F5FA] hover:bg-white/[0.06] rounded-[5px] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <Keyboard weight="regular" className="w-3.5 h-3.5 text-[#8CC63F]" />
+                <Keyboard weight="regular" className="w-3.5 h-3.5" />
                 <span dir="ltr" className="font-mono text-[10.5px]">?</span>
               </button>
             </StudioTooltip>
@@ -174,17 +174,17 @@ export function WelcomeScreen({
             role="group"
             dir="ltr"
             aria-label={tr('Interface language', 'لغة الواجهة')}
-            className="studio-segmented h-6"
+            className="inline-flex items-center p-0.5 h-7 rounded-[6px] bg-[#111419] border border-white/[0.08]"
           >
             <button
               type="button"
               data-testid="welcome-locale-en"
               aria-pressed={locale === 'en'}
               onClick={() => setLocale('en')}
-              className={`h-full px-2 text-[10.5px] font-mono font-bold cursor-pointer transition-colors ${
+              className={`h-full px-2 text-[10.5px] font-mono rounded-[4px] cursor-pointer transition-colors ${
                 locale === 'en'
-                  ? 'bg-[#8CC63F] text-[#0E1706]'
-                  : 'text-[#9BA3B2] hover:bg-[#232731] hover:text-white'
+                  ? 'bg-[#232833] text-[#F5F7FA] font-semibold shadow-sm'
+                  : 'text-[#8F98A8] hover:text-[#E6E9EF]'
               }`}
             >
               EN
@@ -194,10 +194,10 @@ export function WelcomeScreen({
               data-testid="welcome-locale-ar"
               aria-pressed={locale === 'ar'}
               onClick={() => setLocale('ar')}
-              className={`h-full px-2 text-[10.5px] font-mono font-bold cursor-pointer transition-colors ${
+              className={`h-full px-2 text-[10.5px] font-mono rounded-[4px] cursor-pointer transition-colors ${
                 locale === 'ar'
-                  ? 'bg-[#8CC63F] text-[#0E1706]'
-                  : 'text-[#9BA3B2] hover:bg-[#232731] hover:text-white'
+                  ? 'bg-[#232833] text-[#F5F7FA] font-semibold shadow-sm'
+                  : 'text-[#8F98A8] hover:text-[#E6E9EF]'
               }`}
             >
               AR
@@ -209,72 +209,72 @@ export function WelcomeScreen({
             data-testid="welcome-dismiss-btn"
             onClick={onDismiss}
             aria-label={tr('Enter Studio', 'الدخول إلى الاستوديو')}
-            className="h-6 px-2 inline-flex items-center gap-1 text-[11px] studio-btn whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-7 px-2.5 inline-flex items-center gap-1.5 text-[11px] studio-btn rounded-[5px] whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <X weight="bold" className="w-3 h-3 text-[#9BA3B2]" />
+            <X weight="bold" className="w-3 h-3 text-[#9AA2B1]" />
             <span className="hidden sm:inline">{tr('Close', 'إغلاق')}</span>
           </button>
         </div>
       </header>
 
       {/* Main Asymmetric 2-Column Stage */}
-      <main className="relative z-10 flex-1 flex items-center justify-center px-5 sm:px-8 py-8 sm:py-10">
-        <div className="w-full max-w-[1160px] grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
+      <main className="relative z-10 flex-1 flex items-center justify-center px-5 sm:px-8 py-8 sm:py-12">
+        <div className="w-full max-w-[1160px] grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
           {/* Left/Start Brand Hero & Direct Actions */}
           <section className="lg:col-span-6 flex flex-col justify-between gap-7">
-            <div className="space-y-5">
+            <div className="space-y-6">
               {/* Iconic Kufi Wordmark + Bilingual Lockup */}
-              <div className="space-y-3">
+              <div className="space-y-3.5">
                 <div className="flex items-end gap-4 flex-wrap">
-                  <MaharifWordmark className="text-[60px] sm:text-[74px]" />
+                  <MaharifWordmark className="text-[62px] sm:text-[76px]" />
                   <div className="pb-2">
                     <div
                       dir="ltr"
-                      className="text-xs font-mono tracking-[0.22em] text-[#8CC63F] font-semibold"
+                      className="text-[11px] font-mono tracking-[0.22em] text-[#A8DC63] font-semibold"
                     >
                       MAHARIF STUDIO
                     </div>
-                    <div className="text-xs text-[#8E95A2] mt-0.5">
+                    <div className="text-xs text-[#8F98A8] mt-0.5">
                       {tr(APP_RELEASE_INFO.editionEn, APP_RELEASE_INFO.editionAr)}
                     </div>
                   </div>
                 </div>
-                <div className="h-px w-full bg-[#2E333D]" />
+                <div className="h-px w-full bg-white/[0.07]" />
               </div>
 
               {/* Slogan */}
               <h1
                 id="maharif-welcome-heading"
                 data-testid="welcome-slogan"
-                className="text-xl sm:text-2xl font-bold text-[#F3F5F8] leading-[1.45] max-w-xl [text-wrap:balance]"
+                className="text-xl sm:text-[26px] font-semibold text-[#F5F7FA] leading-[1.42] tracking-[-0.015em] max-w-xl [text-wrap:balance]"
               >
                 {tr(APP_RELEASE_INFO.sloganEn, APP_RELEASE_INFO.sloganAr)}
               </h1>
 
               {/* Active Project Entry Strip + Single Dominant Primary CTA */}
-              <div className="bg-[#1E222A] border border-[#3A3E47] p-4 sm:p-5 space-y-4">
+              <div className="bg-[#1A1E26] border border-white/[0.08] rounded-[10px] p-5 space-y-4 shadow-[0_18px_48px_rgba(0,0,0,0.35)]">
                 {targetProject && targetProjectStats ? (
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="text-[11px] text-[#8E95A2]">
+                      <div className="text-[11px] text-[#8F98A8]">
                         {tr('Active Project', 'المشروع النشط')}
                       </div>
-                      <div className="text-base font-bold text-white truncate mt-0.5">
+                      <div className="text-base font-semibold text-[#F5F7FA] truncate mt-0.5">
                         {targetProject.metadata.familyName}{' '}
-                        <span className="font-normal text-[#B8BEC9]">
+                        <span className="font-normal text-[#A8B0BE]">
                           {targetProject.metadata.styleName}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 text-xs text-[#8E95A2] mt-1 font-mono tabular-nums">
-                        <span dir="ltr" className="text-[#8CC63F]">
+                      <div className="flex items-center gap-2 text-xs text-[#8F98A8] mt-1 font-mono tabular-nums">
+                        <span dir="ltr" className="text-[#A8DC63]">
                           {targetProjectStats.outlined}/{targetProjectStats.total}
                         </span>
                         <span>{tr('glyphs', 'حرف')}</span>
-                        <span aria-hidden="true">·</span>
+                        <span aria-hidden="true" className="text-white/20">·</span>
                         <span dir="ltr">{targetProjectStats.upm} UPM</span>
                         {projectCount > 1 && (
                           <>
-                            <span aria-hidden="true">·</span>
+                            <span aria-hidden="true" className="text-white/20">·</span>
                             <span>
                               {tr(`${projectCount} projects`, `${projectCount} مشاريع`)}
                             </span>
@@ -287,7 +287,7 @@ export function WelcomeScreen({
                       type="button"
                       data-testid="welcome-continue-btn"
                       onClick={() => onLaunchSection('workspace')}
-                      className="h-[38px] px-4 inline-flex items-center gap-2 text-xs studio-btn-primary whitespace-nowrap shrink-0 cursor-pointer"
+                      className="h-[38px] px-4 inline-flex items-center gap-2 text-xs studio-btn-primary rounded-[6px] whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <PenNib weight="fill" className="w-4 h-4 shrink-0" />
                       <span>{tr('Open Workspace', 'ابدأ في مساحة الرسم')}</span>
@@ -296,7 +296,7 @@ export function WelcomeScreen({
                   </div>
                 ) : (
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="text-xs text-[#B8BEC9]">
+                    <div className="text-xs text-[#A8B0BE] leading-relaxed max-w-xs">
                       {isLoadingProjects
                         ? tr('Loading your local font library…', 'جارٍ تحميل مكتبة الخطوط المحلية…')
                         : tr(
@@ -309,7 +309,7 @@ export function WelcomeScreen({
                       data-testid="welcome-continue-btn"
                       disabled={isLoadingProjects}
                       onClick={onCreateNewProject}
-                      className="h-[38px] px-4 inline-flex items-center gap-2 text-xs studio-btn-primary whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                      className="h-[38px] px-4 inline-flex items-center gap-2 text-xs studio-btn-primary rounded-[6px] whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
                     >
                       <Plus weight="bold" className="w-4 h-4 shrink-0" />
                       <span>{tr('New Font Project', 'مشروع خط جديد')}</span>
@@ -317,14 +317,14 @@ export function WelcomeScreen({
                   </div>
                 )}
 
-                <div className="pt-3 border-t border-[#2E333D] flex flex-wrap items-center gap-2">
+                <div className="pt-3.5 border-t border-white/[0.07] flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     data-testid="welcome-new-project-btn"
                     onClick={onCreateNewProject}
-                    className="h-[34px] px-3 inline-flex items-center gap-1.5 text-xs studio-btn whitespace-nowrap cursor-pointer"
+                    className="h-[34px] px-3 inline-flex items-center gap-1.5 text-xs studio-btn rounded-[5px] whitespace-nowrap cursor-pointer"
                   >
-                    <Plus weight="bold" className="w-3.5 h-3.5 text-[#8CC63F]" />
+                    <Plus weight="bold" className="w-3.5 h-3.5 text-[#9AA2B1]" />
                     <span>{tr('New Font Project', 'مشروع خط جديد')}</span>
                   </button>
 
@@ -332,11 +332,11 @@ export function WelcomeScreen({
                     type="button"
                     data-testid="welcome-import-font-btn"
                     onClick={onImportFont}
-                    className="h-[34px] px-3 inline-flex items-center gap-1.5 text-xs studio-btn whitespace-nowrap cursor-pointer"
+                    className="h-[34px] px-3 inline-flex items-center gap-1.5 text-xs studio-btn rounded-[5px] whitespace-nowrap cursor-pointer"
                   >
-                    <FileArrowUp weight="fill" className="w-3.5 h-3.5 text-[#8CC63F]" />
+                    <FileArrowUp weight="regular" className="w-3.5 h-3.5 text-[#9AA2B1]" />
                     <span>{tr('Import Font', 'استيراد خط')}</span>
-                    <span dir="ltr" className="font-mono text-[11px] text-[#9BA3B2]">
+                    <span dir="ltr" className="font-mono text-[11px] text-[#7D8594]">
                       (.otf / .ttf)
                     </span>
                   </button>
@@ -346,9 +346,9 @@ export function WelcomeScreen({
                       type="button"
                       data-testid="welcome-sample-project-btn"
                       onClick={onOpenSampleProject}
-                      className="h-[34px] px-3 inline-flex items-center gap-1.5 text-xs studio-btn-elevated whitespace-nowrap cursor-pointer"
+                      className="h-[34px] px-3 inline-flex items-center gap-1.5 text-xs studio-btn-elevated rounded-[5px] whitespace-nowrap cursor-pointer"
                     >
-                      <Sparkle weight="fill" className="w-3.5 h-3.5 text-[#8CC63F]" />
+                      <Sparkle weight="fill" className="w-3.5 h-3.5 text-[#A8DC63]" />
                       <span>{tr('Try Sample Font', 'جرّب الخط النموذجي')}</span>
                     </button>
                   )}
@@ -357,7 +357,7 @@ export function WelcomeScreen({
             </div>
 
             {/* Startup Preference Toggle */}
-            <label className="inline-flex items-center gap-2 text-xs text-[#9BA3B2] hover:text-[#DCE0E8] cursor-pointer select-none w-fit">
+            <label className="inline-flex items-center gap-2 text-xs text-[#8F98A8] hover:text-[#E6E9EF] cursor-pointer select-none w-fit transition-colors">
               <StudioCheckbox
                 data-testid="welcome-startup-toggle"
                 checked={showOnStartup}
@@ -374,11 +374,11 @@ export function WelcomeScreen({
 
           {/* Right/End Quick Launch Shortcuts Grid */}
           <section className="lg:col-span-6 flex flex-col justify-center">
-            <div className="flex items-baseline justify-between gap-2 mb-3">
-              <h2 className="text-sm font-bold text-[#ECEFF4]">
+            <div className="flex items-baseline justify-between gap-2 mb-3.5">
+              <h2 className="text-[13px] font-semibold text-[#F2F5FA]">
                 {tr('Quick Launch', 'اختصارات الدخول السريع')}
               </h2>
-              <span className="text-[11px] text-[#8E95A2] truncate">
+              <span className="text-[11px] text-[#7D8594] truncate">
                 {targetProject
                   ? tr(
                       `Jump directly into ${targetProject.metadata.familyName}`,
@@ -388,7 +388,7 @@ export function WelcomeScreen({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-[#3A3E47] border border-[#434853]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {WELCOME_SHORTCUT_ITEMS.map((item) => {
                 const Icon = SHORTCUT_ICONS[item.id];
                 const disabled = item.requiresProject && !targetProject;
@@ -399,46 +399,52 @@ export function WelcomeScreen({
                     data-testid={`welcome-shortcut-${item.id}`}
                     disabled={disabled}
                     onClick={() => onLaunchSection(item.section)}
-                    className={`group text-start p-4 flex flex-col justify-between gap-3 transition-colors focus-visible:outline-1 focus-visible:outline-[#8CC63F] ${
+                    className={`group text-start p-4 rounded-[8px] border flex flex-col justify-between gap-3 transition-colors duration-150 focus-visible:outline-1 focus-visible:outline-[#8CC63F] ${
                       disabled
-                        ? 'bg-[#1B1E25] text-[#5C6370] cursor-not-allowed'
-                        : 'bg-[#1F232B] hover:bg-[#262B35] text-[#DCE0E8] cursor-pointer'
+                        ? 'bg-[#14171D]/70 border-white/[0.04] text-[#5C6473] cursor-not-allowed'
+                        : 'bg-[#171B22] border-white/[0.07] hover:bg-[#1E232D] hover:border-white/[0.14] text-[#E6E9EF] cursor-pointer'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <Icon
-                          weight="fill"
-                          className={`w-4 h-4 shrink-0 ${
+                          weight="regular"
+                          className={`w-4 h-4 shrink-0 transition-colors ${
                             disabled
-                              ? 'text-[#5C6370]'
-                              : 'text-[#8CC63F] group-hover:text-[#A3DE55]'
+                              ? 'text-[#4E5664]'
+                              : 'text-[#9AA2B1] group-hover:text-[#A8DC63]'
                           }`}
                         />
-                        <span className="text-[13px] font-bold truncate group-hover:text-white">
+                        <span className="text-[13px] font-semibold truncate group-hover:text-white">
                           {tr(item.titleEn, item.titleAr)}
                         </span>
                       </div>
                       <span
                         dir="ltr"
-                        className="text-[10px] font-mono text-[#7E8696] group-hover:text-[#B8BEC9] whitespace-nowrap shrink-0 pt-0.5"
+                        className="text-[10px] font-mono text-[#727B8A] group-hover:text-[#A8B0BE] whitespace-nowrap shrink-0 pt-0.5"
                       >
                         {item.shortcutHint}
                       </span>
                     </div>
 
                     <div className="flex items-end justify-between gap-2">
-                      <p className="text-[11.5px] leading-relaxed text-[#9BA3B2] group-hover:text-[#C5CBD6]">
+                      <p
+                        className={`text-[11.5px] leading-relaxed ${
+                          disabled
+                            ? 'text-[#5C6473]'
+                            : 'text-[#8F98A8] group-hover:text-[#C5CBD6]'
+                        }`}
+                      >
                         {tr(item.descriptionEn, item.descriptionAr)}
                       </p>
                       <DirectionalArrow
                         weight="bold"
                         className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
                           disabled
-                            ? 'text-[#4B515E]'
+                            ? 'text-[#434A57]'
                             : isRtl
-                              ? 'text-[#6F7787] group-hover:text-[#8CC63F] group-hover:-translate-x-0.5'
-                              : 'text-[#6F7787] group-hover:text-[#8CC63F] group-hover:translate-x-0.5'
+                              ? 'text-[#6B7382] group-hover:text-[#A8DC63] group-hover:-translate-x-0.5'
+                              : 'text-[#6B7382] group-hover:text-[#A8DC63] group-hover:translate-x-0.5'
                         }`}
                       />
                     </div>
@@ -451,26 +457,26 @@ export function WelcomeScreen({
       </main>
 
       {/* Bottom Version Metadata & GitHub Repository Footer */}
-      <footer className="relative z-10 shrink-0 px-5 sm:px-8 py-3 border-t border-[#2E333D] bg-[#14171C] flex flex-wrap items-center justify-between gap-3 text-xs text-[#8E95A2]">
+      <footer className="relative z-10 shrink-0 px-5 sm:px-8 py-3 border-t border-white/[0.06] bg-[#111419]/90 flex flex-wrap items-center justify-between gap-3 text-[11.5px] text-[#7D8594]">
         <div
           data-testid="welcome-version-info"
           className="flex flex-wrap items-center gap-x-2.5 gap-y-1"
         >
-          <span className="text-[#DCE0E8] font-medium">
+          <span className="text-[#C8CFD9] font-medium">
             {tr(APP_RELEASE_INFO.brandEn, APP_RELEASE_INFO.brandAr)}
           </span>
-          <span aria-hidden="true" className="text-[#4E5563]">·</span>
+          <span aria-hidden="true" className="text-white/20">·</span>
           <span className="inline-flex items-center gap-1">
             <span>{tr('Version', 'الإصدار')}</span>
-            <span dir="ltr" className="font-mono tabular-nums text-[#8CC63F]">
+            <span dir="ltr" className="font-mono tabular-nums text-[#A8B0BE]">
               {APP_RELEASE_INFO.releaseTag}
             </span>
           </span>
-          <span aria-hidden="true" className="text-[#4E5563]">·</span>
+          <span aria-hidden="true" className="text-white/20">·</span>
           <span>
             {tr('OpenType & HarfBuzz Engine', 'محرك OpenType و HarfBuzz')}
           </span>
-          <span aria-hidden="true" className="text-[#4E5563] hidden md:inline">·</span>
+          <span aria-hidden="true" className="text-white/20 hidden md:inline">·</span>
           <span className="hidden md:inline">
             {tr('Local-First Offline Studio', 'يعمل محلياً دون إنترنت')}
           </span>
@@ -486,9 +492,9 @@ export function WelcomeScreen({
               `GitHub Repository (${APP_RELEASE_INFO.githubRepoLabel})`,
               `مستودع GitHub (${APP_RELEASE_INFO.githubRepoLabel})`,
             )}
-            className="w-8 h-8 inline-flex items-center justify-center text-[#B8BEC9] hover:text-[#8CC63F] transition-colors shrink-0 focus-visible:outline-1 focus-visible:outline-[#8CC63F]"
+            className="w-8 h-8 inline-flex items-center justify-center rounded-[6px] text-[#8F98A8] hover:text-[#F2F5FA] hover:bg-white/[0.06] transition-colors shrink-0 focus-visible:outline-1 focus-visible:outline-[#8CC63F]"
           >
-            <GithubLogo weight="fill" className="w-5 h-5" />
+            <GithubLogo weight="fill" className="w-4.5 h-4.5" />
           </a>
         </StudioTooltip>
       </footer>

@@ -58,15 +58,15 @@ export function GlobalMetricsEditorCard({
   const metricsGridPane = (
     <div className="min-w-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-2">
       {/* 12th reference card so grid always resolves evenly in 2, 3, or 4 columns with zero orphan cell */}
-      <div className="bg-[#16181D] border border-[#3A3E47] rounded-none px-2.5 py-2 flex flex-col justify-between gap-1">
-        <span className="text-[10px] font-medium text-[#8E95A2] truncate">
+      <div className="bg-[#14171D] border border-white/[0.07] rounded-[6px] px-2.5 py-2 flex flex-col justify-between gap-1">
+        <span className="text-[10px] font-medium text-[#7D8594] truncate">
           {tr('EM Square (UPM)', 'مقياس الخط (UPM)')}
         </span>
-        <div className="h-[26px] flex items-center justify-between px-2 bg-[#1D2026] border border-[#323640] rounded-none">
-          <span dir="ltr" className="text-xs font-mono font-semibold text-[#DCE0E8] tabular-nums">
+        <div className="h-[26px] flex items-center justify-between px-2 bg-[#1A1E26] border border-white/[0.06] rounded-[4px]">
+          <span dir="ltr" className="text-xs font-mono font-semibold text-[#F5F7FA] tabular-nums">
             {draftMetrics.unitsPerEm}u
           </span>
-          <span className="text-[10px] font-mono text-[#8CC63F]">
+          <span className="text-[10px] font-mono text-[#A8DC63]">
             {tr('Base 0u', 'سطر 0u')}
           </span>
         </div>
@@ -81,8 +81,8 @@ export function GlobalMetricsEditorCard({
             onMouseLeave={() => setHighlightedField((cur) => (cur === field ? null : cur))}
             onFocusCapture={() => setHighlightedField(field)}
             onBlurCapture={() => setHighlightedField((cur) => (cur === field ? null : cur))}
-            className={`space-y-0.5 bg-[#16181D] border rounded-none px-2.5 py-2 transition-colors ${
-              isHighlighted ? 'border-[#8CC63F]' : 'border-[#3A3E47]'
+            className={`space-y-0.5 bg-[#14171D] border rounded-[6px] px-2.5 py-2 transition-colors ${
+              isHighlighted ? 'border-[#8CC63F]/60' : 'border-white/[0.07]'
             }`}
           >
             <div title={locale === 'ar' ? hintAr : hint}>
@@ -98,7 +98,7 @@ export function GlobalMetricsEditorCard({
               />
             </div>
             {metricErrors[field] && (
-              <p className="text-[10px] text-[#FECACA]">{metricErrors[field]}</p>
+              <p className="text-[10px] text-[#FCA5A5]">{metricErrors[field]}</p>
             )}
           </div>
         );
@@ -121,19 +121,19 @@ export function GlobalMetricsEditorCard({
     <form
       onSubmit={onSubmit}
       data-testid="global-metrics-section"
-      className="bg-[#242830] border border-[#434853] rounded-none p-3.5 space-y-3"
+      className="bg-[#1A1E26] border border-white/[0.08] rounded-[8px] p-4 space-y-3.5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <h2 className="text-xs font-bold tracking-wide text-[#DCE0E8]">
+          <h2 className="text-[12.5px] font-semibold tracking-[-0.01em] text-[#F5F7FA]">
             {tr('Vertical Metrics & UPM Ruler', 'المقاييس الرأسية ومسطرة الـ UPM')}{' '}
-            <span dir="ltr" className="font-mono font-semibold text-[#B8BEC9]">
+            <span dir="ltr" className="font-mono font-medium text-[#A8B0BE]">
               ({draftMetrics.unitsPerEm} UPM)
             </span>
           </h2>
-          <span className="text-[11px] font-mono text-[#8E95A2]">
+          <span className="text-[11px] font-mono text-[#7D8594]">
             · {tr('Baseline', 'السطر')}{' '}
-            <span dir="ltr" className="tabular-nums text-[#8CC63F]">
+            <span dir="ltr" className="tabular-nums text-[#A8DC63]">
               {draftMetrics.baseline}u
             </span>
           </span>
@@ -146,19 +146,19 @@ export function GlobalMetricsEditorCard({
               data-testid="global-metrics-reset"
               aria-label={tr('Reset Defaults', 'استعادة الافتراضي')}
               onClick={onResetDefaults}
-              className="studio-btn p-1.5 rounded-none cursor-pointer"
+              className="studio-btn p-1.5 rounded-[5px] cursor-pointer"
             >
-              <ArrowCounterClockwise weight="fill" className="w-3.5 h-3.5" />
+              <ArrowCounterClockwise weight="bold" className="w-3.5 h-3.5" />
             </button>
           </StudioTooltip>
           <button
             type="submit"
             data-testid="global-metrics-save"
-            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-none cursor-pointer whitespace-nowrap ${
-              metricsDirty ? 'studio-btn-primary' : 'studio-btn-elevated'
+            className={`inline-flex items-center gap-1.5 h-7 px-3 text-xs rounded-[5px] cursor-pointer whitespace-nowrap ${
+              metricsDirty ? 'studio-btn-primary' : 'studio-btn font-medium'
             }`}
           >
-            <FloppyDisk weight="fill" className="w-3.5 h-3.5" />
+            <FloppyDisk weight="bold" className="w-3.5 h-3.5" />
             {tr('Save', 'حفظ')}
           </button>
         </div>
@@ -181,7 +181,7 @@ export function GlobalMetricsEditorCard({
       ) : (
         <div className="space-y-4">
           {rulerStagePane}
-          <div className="pt-3 border-t border-[#3A3E47]">{metricsGridPane}</div>
+          <div className="pt-3 border-t border-white/[0.06]">{metricsGridPane}</div>
         </div>
       )}
     </form>

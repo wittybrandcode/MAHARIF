@@ -188,12 +188,12 @@ export function CanvasGridAndMetricsLayer({
               y2={canvasSize.height}
               stroke={
                 lx.tier === 'major'
-                  ? '#272E3B'
+                  ? 'rgba(255, 255, 255, 0.068)'
                   : lx.tier === 'mid'
-                    ? '#202530'
+                    ? 'rgba(255, 255, 255, 0.04)'
                     : lx.tier === 'minor'
-                      ? '#1A1F28'
-                      : '#161A21'
+                      ? 'rgba(255, 255, 255, 0.022)'
+                      : 'rgba(255, 255, 255, 0.012)'
               }
               strokeWidth={1}
             />
@@ -208,12 +208,12 @@ export function CanvasGridAndMetricsLayer({
               y2={ly.screen}
               stroke={
                 ly.tier === 'major'
-                  ? '#272E3B'
+                  ? 'rgba(255, 255, 255, 0.068)'
                   : ly.tier === 'mid'
-                    ? '#202530'
+                    ? 'rgba(255, 255, 255, 0.04)'
                     : ly.tier === 'minor'
-                      ? '#1A1F28'
-                      : '#161A21'
+                      ? 'rgba(255, 255, 255, 0.022)'
+                      : 'rgba(255, 255, 255, 0.012)'
               }
               strokeWidth={1}
             />
@@ -227,14 +227,14 @@ export function CanvasGridAndMetricsLayer({
         y={Math.min(topMarkTopY, topMarkBottomY)}
         width={Math.abs(awScreenX - originScreen.x)}
         height={Math.abs(topMarkBottomY - topMarkTopY)}
-        fill="rgba(184, 190, 201, 0.04)"
+        fill="rgba(255, 255, 255, 0.022)"
       />
       <rect
         x={Math.min(originScreen.x, awScreenX)}
         y={Math.min(bottomMarkTopY, bottomMarkBottomY)}
         width={Math.abs(awScreenX - originScreen.x)}
         height={Math.abs(bottomMarkBottomY - bottomMarkTopY)}
-        fill="rgba(184, 190, 201, 0.04)"
+        fill="rgba(255, 255, 255, 0.022)"
       />
 
       {/* 3. Advance Width Box */}
@@ -243,10 +243,9 @@ export function CanvasGridAndMetricsLayer({
         y={ascenderY}
         width={Math.max(0, awScreenX - originScreen.x)}
         height={Math.max(0, descenderY - ascenderY)}
-        fill="rgba(220, 224, 232, 0.025)"
-        stroke="#6E7685"
-        strokeWidth={1.25}
-        strokeOpacity={0.65}
+        fill="rgba(255, 255, 255, 0.015)"
+        stroke="rgba(255, 255, 255, 0.14)"
+        strokeWidth={1}
       />
 
       {/* Origin X=0 Vertical Axis */}
@@ -255,9 +254,8 @@ export function CanvasGridAndMetricsLayer({
         y1={0}
         x2={originScreen.x}
         y2={canvasSize.height}
-        stroke="#8E95A2"
+        stroke="rgba(255, 255, 255, 0.22)"
         strokeWidth={1}
-        strokeOpacity={0.6}
       />
 
       {/* Draggable Advance Width Right Edge */}
@@ -288,9 +286,8 @@ export function CanvasGridAndMetricsLayer({
         y1={0}
         x2={awScreenX}
         y2={canvasSize.height}
-        stroke="#B8BEC9"
-        strokeWidth={1.25}
-        strokeOpacity={0.75}
+        stroke="rgba(255, 255, 255, 0.34)"
+        strokeWidth={1.15}
         pointerEvents="none"
       />
 
@@ -326,7 +323,7 @@ export function CanvasGridAndMetricsLayer({
         stroke="#8CC63F"
         strokeWidth={dragState?.kind === 'move_lsb' ? 1.5 : 1}
         strokeDasharray="5 5"
-        strokeOpacity={dragState?.kind === 'move_lsb' ? 0.95 : 0.65}
+        strokeOpacity={dragState?.kind === 'move_lsb' ? 0.9 : 0.44}
         pointerEvents="none"
       />
       <line
@@ -337,7 +334,7 @@ export function CanvasGridAndMetricsLayer({
         stroke="#8CC63F"
         strokeWidth={1}
         strokeDasharray="5 5"
-        strokeOpacity={0.65}
+        strokeOpacity={0.44}
         pointerEvents="none"
       />
 
@@ -353,9 +350,9 @@ export function CanvasGridAndMetricsLayer({
               x2={canvasSize.width}
               y2={sy}
               stroke={line.color}
-              strokeWidth={line.y === 0 ? 1.5 : 1}
+              strokeWidth={line.y === 0 ? 1.35 : 1}
               strokeDasharray={line.dash}
-              strokeOpacity={line.y === 0 ? 0.82 : 0.34}
+              strokeOpacity={line.y === 0 ? 0.78 : 0.24}
             />
             <text
               x={line.align === 'left' ? 10 : canvasSize.width - 10}
@@ -364,7 +361,7 @@ export function CanvasGridAndMetricsLayer({
               fill={line.color}
               fontSize={10}
               fontFamily="IBM Plex Mono, monospace"
-              opacity={line.y === 0 ? 0.86 : 0.56}
+              opacity={line.y === 0 ? 0.84 : 0.48}
             >
               {line.label}
             </text>
@@ -503,6 +500,7 @@ export function CanvasGridAndMetricsLayer({
                     y={pillY}
                     width={pillW}
                     height={16}
+                    rx={4}
                     fill={tone.fill}
                     stroke={tone.stroke}
                     strokeWidth={1}

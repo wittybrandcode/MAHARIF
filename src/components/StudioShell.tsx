@@ -123,7 +123,7 @@ export function StudioShell({
     <nav
       aria-label={tr('Primary workspace navigation', 'شريط التنقل الرئيسي')}
       data-testid="studio-top-nav"
-      className="hidden lg:flex items-center p-0.5 bg-[#1B1E24] border border-[#3A3E47] rounded-none min-w-0 select-none overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden studio-titlebar-nodrag"
+      className="hidden lg:flex items-center p-[2px] bg-[#111419] border border-white/[0.07] rounded-[6px] min-w-0 select-none overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden studio-titlebar-nodrag"
     >
       {groups.map((group, groupIdx) => {
         const items = NAV_ITEMS.filter((item) => item.group === group.key);
@@ -131,7 +131,7 @@ export function StudioShell({
           <div
             key={group.key}
             className={`flex items-center gap-0.5 shrink-0 ${
-              groupIdx > 0 ? 'ps-1 ms-1 border-s border-[#313640]' : ''
+              groupIdx > 0 ? 'ps-1 ms-1 border-s border-white/[0.07]' : ''
             }`}
           >
             {items.map((item) => {
@@ -158,18 +158,18 @@ export function StudioShell({
                     onClick={() => handleNavClick(item)}
                     aria-label={itemLabel}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`relative h-[22px] px-2 xl:px-2.5 rounded-none border flex items-center gap-1.5 text-[11px] whitespace-nowrap shrink-0 transition-colors focus-visible:outline-1 focus-visible:outline-[#8CC63F] ${
+                    className={`relative h-[22px] px-2 xl:px-2.5 rounded-[4px] border flex items-center gap-1.5 text-[11px] whitespace-nowrap shrink-0 transition-all duration-150 focus-visible:outline-1 focus-visible:outline-[#8CC63F] ${
                       isActive
-                        ? 'bg-[#1E2B16] border-[#4B6E2A] text-[#F1F5F9] font-semibold shadow-[inset_0_-1.5px_0_#8CC63F]'
+                        ? 'bg-[#232833] border-white/[0.1] text-[#F5F7FA] font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.28)]'
                         : disabled
-                          ? 'bg-transparent border-transparent text-[#555C69] font-medium cursor-not-allowed'
-                          : 'bg-transparent border-transparent text-[#A9B0BD] font-medium hover:bg-[#2A2F3A] hover:text-white cursor-pointer'
+                          ? 'bg-transparent border-transparent text-[#505765] font-medium cursor-not-allowed'
+                          : 'bg-transparent border-transparent text-[#9AA2B1] font-medium hover:bg-white/[0.05] hover:text-[#ECEFF4] cursor-pointer'
                     }`}
                   >
                     <Icon
                       weight={isActive ? 'fill' : 'regular'}
                       className={`w-[13px] h-[13px] shrink-0 ${
-                        isActive ? 'text-[#9BE048]' : disabled ? 'text-[#555C69]' : 'text-[#7F8796]'
+                        isActive ? 'text-[#F5F7FA]' : disabled ? 'text-[#505765]' : 'text-[#7C8596]'
                       }`}
                     />
                     {compactLabel !== itemLabel ? (
@@ -184,7 +184,7 @@ export function StudioShell({
                       <span
                         data-testid="nav-build-error-badge"
                         className={`text-[10px] font-mono tabular-nums leading-none ${
-                          isActive ? 'text-[#E6C47A] font-bold' : 'text-[#D9A74A]'
+                          isActive ? 'text-[#F0C86B] font-semibold' : 'text-[#D9A74A]'
                         }`}
                       >
                         ({validationErrorCount})
@@ -202,11 +202,11 @@ export function StudioShell({
 
   const renderMobileDrawer = () => (
     <div
-      className={`flex flex-col h-full bg-[#242830] ${
-        locale === 'ar' ? 'border-l border-[#434853]' : 'border-r border-[#434853]'
+      className={`flex flex-col h-full bg-[#1A1E26] ${
+        locale === 'ar' ? 'border-l border-white/[0.08]' : 'border-r border-white/[0.08]'
       }`}
     >
-      <div className="h-[38px] px-2.5 flex items-center justify-between bg-[#2A2E37] border-b border-[#434853] shrink-0">
+      <div className="h-[38px] px-3 flex items-center justify-between bg-[#181C24] border-b border-white/[0.07] shrink-0">
         <button
           type="button"
           onClick={() => {
@@ -237,7 +237,7 @@ export function StudioShell({
           const items = NAV_ITEMS.filter((item) => item.group === group.key);
           return (
             <div key={group.key}>
-              <div className="px-2 mb-1.5 text-[10.5px] font-semibold text-[#8E95A2]">{group.label}</div>
+              <div className="px-2 mb-1.5 text-[10.5px] font-medium text-[#7C8596]">{group.label}</div>
               <ul className="space-y-1">
                 {items.map((item) => {
                   const Icon = item.icon;
@@ -250,25 +250,25 @@ export function StudioShell({
                         type="button"
                         disabled={disabled}
                         onClick={() => handleNavClick(item)}
-                        className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-none border text-xs font-semibold transition-colors ${
+                        className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-[6px] border text-xs font-medium transition-colors ${
                           isActive
-                            ? 'bg-[#8CC63F] border-[#B5E472] text-[#0E1706]'
+                            ? 'bg-white/[0.09] border-white/[0.12] text-white font-semibold'
                             : disabled
-                              ? 'bg-[#1D2026] border-[#31353E] text-[#5C6370] cursor-not-allowed'
-                              : 'bg-[#2C3038] border-[#434853] text-[#DCE0E8] hover:bg-[#3A404B] cursor-pointer'
+                              ? 'bg-transparent border-transparent text-[#505765] cursor-not-allowed'
+                              : 'bg-transparent border-transparent text-[#C7CDD8] hover:bg-white/[0.05] hover:text-white cursor-pointer'
                         }`}
                       >
                         <span className="flex items-center gap-2.5">
                           <Icon
-                            weight="fill"
-                            className={`w-4 h-4 ${isActive ? 'text-[#0E1706]' : 'text-[#8CC63F]'}`}
+                            weight={isActive ? 'fill' : 'regular'}
+                            className={`w-4 h-4 ${isActive ? 'text-[#8CC63F]' : disabled ? 'text-[#505765]' : 'text-[#8E95A2]'}`}
                           />
                           <span>{itemLabel}</span>
                         </span>
                         {item.id === 'build' && activeProject && validationErrorCount > 0 && (
                           <span
                             className={`text-[11px] font-mono tabular-nums ${
-                              isActive ? 'text-[#0E1706]' : 'text-[#D9A74A]'
+                              isActive ? 'text-[#F0C86B]' : 'text-[#D9A74A]'
                             }`}
                           >
                             {validationErrorCount}
@@ -286,16 +286,16 @@ export function StudioShell({
                         onSelectSection('settings');
                         setMobileMenuOpen(false);
                       }}
-                      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-none border text-xs font-semibold transition-colors ${
+                      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[6px] border text-xs font-medium transition-colors ${
                         normalizedSection === 'settings'
-                          ? 'bg-[#8CC63F] border-[#B5E472] text-[#0E1706]'
-                          : 'bg-[#2C3038] border-[#434853] text-[#DCE0E8] hover:bg-[#3A404B] cursor-pointer'
+                          ? 'bg-white/[0.09] border-white/[0.12] text-white font-semibold'
+                          : 'bg-transparent border-transparent text-[#C7CDD8] hover:bg-white/[0.05] hover:text-white cursor-pointer'
                       }`}
                     >
                       <GearSix
-                        weight="fill"
+                        weight={normalizedSection === 'settings' ? 'fill' : 'regular'}
                         className={`w-4 h-4 ${
-                          normalizedSection === 'settings' ? 'text-[#0E1706]' : 'text-[#8CC63F]'
+                          normalizedSection === 'settings' ? 'text-[#8CC63F]' : 'text-[#8E95A2]'
                         }`}
                       />
                       <span>{localizeSectionTitle('settings', locale)}</span>
@@ -313,7 +313,7 @@ export function StudioShell({
   return (
     <div
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
-      className="h-screen flex flex-col overflow-hidden bg-[#22252A] text-[#DCE0E8]"
+      className="h-screen flex flex-col overflow-hidden bg-[#14171D] text-[#ECEFF4]"
     >
       <MaharifWordmarkFilters />
       {/* Mobile Navigation Drawer */}
@@ -331,14 +331,14 @@ export function StudioShell({
           <button
             type="button"
             aria-label={tr('Dismiss navigation drawer', 'إغلاق درج التنقل')}
-            className="flex-1 bg-black/65"
+            className="flex-1 bg-black/70 backdrop-blur-[2px]"
             onClick={() => setMobileMenuOpen(false)}
           />
         </div>
       )}
 
-      {/* Desktop Titlebar & Primary Mode Switcher — Compact Pro Chrome */}
-      <header className="h-[38px] shrink-0 bg-[#272B34] border-b border-[#3A3E47] px-2.5 flex items-center justify-between gap-2 studio-titlebar-drag studio-bevel">
+      {/* Desktop Titlebar & Primary Mode Switcher — Calm High-Craft Pro Chrome */}
+      <header className="h-[38px] shrink-0 bg-[#181C24] border-b border-white/[0.07] px-3 flex items-center justify-between gap-2 studio-titlebar-drag">
         <div className="flex items-center gap-2 min-w-0 shrink studio-titlebar-nodrag">
           <button
             type="button"
@@ -377,7 +377,7 @@ export function StudioShell({
               className={
                 locale === 'ar'
                   ? 'sr-only'
-                  : 'font-bold tracking-tight text-[#DCE0E8] hover:text-[#8CC63F] transition-colors whitespace-nowrap shrink-0 cursor-pointer'
+                  : 'font-semibold tracking-tight text-[#ECEFF4] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer'
               }
             >
               {tr(STUDIO_BRAND.en, STUDIO_BRAND.ar)}
@@ -385,26 +385,26 @@ export function StudioShell({
             {activeProject && activeSection !== 'projects' ? (
               <>
                 {locale !== 'ar' && (
-                  <span className="inline lg:hidden xl:inline text-[#5C6370] shrink-0" aria-hidden="true">
+                  <span className="inline lg:hidden xl:inline text-white/20 shrink-0" aria-hidden="true">
                     /
                   </span>
                 )}
-                <span className="inline lg:hidden xl:inline text-[#A9B0BD] truncate max-w-[126px] xl:max-w-[160px]">
+                <span className="inline lg:hidden xl:inline text-[#8E95A2] truncate max-w-[126px] xl:max-w-[160px]">
                   {activeProject.metadata.familyName} {activeProject.metadata.styleName}
                 </span>
-                <span className="inline lg:hidden 2xl:inline text-[#5C6370] shrink-0" aria-hidden="true">
+                <span className="inline lg:hidden 2xl:inline text-white/20 shrink-0" aria-hidden="true">
                   /
                 </span>
-                <span className="inline lg:hidden 2xl:inline text-[#DCE0E8] font-semibold whitespace-nowrap shrink-0">
+                <span className="inline lg:hidden 2xl:inline text-[#ECEFF4] font-medium whitespace-nowrap shrink-0">
                   {localizeSectionTitle(activeSection, locale)}
                 </span>
               </>
             ) : (
               <>
-                <span className="text-[#5C6370] shrink-0" aria-hidden="true">
+                <span className="text-white/20 shrink-0" aria-hidden="true">
                   /
                 </span>
-                <span className="text-[#DCE0E8] font-semibold whitespace-nowrap shrink-0">
+                <span className="text-[#ECEFF4] font-medium whitespace-nowrap shrink-0">
                   {tr('Projects', 'المشاريع')}
                 </span>
               </>
@@ -424,10 +424,10 @@ export function StudioShell({
                 data-testid="header-command-palette-btn"
                 onClick={onOpenCommandPalette}
                 aria-label={tr('Command Palette', 'لوحة الأوامر')}
-                className="hidden md:inline-flex h-6 px-2 items-center gap-1 text-[10px] font-mono studio-btn rounded-none cursor-pointer"
+                className="hidden md:inline-flex h-6 px-2 items-center gap-1.5 text-[10px] font-mono studio-btn cursor-pointer"
               >
-                <Command weight="regular" className="w-3.5 h-3.5 text-[#8CC63F]" />
-                <span dir="ltr" className="hidden xl:inline">Ctrl+K</span>
+                <Command weight="regular" className="w-3.5 h-3.5 text-[#8E95A2]" />
+                <span dir="ltr" className="hidden xl:inline text-[#9AA2B1]">Ctrl+K</span>
               </button>
             </StudioTooltip>
           )}
@@ -438,17 +438,17 @@ export function StudioShell({
             role="group"
             dir="ltr"
             aria-label={tr('Interface language', 'لغة الواجهة')}
-            className="studio-segmented h-6"
+            className="studio-segmented h-6 p-[2px] gap-[1px]"
           >
             <button
               type="button"
               data-testid="ui-locale-en"
               aria-pressed={locale === 'en'}
               onClick={() => setLocale('en')}
-              className={`h-full px-1.5 text-[10px] font-mono font-semibold cursor-pointer transition-colors ${
+              className={`h-full px-1.5 rounded-[3px] text-[10px] font-mono font-semibold cursor-pointer transition-colors ${
                 locale === 'en'
-                  ? 'bg-[#323844] text-[#F1F5F9]'
-                  : 'bg-transparent text-[#7D8593] hover:text-[#DCE0E8] hover:bg-[#262B34]'
+                  ? 'bg-[#252B36] text-[#F5F7FA]'
+                  : 'bg-transparent text-[#7C8596] hover:text-[#ECEFF4] hover:bg-white/[0.04]'
               }`}
             >
               EN
@@ -458,10 +458,10 @@ export function StudioShell({
               data-testid="ui-locale-ar"
               aria-pressed={locale === 'ar'}
               onClick={() => setLocale('ar')}
-              className={`h-full px-1.5 text-[10px] font-mono font-semibold cursor-pointer transition-colors ${
+              className={`h-full px-1.5 rounded-[3px] text-[10px] font-mono font-semibold cursor-pointer transition-colors ${
                 locale === 'ar'
-                  ? 'bg-[#323844] text-[#F1F5F9]'
-                  : 'bg-transparent text-[#7D8593] hover:text-[#DCE0E8] hover:bg-[#262B34]'
+                  ? 'bg-[#252B36] text-[#F5F7FA]'
+                  : 'bg-transparent text-[#7C8596] hover:text-[#ECEFF4] hover:bg-white/[0.04]'
               }`}
             >
               AR
@@ -480,13 +480,13 @@ export function StudioShell({
             </button>
           ) : (
             <>
-              <div className="studio-segmented h-6">
+              <div className="studio-segmented h-6 p-[2px] gap-[1px]">
                 <StudioTooltip label={tr('New Project', 'مشروع جديد')} side="bottom">
                   <button
                     type="button"
                     onClick={onOpenNewProject}
                     aria-label={tr('New Project', 'مشروع جديد')}
-                    className="w-6 h-full flex items-center justify-center bg-transparent text-[#8CC63F] hover:bg-[#2C313C] hover:text-[#B5E472] transition-colors cursor-pointer"
+                    className="w-6 h-full rounded-[3px] flex items-center justify-center bg-transparent text-[#A8B0BE] hover:bg-white/[0.07] hover:text-white transition-colors cursor-pointer"
                   >
                     <Plus weight="bold" className="w-3.5 h-3.5" />
                   </button>
@@ -497,7 +497,7 @@ export function StudioShell({
                     data-testid="header-export-mft-btn"
                     onClick={onExportArchive}
                     aria-label={tr('Export .mft Project', 'تصدير مشروع .mft')}
-                    className="w-6 h-full flex items-center justify-center bg-transparent text-[#C7CDD8] hover:bg-[#2C313C] hover:text-white transition-colors cursor-pointer"
+                    className="w-6 h-full rounded-[3px] flex items-center justify-center bg-transparent text-[#A8B0BE] hover:bg-white/[0.07] hover:text-white transition-colors cursor-pointer"
                   >
                     <FileZip weight="regular" className="w-3.5 h-3.5" />
                   </button>
@@ -509,10 +509,10 @@ export function StudioShell({
                     aria-label={tr('Project Settings', 'إعدادات المشروع')}
                     aria-current={normalizedSection === 'settings' ? 'page' : undefined}
                     onClick={() => onSelectSection('settings')}
-                    className={`w-6 h-full flex items-center justify-center transition-colors cursor-pointer ${
+                    className={`w-6 h-full rounded-[3px] flex items-center justify-center transition-colors cursor-pointer ${
                       normalizedSection === 'settings'
-                        ? 'bg-[#8CC63F] text-[#0E1706]'
-                        : 'bg-transparent text-[#C7CDD8] hover:bg-[#2C313C] hover:text-white'
+                        ? 'bg-[#252B36] text-white'
+                        : 'bg-transparent text-[#A8B0BE] hover:bg-white/[0.07] hover:text-white'
                     }`}
                   >
                     <GearSix weight={normalizedSection === 'settings' ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
@@ -537,7 +537,7 @@ export function StudioShell({
       {topTabsBar}
 
       {/* Active Viewport */}
-      <main className="flex-1 min-h-0 overflow-hidden flex flex-col bg-[#1E2126]">
+      <main className="flex-1 min-h-0 overflow-hidden flex flex-col bg-[#14171D]">
         {children}
       </main>
 

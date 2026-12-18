@@ -13,9 +13,55 @@ export interface ArchiveImportError {
   details?: string[];
 }
 
+const UNSAFE_RECORD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function sanitizePlainRecord(raw: unknown): Record<string, unknown> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!UNSAFE_RECORD_KEYS.has(key)) {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+function migrateVariableFontConfig(raw: unknown): unknown {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== 'object' || Array.isArray(raw)) return raw;
+  const vf = raw as Record<string, unknown>;
+  const rawMasters = Array.isArray(vf.masters) ? vf.masters : [];
+  const rawInstances = Array.isArray(vf.instances) ? vf.instances : [];
+  return {
+    ...vf,
+    masters: rawMasters.map((entry) => {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return entry;
+      const m = entry as Record<string, unknown>;
+      return {
+        ...m,
+        location: sanitizePlainRecord(m.location),
+        glyphLayers: sanitizePlainRecord(m.glyphLayers),
+        ...(m.kerningDeltas !== undefined
+          ? { kerningDeltas: sanitizePlainRecord(m.kerningDeltas) }
+          : {}),
+      };
+    }),
+    instances: rawInstances.map((entry) => {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return entry;
+      const inst = entry as Record<string, unknown>;
+      return {
+        ...inst,
+        coordinates: sanitizePlainRecord(inst.coordinates),
+      };
+    }),
+    previewCoordinates: sanitizePlainRecord(vf.previewCoordinates),
+  };
+}
+
 /**
  * Runs forward schema migrations on persisted or imported project payloads.
- * Currently at schemaVersion = 1; structured so future schema versions upgrade safely.
+ * Upgrades schemaVersion 1 and 2 projects cleanly to schemaVersion = 3
+ * while preserving optional `variableFont` DesignSpace configuration.
  */
 export function migrateProjectPayload(raw: unknown): {
   migrated: unknown;
@@ -107,6 +153,9 @@ export function migrateProjectPayload(raw: unknown): {
           (v): v is string => typeof v === 'string' && v.length > 0,
         )
       : [],
+    ...(record.variableFont !== undefined && record.variableFont !== null
+      ? { variableFont: migrateVariableFontConfig(record.variableFont) }
+      : {}),
     glyphs: migratedGlyphs,
   };
 

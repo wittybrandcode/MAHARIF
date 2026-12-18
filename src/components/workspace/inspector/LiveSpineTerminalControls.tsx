@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { CaretRight } from '@phosphor-icons/react';
 import type {
   LiveSpineStroke,
   SpineCapAngleMode,
@@ -35,11 +37,20 @@ export function LiveSpineTerminalControls({
   onPatchActiveSpine,
 }: LiveSpineTerminalControlsProps) {
   const { locale, tr } = useUiLocale();
+  const [tuneOpen, setTuneOpen] = useState(false);
 
   const isStart = activeTerminalTab === 'start';
   const capStyle = isStart ? activeSpine.startCap : activeSpine.endCap;
   const rawCfg = isStart ? activeSpine.startCapConfig : activeSpine.endCapConfig;
   const cfg = resolveTerminalConfig(capStyle, rawCfg, activeSpine.baseAngleDeg);
+  const startCapLabel =
+    SPINE_CAP_OPTIONS.find((opt) => opt.value === activeSpine.startCap)?.[
+      locale === 'ar' ? 'labelAr' : 'labelEn'
+    ] ?? activeSpine.startCap;
+  const endCapLabel =
+    SPINE_CAP_OPTIONS.find((opt) => opt.value === activeSpine.endCap)?.[
+      locale === 'ar' ? 'labelAr' : 'labelEn'
+    ] ?? activeSpine.endCap;
 
   const patchTerminalCfg = (patch: Partial<SpineTerminalConfig>) => {
     onPatchActiveSpine((draft) => {
@@ -109,8 +120,8 @@ export function LiveSpineTerminalControls({
       </div>
 
       {/* Arabic Terminal Presets */}
-      <div className="space-y-1">
-        <div className="text-[9px] font-semibold uppercase tracking-wider text-[#F59E0B]">
+      <div className="space-y-1.5">
+        <div className="text-[10px] font-medium text-[#8E95A2]">
           {tr('Arabic Terminal Presets', 'قوالب النهايات العربية')}
         </div>
         <div className="flex flex-wrap gap-1">
@@ -127,7 +138,7 @@ export function LiveSpineTerminalControls({
                   draft.endCapConfig = { ...preset.endCapConfig };
                 })
               }
-              className="h-[20px] px-1.5 text-[9.5px] studio-chip rounded-none cursor-pointer hover:text-[#FBBF24] hover:border-[#F59E0B]/50"
+              className="h-[22px] px-2 text-[10px] studio-chip cursor-pointer hover:text-white"
             >
               {locale === 'ar' ? preset.labelAr : preset.labelEn}
             </button>
@@ -135,37 +146,60 @@ export function LiveSpineTerminalControls({
         </div>
       </div>
 
-      {/* Per-End Parametric Terminal Fine-Tuning */}
-      <div
-        data-testid="live-spine-terminal-tuning"
-        className="p-1.5 bg-[#121419] border border-[#343842] space-y-1.5"
-      >
-        <div className="studio-segmented flex w-full h-[22px]">
-          <button
-            type="button"
-            data-testid="live-spine-terminal-tab-start"
-            onClick={() => onSelectTerminalTab('start')}
-            className={`flex-1 h-full text-[9.5px] font-semibold cursor-pointer ${
-              isStart
-                ? 'bg-[#2C2415] text-[#FDE68A]'
-                : 'bg-transparent text-[#9BA2B0] hover:text-white hover:bg-[#2A2E37]'
-            }`}
+      {/* Per-End Parametric Terminal Fine-Tuning (Progressive Disclosure) */}
+      <div className="rounded-[6px] bg-[#111419] border border-white/[0.07] overflow-hidden">
+        <button
+          type="button"
+          data-testid="live-spine-terminal-tuning-toggle"
+          aria-expanded={tuneOpen}
+          onClick={() => setTuneOpen((prev) => !prev)}
+          className="w-full px-2 py-1.5 flex items-center justify-between gap-2 text-[10px] font-medium text-[#C7CDD8] hover:text-white hover:bg-white/[0.03] transition-colors cursor-pointer"
+        >
+          <span className="inline-flex items-center gap-1.5 min-w-0">
+            <CaretRight
+              weight="bold"
+              className={`w-2.5 h-2.5 text-[#7C8596] transition-transform ${
+                tuneOpen ? 'rotate-90' : locale === 'ar' ? 'rotate-180' : ''
+              }`}
+            />
+            <span className="truncate">{tr('Fine-Tune Terminals', 'ضبط دقيق للنهايات')}</span>
+          </span>
+          <span className="text-[9.5px] font-mono text-[#7C8596] truncate max-w-[116px]">
+            {startCapLabel} · {endCapLabel}
+          </span>
+        </button>
+
+        {tuneOpen && (
+          <div
+            data-testid="live-spine-terminal-tuning"
+            className="px-2 pb-2 pt-1.5 border-t border-white/[0.06] space-y-2"
           >
-            {tr('Start Tune', 'ضبط البداية')}
-          </button>
-          <button
-            type="button"
-            data-testid="live-spine-terminal-tab-end"
-            onClick={() => onSelectTerminalTab('end')}
-            className={`flex-1 h-full text-[9.5px] font-semibold cursor-pointer ${
-              !isStart
-                ? 'bg-[#2C2415] text-[#FDE68A]'
-                : 'bg-transparent text-[#9BA2B0] hover:text-white hover:bg-[#2A2E37]'
-            }`}
-          >
-            {tr('End Tune', 'ضبط النهاية')}
-          </button>
-        </div>
+            <div className="studio-segmented flex w-full h-[22px] p-[2px] gap-[2px]">
+              <button
+                type="button"
+                data-testid="live-spine-terminal-tab-start"
+                onClick={() => onSelectTerminalTab('start')}
+                className={`flex-1 h-full rounded-[3px] text-[9.5px] font-medium cursor-pointer transition-colors ${
+                  isStart
+                    ? 'bg-[#252B36] text-[#F5F7FA] font-semibold'
+                    : 'bg-transparent text-[#8E95A2] hover:text-white hover:bg-white/[0.04]'
+                }`}
+              >
+                {tr('Start Tune', 'ضبط البداية')}
+              </button>
+              <button
+                type="button"
+                data-testid="live-spine-terminal-tab-end"
+                onClick={() => onSelectTerminalTab('end')}
+                className={`flex-1 h-full rounded-[3px] text-[9.5px] font-medium cursor-pointer transition-colors ${
+                  !isStart
+                    ? 'bg-[#252B36] text-[#F5F7FA] font-semibold'
+                    : 'bg-transparent text-[#8E95A2] hover:text-white hover:bg-white/[0.04]'
+                }`}
+              >
+                {tr('End Tune', 'ضبط النهاية')}
+              </button>
+            </div>
 
         {(capStyle === 'chisel' || capStyle === 'flat') && (
           <div className="grid grid-cols-3 gap-1">
@@ -199,7 +233,7 @@ export function LiveSpineTerminalControls({
                     cfg.angleMode === 'absolute' ? 'relative' : 'absolute';
                   patchTerminalCfg({ angleMode: nextMode });
                 }}
-                className="w-full h-[22px] px-1 studio-btn rounded-none font-mono text-[9.5px] text-[#FDE68A] cursor-pointer"
+                className="w-full h-[22px] px-1 studio-btn font-mono text-[9.5px] text-[#DCE0E8] cursor-pointer"
               >
                 {cfg.angleMode === 'absolute' ? tr('Abs', 'ثابت') : tr('Rel', 'نسبي')}
               </button>
@@ -442,6 +476,8 @@ export function LiveSpineTerminalControls({
                 patchTerminalCfg({ length: Math.max(0.35, Math.min(2.4, v / 100)) });
               }}
             />
+          </div>
+        )}
           </div>
         )}
       </div>
