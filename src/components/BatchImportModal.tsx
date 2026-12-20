@@ -19,10 +19,10 @@ import {
 import { MAX_SVG_FILE_BYTES, type SvgImportAnalysis } from '../domain/svgImporter';
 import type { FontMetrics, GlyphDefinition } from '../domain/types';
 import { useUiLocale } from '../i18n/uiLocale';
-import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
 import { StudioTooltip } from './StudioTooltip';
 import { BatchImportTable } from './modals/BatchImportTable';
 import { StudioCheckbox } from './ui/StudioCheckbox';
+import { StudioModal } from './ui/StudioModal';
 
 interface RawBatchEntry {
   id: string;
@@ -64,11 +64,8 @@ export function BatchImportModal({
   const [convertEvenOddToNonZero, setConvertEvenOddToNonZero] = useState(true);
   const [expandStrokes, setExpandStrokes] = useState(true);
   const [isDragging, setIsDragging] = useState(false);
-  const dialogRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const seqRef = useRef(0);
-
-  useModalFocusTrap(dialogRef, open);
 
   const glyphById = useMemo(() => new Map(glyphs.map((g) => [g.id, g])), [glyphs]);
 
@@ -174,17 +171,6 @@ export function BatchImportModal({
     }
   }, [open, initialFiles, ingestFiles]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
-
   const analyzedItems = useMemo<BatchSvgItem[]>(() => {
     return rawEntries.map((entry) =>
       analyzeBatchSvgItem({
@@ -289,29 +275,24 @@ export function BatchImportModal({
   };
 
   return (
-    <div
-      ref={dialogRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 overflow-y-auto"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="batch-svg-import-title"
-      data-testid="batch-import-modal"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        dir={locale === 'ar' ? 'rtl' : 'ltr'}
-        className="w-full max-w-5xl bg-[#242830] border border-[#494F5C] rounded-none shadow-2xl overflow-hidden my-auto flex flex-col max-h-[90vh]"
-      >
-        <div className="px-6 py-3.5 bg-[#2A2E37] border-b border-[#434853] flex items-center justify-between gap-4 shrink-0">
+    <StudioModal
+      open={open}
+      onClose={onClose}
+      size="2xl"
+      dir={locale === 'ar' ? 'rtl' : 'ltr'}
+      ariaLabelledBy="batch-svg-import-title"
+      testId="batch-import-modal"
+      overlayClassName="bg-black/75 overflow-y-auto"
+      panelClassName="max-w-5xl bg-surface-raised border-line-strong rounded-none shadow-2xl my-auto max-h-[90vh]"
+      header={
+        <div className="px-6 py-3.5 bg-surface-hover border-b border-line-default flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <h2 id="batch-svg-import-title" className="text-sm font-semibold text-[#DCE0E8]">
+            <h2 id="batch-svg-import-title" className="text-sm font-semibold text-ink-primary">
               {tr('Batch SVG Import', 'استيراد دفعي لملفات SVG')}
             </h2>
             <span
               dir="ltr"
-              className="text-[11px] font-mono text-[#8E95A2] truncate hidden sm:inline"
+              className="text-[11px] font-mono text-ink-muted truncate hidden sm:inline"
             >
               beh.medi.svg · U+0628.svg · ب.svg
             </span>
@@ -327,8 +308,10 @@ export function BatchImportModal({
             </button>
           </StudioTooltip>
         </div>
+      }
+    >
 
-        <div className="px-6 py-4 border-b border-[#434853] bg-[#22252A] space-y-3 shrink-0">
+        <div className="px-6 py-4 border-b border-line-default bg-[#22252A] space-y-3 shrink-0">
           <div
             onDragOver={(e) => {
               e.preventDefault();
@@ -338,13 +321,13 @@ export function BatchImportModal({
             onDrop={handleDrop}
             className={`border border-dashed rounded-none p-3.5 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
               isDragging
-                ? 'border-[#8CC63F] bg-[#1D2817]'
-                : 'border-[#494F5C] bg-[#1B1E24]'
+                ? 'border-accent-primary bg-accent-surface'
+                : 'border-line-strong bg-surface-panel'
             }`}
           >
             <div className="flex items-center gap-3 min-w-0">
-              <FolderOpen weight="fill" className="w-5 h-5 text-[#8CC63F] shrink-0" />
-              <div className="text-xs font-medium text-[#DCE0E8]">
+              <FolderOpen weight="fill" className="w-5 h-5 text-accent-primary shrink-0" />
+              <div className="text-xs font-medium text-ink-primary">
                 {locale === 'ar' ? (
                   <>
                     أسقط ملفات <span dir="ltr" className="font-mono">.svg</span> هنا لمطابقتها مع خانات الحروف تلقائياً
@@ -383,21 +366,21 @@ export function BatchImportModal({
 
           <div className="flex flex-wrap items-center justify-between gap-4 text-xs">
             <div className="flex flex-wrap items-center gap-5">
-              <label className="inline-flex items-center gap-2 text-[#DCE0E8] cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-ink-primary cursor-pointer">
                 <StudioCheckbox
                   checked={autoFitToMetrics}
                   onChange={(e) => setAutoFitToMetrics(e.target.checked)}
                 />
                 <span>{tr('Auto-fit to Arabic metrics', 'ملاءمة تلقائية لمقاييس الخط العربي')}</span>
               </label>
-              <label className="inline-flex items-center gap-2 text-[#DCE0E8] cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-ink-primary cursor-pointer">
                 <StudioCheckbox
                   checked={preserveExistingMetrics}
                   onChange={(e) => setPreserveExistingMetrics(e.target.checked)}
                 />
                 <span>{tr('Preserve existing metrics on replacement', 'الاحتفاظ بالمقاييس الحالية عند الاستبدال')}</span>
               </label>
-              <label className="inline-flex items-center gap-2 text-[#DCE0E8] cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-ink-primary cursor-pointer">
                 <StudioCheckbox
                   data-testid="batch-import-convert-evenodd-checkbox"
                   checked={convertEvenOddToNonZero}
@@ -405,7 +388,7 @@ export function BatchImportModal({
                 />
                 <span>{tr('Auto-convert evenodd to nonzero', 'تحويل evenodd تلقائياً إلى nonzero')}</span>
               </label>
-              <label className="inline-flex items-center gap-2 text-[#DCE0E8] cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-ink-primary cursor-pointer">
                 <StudioCheckbox
                   data-testid="batch-import-expand-strokes-checkbox"
                   checked={expandStrokes}
@@ -416,18 +399,18 @@ export function BatchImportModal({
             </div>
 
             {summary.total > 0 && (
-              <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-mono tabular-nums text-[#B8BEC9]">
+              <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-mono tabular-nums text-ink-secondary">
                 <span>
                   {summary.total} {tr('files', 'ملفات')}
                 </span>
                 <span aria-hidden="true">·</span>
-                <span className="text-[#8CC63F]">
+                <span className="text-accent-primary">
                   {summary.newCount} {tr('new', 'جديد')}
                 </span>
                 {summary.replaceCount > 0 && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="text-[#D9F99D]">
+                    <span className="text-accent-bright">
                       {summary.replaceCount} {tr('replace', 'استبدال')}
                     </span>
                   </>
@@ -435,7 +418,7 @@ export function BatchImportModal({
                 {summary.warningCount > 0 && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="text-[#E6C47A]">
+                    <span className="text-status-warn-soft">
                       {summary.warningCount} {tr('warning', 'تنبيه')}
                     </span>
                   </>
@@ -443,7 +426,7 @@ export function BatchImportModal({
                 {summary.unmatchedCount > 0 && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="text-[#8E95A2]">
+                    <span className="text-ink-muted">
                       {summary.unmatchedCount} {tr('unmatched', 'غير مطابق')}
                     </span>
                   </>
@@ -451,7 +434,7 @@ export function BatchImportModal({
                 {summary.errorCount > 0 && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="text-[#FECACA]">
+                    <span className="text-status-danger-soft">
                       {summary.errorCount} {tr('invalid', 'غير صالح')}
                     </span>
                   </>
@@ -461,7 +444,7 @@ export function BatchImportModal({
           </div>
 
           {duplicateGlyphIds.size > 0 && (
-            <div className="bg-[#2C2618] border border-[#6B5A2E] rounded-none px-3 py-2 flex items-center gap-2 text-xs text-[#E6C47A]">
+            <div className="bg-status-warn-surface border border-status-warn-border rounded-none px-3 py-2 flex items-center gap-2 text-xs text-status-warn-soft">
               <Warning weight="fill" className="w-4 h-4 shrink-0" />
               <span>
                 {tr(
@@ -484,7 +467,7 @@ export function BatchImportModal({
           onRemoveRow={handleRemoveRow}
         />
 
-        <div className="px-6 py-3.5 border-t border-[#434853] bg-[#2A2E37] flex items-center justify-between gap-3 shrink-0">
+        <div className="px-6 py-3.5 border-t border-line-default bg-surface-hover flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3">
             {rawEntries.length > 0 && (
               <button
@@ -519,7 +502,6 @@ export function BatchImportModal({
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </StudioModal>
   );
 }

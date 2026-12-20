@@ -119,35 +119,35 @@ export function InventoryGlyphGrid({
                 }
               }}
               aria-label={`${glyph.productionName} — ${glyph.transliteration} ${localizeGlyphForm(glyph.form, locale)}, ${localizeGlyphStatus(glyph.status, locale)}`}
-              className={`h-[154px] group text-start border rounded-[8px] transition-colors flex flex-col overflow-hidden cursor-pointer ${
+              className={`h-[154px] group text-start border rounded-none transition-colors flex flex-col overflow-hidden cursor-pointer ${
                 isDragTarget
-                  ? 'border-[#8CC63F] bg-[#1D2817] ring-1 ring-[#8CC63F]'
+                  ? 'border-accent-primary bg-accent-surface ring-1 ring-accent-primary'
                   : isSelected
-                    ? 'border-[#8CC63F]/75 bg-[#1C222B] ring-1 ring-[#8CC63F]/25'
-                    : 'bg-[#171B22] border-white/[0.06] hover:border-white/[0.15] hover:bg-[#1B2029]'
+                    ? 'border-accent-primary/75 bg-[#1C222B] ring-1 ring-accent-primary/25'
+                    : 'bg-surface-well border-white/[0.06] hover:border-white/[0.15] hover:bg-[#1B2029]'
               }`}
             >
               <div
                 className={`px-2.5 py-1 border-b flex items-center justify-between gap-1 shrink-0 ${
                   isSelected
-                    ? 'bg-[#8CC63F]/[0.10] border-[#8CC63F]/25'
-                    : 'bg-[#1A1E26]/70 border-white/[0.05]'
+                    ? 'bg-accent-primary/[0.10] border-accent-primary/25'
+                    : 'bg-surface-panel/70 border-white/[0.05]'
                 }`}
               >
                 <span
                   dir="ltr"
                   className={`text-[11px] font-mono truncate ${
-                    isSelected ? 'text-[#A8DC63] font-semibold' : 'text-[#DCE0E8]'
+                    isSelected ? 'text-accent-soft font-semibold' : 'text-ink-primary'
                   }`}
                 >
                   {glyph.productionName}
                 </span>
-                <span className="text-[10px] text-[#8E95A2] shrink-0">
+                <span className="text-[10px] text-ink-muted shrink-0">
                   {localizeGlyphForm(glyph.form, locale)}
                 </span>
               </div>
 
-              <div className="h-20 flex items-center justify-center relative bg-[#0F1115] overflow-hidden shrink-0">
+              <div className="h-20 flex items-center justify-center relative bg-surface-canvas overflow-hidden shrink-0">
                 {hasResolvedArt ? (
                   <>
                     <GlyphOutlineThumb
@@ -159,7 +159,7 @@ export function InventoryGlyphGrid({
                     <span
                       dir="rtl"
                       aria-hidden="true"
-                      className="absolute top-1 right-1.5 font-arabic-specimen text-xs text-[#8E95A2]/50 select-none pointer-events-none"
+                      className="absolute top-1 right-1.5 font-arabic-specimen text-xs text-ink-muted/50 select-none pointer-events-none"
                     >
                       {glyph.referenceDisplay}
                     </span>
@@ -185,14 +185,14 @@ export function InventoryGlyphGrid({
                       `${componentCount} linked component(s)`,
                       `${componentCount} مكونات مرتبطة`,
                     )}
-                    className="absolute bottom-1 left-1.5 inline-flex items-center gap-0.5 text-[10px] font-mono text-[#A8DC63] bg-[#171B22]/90 border border-white/[0.10] px-1.5 py-0.5 rounded-[4px] pointer-events-none"
+                    className="absolute bottom-1 left-1.5 inline-flex items-center gap-0.5 text-[10px] font-mono text-accent-soft bg-surface-well/90 border border-white/[0.10] px-1.5 py-0.5 rounded-none pointer-events-none"
                   >
                     <Stack weight="fill" className="w-2.5 h-2.5" />
                     <span>{componentCount}</span>
                   </span>
                 )}
                 {isDragTarget && (
-                  <div className="absolute inset-0 bg-[#1D2817]/95 flex items-center justify-center text-[11px] font-medium text-[#A8DC63]">
+                  <div className="absolute inset-0 bg-accent-surface/95 flex items-center justify-center text-[11px] font-medium text-accent-soft">
                     {tr('Drop SVG here', 'أفلت ملف SVG هنا')}
                   </div>
                 )}
@@ -200,19 +200,19 @@ export function InventoryGlyphGrid({
 
               <div className="px-2.5 py-1.5 border-t border-white/[0.05] space-y-0.5 flex-1 flex flex-col justify-center">
                 <div className="flex items-center justify-between gap-1 text-[11px]">
-                  <span className="text-[#DCE0E8] truncate">
+                  <span className="text-ink-primary truncate">
                     {locale === 'ar' ? glyph.arabicName : glyph.transliteration}
                   </span>
                   <span
                     dir="ltr"
-                    className="font-mono text-[10px] text-[#8E95A2] shrink-0 tabular-nums"
+                    className="font-mono text-[10px] text-ink-muted shrink-0 tabular-nums"
                   >
                     {glyph.unicode ?? `GSUB:${glyph.openTypeFeature ?? 'sub'}`}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-1">
                   <InventoryStatusIndicator status={glyph.status} locale={locale} />
-                  <span dir="ltr" className="text-[10px] font-mono text-[#8E95A2] tabular-nums">
+                  <span dir="ltr" className="text-[10px] font-mono text-ink-muted tabular-nums">
                     {glyph.metrics.advanceWidth}u
                   </span>
                 </div>

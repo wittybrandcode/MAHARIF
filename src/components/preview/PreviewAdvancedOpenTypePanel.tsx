@@ -321,52 +321,52 @@ export function PreviewAdvancedOpenTypePanel({
       </datalist>
 
       {/* Master Advanced GSUB switches */}
-      <div className="flex flex-wrap items-center gap-5 px-3 py-2 bg-[#1B1E24] border border-[#434853] rounded-none">
-        <label className="inline-flex items-center gap-2 text-xs text-[#DCE0E8] cursor-pointer">
+      <div className="flex flex-wrap items-center gap-5 px-3 py-2 bg-surface-panel border border-line-default rounded-none">
+        <label className="inline-flex items-center gap-2 text-xs text-ink-primary cursor-pointer">
           <StudioCheckbox
             checked={sc.enableContextualAlternates ?? true}
             onChange={(e) =>
               onUpdateShaping({ ...sc, enableContextualAlternates: e.target.checked })
             }
           />
-          <span dir="ltr" className="font-mono text-[#8CC63F]">calt</span>
+          <span dir="ltr" className="font-mono text-accent-primary">calt</span>
           <span>{tr('Contextual Alternates', 'البدائل السياقية')}</span>
         </label>
 
-        <label className="inline-flex items-center gap-2 text-xs text-[#DCE0E8] cursor-pointer">
+        <label className="inline-flex items-center gap-2 text-xs text-ink-primary cursor-pointer">
           <StudioCheckbox
             checked={sc.enableDiscretionaryLigatures ?? true}
             onChange={(e) =>
               onUpdateShaping({ ...sc, enableDiscretionaryLigatures: e.target.checked })
             }
           />
-          <span dir="ltr" className="font-mono text-[#8CC63F]">dlig</span>
+          <span dir="ltr" className="font-mono text-accent-primary">dlig</span>
           <span>{tr('Discretionary Ligatures', 'التراكيب الاختيارية')}</span>
         </label>
       </div>
 
       <div className="grid grid-cols-1 @[760px]:grid-cols-2 gap-4">
         {/* 1. Contextual Rules Builder (LookupType 6) */}
-        <section className="min-w-0 bg-[#1B1E24] border border-[#434853] rounded-none p-3.5 space-y-3">
+        <section className="min-w-0 bg-surface-panel border border-line-default rounded-none p-3.5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <h3 className="text-xs font-semibold text-[#DCE0E8]">
+              <h3 className="text-xs font-semibold text-ink-primary">
                 {tr('Contextual Substitution Rules (LookupType 6)', 'قواعد الاستبدال السياقي (LookupType 6)')}
               </h3>
-              <p className="text-[11px] text-[#8E95A2] mt-0.5">
+              <p className="text-[11px] text-ink-muted mt-0.5">
                 {tr(
                   'Trigger alternate glyphs based on preceding (backtrack) or following (lookahead) context while ignoring Tashkeel marks.',
                   'تفعيل بدائل الحروف حسب السياق السابق أو اللاحق مع تجاهل الحركات التشكيلية تلقائياً.',
                 )}
               </p>
             </div>
-            <span dir="ltr" className="text-[11px] font-mono tabular-nums text-[#8E95A2] shrink-0">
+            <span dir="ltr" className="text-[11px] font-mono tabular-nums text-ink-muted shrink-0">
               {contextualRules.length}
             </span>
           </div>
 
           <div className="grid grid-cols-1 @[420px]:grid-cols-2 gap-2">
-            <label className="space-y-1 text-[11px] text-[#B8BEC9]">
+            <label className="space-y-1 text-[11px] text-ink-secondary">
               <span>{tr('OpenType Feature', 'ميزة OpenType')}</span>
               <StudioSelect
                 dir="ltr"
@@ -388,7 +388,7 @@ export function PreviewAdvancedOpenTypePanel({
               </StudioSelect>
             </label>
 
-            <label className="space-y-1 text-[11px] text-[#8C93A0]">
+            <label className="space-y-1 text-[11px] text-ink-muted">
               <span>{tr('Preceding (Backtrack)', 'الحرف السابق')}</span>
               <input
                 type="text"
@@ -402,7 +402,7 @@ export function PreviewAdvancedOpenTypePanel({
               />
             </label>
 
-            <label className="space-y-1 text-[11px] text-[#8C93A0]">
+            <label className="space-y-1 text-[11px] text-ink-muted">
               <span>{tr('Target Glyph', 'الحرف المستهدف')}</span>
               <input
                 type="text"
@@ -416,7 +416,7 @@ export function PreviewAdvancedOpenTypePanel({
               />
             </label>
 
-            <label className="space-y-1 text-[11px] text-[#8C93A0]">
+            <label className="space-y-1 text-[11px] text-ink-muted">
               <span>{tr('Following (Lookahead)', 'الحرف التالي')}</span>
               <input
                 type="text"
@@ -431,7 +431,7 @@ export function PreviewAdvancedOpenTypePanel({
             </label>
 
             <div className="@[420px]:col-span-2 flex flex-wrap items-end gap-2">
-              <label className="flex-1 min-w-[140px] space-y-1 text-[11px] text-[#8C93A0]">
+              <label className="flex-1 min-w-[140px] space-y-1 text-[11px] text-ink-muted">
                 <span>{tr('Replacement Alternate Glyph', 'الحرف البديل الناتج')}</span>
                 <input
                   type="text"
@@ -469,12 +469,12 @@ export function PreviewAdvancedOpenTypePanel({
           </div>
 
           {ctxError && (
-            <p className="text-[11px] text-[#E6C47A]">{ctxError}</p>
+            <p className="text-[11px] text-status-warn-soft">{ctxError}</p>
           )}
 
-          <div className="divide-y divide-[#3A3E47] border border-[#434853] rounded-none bg-[#16181D]">
+          <div className="divide-y divide-line-default border border-line-default rounded-none bg-surface-well">
             {contextualRules.length === 0 ? (
-              <div className="px-3 py-2.5 text-[11px] text-[#8E95A2]">
+              <div className="px-3 py-2.5 text-[11px] text-ink-muted">
                 {tr('No contextual rules defined yet.', 'لا توجد قواعد سياقية مضافة بعد.')}
               </div>
             ) : (
@@ -498,14 +498,14 @@ export function PreviewAdvancedOpenTypePanel({
                           })
                         }
                       />
-                      <span dir="ltr" className="font-mono text-[10px] text-[#8CC63F] shrink-0">
+                      <span dir="ltr" className="font-mono text-[10px] text-accent-primary shrink-0">
                         {rule.featureTag}
                       </span>
-                      <span dir="ltr" className="font-mono text-[11px] text-[#DCE0E8] truncate">
+                      <span dir="ltr" className="font-mono text-[11px] text-ink-primary truncate">
                         {rule.backtrack.length > 0 ? `[${rule.backtrack.join(' ')}] ` : ''}
                         {rule.targetGlyphName}
                         {rule.lookahead.length > 0 ? ` [${rule.lookahead.join(' ')}]` : ''} →{' '}
-                        <span className="text-[#8CC63F]">{rule.replacementGlyphName}</span>
+                        <span className="text-accent-primary">{rule.replacementGlyphName}</span>
                       </span>
                     </label>
                     <div className="flex items-center gap-1 shrink-0">
@@ -541,20 +541,20 @@ export function PreviewAdvancedOpenTypePanel({
         </section>
 
         {/* 2. Multi-Glyph Ligature Builder (LookupType 4, 2-4 glyphs) */}
-        <section className="min-w-0 bg-[#1B1E24] border border-[#434853] rounded-none p-3.5 space-y-3">
+        <section className="min-w-0 bg-surface-panel border border-line-default rounded-none p-3.5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <h3 className="text-xs font-semibold text-[#DCE0E8]">
+              <h3 className="text-xs font-semibold text-ink-primary">
                 {tr('Multi-Glyph Ligatures (2–4 Glyphs)', 'التراكيب المتعددة (2–4 حروف)')}
               </h3>
-              <p className="text-[11px] text-[#8E95A2] mt-0.5">
+              <p className="text-[11px] text-ink-muted mt-0.5">
                 {tr(
                   'Combine 2 to 4 sequential forms (longest matches first, e.g. lam.init + lam.medi + heh.fina → allah).',
                   'دمج 2 إلى 4 أشكال متتالية (الأطول أولاً، مثل lam.init + lam.medi + heh.fina ← allah).',
                 )}
               </p>
             </div>
-            <span dir="ltr" className="text-[11px] font-mono tabular-nums text-[#8E95A2] shrink-0">
+            <span dir="ltr" className="text-[11px] font-mono tabular-nums text-ink-muted shrink-0">
               {customLigatures.length}
             </span>
           </div>
@@ -562,17 +562,17 @@ export function PreviewAdvancedOpenTypePanel({
           {/* Visual Quick Arabic Ligature Strip */}
           <div
             data-testid="quick-arabic-ligature-builder"
-            className="p-2.5 bg-[#16181D] border border-[#3B4C28] space-y-2"
+            className="p-2.5 bg-surface-well border border-[#3B4C28] space-y-2"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#C8F08D]">
-                <Sparkle weight="fill" className="w-3.5 h-3.5 text-[#8CC63F]" />
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-accent-bright">
+                <Sparkle weight="fill" className="w-3.5 h-3.5 text-accent-primary" />
                 <span>{tr('Quick Arabic Ligature (Type Arabic)', 'تركيبة سريعة بالكتابة العربية')}</span>
               </span>
               {quickArabicPlan.ok && (
-                <span dir="ltr" className="font-mono text-[10px] text-[#9BA2B0] truncate">
+                <span dir="ltr" className="font-mono text-[10px] text-ink-secondary truncate">
                   {quickArabicPlan.componentGlyphNames.join(' + ')} →{' '}
-                  <span className="text-[#8CC63F]">{quickArabicPlan.suggestedProductionName}</span>
+                  <span className="text-accent-primary">{quickArabicPlan.suggestedProductionName}</span>
                 </span>
               )}
             </div>
@@ -606,14 +606,14 @@ export function PreviewAdvancedOpenTypePanel({
               </button>
             </div>
             {!quickArabicPlan.ok && quickArabicLigText.trim().length > 0 && (
-              <p className="text-[10.5px] text-[#E6C47A]">
+              <p className="text-[10.5px] text-status-warn-soft">
                 {tr(quickArabicPlan.errorEn ?? '', quickArabicPlan.errorAr ?? '')}
               </p>
             )}
           </div>
 
           <div className="grid grid-cols-1 @[420px]:grid-cols-3 gap-2">
-            <label className="space-y-1 text-[11px] text-[#B8BEC9]">
+            <label className="space-y-1 text-[11px] text-ink-secondary">
               <span>{tr('Ligature Feature', 'ميزة التركيب')}</span>
               <StudioSelect
                 dir="ltr"
@@ -632,7 +632,7 @@ export function PreviewAdvancedOpenTypePanel({
               </StudioSelect>
             </label>
 
-            <label className="@[420px]:col-span-2 space-y-1 text-[11px] text-[#B8BEC9]">
+            <label className="@[420px]:col-span-2 space-y-1 text-[11px] text-ink-secondary">
               <span>{tr('Components (2–4 glyphs)', 'المكونات (2–4 حروف)')}</span>
               <input
                 type="text"
@@ -647,7 +647,7 @@ export function PreviewAdvancedOpenTypePanel({
             </label>
 
             <div className="@[420px]:col-span-3 flex flex-wrap items-end gap-2">
-              <label className="flex-1 min-w-[140px] space-y-1 text-[11px] text-[#B8BEC9]">
+              <label className="flex-1 min-w-[140px] space-y-1 text-[11px] text-ink-secondary">
                 <span>{tr('Target Ligature Glyph', 'خانة التركيب الناتجة')}</span>
                 <input
                   type="text"
@@ -685,12 +685,12 @@ export function PreviewAdvancedOpenTypePanel({
           </div>
 
           {ligError && (
-            <p className="text-[11px] text-[#E6C47A]">{ligError}</p>
+            <p className="text-[11px] text-status-warn-soft">{ligError}</p>
           )}
 
-          <div className="divide-y divide-[#3A3E47] border border-[#434853] rounded-none bg-[#16181D]">
+          <div className="divide-y divide-line-default border border-line-default rounded-none bg-surface-well">
             {customLigatures.length === 0 ? (
-              <div className="px-3 py-2.5 text-[11px] text-[#8E95A2]">
+              <div className="px-3 py-2.5 text-[11px] text-ink-muted">
                 {tr('No multi-glyph custom ligatures defined yet.', 'لا توجد تراكيب مخصصة مضافة بعد.')}
               </div>
             ) : (
@@ -714,12 +714,12 @@ export function PreviewAdvancedOpenTypePanel({
                           })
                         }
                       />
-                      <span dir="ltr" className="font-mono text-[10px] text-[#8CC63F] shrink-0">
+                      <span dir="ltr" className="font-mono text-[10px] text-accent-primary shrink-0">
                         {rule.featureTag}
                       </span>
-                      <span dir="ltr" className="font-mono text-[11px] text-[#DCE0E8] truncate">
+                      <span dir="ltr" className="font-mono text-[11px] text-ink-primary truncate">
                         {rule.components.join(' + ')} →{' '}
-                        <span className="text-[#8CC63F]">{rule.replacementGlyphName}</span>
+                        <span className="text-accent-primary">{rule.replacementGlyphName}</span>
                       </span>
                     </label>
                     <div className="flex items-center gap-1 shrink-0">
@@ -757,14 +757,14 @@ export function PreviewAdvancedOpenTypePanel({
 
       {/* 3. Stylistic Set Labels + Kashida Inspector */}
       <div className="grid grid-cols-1 @[760px]:grid-cols-2 gap-4">
-        <section className="min-w-0 bg-[#1B1E24] border border-[#434853] rounded-none p-3.5 space-y-2.5">
-          <h3 className="text-xs font-semibold text-[#DCE0E8]">
+        <section className="min-w-0 bg-surface-panel border border-line-default rounded-none p-3.5 space-y-2.5">
+          <h3 className="text-xs font-semibold text-ink-primary">
             {tr('Stylistic Sets Names (ss01–ss05)', 'تسميات المجموعات الأسلوبية (ss01–ss05)')}
           </h3>
           <div className="grid grid-cols-1 @[420px]:grid-cols-2 gap-2">
             {STYLISTIC_SETS.map((tag) => (
               <label key={tag} className="flex items-center gap-2 text-xs">
-                <span dir="ltr" className="font-mono text-[11px] text-[#8CC63F] w-9 shrink-0">
+                <span dir="ltr" className="font-mono text-[11px] text-accent-primary w-9 shrink-0">
                   {tag}
                 </span>
                 <input
@@ -790,24 +790,24 @@ export function PreviewAdvancedOpenTypePanel({
 
         <section
           data-testid="kashida-inspector-card"
-          className="min-w-0 bg-[#1B1E24] border border-[#434853] rounded-none p-3.5 space-y-2.5"
+          className="min-w-0 bg-surface-panel border border-line-default rounded-none p-3.5 space-y-2.5"
         >
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold text-[#DCE0E8]">
+            <h3 className="text-xs font-semibold text-ink-primary">
               {tr('Kashida Elongation Inspector (U+0640)', 'مفتش وضبط الكشيدة (U+0640)')}
             </h3>
             {tatweelSlot && (
               <button
                 type="button"
                 onClick={() => onOpenGlyph(tatweelSlot.id)}
-                className="studio-btn px-2 py-0.5 text-[11px] text-[#8CC63F] rounded-none cursor-pointer"
+                className="studio-btn px-2 py-0.5 text-[11px] text-accent-primary rounded-none cursor-pointer"
               >
                 {tr('Edit tatweel', 'تعديل tatweel')}
               </button>
             )}
           </div>
 
-          <p className="text-[11px] text-[#B8BEC9]">
+          <p className="text-[11px] text-ink-secondary">
             {!tatweelSlot
               ? tr(
                   'Enable Punctuation in Coverage to add the tatweel (ـ) slot.',

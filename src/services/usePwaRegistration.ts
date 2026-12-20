@@ -20,6 +20,7 @@ export function usePwaRegistration() {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
 
     const isDev = Boolean(import.meta.env?.DEV);
+    if (isDev && !import.meta.hot) return;
     let cancelled = false;
     let lastUpdateCheckAt = Date.now();
     let periodicTimer: ReturnType<typeof setInterval> | null = null;

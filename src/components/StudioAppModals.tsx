@@ -1,5 +1,4 @@
-import { lazy, Suspense } from 'react';
-import { X } from '@phosphor-icons/react';
+import { Suspense } from 'react';
 import type { LatinCompanionMergeResult } from '../domain/fontImport/latinCompanionMerger';
 import type { LocalFontCompileOptions } from '../domain/localFontCompiler';
 import type { NewProjectInput } from '../domain/schemas';
@@ -13,24 +12,27 @@ import type {
 import type { VariableFontCompileOptions } from '../domain/variable/variableFontCompiler';
 import type { WebfontKitOptions } from '../domain/webfontKit';
 import { useUiLocale } from '../i18n/uiLocale';
+import { lazyWithRetry } from '../services/lazyWithRetry';
 import type { StudioToast } from '../state/useStudioStore';
+import { StudioModalLoadingFallback } from './ui/StudioSkeleton';
+import { StudioToastStack } from './ui/StudioToast';
 
-const BatchImportModal = lazy(() =>
+const BatchImportModal = lazyWithRetry(() =>
   import('./BatchImportModal').then((m) => ({ default: m.BatchImportModal })),
 );
-const ExportFontModal = lazy(() =>
+const ExportFontModal = lazyWithRetry(() =>
   import('./ExportFontModal').then((m) => ({ default: m.ExportFontModal })),
 );
-const FontImportModal = lazy(() =>
+const FontImportModal = lazyWithRetry(() =>
   import('./FontImportModal').then((m) => ({ default: m.FontImportModal })),
 );
-const NewProjectModal = lazy(() =>
+const NewProjectModal = lazyWithRetry(() =>
   import('./NewProjectModal').then((m) => ({ default: m.NewProjectModal })),
 );
-const ProjectSnapshotsModal = lazy(() =>
+const ProjectSnapshotsModal = lazyWithRetry(() =>
   import('./ProjectSnapshotsModal').then((m) => ({ default: m.ProjectSnapshotsModal })),
 );
-const SvgImportModal = lazy(() =>
+const SvgImportModal = lazyWithRetry(() =>
   import('./SvgImportModal').then((m) => ({ default: m.SvgImportModal })),
 );
 
@@ -78,7 +80,8 @@ interface StudioAppModalsProps {
   onExportProjectArchive: () => void;
   onOpenBuildWorkspace: () => void;
   toast: StudioToast | null;
-  onDismissToast: () => void;
+  toasts?: readonly StudioToast[];
+  onDismissToast: (id?: string) => void;
 }
 
 export function StudioAppModals({
@@ -117,14 +120,22 @@ export function StudioAppModals({
   onExportProjectArchive,
   onOpenBuildWorkspace,
   toast,
+  toasts,
   onDismissToast,
 }: StudioAppModalsProps) {
   const { locale, tr } = useUiLocale();
 
+  const modalFallback = (
+    <StudioModalLoadingFallback
+      label={tr('Loading dialog…', 'جارٍ تحميل النافذة…')}
+      delayMs={120}
+    />
+  );
+
   return (
     <>
       {newProjectOpen && (
-        <Suspense fallback={null}>
+        <Suspense fallback={modalFallback}>
           <NewProjectModal
             open
             onClose={onCloseNewProject}
@@ -136,7 +147,7 @@ export function StudioAppModals({
       )}
 
       {fontImportState.open && (
-        <Suspense fallback={null}>
+        <Suspense fallback={modalFallback}>
           <FontImportModal
             open
             activeProject={activeProject}
@@ -154,7 +165,7 @@ export function StudioAppModals({
       )}
 
       {activeProject && importModalState.open && (
-        <Suspense fallback={null}>
+        <Suspense fallback={modalFallback}>
           <SvgImportModal
             open
             targetGlyph={importTargetGlyph}
@@ -167,7 +178,7 @@ export function StudioAppModals({
       )}
 
       {activeProject && batchImportState.open && (
-        <Suspense fallback={null}>
+        <Suspense fallback={modalFallback}>
           <BatchImportModal
             open
             glyphs={activeProject.glyphs}
@@ -180,7 +191,7 @@ export function StudioAppModals({
       )}
 
       {snapshotsModalProjectId !== null && (
-        <Suspense fallback={null}>
+        <Suspense fallback={modalFallback}>
           <ProjectSnapshotsModal
             open
             project={projects.find((p) => p.id === snapshotsModalProjectId) ?? null}
@@ -195,7 +206,7 @@ export function StudioAppModals({
       )}
 
       {activeProject && exportModalOpen && (
-        <Suspense fallback={null}>
+        <Suspense fallback={modalFallback}>
           <ExportFontModal
             open
             project={activeProject}
@@ -213,44 +224,12 @@ export function StudioAppModals({
         </Suspense>
       )}
 
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          dir={locale === 'ar' ? 'rtl' : 'ltr'}
-          className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-50 max-w-md px-3.5 py-2.5 rounded-[10px] border backdrop-blur-md shadow-[0_16px_48px_rgba(0,0,0,0.55)] text-xs flex items-center gap-3 ${
-            toast.tone === 'error'
-              ? 'bg-[#28161A]/95 border-[#F87171]/35 text-[#FECACA]'
-              : toast.tone === 'warning'
-                ? 'bg-[#241E14]/95 border-[#F59E0B]/35 text-[#FDE68A]'
-                : toast.tone === 'success'
-                  ? 'bg-[#172116]/95 border-[#8CC63F]/35 text-[#E4F7C5]'
-                  : 'bg-[#1A1E26]/95 border-white/[0.12] text-[#E5E9F0]'
-          }`}
-        >
-          <span>{toast.message}</span>
-          {toast.action && (
-            <button
-              type="button"
-              data-testid="toast-action-btn"
-              onClick={() => {
-                toast.action?.onClick();
-              }}
-              className="px-2.5 py-1 text-[11px] font-semibold bg-[#10141A]/90 border border-[#8CC63F]/50 text-[#C8F08D] hover:bg-[#1E2B16] hover:text-white rounded-[5px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-            >
-              {toast.action.label}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onDismissToast}
-            aria-label={tr('Dismiss notification', 'إغلاق الإشعار')}
-            className="studio-btn p-1 rounded-[5px] cursor-pointer"
-          >
-            <X weight="regular" className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
+      <StudioToastStack
+        toasts={toasts ?? (toast ? [toast] : [])}
+        onDismiss={(id) => onDismissToast(id)}
+        dir={locale === 'ar' ? 'rtl' : 'ltr'}
+        dismissLabel={tr('Dismiss notification', 'إغلاق الإشعار')}
+      />
     </>
   );
 }

@@ -1,11 +1,19 @@
+import {
+  resolveGlyphComposite,
+  transformPathDataAffine,
+} from './componentResolver';
 import { getExportableGlyphPathData } from './glyphLayers';
-import { analyzeGlyphWinding, prepareNormalizedPathsForFontExport } from './pathGeometry';
 import type { GlyphAsset, GlyphDefinition } from './types';
-import { unionNormalizedPaths } from './vector/vectorBooleanOps';
+import { canonicalizePreviewOutlinePaths } from './vector/canonicalOutlinePipeline';
 
 export interface ResolvedPreviewPath {
   d: string;
   paths: string[];
+  fillRule: 'nonzero' | 'evenodd';
+}
+
+export interface ResolvedGlyphRenderLayer {
+  d: string;
   fillRule: 'nonzero' | 'evenodd';
 }
 
@@ -36,55 +44,11 @@ function computeResolvedPreviewPath(
     return fillRule === 'evenodd' ? EMPTY_EVENODD : EMPTY_NONZERO;
   }
 
-  // Respect explicit evenodd fill rules without mutating intentional parity cutouts.
-  if (fillRule === 'evenodd') {
-    const paths = normalizedPathData.slice();
-    return {
-      d: paths.join(' '),
-      paths,
-      fillRule: 'evenodd',
-    };
-  }
-
-  const inputPaths = normalizedPathData.slice();
-  const report = analyzeGlyphWinding(inputPaths);
-
-  // Fast path: closed, properly wound, non-overlapping contours need zero geometry work.
-  if (
-    !report.hasWindingIssues &&
-    report.openCount === 0 &&
-    !report.hasOverlapOrSelfIntersection
-  ) {
-    return {
-      d: inputPaths.join(' '),
-      paths: inputPaths,
-      fillRule: 'nonzero',
-    };
-  }
-
-  // Close open contours, drop degenerate specks, and align outer (CCW) / counter (CW) winding
-  // so overlapping strokes never cancel out to zero-winding voids in SVG previews.
-  const prepared = prepareNormalizedPathsForFontExport(inputPaths);
-  let resolvedPaths =
-    prepared.normalizedPathData.length > 0 ? prepared.normalizedPathData : inputPaths;
-
-  // Match the compiled OpenType font (`Live Font Proof`) by removing contour overlaps /
-  // self-intersections when present, with safe fallback to the winding-aligned contours.
-  if (prepared.report.hasOverlapOrSelfIntersection) {
-    try {
-      const unioned = unionNormalizedPaths(resolvedPaths);
-      if (unioned.normalizedPathData.length > 0) {
-        resolvedPaths = unioned.normalizedPathData;
-      }
-    } catch {
-      // Retain winding-aligned paths if planar union encounters degenerate geometry.
-    }
-  }
-
+  const canonical = canonicalizePreviewOutlinePaths(normalizedPathData, fillRule);
   return {
-    d: resolvedPaths.join(' '),
-    paths: resolvedPaths,
-    fillRule: 'nonzero',
+    d: canonical.paths.join(' '),
+    paths: canonical.paths,
+    fillRule: canonical.fillRule,
   };
 }
 
@@ -137,4 +101,53 @@ export function resolvePreviewDisplayPathsForGlyph(
   const computed = computeResolvedPreviewPath(exportablePaths, asset.fillRule);
   glyphAssetCache.set(asset, computed);
   return computed;
+}
+
+/**
+ * Resolves a glyph (including its own outline and any visible composite component layers)
+ * into per-layer compound SVG `<path>` payloads in Y-up font coordinates.
+ *
+ * Keeping each glyph's contours combined inside one compound `d` string guarantees that
+ * inner counters punch out properly, while keeping separate glyphs/layers distinct prevents
+ * negative cursive overlaps from cancelling out.
+ */
+export function resolvePreviewDisplayLayersForComposite(
+  glyph: GlyphDefinition,
+  glyphsById: ReadonlyMap<string, GlyphDefinition>,
+  offset: { x?: number; y?: number } = {},
+): ResolvedGlyphRenderLayer[] {
+  const composite = resolveGlyphComposite(glyph, glyphsById);
+  const dx = offset.x ?? 0;
+  const dy = offset.y ?? 0;
+  const needsShift = dx !== 0 || dy !== 0;
+
+  const pushLayer = (
+    paths: readonly string[],
+    fillRule: 'nonzero' | 'evenodd',
+    out: ResolvedGlyphRenderLayer[],
+  ) => {
+    if (paths.length === 0) return;
+    const resolved = resolvePreviewDisplayPaths(paths, fillRule);
+    if (resolved.paths.length === 0) return;
+    const finalPaths = needsShift
+      ? transformPathDataAffine(resolved.paths, {
+          offsetX: dx,
+          offsetY: dy,
+          scaleX: 1,
+          scaleY: 1,
+        })
+      : resolved.paths;
+    const d = finalPaths.join(' ');
+    if (d) {
+      out.push({ d, fillRule: resolved.fillRule });
+    }
+  };
+
+  const out: ResolvedGlyphRenderLayer[] = [];
+  pushLayer(composite.ownFontUnitPaths, composite.ownFillRule, out);
+  for (const layer of composite.layers) {
+    if (layer.cycleBlocked || !layer.visible || layer.pathData.length === 0) continue;
+    pushLayer(layer.pathData, layer.fillRule, out);
+  }
+  return out;
 }

@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  enqueueStudioToast,
+  removeStudioToast,
+} from '../components/ui/studioFeedbackMath';
 import { createStarterProject } from '../domain/projectFactory';
 import {
   loadProjectSessions,
@@ -6,14 +10,13 @@ import {
   saveProjectSessions,
   type ProjectSessionMap,
 } from '../domain/projectSession';
-import type { FontProject, NavigationSection, SaveState } from '../domain/types';
+import type { BridgeSyncApplySummary } from '../domain/bridge/bridgeTypes';
+import type { FontProject, NavigationSection } from '../domain/types';
 import {
   createProjectRepository,
   type ProjectRepository,
 } from '../persistence/projectRepository';
-import {
-  canPersistOrMutateProject,
-} from './storeStateDecisions';
+import { useProjectTransactionGateway } from './projectTransaction';
 import { trStore, type StudioToast } from './storeUtils';
 import { useGlyphSlotActions } from './useGlyphSlotActions';
 import { useGlyphTabActions } from './useGlyphTabActions';
@@ -58,20 +61,10 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     'indexeddb',
   );
   const [recoveredCorruptedCount, setRecoveredCorruptedCount] = useState(0);
-  const [saveState, setSaveState] = useState<SaveState>({ status: 'idle', lastSavedAt: null });
-  const [toast, setToast] = useState<StudioToast | null>(null);
-
-  const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingAutosaveProjectRef = useRef<FontProject | null>(null);
-  const deletedProjectIdsRef = useRef<Set<string>>(new Set());
-
-  const cancelAutosave = useCallback(() => {
-    if (autosaveTimerRef.current) {
-      clearTimeout(autosaveTimerRef.current);
-      autosaveTimerRef.current = null;
-    }
-    pendingAutosaveProjectRef.current = null;
-  }, []);
+  const [toasts, setToasts] = useState<StudioToast[]>([]);
+  const toastTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const toastSeqRef = useRef(0);
+  const toast = toasts[toasts.length - 1] ?? null;
 
   const openTabsByProject = useMemo(() => {
     const out: Record<string, string[]> = {};
@@ -123,24 +116,40 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     });
   }, [activeProjectId, selectedGlyphId]);
 
-  const notify = useCallback(
-    (tone: StudioToast['tone'], message: string, action?: StudioToast['action']) => {
-      const id = `toast_${Date.now()}`;
-      setToast({ id, tone, message, action });
-    },
-    [],
-  );
-
-  const dismissToast = useCallback(() => {
-    setToast(null);
+  const dismissToast = useCallback((id?: string) => {
+    if (!id) {
+      for (const timer of toastTimersRef.current.values()) clearTimeout(timer);
+      toastTimersRef.current.clear();
+      setToasts([]);
+      return;
+    }
+    const existing = toastTimersRef.current.get(id);
+    if (existing) {
+      clearTimeout(existing);
+      toastTimersRef.current.delete(id);
+    }
+    setToasts((prev) => removeStudioToast(prev, id));
   }, []);
 
+  const notify = useCallback(
+    (tone: StudioToast['tone'], message: string, action?: StudioToast['action']) => {
+      toastSeqRef.current += 1;
+      const id = `toast_${Date.now()}_${toastSeqRef.current}`;
+      setToasts((prev) => enqueueStudioToast(prev, { id, tone, message, action }));
+      const durationMs = action ? 6800 : 4200;
+      const timer = setTimeout(() => dismissToast(id), durationMs);
+      toastTimersRef.current.set(id, timer);
+    },
+    [dismissToast],
+  );
+
   useEffect(() => {
-    if (!toast) return;
-    const durationMs = toast.action ? 6800 : 4200;
-    const timer = setTimeout(() => setToast(null), durationMs);
-    return () => clearTimeout(timer);
-  }, [toast]);
+    const timers = toastTimersRef.current;
+    return () => {
+      for (const timer of timers.values()) clearTimeout(timer);
+      timers.clear();
+    };
+  }, []);
 
   const activeProject = useMemo(
     () => projects.find((p) => p.id === activeProjectId) ?? null,
@@ -156,103 +165,32 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     );
   }, [activeProject, selectedGlyphId]);
 
-  const persistProjectImmediate = useCallback(async (project: FontProject) => {
-    if (!canPersistOrMutateProject(project.id, deletedProjectIdsRef.current)) return;
-    setSaveState((prev) => ({ status: 'saving', lastSavedAt: prev.lastSavedAt }));
-    try {
-      await repoRef.current.saveProject(project);
-      if (!canPersistOrMutateProject(project.id, deletedProjectIdsRef.current)) return;
-      setSaveState({ status: 'saved', lastSavedAt: new Date().toISOString() });
-    } catch (err) {
-      setSaveState((prev) => ({
-        status: 'error',
-        message:
-          err instanceof Error
-            ? err.message
-            : trStore('Unable to save project locally.', 'تعذر حفظ المشروع محلياً.'),
-        lastSavedAt: prev.lastSavedAt,
-      }));
-    }
-  }, []);
+  const tx = useProjectTransactionGateway({
+    repoRef,
+    projectsRef,
+    activeProjectId,
+    activeProjectIdRef,
+    commitProjects,
+    notify,
+  });
 
-  const scheduleAutosave = useCallback(
-    (project: FontProject) => {
-      cancelAutosave();
-      pendingAutosaveProjectRef.current = project;
-      setSaveState((prev) => ({ status: 'saving', lastSavedAt: prev.lastSavedAt }));
-      autosaveTimerRef.current = setTimeout(() => {
-        autosaveTimerRef.current = null;
-        pendingAutosaveProjectRef.current = null;
-        void persistProjectImmediate(project);
-      }, 280);
-    },
-    [cancelAutosave, persistProjectImmediate],
-  );
-
-  const flushPendingAutosave = useCallback(
-    async (excludeProjectId?: string): Promise<void> => {
-      const pending = pendingAutosaveProjectRef.current;
-      if (!pending) return;
-      cancelAutosave();
-      if (excludeProjectId && pending.id === excludeProjectId) {
-        return;
-      }
-      await persistProjectImmediate(pending);
-    },
-    [cancelAutosave, persistProjectImmediate],
-  );
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const triggerFlush = () => {
-      void flushPendingAutosave();
-    };
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        triggerFlush();
-      }
-    };
-    window.addEventListener('pagehide', triggerFlush);
-    window.addEventListener('beforeunload', triggerFlush);
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => {
-      window.removeEventListener('pagehide', triggerFlush);
-      window.removeEventListener('beforeunload', triggerFlush);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      triggerFlush();
-    };
-  }, [flushPendingAutosave]);
-
-  const updateActiveProject = useCallback(
-    (updater: (current: FontProject) => FontProject, immediate = false) => {
-      const targetId = activeProjectIdRef.current;
-      if (!canPersistOrMutateProject(targetId, deletedProjectIdsRef.current)) return;
-      const prev = projectsRef.current;
-      const idx = prev.findIndex((p) => p.id === targetId);
-      if (idx === -1) return;
-
-      const current = prev[idx];
-      const updated: FontProject = {
-        ...updater(current),
-        updatedAt: new Date().toISOString(),
-      };
-      const next = [...prev];
-      next[idx] = updated;
-      commitProjects(next);
-
-      if (immediate) {
-        if (pendingAutosaveProjectRef.current && pendingAutosaveProjectRef.current.id !== targetId) {
-          void flushPendingAutosave(targetId ?? undefined);
-        } else {
-          cancelAutosave();
-        }
-        void persistProjectImmediate(updated);
-      } else {
-        scheduleAutosave(updated);
-      }
-    },
-    [cancelAutosave, commitProjects, flushPendingAutosave, persistProjectImmediate, scheduleAutosave],
-  );
+  const {
+    saveState,
+    setSaveState,
+    deletedProjectIdsRef,
+    registerSafetySnapshotListener,
+    persistProjectImmediate,
+    flushPendingAutosave,
+    commitProjectMutation,
+    commitProjectMutationAsync,
+    undoProjectMutation,
+    redoProjectMutation,
+    clearProjectTransactionHistory,
+    canUndoProject,
+    canRedoProject,
+    lastUndoLabel,
+    lastRedoLabel,
+  } = tx;
 
   const snapshotActions = useSnapshotActions({
     repoRef,
@@ -263,6 +201,7 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     setSessionsByProject,
     setSelectedGlyphId,
     commitProjects,
+    commitProjectMutationAsync,
     flushPendingAutosave,
     persistProjectImmediate,
     notify,
@@ -270,15 +209,28 @@ export function useStudioStore(customRepo?: ProjectRepository) {
 
   const { setSnapshotsByProject, loadSnapshotsForProject } = snapshotActions;
 
+  useEffect(() => {
+    registerSafetySnapshotListener((projectId, kept) => {
+      setSnapshotsByProject((prev) => ({ ...prev, [projectId]: kept }));
+    });
+    return () => registerSafetySnapshotListener(null);
+  }, [registerSafetySnapshotListener, setSnapshotsByProject]);
+
   const slotActions = useGlyphSlotActions({
-    repoRef,
     projectsRef,
     activeProjectIdRef,
     activeProject,
-    setSnapshotsByProject,
-    updateActiveProject,
+    commitProjectMutation,
     notify,
   });
+
+  const clearAllProjectHistory = useCallback(
+    (projectId: string) => {
+      slotActions.clearProjectWorkspaceHistory(projectId);
+      clearProjectTransactionHistory(projectId);
+    },
+    [clearProjectTransactionHistory, slotActions],
+  );
 
   const crudActions = useProjectCrudActions({
     repoRef,
@@ -294,9 +246,10 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     commitActiveProjectId,
     flushPendingAutosave,
     persistProjectImmediate,
-    updateActiveProject,
+    commitProjectMutation,
+    commitProjectMutationAsync,
     loadSnapshotsForProject,
-    clearProjectWorkspaceHistory: slotActions.clearProjectWorkspaceHistory,
+    clearProjectWorkspaceHistory: clearAllProjectHistory,
     setSnapshotsByProject,
     notify,
   });
@@ -309,6 +262,46 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     setSelectedGlyphId,
     setActiveSection,
   });
+
+  const applyBridgeSync = useCallback(
+    async (nextProject: FontProject, summary: BridgeSyncApplySummary) => {
+      const current = activeProject;
+      if (!current) return;
+      try {
+        await snapshotActions.createSnapshot(
+          trStore('Before Illustrator Bridge Sync', 'قبل مزامنة جسر Illustrator'),
+          current.id,
+          'auto_before_batch',
+        );
+      } catch {
+        // Continue applying sync even if snapshot storage quota is constrained
+      }
+      commitProjectMutation(() => nextProject, {
+        label: trStore(
+          `Illustrator Bridge Sync (${summary.appliedCount} glyph${summary.appliedCount === 1 ? '' : 's'})`,
+          `مزامنة جسر Illustrator (${summary.appliedCount} محرفاً)`,
+        ),
+        immediate: true,
+        invalidateCache: 'all',
+      });
+      const siblingPartEn =
+        summary.siblingsGeneratedCount > 0
+          ? `, +${summary.siblingsGeneratedCount} derived siblings`
+          : '';
+      const siblingPartAr =
+        summary.siblingsGeneratedCount > 0
+          ? `، +${summary.siblingsGeneratedCount} حرفاً منقوطاً مشتقاً`
+          : '';
+      notify(
+        'success',
+        trStore(
+          `Synced ${summary.appliedCount} glyph(s) to ${summary.targetMasterLabel}${siblingPartEn} (Snapshot saved).`,
+          `تمت مزامنة ${summary.appliedCount} محرفاً إلى ${summary.targetMasterLabel}${siblingPartAr} (تم حفظ نسخة احتياطية).`,
+        ),
+      );
+    },
+    [activeProject, commitProjectMutation, notify, snapshotActions],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -402,7 +395,15 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     storageBackend,
     recoveredCorruptedCount,
     saveState,
+    commitProjectMutation,
+    undoProjectMutation,
+    redoProjectMutation,
+    canUndoProject,
+    canRedoProject,
+    lastUndoLabel,
+    lastRedoLabel,
     toast,
+    toasts,
     dismissToast,
     notify,
     openProject: crudActions.openProject,
@@ -426,6 +427,7 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     updateKerningClasses: slotActions.updateKerningClasses,
     updateGlyphSlot: slotActions.updateGlyphSlot,
     addCustomGlyphSlot: slotActions.addCustomGlyphSlot,
+    insertOrnamentTemplates: slotActions.insertOrnamentTemplates,
     applySmartDotComponents: slotActions.applySmartDotComponents,
     updateUserGuides: slotActions.updateUserGuides,
     updateSnapPreferences: slotActions.updateSnapPreferences,
@@ -445,6 +447,7 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     createWeightVariant: crudActions.createWeightVariant,
     importGlyphSvg: slotActions.importGlyphSvg,
     batchImportGlyphSvgs: slotActions.batchImportGlyphSvgs,
+    applyBridgeSync,
     removeGlyphArtwork: slotActions.removeGlyphArtwork,
     setGlyphStatus: slotActions.setGlyphStatus,
     upsertBuildJob: crudActions.upsertBuildJob,

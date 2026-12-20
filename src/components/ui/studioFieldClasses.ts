@@ -1,5 +1,5 @@
 export const STUDIO_TEXT_INPUT_BASE =
-  'bg-[#111419] border border-white/[0.08] hover:border-white/[0.15] focus:border-[#8CC63F]/65 focus:ring-2 focus:ring-[#8CC63F]/18 focus:outline-none rounded-[5px] text-[#ECEFF4] placeholder:text-[#6F7785] transition-colors disabled:opacity-45 disabled:cursor-not-allowed';
+  'bg-surface-input border border-white/[0.08] hover:border-white/[0.15] focus:border-accent-primary/65 focus:ring-2 focus:ring-accent-primary/18 focus:outline-none rounded-none text-ink-primary placeholder:text-ink-dim transition-colors disabled:opacity-45 disabled:cursor-not-allowed';
 
 export const STUDIO_TEXT_INPUT_2XS_CLASS = `w-full h-[22px] px-1.5 text-[11px] ${STUDIO_TEXT_INPUT_BASE}`;
 

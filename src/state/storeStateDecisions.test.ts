@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { insertTemplatePackIntoProject } from '../domain/arabicOrnamentTemplates';
+import {
+  getCachedCompiledLocalFormats,
+  invalidateCachedCompiledLocalFormats,
+  setCachedCompiledLocalFormats,
+  type CompiledLocalFormatMatrix,
+} from '../domain/compiledMatrixCache';
 import { buildGlyphLookupMap } from '../domain/componentResolver';
 import { createStarterProject } from '../domain/projectFactory';
 import { createProjectSnapshotRecord } from '../domain/projectSnapshots';
@@ -8,14 +15,20 @@ import type { WorkspaceSnapshot } from '../domain/workspaceEngine';
 import {
   applyWorkspaceSnapshotToProject,
   canPersistOrMutateProject,
+  clearProjectHistoryForProject,
   clearProjectWorkspaceHistoryMap,
   getModifiedGlyphIdsForProject,
+  pushProjectHistoryEntry,
   pushWorkspaceHistoryRecord,
   redoWorkspaceHistoryRecord,
   removeOwnArtworkFromGlyph,
   resolveFallbackActiveProjectAfterDelete,
+  resolveNextProjectOnMutation,
   shouldLoadSnapshotsForProject,
+  stepRedoProjectHistory,
+  stepUndoProjectHistory,
   undoWorkspaceHistoryRecord,
+  type ProjectHistoryStack,
 } from './storeStateDecisions';
 
 function makeProjectWithTwoGlyphs(idSuffix: string): FontProject {
@@ -235,3 +248,235 @@ test('removeOwnArtworkFromGlyph (BF1.6) preserves composite status when linked c
   assert.equal(clearedPlain.asset, null);
   assert.equal(clearedPlain.status, 'empty');
 });
+
+test('Wave 2: resolveNextProjectOnMutation short-circuits no-ops and stamps updatedAt on real changes', () => {
+  const proj = makeProjectWithTwoGlyphs('noop');
+  const noop = resolveNextProjectOnMutation(proj, (p) => p, '2026-12-19T12:00:00.000Z');
+  assert.equal(noop, null);
+
+  const changed = resolveNextProjectOnMutation(
+    proj,
+    (p) => ({ ...p, metadata: { ...p.metadata, styleName: 'Bold' } }),
+    '2026-12-19T12:00:00.000Z',
+  );
+  assert.ok(changed !== null);
+  assert.equal(changed.metadata.styleName, 'Bold');
+  assert.equal(changed.updatedAt, '2026-12-19T12:00:00.000Z');
+  assert.equal(proj.metadata.styleName, 'Regular', 'Original project must remain untouched');
+});
+
+test('Wave 2: pushProjectHistoryEntry coalesces consecutive rapid edits with the same coalesceKey into one undo step', () => {
+  const proj0 = makeProjectWithTwoGlyphs('coal');
+  const proj1 = { ...proj0, kerningPairs: [{ id: 'k1', rightGlyph: 'alef', leftGlyph: 'beh', value: -10 }] };
+  const proj2 = { ...proj0, kerningPairs: [{ id: 'k1', rightGlyph: 'alef', leftGlyph: 'beh', value: -25 }] };
+  const proj3 = { ...proj0, kerningPairs: [{ id: 'k1', rightGlyph: 'alef', leftGlyph: 'beh', value: -40 }] };
+
+  let history: Record<string, ProjectHistoryStack> = {};
+  const t0 = 10_000;
+
+  // Three slider ticks within 1200ms sharing coalesceKey 'kerning:pairs'
+  history = pushProjectHistoryEntry(history, proj0.id, {
+    label: 'Kerning -10',
+    beforeProject: proj0,
+    coalesceKey: 'kerning:pairs',
+    timestamp: t0,
+  });
+  history = pushProjectHistoryEntry(history, proj0.id, {
+    label: 'Kerning -25',
+    beforeProject: proj1,
+    coalesceKey: 'kerning:pairs',
+    timestamp: t0 + 300,
+  });
+  history = pushProjectHistoryEntry(history, proj0.id, {
+    label: 'Kerning -40',
+    beforeProject: proj2,
+    coalesceKey: 'kerning:pairs',
+    timestamp: t0 + 700,
+  });
+
+  // Must collapse to 1 undo entry whose beforeProject is proj0 (before the drag started)
+  assert.equal(history[proj0.id].past.length, 1);
+  assert.equal(history[proj0.id].past[0].beforeProject, proj0);
+  assert.equal(history[proj0.id].past[0].label, 'Kerning -40');
+
+  // After the coalesce window expires (> 1200ms), a new edit starts a distinct undo step
+  history = pushProjectHistoryEntry(history, proj0.id, {
+    label: 'Kerning -55',
+    beforeProject: proj3,
+    coalesceKey: 'kerning:pairs',
+    timestamp: t0 + 2500,
+  });
+  assert.equal(history[proj0.id].past.length, 2);
+  assert.equal(history[proj0.id].past[1].beforeProject, proj3);
+
+  // Different coalesceKey starts a distinct undo step immediately
+  const proj4 = { ...proj3, metrics: { ...proj3.metrics, ascender: 900 } };
+  history = pushProjectHistoryEntry(history, proj0.id, {
+    label: 'Metrics ascender',
+    beforeProject: proj4,
+    coalesceKey: 'project:metrics',
+    timestamp: t0 + 2600,
+  });
+  assert.equal(history[proj0.id].past.length, 3);
+});
+
+test('Wave 2: Project-level Undo/Redo restores exact state across kerning, anchors, variable config, and ornament templates', () => {
+  const base = makeProjectWithTwoGlyphs('undo_flow');
+  const other = makeProjectWithTwoGlyphs('other_isolated');
+  let history: Record<string, ProjectHistoryStack> = {};
+  let current = base;
+
+  const commit = (
+    label: string,
+    recipe: (p: FontProject) => FontProject,
+    ts: number,
+  ) => {
+    const next = resolveNextProjectOnMutation(current, recipe, new Date(ts).toISOString());
+    assert.ok(next);
+    history = pushProjectHistoryEntry(history, current.id, {
+      label,
+      beforeProject: current,
+      timestamp: ts,
+    });
+    current = next;
+  };
+
+  // Step 1: Kerning edit
+  commit(
+    'Add kerning pair',
+    (p) => ({
+      ...p,
+      kerningPairs: [{ id: 'kp_1', rightGlyph: 'alef', leftGlyph: 'beh', value: -35 }],
+    }),
+    1000,
+  );
+
+  // Step 2: Anchor edit
+  const targetGlyphId = current.glyphs[0].id;
+  commit(
+    'Add top anchor',
+    (p) => ({
+      ...p,
+      glyphs: p.glyphs.map((g) =>
+        g.id === targetGlyphId
+          ? {
+              ...g,
+              anchors: [{ id: 'a1', name: 'top', anchorClass: 'top', x: 250, y: 650 }],
+            }
+          : g,
+      ),
+    }),
+    2000,
+  );
+
+  // Step 3: Variable Font config edit
+  commit(
+    'Enable VF config',
+    (p) => ({
+      ...p,
+      variableFont: {
+        enabled: true,
+        axes: [
+          {
+            tag: 'wght',
+            nameEn: 'Weight',
+            nameAr: 'الوزن',
+            minValue: 100,
+            defaultValue: 400,
+            maxValue: 900,
+          },
+        ],
+        masters: [],
+        instances: [],
+        activeMasterId: null,
+        previewCoordinates: { wght: 400 },
+      },
+    }),
+    3000,
+  );
+
+  // Step 4: Insert ornament template pack
+  const countBeforeTemplates = current.glyphs.length;
+  commit(
+    'Insert ornament template',
+    (p) => insertTemplatePackIntoProject(p, ['tpl_end_of_ayah'], 'starter_vector').project,
+    4000,
+  );
+  assert.equal(current.glyphs.length, countBeforeTemplates + 1);
+
+  // Also record an isolated edit on another project
+  history = pushProjectHistoryEntry(history, other.id, {
+    label: 'Other edit',
+    beforeProject: other,
+    timestamp: 4500,
+  });
+
+  // Undo step 4 (template pack) -> glyph count reverts cleanly
+  let u = stepUndoProjectHistory(history, current.id, current, 5000);
+  assert.equal(u.undoneLabel, 'Insert ornament template');
+  assert.ok(u.restoredProject);
+  history = u.nextHistoryByProject;
+  current = u.restoredProject;
+  assert.equal(current.glyphs.length, countBeforeTemplates);
+  assert.equal(current.variableFont?.enabled, true);
+
+  // Undo step 3 (VF config)
+  u = stepUndoProjectHistory(history, current.id, current, 5100);
+  assert.equal(u.undoneLabel, 'Enable VF config');
+  history = u.nextHistoryByProject;
+  current = u.restoredProject!;
+  assert.equal(current.variableFont, undefined);
+
+  // Undo step 2 (Anchor)
+  u = stepUndoProjectHistory(history, current.id, current, 5200);
+  assert.equal(u.undoneLabel, 'Add top anchor');
+  history = u.nextHistoryByProject;
+  current = u.restoredProject!;
+  assert.equal(current.glyphs.find((g) => g.id === targetGlyphId)?.anchors.length, 0);
+
+  // Undo step 1 (Kerning)
+  u = stepUndoProjectHistory(history, current.id, current, 5300);
+  assert.equal(u.undoneLabel, 'Add kerning pair');
+  history = u.nextHistoryByProject;
+  current = u.restoredProject!;
+  assert.equal(current.kerningPairs.length, 0);
+
+  // Redo all 4 steps back to exact template state
+  for (const expectedLabel of [
+    'Add kerning pair',
+    'Add top anchor',
+    'Enable VF config',
+    'Insert ornament template',
+  ]) {
+    const r = stepRedoProjectHistory(history, current.id, current, 6000);
+    assert.equal(r.redoneLabel, expectedLabel);
+    assert.ok(r.restoredProject);
+    history = r.nextHistoryByProject;
+    current = r.restoredProject;
+  }
+  assert.equal(current.glyphs.length, countBeforeTemplates + 1);
+  assert.equal(current.kerningPairs.length, 1);
+  assert.equal(current.variableFont?.enabled, true);
+
+  // Clearing current project history leaves other project's history intact
+  history = clearProjectHistoryForProject(history, current.id);
+  assert.equal(history[current.id], undefined);
+  assert.equal(history[other.id].past.length, 1);
+});
+
+test('Wave 2: invalidateCachedCompiledLocalFormats evicts cached compilation matrix on mutation', () => {
+  const proj = makeProjectWithTwoGlyphs('cache_inv');
+  const fakeMatrix = {
+    otf: {},
+    ttf: {},
+    woff: {},
+    woff2: {},
+  } as unknown as CompiledLocalFormatMatrix;
+
+  setCachedCompiledLocalFormats(proj, {}, fakeMatrix);
+  assert.equal(getCachedCompiledLocalFormats(proj, {}), fakeMatrix);
+
+  invalidateCachedCompiledLocalFormats(proj);
+  assert.equal(getCachedCompiledLocalFormats(proj, {}), null);
+});
+

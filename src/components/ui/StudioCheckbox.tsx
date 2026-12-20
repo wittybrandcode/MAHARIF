@@ -25,10 +25,10 @@ export const StudioCheckbox = forwardRef<HTMLInputElement, StudioCheckboxProps>(
         />
         <span
           aria-hidden="true"
-          className={`w-3.5 h-3.5 rounded-none border flex items-center justify-center transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[#8CC63F]/45 peer-focus-visible:border-[#8CC63F] ${
+          className={`w-3.5 h-3.5 rounded-none border flex items-center justify-center transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent-primary/45 peer-focus-visible:border-accent-primary ${
             checked
-              ? 'bg-[#8CC63F] border-[#B5E472] text-[#0E1706]'
-              : 'bg-[#16181D] border-[#434853] peer-hover:border-[#5D6575] text-transparent'
+              ? 'bg-accent-primary border-accent-soft text-accent-ink'
+              : 'bg-surface-well border-line-default peer-hover:border-[#5D6575] text-transparent'
           } ${disabled ? 'opacity-45' : ''}`}
         >
           <Check

@@ -61,22 +61,22 @@ export function PreviewToolbar({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
-      <h1 className="text-[15px] font-semibold tracking-tight text-[#F2F5FA]">
+      <h1 className="text-[15px] font-semibold tracking-tight text-ink-bright">
         {tr('Shaping & Preview', 'الربط والمعاينة')}
       </h1>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <div className="inline-flex p-0.5 bg-[#111419] border border-white/[0.08] rounded-[6px] me-1 gap-0.5">
+        <div className="inline-flex p-0.5 bg-surface-input border border-white/[0.08] rounded-none me-1 gap-0.5">
           {testSuites.map((suite) => (
             <button
               key={suite.id}
               type="button"
               data-testid={`preview-suite-${suite.id}`}
               onClick={() => onSelectSuiteText(suite.text)}
-              className={`px-2.5 py-1 text-[11px] font-medium rounded-[4px] cursor-pointer whitespace-nowrap transition-colors ${
+              className={`px-2.5 py-1 text-[11px] font-medium rounded-none cursor-pointer whitespace-nowrap transition-colors ${
                 sampleText === suite.text
-                  ? 'bg-[#232833] text-[#F5F7FA]'
-                  : 'text-[#8E95A2] hover:text-[#ECEFF4]'
+                  ? 'bg-surface-elevated text-ink-bright'
+                  : 'text-ink-muted hover:text-ink-primary'
               }`}
             >
               {locale === 'ar' ? suite.labelAr : suite.label}
@@ -90,10 +90,10 @@ export function PreviewToolbar({
             aria-label={tr('Metrics', 'المقاييس')}
             aria-pressed={showMetricGuides}
             onClick={onToggleMetricGuides}
-            className={`w-7 h-7 flex items-center justify-center rounded-[5px] border cursor-pointer transition-colors ${
+            className={`w-7 h-7 flex items-center justify-center rounded-none border cursor-pointer transition-colors ${
               showMetricGuides
-                ? 'bg-white/[0.11] border-white/[0.16] text-[#F5F7FA]'
-                : 'studio-btn text-[#8E95A2]'
+                ? 'bg-white/[0.11] border-white/[0.16] text-ink-bright'
+                : 'studio-btn text-ink-muted'
             }`}
           >
             <AlignBottomSimple weight={showMetricGuides ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
@@ -106,10 +106,10 @@ export function PreviewToolbar({
             aria-label={tr('Advance Boxes', 'صناديق العرض')}
             aria-pressed={showAdvanceBoxes}
             onClick={onToggleAdvanceBoxes}
-            className={`w-7 h-7 flex items-center justify-center rounded-[5px] border cursor-pointer transition-colors ${
+            className={`w-7 h-7 flex items-center justify-center rounded-none border cursor-pointer transition-colors ${
               showAdvanceBoxes
-                ? 'bg-white/[0.11] border-white/[0.16] text-[#F5F7FA]'
-                : 'studio-btn text-[#8E95A2]'
+                ? 'bg-white/[0.11] border-white/[0.16] text-ink-bright'
+                : 'studio-btn text-ink-muted'
             }`}
           >
             <Selection weight={showAdvanceBoxes ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
@@ -123,12 +123,12 @@ export function PreviewToolbar({
             disabled={!enableStylisticAlternates}
             aria-pressed={preferAlternates}
             onClick={onTogglePreferAlternates}
-            className={`w-7 h-7 flex items-center justify-center rounded-[5px] border transition-colors ${
+            className={`w-7 h-7 flex items-center justify-center rounded-none border transition-colors ${
               !enableStylisticAlternates
-                ? 'bg-[#111419] border-white/[0.06] text-[#4E5563] cursor-not-allowed'
+                ? 'bg-surface-input border-white/[0.06] text-[#4E5563] cursor-not-allowed'
                 : preferAlternates
-                  ? 'bg-white/[0.11] border-white/[0.16] text-[#F5F7FA] cursor-pointer'
-                  : 'studio-btn text-[#8E95A2] cursor-pointer'
+                  ? 'bg-white/[0.11] border-white/[0.16] text-ink-bright cursor-pointer'
+                  : 'studio-btn text-ink-muted cursor-pointer'
             }`}
           >
             <Sparkle weight={preferAlternates ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
@@ -141,10 +141,10 @@ export function PreviewToolbar({
             aria-label={tr('System Reference', 'مرجع خط النظام')}
             aria-pressed={showSystemReference}
             onClick={onToggleSystemReference}
-            className={`w-7 h-7 flex items-center justify-center rounded-[5px] border cursor-pointer transition-colors ${
+            className={`w-7 h-7 flex items-center justify-center rounded-none border cursor-pointer transition-colors ${
               showSystemReference
-                ? 'bg-white/[0.11] border-white/[0.16] text-[#F5F7FA]'
-                : 'studio-btn text-[#8E95A2]'
+                ? 'bg-white/[0.11] border-white/[0.16] text-ink-bright'
+                : 'studio-btn text-ink-muted'
             }`}
           >
             <TextT weight={showSystemReference ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
@@ -152,7 +152,7 @@ export function PreviewToolbar({
         </StudioTooltip>
 
         <StudioTooltip label={tr('Specimen Scale', 'حجم العينة')} side="bottom">
-          <div className="flex items-center px-2 h-7 bg-[#111419] border border-white/[0.08] rounded-[5px]">
+          <div className="flex items-center px-2 h-7 bg-surface-input border border-white/[0.08] rounded-none">
             <input
               id="preview-canvas-height"
               type="range"
@@ -174,7 +174,7 @@ export function PreviewToolbar({
               data-testid="preview-open-kerning"
               onClick={onOpenKerning}
               aria-label={tr('Open Kerning Editor', 'فتح محرر التقارب')}
-              className="studio-btn w-7 h-7 flex items-center justify-center rounded-[5px] cursor-pointer"
+              className="studio-btn w-7 h-7 flex items-center justify-center rounded-none cursor-pointer"
             >
               <ArrowsLeftRight weight="regular" className="w-3.5 h-3.5" />
             </button>
@@ -189,10 +189,10 @@ export function PreviewToolbar({
             aria-pressed={showShapingPanel}
             onClick={onToggleShapingPanel}
             aria-label={tr('Configure Shaping', 'إعدادات الربط')}
-            className={`h-7 px-2.5 inline-flex items-center gap-1.5 text-[11px] font-medium rounded-[5px] border cursor-pointer transition-colors whitespace-nowrap ${
+            className={`h-7 px-2.5 inline-flex items-center gap-1.5 text-[11px] font-medium rounded-none border cursor-pointer transition-colors whitespace-nowrap ${
               showShapingPanel
-                ? 'bg-white/[0.11] border-white/[0.16] text-[#F5F7FA]'
-                : 'studio-btn text-[#C7CDD8]'
+                ? 'bg-white/[0.11] border-white/[0.16] text-ink-bright'
+                : 'studio-btn text-ink-secondary'
             }`}
           >
             <SlidersHorizontal weight={showShapingPanel ? 'fill' : 'regular'} className="w-3.5 h-3.5" />

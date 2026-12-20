@@ -123,7 +123,7 @@ export function NumericScrubberInput({
         title={`${label} (drag horizontally to scrub · Shift ×10 · Alt ×0.1)`}
         className={`select-none truncate cursor-ew-resize transition-colors ${
           layout === 'stacked' ? 'text-[10px]' : 'text-[11px]'
-        } ${scrubbing ? 'text-[#8CC63F]' : 'text-[#9AA2B1] hover:text-[#DCE0E8]'}`}
+        } ${scrubbing ? 'text-accent-primary' : 'text-ink-secondary hover:text-ink-primary'}`}
       >
         {label}
       </label>

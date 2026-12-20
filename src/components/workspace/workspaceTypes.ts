@@ -56,6 +56,7 @@ export interface GlyphWorkspaceViewProps {
   onReopenGlyph?: (glyphId: string) => void;
   onSelectVariableMaster?: (masterId: string | null) => void;
   onSyncVariableMasters?: () => void;
+  onNotify?: (tone: 'neutral' | 'success' | 'warning' | 'error', message: string) => void;
 }
 
 export type ActiveTool =

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import {
   AlignBottomSimple,
   AlignCenterHorizontalSimple,
@@ -42,6 +42,7 @@ import type { SpinePresetId } from '../../../domain/vector/liveSpineEngine';
 import type { ProjectLiveSpineStylePatch } from '../../../domain/vector/liveSpineSync';
 import type { OutlineAlignmentCommand } from '../../../domain/workspaceEngine';
 import { useUiLocale } from '../../../i18n/uiLocale';
+import { lazyWithRetry } from '../../../services/lazyWithRetry';
 import { StudioTooltip } from '../../StudioTooltip';
 import { NumericScrubberInput } from '../../ui/NumericScrubberInput';
 import { StudioCheckbox } from '../../ui/StudioCheckbox';
@@ -50,7 +51,10 @@ import type { ActiveTool } from '../workspaceTypes';
 import { InspectorComponentsSection } from './InspectorComponentsSection';
 import { InspectorNodeActions } from './InspectorNodeActions';
 import { InspectorSecondaryAccordions } from './InspectorSecondaryAccordions';
-import { LiveSpineInspectorSection } from './LiveSpineInspectorSection';
+
+const LiveSpineInspectorSection = lazyWithRetry(() =>
+  import('./LiveSpineInspectorSection').then((m) => ({ default: m.LiveSpineInspectorSection })),
+);
 
 interface InspectorTransformTabProps {
   project: FontProject;
@@ -238,31 +242,58 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
     });
   };
 
+  const shouldMountLiveSpineSection = useMemo(() => {
+    if (
+      props.effectiveTool === 'width' ||
+      props.effectiveTool === 'pen' ||
+      props.effectiveTool === 'calligraphy' ||
+      props.fontLiveSpines.length > 0
+    ) {
+      return true;
+    }
+    if (
+      props.editableGraph?.contours.some(
+        (c) => !c.closed && !c.layerMeta?.sourceSpineId && c.nodes.length >= 2,
+      )
+    ) {
+      return true;
+    }
+    return project.glyphs.some((g) => (g.asset?.liveSpines?.length ?? 0) > 0);
+  }, [props.editableGraph, props.effectiveTool, props.fontLiveSpines.length, project.glyphs]);
+
   const m = project.metrics;
 
   return (
     <>
-      <LiveSpineInspectorSection
-        project={project}
-        effectiveTool={props.effectiveTool}
-        editableGraph={props.editableGraph}
-        fontLiveSpines={props.fontLiveSpines}
-        selectedSpineId={props.selectedSpineId}
-        selectedWidthStopId={props.selectedWidthStopId}
-        onSelectSpineId={props.onSelectSpineId}
-        onSelectWidthStopId={props.onSelectWidthStopId}
-        onSelectWidthTool={props.onSelectWidthTool}
-        onStartDrawLiveSpine={props.onStartDrawLiveSpine}
-        onContinueLiveSpine={props.onContinueLiveSpine}
-        onUpdateLiveSpine={props.onUpdateLiveSpine}
-        onApplySpinePreset={props.onApplySpinePreset}
-        onFlipSpineProfile={props.onFlipSpineProfile}
-        onBakeLiveSpine={props.onBakeLiveSpine}
-        onDeleteLiveSpine={props.onDeleteLiveSpine}
-        onConvertOpenContourToLiveSpine={props.onConvertOpenContourToLiveSpine}
-        onScaleProjectLiveSpinesWeight={props.onScaleProjectLiveSpinesWeight}
-        onSyncProjectQalamStyle={props.onSyncProjectQalamStyle}
-      />
+      {shouldMountLiveSpineSection && (
+        <Suspense
+          fallback={
+            <div className="h-20 bg-surface-base border border-white/[0.06] rounded-none animate-pulse" />
+          }
+        >
+          <LiveSpineInspectorSection
+            project={project}
+            effectiveTool={props.effectiveTool}
+            editableGraph={props.editableGraph}
+            fontLiveSpines={props.fontLiveSpines}
+            selectedSpineId={props.selectedSpineId}
+            selectedWidthStopId={props.selectedWidthStopId}
+            onSelectSpineId={props.onSelectSpineId}
+            onSelectWidthStopId={props.onSelectWidthStopId}
+            onSelectWidthTool={props.onSelectWidthTool}
+            onStartDrawLiveSpine={props.onStartDrawLiveSpine}
+            onContinueLiveSpine={props.onContinueLiveSpine}
+            onUpdateLiveSpine={props.onUpdateLiveSpine}
+            onApplySpinePreset={props.onApplySpinePreset}
+            onFlipSpineProfile={props.onFlipSpineProfile}
+            onBakeLiveSpine={props.onBakeLiveSpine}
+            onDeleteLiveSpine={props.onDeleteLiveSpine}
+            onConvertOpenContourToLiveSpine={props.onConvertOpenContourToLiveSpine}
+            onScaleProjectLiveSpinesWeight={props.onScaleProjectLiveSpinesWeight}
+            onSyncProjectQalamStyle={props.onSyncProjectQalamStyle}
+          />
+        </Suspense>
+      )}
 
       {isNodeEditingMode && (
         <InspectorNodeActions
@@ -285,11 +316,11 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
             type="button"
             data-testid="inspector-transform-toggle"
             onClick={() => setTransformAccordionOpen((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#B8BEC9] hover:text-white cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-secondary hover:text-white cursor-pointer"
           >
             <CaretRight
               weight="fill"
-              className={`w-3 h-3 text-[#8CC63F] transition-transform ${
+              className={`w-3 h-3 text-accent-primary transition-transform ${
                 transformAccordionOpen ? 'rotate-90' : locale === 'ar' ? 'rotate-180' : ''
               }`}
             />
@@ -329,7 +360,7 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
                     data-testid="workspace-align-lsb"
                     onClick={() => onAlignOutline('align_lsb')}
                     aria-label={tr('Align to Left Bearing', 'محاذاة إلى الهامش الأيسر')}
-                    className="flex-1 h-full flex items-center justify-center bg-transparent text-[#B8BEC9] hover:bg-[#2F3440] hover:text-white cursor-pointer"
+                    className="flex-1 h-full flex items-center justify-center bg-transparent text-ink-secondary hover:bg-line-subtle hover:text-white cursor-pointer"
                   >
                     <AlignLeftSimple weight="regular" className="w-[13px] h-[13px]" />
                   </button>
@@ -346,7 +377,7 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
                     data-testid="workspace-align-center"
                     onClick={() => onAlignOutline('center_horizontal')}
                     aria-label={tr('Center in Advance Width', 'توسيط في عرض التقدم')}
-                    className="flex-1 h-full flex items-center justify-center bg-transparent text-[#B8BEC9] hover:bg-[#2F3440] hover:text-white cursor-pointer"
+                    className="flex-1 h-full flex items-center justify-center bg-transparent text-ink-secondary hover:bg-line-subtle hover:text-white cursor-pointer"
                   >
                     <AlignCenterHorizontalSimple weight="regular" className="w-[13px] h-[13px]" />
                   </button>
@@ -363,7 +394,7 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
                     data-testid="workspace-align-rsb"
                     onClick={() => onAlignOutline('align_rsb')}
                     aria-label={tr('Align to Right Bearing', 'محاذاة إلى الهامش الأيمن')}
-                    className="flex-1 h-full flex items-center justify-center bg-transparent text-[#B8BEC9] hover:bg-[#2F3440] hover:text-white cursor-pointer"
+                    className="flex-1 h-full flex items-center justify-center bg-transparent text-ink-secondary hover:bg-line-subtle hover:text-white cursor-pointer"
                   >
                     <AlignRightSimple weight="regular" className="w-[13px] h-[13px]" />
                   </button>
@@ -380,7 +411,7 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
                     data-testid="workspace-align-balance"
                     onClick={() => onAlignOutline('balance_bearings')}
                     aria-label={tr('Balance Side Bearings', 'موازنة الهوامش الجانبية')}
-                    className="flex-1 h-full flex items-center justify-center bg-transparent text-[#B8BEC9] hover:bg-[#2F3440] hover:text-[#8CC63F] cursor-pointer"
+                    className="flex-1 h-full flex items-center justify-center bg-transparent text-ink-secondary hover:bg-line-subtle hover:text-accent-primary cursor-pointer"
                   >
                     <ArrowsLeftRight weight="regular" className="w-[13px] h-[13px]" />
                   </button>
@@ -394,7 +425,7 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
                     data-testid="workspace-align-baseline"
                     onClick={() => onAlignOutline('snap_baseline')}
                     aria-label={tr('Snap Bottom to Baseline', 'محاذاة لخط الأساس')}
-                    className="flex-1 h-full flex items-center justify-center bg-transparent text-[#B8BEC9] hover:bg-[#2F3440] hover:text-white cursor-pointer"
+                    className="flex-1 h-full flex items-center justify-center bg-transparent text-ink-secondary hover:bg-line-subtle hover:text-white cursor-pointer"
                   >
                     <AlignBottomSimple weight="regular" className="w-[13px] h-[13px]" />
                   </button>
@@ -411,7 +442,7 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
                     data-testid="workspace-align-body"
                     onClick={() => onAlignOutline('fit_arabic_body')}
                     aria-label={tr('Fit Arabic Body Height', 'ملاءمة ارتفاع جسم الحرف')}
-                    className="h-full px-1.5 text-[10px] font-mono bg-transparent text-[#B8BEC9] hover:bg-[#2F3440] hover:text-[#8CC63F] cursor-pointer"
+                    className="h-full px-1.5 text-[10px] font-mono bg-transparent text-ink-secondary hover:bg-line-subtle hover:text-accent-primary cursor-pointer"
                   >
                     {tr('Body', 'الجسم')}
                   </button>
@@ -428,7 +459,7 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
                     data-testid="workspace-align-ascender"
                     onClick={() => onAlignOutline('fit_ascender')}
                     aria-label={tr('Fit Ascender Height', 'ملاءمة ارتفاع الصاعد')}
-                    className="h-full px-1.5 text-[10px] font-mono bg-transparent text-[#B8BEC9] hover:bg-[#2F3440] hover:text-[#8CC63F] cursor-pointer"
+                    className="h-full px-1.5 text-[10px] font-mono bg-transparent text-ink-secondary hover:bg-line-subtle hover:text-accent-primary cursor-pointer"
                   >
                     {tr('Asc', 'الصاعد')}
                   </button>
@@ -459,7 +490,7 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
                 ))}
               </div>
 
-              <label className="flex items-center justify-between gap-2 text-[11px] text-[#C7CDD8] cursor-pointer">
+              <label className="flex items-center justify-between gap-2 text-[11px] text-ink-secondary cursor-pointer">
                 <span>{tr('Lock aspect (Shift)', 'قفل النسبة (Shift)')}</span>
                 <StudioCheckbox
                   checked={glyph.metrics.lockAspectRatio}
@@ -495,7 +526,7 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
               </StudioTooltip>
             </div>
           ) : (
-            <div className="py-1.5 flex items-center justify-between gap-2 text-[11px] text-[#8E95A2]">
+            <div className="py-1.5 flex items-center justify-between gap-2 text-[11px] text-ink-muted">
               <span>
                 {hasComponents
                   ? tr('Composite glyph (linked components)', 'حرف مركب (مكونات مرتبطة)')
@@ -504,7 +535,7 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
               <button
                 type="button"
                 onClick={() => onOpenImportModal(glyph.id)}
-                className="studio-btn-active inline-flex items-center gap-1 px-2.5 h-6 text-[11px] font-medium rounded-[5px] cursor-pointer whitespace-nowrap"
+                className="studio-btn-active inline-flex items-center gap-1 px-2.5 h-6 text-[11px] font-medium rounded-none cursor-pointer whitespace-nowrap"
               >
                 <UploadSimple weight="bold" className="w-3 h-3" />
                 {hasComponents ? tr('Import SVG', 'استيراد SVG') : tr('Import', 'استيراد')}
@@ -515,7 +546,7 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
 
       <div className="space-y-2 pt-3 border-t border-white/[0.07]">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-[10px] font-semibold uppercase tracking-[0.07em] text-[#8E95A2]">
+          <h3 className="text-[10px] font-semibold uppercase tracking-[0.07em] text-ink-muted">
             {tr('Horizontal Metrics', 'المقاييس الأفقية')}
           </h3>
           <button
@@ -525,8 +556,8 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
             onClick={() => setMetricLinksOpen((prev) => !prev)}
             className={`inline-flex items-center gap-1 h-[20px] px-1.5 text-[10px] font-mono rounded-none border cursor-pointer ${
               hasMetricLinks
-                ? 'bg-[#152431] border-[#38BDF8] text-[#38BDF8]'
-                : 'studio-btn text-[#9BA2B0] hover:text-[#38BDF8]'
+                ? 'bg-[#152431] border-status-info text-status-info'
+                : 'studio-btn text-ink-secondary hover:text-status-info'
             }`}
           >
             <LinkSimple weight="bold" className="w-2.5 h-2.5" />
@@ -560,7 +591,7 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
         {(metricLinksOpen || hasMetricLinks) && (
           <div
             data-testid="workspace-metric-links-panel"
-            className="p-2 bg-[#16181D] border border-[#3A3E47] space-y-1.5"
+            className="p-2 bg-surface-well border border-line-default space-y-1.5"
           >
             {(
               [
@@ -569,7 +600,7 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
               ] as const
             ).map(([side, label, currentLink, expr]) => (
               <div key={side} className="flex items-center gap-1.5" dir="ltr">
-                <span className="w-7 text-[10px] font-mono font-bold text-[#38BDF8] shrink-0">
+                <span className="w-7 text-[10px] font-mono font-bold text-status-info shrink-0">
                   {label}
                 </span>
                 <StudioSelect
@@ -595,7 +626,7 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
                     type="button"
                     aria-label={tr(`Unlink ${label}`, `فك ربط ${label}`)}
                     onClick={() => handleUpdateSideLink(side, '')}
-                    className="studio-btn w-[22px] h-[22px] flex items-center justify-center text-[#9BA2B0] hover:text-[#F87171] rounded-none cursor-pointer shrink-0"
+                    className="studio-btn w-[22px] h-[22px] flex items-center justify-center text-ink-secondary hover:text-status-danger rounded-none cursor-pointer shrink-0"
                   >
                     <LinkBreak weight="bold" className="w-3 h-3" />
                   </button>
@@ -621,11 +652,11 @@ export function InspectorTransformTab(props: InspectorTransformTabProps) {
                 className={`flex-1 h-full text-[10.5px] font-semibold transition-colors cursor-pointer ${
                   glyph.status === st
                     ? st === 'ready'
-                      ? 'bg-[#8CC63F] text-[#0E1706]'
+                      ? 'bg-accent-primary text-accent-ink'
                       : st === 'needs_review'
-                        ? 'bg-[#2C2618] text-[#E6C47A]'
-                        : 'bg-[#353A45] text-white'
-                    : 'bg-transparent text-[#9BA2B0] hover:text-white hover:bg-[#2F3440]'
+                        ? 'bg-status-warn-surface text-status-warn-soft'
+                        : 'bg-line-subtle text-white'
+                    : 'bg-transparent text-ink-secondary hover:text-white hover:bg-line-subtle'
                 }`}
               >
                 {lbl}

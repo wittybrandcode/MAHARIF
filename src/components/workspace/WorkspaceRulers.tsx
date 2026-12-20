@@ -89,8 +89,8 @@ export function WorkspaceTopRulerRow({
           aria-pressed={showCrosshair}
           className={`shrink-0 border-r border-b border-white/[0.07] flex flex-col items-center justify-center text-[9px] font-mono tabular-nums cursor-pointer rounded-none transition-colors ${
             showCrosshair
-              ? 'text-[#0E1706] bg-[#8CC63F] font-semibold'
-              : 'text-[#8E95A2] bg-[#171B22] hover:text-[#F5F7FA] hover:bg-[#1E232D]'
+              ? 'text-accent-ink bg-accent-primary font-semibold'
+              : 'text-ink-muted bg-surface-well hover:text-ink-bright hover:bg-surface-panel'
           }`}
           style={{ width: RULER_LEFT_WIDTH }}
         >
@@ -128,7 +128,7 @@ export function WorkspaceTopRulerRow({
           'Drag down to add Vertical Guide · Drag pins to adjust · Right-click for presets',
           'اسحب للأسفل لإضافة دليل عمودي · اسحب الدبابيس للتعديل · زر أيمن للخيارات',
         )}
-        className="flex-1 bg-[#14171D] border-b border-white/[0.07] relative overflow-hidden cursor-row-resize"
+        className="flex-1 bg-surface-base border-b border-white/[0.07] relative overflow-hidden cursor-row-resize"
       >
         <svg width="100%" height={RULER_TOP_HEIGHT} className="block">
           {/* Advance Span & Outline Bounds Highlight on Horizontal Ruler */}
@@ -256,7 +256,7 @@ export function WorkspaceTopRulerRow({
                       y={1}
                       width={tagW}
                       height={13}
-                      rx={3}
+                      rx={0}
                       fill="#8CC63F"
                     />
                     <text
@@ -354,7 +354,7 @@ export function WorkspaceVerticalRuler({
         'اسحب لليمين لإضافة دليل أفقي · اسحب الدبابيس للتعديل · زر أيمن للخيارات',
       )}
       style={{ width: RULER_LEFT_WIDTH }}
-      className="shrink-0 bg-[#14171D] border-r border-white/[0.07] relative overflow-hidden cursor-col-resize"
+      className="shrink-0 bg-surface-base border-r border-white/[0.07] relative overflow-hidden cursor-col-resize"
     >
       <svg width={RULER_LEFT_WIDTH} height="100%" className="block">
         {/* Ascender..Descender & Active Glyph Y-Span Highlight */}
@@ -482,7 +482,7 @@ export function WorkspaceVerticalRuler({
                     y={sy - 7}
                     width={RULER_LEFT_WIDTH - 6}
                     height={14}
-                    rx={3}
+                    rx={0}
                     fill="#8CC63F"
                   />
                   <text

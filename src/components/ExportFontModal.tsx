@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   DownloadSimple,
@@ -25,6 +24,10 @@ import { formatErrorCount } from '../i18n/arabicFormatting';
 import { useUiLocale } from '../i18n/uiLocale';
 import { compileFormatMatrixInWorker, isAbortError } from '../services/fontCompilerWorkerClient';
 import { StudioCheckbox } from './ui/StudioCheckbox';
+import { StudioModal } from './ui/StudioModal';
+import { StudioProgressBar } from './ui/StudioProgressBar';
+import { StudioSkeleton } from './ui/StudioSkeleton';
+import { StudioSpinner } from './ui/StudioSpinner';
 
 interface ExportFontModalProps {
   open: boolean;
@@ -56,10 +59,7 @@ export function ExportFontModal({
   onOpenBuildWorkspace,
 }: ExportFontModalProps) {
   const { locale, tr } = useUiLocale();
-  const dialogRef = useRef<HTMLDivElement | null>(null);
   const removeOverlapsOnExport = project.exportConfig?.removeOverlapsOnExport ?? true;
-
-  useModalFocusTrap(dialogRef, open);
 
   const matrixBaseOptions = useMemo(
     () => ({
@@ -88,18 +88,6 @@ export function ExportFontModal({
     () => buildProjectExportOverview(project, validateProject(project, locale)),
     [locale, project],
   );
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose, open]);
 
   useEffect(() => {
     if (!open) return;
@@ -137,34 +125,28 @@ export function ExportFontModal({
   const isVariableEnabled = Boolean(project.variableFont?.enabled);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 backdrop-blur-[2px] p-4"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="export-modal-title"
-        data-testid="export-font-modal"
-        dir={locale === 'ar' ? 'rtl' : 'ltr'}
-        className="w-full max-w-[660px] bg-[#1A1E26] border border-white/[0.11] rounded-[12px] shadow-[0_24px_64px_rgba(0,0,0,0.62)] overflow-hidden flex flex-col max-h-[90vh]"
-      >
-        {/* Header */}
-        <div className="px-5 py-4 bg-[#181C24] border-b border-white/[0.07] flex items-start justify-between gap-4">
+    <StudioModal
+      open={open}
+      onClose={onClose}
+      dismissible={!buildingLocalFont && !buildingVariableFont}
+      dir={locale === 'ar' ? 'rtl' : 'ltr'}
+      ariaLabelledBy="export-modal-title"
+      testId="export-font-modal"
+      overlayClassName="bg-black/72 backdrop-blur-[2px]"
+      panelClassName="max-w-[660px] bg-surface-panel border-white/[0.11] rounded-none shadow-[0_24px_64px_rgba(0,0,0,0.62)] max-h-[90vh]"
+      header={
+        <div className="px-5 py-4 bg-surface-well border-b border-white/[0.07] flex items-start justify-between gap-4 shrink-0">
           <div className="min-w-0">
             <h2
               id="export-modal-title"
-              className="text-[15px] font-semibold tracking-[-0.015em] text-[#F5F7FA]"
+              className="text-[15px] font-semibold tracking-[-0.015em] text-ink-bright"
             >
               {tr('Export Font & Packages', 'تصدير الخط وحزم المشروع')}
             </h2>
-            <p className="text-[11.5px] text-[#7D8594] mt-1 font-mono tabular-nums">
+            <p className="text-[11.5px] text-ink-subtle mt-1 font-mono tabular-nums">
               {project.metadata.familyName} {project.metadata.styleName} ·{' '}
               <span dir="ltr">v{project.metadata.version}</span> ·{' '}
-              <span dir="ltr" className="text-[#A8B0BE]">
+              <span dir="ltr" className="text-ink-secondary">
                 {overview.outlinedCount}/{overview.totalCount}
               </span>{' '}
               {tr('glyphs drawn', 'حرف مرسوم')}
@@ -173,22 +155,33 @@ export function ExportFontModal({
           <button
             type="button"
             onClick={onClose}
+            disabled={buildingLocalFont || buildingVariableFont}
             aria-label={tr('Close export dialog', 'إغلاق نافذة التصدير')}
-            className="studio-btn p-1.5 rounded-[6px] transition-colors cursor-pointer shrink-0"
+            className="studio-btn p-1.5 rounded-none transition-colors cursor-pointer shrink-0 disabled:opacity-40"
           >
             <X weight="bold" className="w-4 h-4" />
           </button>
         </div>
+      }
+    >
+        {(buildingLocalFont || buildingVariableFont) && (
+          <StudioProgressBar
+            size="xs"
+            tone="accent"
+            ariaLabel={tr('Compiling font binary', 'جارٍ تجميع ملف الخط')}
+            className="shrink-0"
+          />
+        )}
 
         {/* Deliverables List */}
-        <div className="p-5 overflow-y-auto space-y-5 bg-[#14171D]">
+        <div className="p-5 overflow-y-auto space-y-5 bg-surface-base">
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="font-semibold text-[#E6E9EF]">
+              <span className="font-semibold text-ink-primary">
                 {tr('Installable Font Files', 'ملفات الخط القابلة للتثبيت والاستخدام')}
               </span>
               {overview.blockingErrors > 0 && (
-                <span className="text-[11px] text-[#F2C97D]">
+                <span className="text-[11px] text-status-warn-soft">
                   {locale === 'ar'
                     ? `${formatErrorCount(overview.blockingErrors, 'ar', 'validation')} — التصدير الجزئي متاح`
                     : `${formatErrorCount(overview.blockingErrors, 'en', 'validation')} — partial export active`}
@@ -196,7 +189,7 @@ export function ExportFontModal({
               )}
             </div>
 
-            <div className="bg-[#1A1E26] border border-white/[0.08] rounded-[8px] divide-y divide-white/[0.06] overflow-hidden">
+            <div className="bg-surface-panel border border-white/[0.08] rounded-none divide-y divide-white/[0.06] overflow-hidden">
               {overview.formats.map((spec) => {
                 const compiled = formatMatrix[spec.format];
                 const isHeroStatic = !isVariableEnabled && spec.format === 'otf';
@@ -210,21 +203,25 @@ export function ExportFontModal({
                         <span
                           dir="ltr"
                           className={`text-xs font-mono font-semibold ${
-                            isHeroStatic ? 'text-[#A8DC63]' : 'text-[#F5F7FA]'
+                            isHeroStatic ? 'text-accent-soft' : 'text-ink-bright'
                           }`}
                         >
                           {spec.badge}
                         </span>
-                        <span className="text-xs font-medium text-[#E6E9EF]">
+                        <span className="text-xs font-medium text-ink-primary">
                           {tr(spec.titleEn, spec.titleAr)}
                         </span>
-                        <span className="text-[11px] text-[#7D8594] font-mono tabular-nums" dir="ltr">
-                          {compiled ? formatCompiledByteSize(compiled.bytes.byteLength) : '…'}
+                        <span className="text-[11px] text-ink-subtle font-mono tabular-nums inline-flex items-center" dir="ltr">
+                          {compiled ? (
+                            formatCompiledByteSize(compiled.bytes.byteLength)
+                          ) : (
+                            <StudioSkeleton className="h-3 w-11 inline-block" />
+                          )}
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#A8B0BE]">
+                      <p className="text-[11px] text-ink-secondary">
                         {tr(spec.useCaseEn, spec.useCaseAr)} ·{' '}
-                        <span dir="ltr" className="font-mono text-[#7D8594] whitespace-nowrap">
+                        <span dir="ltr" className="font-mono text-ink-subtle whitespace-nowrap">
                           {spec.filename}
                         </span>
                       </p>
@@ -240,13 +237,17 @@ export function ExportFontModal({
                           format: spec.format,
                         })
                       }
-                      className={`inline-flex items-center gap-1.5 h-8 px-3 text-xs rounded-[5px] transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 ${
+                      className={`inline-flex items-center gap-1.5 h-8 px-3 text-xs rounded-none transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 ${
                         isHeroStatic
                           ? 'studio-btn-primary'
                           : 'studio-btn font-medium'
                       }`}
                     >
-                      <DownloadSimple weight="bold" className="w-3.5 h-3.5" />
+                      {buildingLocalFont ? (
+                        <StudioSpinner size="xs" tone={isHeroStatic ? 'ink' : 'accent'} />
+                      ) : (
+                        <DownloadSimple weight="bold" className="w-3.5 h-3.5" />
+                      )}
                       <span>
                         {tr('Download', 'تنزيل')}{' '}
                         <span dir="ltr" className="font-mono">
@@ -264,11 +265,11 @@ export function ExportFontModal({
           {(onDownloadVariableFont || onSyncVariableMasters) && (
             <div data-testid="export-modal-variable-section" className="space-y-2.5">
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="font-semibold text-[#E6E9EF]">
+                <span className="font-semibold text-ink-primary">
                   {tr('OpenType 1.9 Variable Font', 'الخط المتغير (OpenType 1.9 Variable Font)')}
                 </span>
                 {isVariableEnabled && project.variableFont && (
-                  <span dir="ltr" className="text-[11px] font-mono tabular-nums text-[#A8DC63]">
+                  <span dir="ltr" className="text-[11px] font-mono tabular-nums text-accent-soft">
                     {project.variableFont.axes
                       .map((a) => `${a.tag} ${Math.round(a.minValue)}–${Math.round(a.maxValue)}`)
                       .join(' · ')}
@@ -277,18 +278,18 @@ export function ExportFontModal({
               </div>
 
               {isVariableEnabled ? (
-                <div className="bg-[#1A1E26] border border-white/[0.08] rounded-[8px] divide-y divide-white/[0.06] overflow-hidden">
+                <div className="bg-surface-panel border border-white/[0.08] rounded-none divide-y divide-white/[0.06] overflow-hidden">
                   <div className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex items-baseline gap-2">
-                        <span dir="ltr" className="text-xs font-mono font-semibold text-[#F5F7FA]">
+                        <span dir="ltr" className="text-xs font-mono font-semibold text-ink-bright">
                           VF.TTF
                         </span>
-                        <span className="text-xs font-medium text-[#E6E9EF]">
+                        <span className="text-xs font-medium text-ink-primary">
                           {tr('Variable TrueType', 'خط متغير TrueType')}
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#A8B0BE]">
+                      <p className="text-[11px] text-ink-secondary">
                         {tr(
                           'Single desktop & design variable font (fvar, STAT, gvar, HVAR, GDEF/GPOS).',
                           'ملف خط متغير واحد لسطح المكتب وبرامج التصميم بجميع الأوزان المتصلة.',
@@ -300,7 +301,7 @@ export function ExportFontModal({
                       disabled={buildingVariableFont || !onDownloadVariableFont}
                       data-testid="export-modal-download-vf-ttf"
                       onClick={() => void onDownloadVariableFont?.({ format: 'vf-ttf' })}
-                      className="studio-btn h-8 inline-flex items-center gap-1.5 px-3 text-xs font-medium rounded-[5px] cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+                      className="studio-btn h-8 inline-flex items-center gap-1.5 px-3 text-xs font-medium rounded-none cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
                     >
                       <DownloadSimple weight="bold" className="w-3.5 h-3.5" />
                       <span>
@@ -312,14 +313,14 @@ export function ExportFontModal({
                   <div className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex items-baseline gap-2">
-                        <span dir="ltr" className="text-xs font-mono font-semibold text-[#A8DC63]">
+                        <span dir="ltr" className="text-xs font-mono font-semibold text-accent-soft">
                           VF.WOFF2
                         </span>
-                        <span className="text-xs font-medium text-[#F5F7FA]">
+                        <span className="text-xs font-medium text-ink-bright">
                           {tr('Variable Webfont (Brotli)', 'خط ويب متغير (مضغوط)')}
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#A8B0BE]">
+                      <p className="text-[11px] text-ink-secondary">
                         {(() => {
                           const masterCount = Math.max(4, project.variableFont?.masters.length ?? 4);
                           const hasSecondAxis = (project.variableFont?.axes.length ?? 1) > 1;
@@ -340,7 +341,7 @@ export function ExportFontModal({
                       disabled={buildingVariableFont || !onDownloadVariableFont}
                       data-testid="export-modal-download-vf-woff2"
                       onClick={() => void onDownloadVariableFont?.({ format: 'vf-woff2' })}
-                      className="studio-btn-primary h-8 inline-flex items-center gap-1.5 px-3.5 text-xs rounded-[5px] cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+                      className="studio-btn-primary h-8 inline-flex items-center gap-1.5 px-3.5 text-xs rounded-none cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
                     >
                       <DownloadSimple weight="bold" className="w-3.5 h-3.5" />
                       <span>
@@ -351,8 +352,8 @@ export function ExportFontModal({
                   </div>
                 </div>
               ) : (
-                <div className="bg-[#1A1E26] border border-white/[0.08] rounded-[8px] px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-[11.5px] text-[#A8B0BE] flex-1 min-w-[200px]">
+                <div className="bg-surface-panel border border-white/[0.08] rounded-none px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-[11.5px] text-ink-secondary flex-1 min-w-[200px]">
                     {tr(
                       'Enable Variable Font (300–900) to export continuous Variable .TTF & .WOFF2 files.',
                       'فعّل الخط المتغير (300–900) لتصدير ملفات Variable .TTF و.WOFF2 بسماكة متصلة.',
@@ -363,7 +364,7 @@ export function ExportFontModal({
                       type="button"
                       data-testid="export-modal-enable-vf-btn"
                       onClick={onSyncVariableMasters}
-                      className="studio-btn-active h-8 inline-flex items-center gap-1.5 px-3 text-xs font-medium rounded-[5px] cursor-pointer whitespace-nowrap shrink-0"
+                      className="studio-btn-active h-8 inline-flex items-center gap-1.5 px-3 text-xs font-medium rounded-none cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <SlidersHorizontal weight="bold" className="w-3.5 h-3.5" />
                       <span>{tr('Enable Variable Font', 'تفعيل الخط المتغير')}</span>
@@ -376,18 +377,18 @@ export function ExportFontModal({
 
           {/* Bundles & Source Archive */}
           <div className="space-y-2.5">
-            <div className="text-xs font-semibold text-[#E6E9EF]">
+            <div className="text-xs font-semibold text-ink-primary">
               {tr('Packages & Source Backup', 'الحزم الشاملة وملف المشروع')}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="bg-[#1A1E26] border border-white/[0.08] rounded-[8px] p-4 flex flex-col justify-between gap-3">
+              <div className="bg-surface-panel border border-white/[0.08] rounded-none p-4 flex flex-col justify-between gap-3">
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-[#F5F7FA]">
-                    <Package weight="regular" className="w-4 h-4 text-[#A8B0BE] shrink-0" />
+                  <div className="flex items-center gap-2 text-xs font-semibold text-ink-bright">
+                    <Package weight="regular" className="w-4 h-4 text-ink-secondary shrink-0" />
                     <span>{tr('All Formats + Web Kit (.zip)', 'جميع الصيغ وحزمة الويب (.zip)')}</span>
                   </div>
-                  <p className="text-[11px] text-[#A8B0BE] leading-relaxed">
+                  <p className="text-[11px] text-ink-secondary leading-relaxed">
                     {isVariableEnabled
                       ? tr(
                           'Bundles static + Variable (.WOFF2, .TTF) fonts, @font-face CSS, and interactive HTML specimen.',
@@ -411,20 +412,20 @@ export function ExportFontModal({
                       removeOverlapsOnExport,
                     })
                   }
-                  className="studio-btn w-full h-8 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-medium rounded-[5px] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                  className="studio-btn w-full h-8 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-medium rounded-none transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
                 >
                   <Package weight="regular" className="w-3.5 h-3.5" />
                   <span>{tr('Download Webfont Kit (.zip)', 'تنزيل الحزمة الشاملة (.zip)')}</span>
                 </button>
               </div>
 
-              <div className="bg-[#1A1E26] border border-white/[0.08] rounded-[8px] p-4 flex flex-col justify-between gap-3">
+              <div className="bg-surface-panel border border-white/[0.08] rounded-none p-4 flex flex-col justify-between gap-3">
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-[#F5F7FA]">
-                    <FileArchive weight="regular" className="w-4 h-4 text-[#A8B0BE] shrink-0" />
+                  <div className="flex items-center gap-2 text-xs font-semibold text-ink-bright">
+                    <FileArchive weight="regular" className="w-4 h-4 text-ink-secondary shrink-0" />
                     <span>{tr('Editable Project (.mft)', 'ملف المشروع القابل للتحرير (.mft)')}</span>
                   </div>
-                  <p className="text-[11px] text-[#A8B0BE] leading-relaxed">
+                  <p className="text-[11px] text-ink-secondary leading-relaxed">
                     {tr(
                       'Saves full vector layers, anchors, kerning pairs, and metrics for MAHARIF.',
                       'يحفظ المسارات والمرتكزات والتقارب والمقاييس لإعادة فتحها في محارف.',
@@ -435,7 +436,7 @@ export function ExportFontModal({
                   type="button"
                   data-testid="export-modal-download-mft"
                   onClick={onExportProjectArchive}
-                  className="studio-btn w-full h-8 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-medium rounded-[5px] transition-colors cursor-pointer whitespace-nowrap"
+                  className="studio-btn w-full h-8 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-medium rounded-none transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <FileArchive weight="regular" className="w-3.5 h-3.5" />
                   <span>{tr('Save Source (.mft)', 'حفظ ملف المشروع (.mft)')}</span>
@@ -445,12 +446,12 @@ export function ExportFontModal({
           </div>
 
           {/* Non-destructive cleanup toggle */}
-          <label className="flex items-center justify-between gap-3 px-4 py-3 bg-[#1A1E26] border border-white/[0.08] rounded-[8px] cursor-pointer select-none">
+          <label className="flex items-center justify-between gap-3 px-4 py-3 bg-surface-panel border border-white/[0.08] rounded-none cursor-pointer select-none">
             <div className="min-w-0">
-              <div className="text-xs font-medium text-[#F5F7FA]">
+              <div className="text-xs font-medium text-ink-bright">
                 {tr('Remove overlaps on export', 'دمج التداخلات تلقائياً عند التصدير')}
               </div>
-              <div className="text-[11px] text-[#7D8594] mt-0.5">
+              <div className="text-[11px] text-ink-subtle mt-0.5">
                 {tr(
                   'Unites overlapping strokes cleanly in exported binaries without altering Workspace curves.',
                   'يوحّد المسارات المتداخلة في ملف الخط النهائي دون تعديل منحنياتك الأصلية.',
@@ -468,7 +469,7 @@ export function ExportFontModal({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-white/[0.07] bg-[#181C24] flex flex-wrap items-center justify-between gap-3">
+        <div className="px-5 py-3.5 border-t border-white/[0.07] bg-surface-well flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             data-testid="export-modal-open-build-btn"
@@ -476,9 +477,9 @@ export function ExportFontModal({
               onClose();
               onOpenBuildWorkspace();
             }}
-            className="studio-btn-elevated h-8 px-3 inline-flex items-center gap-1.5 text-xs font-medium rounded-[6px] transition-colors cursor-pointer"
+            className="studio-btn-elevated h-8 px-3 inline-flex items-center gap-1.5 text-xs font-medium rounded-none transition-colors cursor-pointer"
           >
-            <SlidersHorizontal weight="bold" className="w-3.5 h-3.5 text-[#A8B0BE]" />
+            <SlidersHorizontal weight="bold" className="w-3.5 h-3.5 text-ink-secondary" />
             <span>
               {tr(
                 'Open Advanced Build, Validation & HarfBuzz Inspector',
@@ -491,12 +492,11 @@ export function ExportFontModal({
           <button
             type="button"
             onClick={onClose}
-            className="studio-btn h-8 px-3.5 text-xs font-medium rounded-[6px] transition-colors cursor-pointer"
+            className="studio-btn h-8 px-3.5 text-xs font-medium rounded-none transition-colors cursor-pointer"
           >
             {tr('Done', 'تم')}
           </button>
         </div>
-      </div>
-    </div>
+    </StudioModal>
   );
 }

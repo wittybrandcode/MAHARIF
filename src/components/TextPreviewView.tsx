@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Article, TextAa } from '@phosphor-icons/react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Article, CheckSquareOffset, GridFour, TextAa } from '@phosphor-icons/react';
 import {
   KASHIDA_CHAR,
   insertKashidaIntoArabicText,
@@ -12,6 +12,7 @@ import type { FontProject, OpenTypeFeatureTag, ShapingConfig } from '../domain/t
 import type { VariableFontCompileOptions } from '../domain/variable/variableFontCompiler';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useUiLocale } from '../i18n/uiLocale';
+import { StudioViewSkeleton } from './ui/StudioSkeleton';
 import type {
   LocalFontProofState,
   VariableFontProofState,
@@ -28,9 +29,17 @@ import {
   PreviewRtlSequenceStrip,
   type PreviewProofFormat,
 } from './preview/PreviewFontProofSection';
+import { lazyWithRetry } from '../services/lazyWithRetry';
 import { PreviewSpecimenPanel } from './preview/PreviewSpecimenPanel';
 import { PreviewToolbar, type PreviewTestSuite } from './preview/PreviewToolbar';
 import { PreviewVectorCanvas } from './preview/PreviewVectorCanvas';
+
+const SmallSizeProofPanel = lazyWithRetry(() =>
+  import('./preview/SmallSizeProofPanel').then((m) => ({ default: m.SmallSizeProofPanel })),
+);
+const ArabicShapingQaTab = lazyWithRetry(() =>
+  import('./preview/ArabicShapingQaTab').then((m) => ({ default: m.ArabicShapingQaTab })),
+);
 import { SplitPaneContainer } from './ui/SplitPaneContainer';
 import { STUDIO_TEXT_INPUT_BASE } from './ui/studioFieldClasses';
 
@@ -110,7 +119,7 @@ export function TextPreviewView({
 }: TextPreviewViewProps) {
   const { locale, tr } = useUiLocale();
   const isDesktopXl = useMediaQuery('(min-width: 1280px)');
-  const [previewMode, setPreviewMode] = useState<'proof' | 'specimen'>('proof');
+  const [previewMode, setPreviewMode] = useState<'proof' | 'specimen' | 'micro' | 'qa'>('proof');
   const [sampleText, setSampleText] = useState(TEST_SUITES[0].text);
   const [zoomHeightPx, setZoomHeightPx] = useState(220);
   const [showMetricGuides, setShowMetricGuides] = useState(true);
@@ -156,6 +165,7 @@ export function TextPreviewView({
   });
   const [liveCoords, setLiveCoords] = useState<Record<string, number>>(defaultAxisCoords);
   const [showVariableWaterfall, setShowVariableWaterfall] = useState(false);
+  const [isTransitionPlaying, setIsTransitionPlaying] = useState(false);
   const [harfBuzzResult, setHarfBuzzResult] = useState<LocalHarfBuzzShapeResult | null>(null);
   const [harfBuzzLoading, setHarfBuzzLoading] = useState(false);
   const [kashidaCount, setKashidaCount] = useState<1 | 2 | 3>(1);
@@ -254,6 +264,11 @@ export function TextPreviewView({
       return;
     }
 
+    // Defer HarfBuzz WASM shaping during live axis auto-play so animation stays smooth at 30fps
+    if (isVfMode && isTransitionPlaying) {
+      return;
+    }
+
     let cancelled = false;
     setHarfBuzzLoading(true);
     const delayMs = isVfMode ? 40 : 0;
@@ -288,6 +303,7 @@ export function TextPreviewView({
     activeVariableProof,
     disabledFeatureTags,
     featureToggles.salt,
+    isTransitionPlaying,
     isVfMode,
     liveCoords,
     sampleText,
@@ -339,8 +355,8 @@ export function TextPreviewView({
       data-testid="preview-shaping-panel"
       className={
         isDesktopXl
-          ? 'h-full bg-[#1A1E26] p-4 overflow-y-auto'
-          : 'bg-[#1A1E26] border border-white/[0.08] rounded-[8px] p-4'
+          ? 'h-full bg-surface-panel p-4 overflow-y-auto'
+          : 'bg-surface-panel border border-white/[0.08] rounded-none p-4'
       }
     >
       <ArabicShapingPanel
@@ -356,7 +372,7 @@ export function TextPreviewView({
   ) : null;
 
   const mainPreviewScrollBody = (
-    <div className="flex-1 w-full min-w-0 min-h-0 overflow-y-auto overflow-x-hidden px-5 py-4 bg-[#14171D]">
+    <div className="flex-1 w-full min-w-0 min-h-0 overflow-y-auto overflow-x-hidden px-5 py-4 bg-surface-base">
       <div className="w-full min-w-0 space-y-3.5">
         <PreviewToolbar
           testSuites={TEST_SUITES}
@@ -387,16 +403,16 @@ export function TextPreviewView({
           value={sampleText}
           onChange={(e) => setSampleText(e.target.value)}
           aria-label={tr('Arabic test string input', 'إدخال نص الاختبار العربي')}
-          className={`w-full px-4 py-2.5 text-right text-xl font-arabic-specimen rounded-[8px] ${STUDIO_TEXT_INPUT_BASE}`}
+          className={`w-full px-4 py-2.5 text-right text-xl font-arabic-specimen rounded-none ${STUDIO_TEXT_INPUT_BASE}`}
         />
 
         {/* OpenType Interactive Feature Toggles + Kashida Elongation Bar */}
         <div
           data-testid="preview-opentype-feature-bar"
-          className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2 bg-[#1A1E26] border border-white/[0.07] rounded-[8px]"
+          className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2 bg-surface-panel border border-white/[0.07] rounded-none"
         >
           <div className="flex flex-wrap items-center gap-1" dir="ltr">
-            <span className="text-[11px] font-medium text-[#7C8596] me-1.5">
+            <span className="text-[11px] font-medium text-ink-subtle me-1.5">
               {tr('OpenType', 'ميزات OpenType')}
             </span>
             {INTERACTIVE_FEATURES.map((tag) => {
@@ -411,10 +427,10 @@ export function TextPreviewView({
                   aria-pressed={active}
                   title={ssLabel || tag}
                   onClick={() => toggleFeatureTag(tag)}
-                  className={`px-2 py-0.5 text-[11px] font-mono rounded-[5px] border cursor-pointer transition-colors whitespace-nowrap ${
+                  className={`px-2 py-0.5 text-[11px] font-mono rounded-none border cursor-pointer transition-colors whitespace-nowrap ${
                     active
-                      ? 'bg-white/[0.11] border-white/[0.16] text-[#F5F7FA] font-medium'
-                      : 'bg-transparent border-white/[0.06] text-[#8E95A2] hover:bg-white/[0.05] hover:text-[#ECEFF4]'
+                      ? 'bg-white/[0.11] border-white/[0.16] text-ink-bright font-medium'
+                      : 'bg-transparent border-white/[0.06] text-ink-muted hover:bg-white/[0.05] hover:text-ink-primary'
                   }`}
                 >
                   {tag}
@@ -425,22 +441,22 @@ export function TextPreviewView({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] text-[#7C8596]">
+            <span className="text-[11px] text-ink-subtle">
               {tr('Kashida', 'كشيدة')}
             </span>
             <div
               dir="ltr"
-              className="inline-flex p-0.5 bg-[#111419] border border-white/[0.08] rounded-[6px] text-[10px] font-mono gap-0.5"
+              className="inline-flex p-0.5 bg-surface-input border border-white/[0.08] rounded-none text-[10px] font-mono gap-0.5"
             >
               {([1, 2, 3] as const).map((cnt) => (
                 <button
                   key={cnt}
                   type="button"
                   onClick={() => setKashidaCount(cnt)}
-                  className={`px-1.5 py-0.5 rounded-[4px] cursor-pointer tabular-nums transition-colors ${
+                  className={`px-1.5 py-0.5 rounded-none cursor-pointer tabular-nums transition-colors ${
                     kashidaCount === cnt
-                      ? 'bg-[#232833] text-[#F5F7FA] font-medium'
-                      : 'text-[#8E95A2] hover:text-[#ECEFF4]'
+                      ? 'bg-surface-elevated text-ink-bright font-medium'
+                      : 'text-ink-muted hover:text-ink-primary'
                   }`}
                 >
                   {cnt}×
@@ -453,7 +469,7 @@ export function TextPreviewView({
               onClick={() =>
                 setSampleText(insertKashidaIntoArabicText(sampleText, kashidaCount, project))
               }
-              className="studio-btn px-2.5 py-1 text-[11px] rounded-[5px] cursor-pointer whitespace-nowrap"
+              className="studio-btn px-2.5 py-1 text-[11px] rounded-none cursor-pointer whitespace-nowrap"
             >
               {tr('Insert ـ', 'إدراج ـ')}
             </button>
@@ -462,7 +478,7 @@ export function TextPreviewView({
               data-testid="preview-strip-kashida-btn"
               disabled={!sampleText.includes(KASHIDA_CHAR)}
               onClick={() => setSampleText(stripKashidaFromText(sampleText))}
-              className="studio-btn px-2 py-1 text-[11px] rounded-[5px] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+              className="studio-btn px-2 py-1 text-[11px] rounded-none disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
             >
               {tr('Clear', 'مسح')}
             </button>
@@ -524,6 +540,8 @@ export function TextPreviewView({
             setLiveCoords((prev) => ({ ...prev, ...patch }));
           }}
           onToggleVariableWaterfall={() => setShowVariableWaterfall((v) => !v)}
+          isTransitionPlaying={isTransitionPlaying}
+          onSetTransitionPlaying={setIsTransitionPlaying}
           onOpenGlyph={onOpenGlyph}
         />
       </div>
@@ -557,14 +575,14 @@ export function TextPreviewView({
   return (
     <div
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
-      className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#14171D]"
+      className="flex-1 min-h-0 flex flex-col overflow-hidden bg-surface-base"
     >
       {/* Slim Mode Switcher: Shaping Proof vs Waterfall & Specimen */}
-      <div className="h-[38px] shrink-0 px-5 bg-[#171B22] border-b border-white/[0.07] flex items-center justify-between gap-3">
+      <div className="h-[38px] shrink-0 px-5 bg-surface-well border-b border-white/[0.07] flex items-center justify-between gap-3">
         <div
           role="tablist"
           aria-label={tr('Preview workspace mode', 'وضع معاينة الخط')}
-          className="inline-flex p-0.5 bg-[#111419] border border-white/[0.08] rounded-[6px] gap-0.5"
+          className="inline-flex p-0.5 bg-surface-input border border-white/[0.08] rounded-none gap-0.5"
         >
           <button
             type="button"
@@ -572,10 +590,10 @@ export function TextPreviewView({
             data-testid="preview-mode-proof"
             aria-selected={previewMode === 'proof'}
             onClick={() => setPreviewMode('proof')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1 text-[11.5px] font-medium rounded-[4px] cursor-pointer transition-colors whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1 text-[11.5px] font-medium rounded-none cursor-pointer transition-colors whitespace-nowrap ${
               previewMode === 'proof'
-                ? 'bg-[#232833] text-[#F5F7FA] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
-                : 'text-[#8E95A2] hover:text-[#ECEFF4]'
+                ? 'bg-surface-elevated text-ink-bright shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+                : 'text-ink-muted hover:text-ink-primary'
             }`}
           >
             <TextAa weight={previewMode === 'proof' ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
@@ -587,18 +605,48 @@ export function TextPreviewView({
             data-testid="preview-mode-specimen"
             aria-selected={previewMode === 'specimen'}
             onClick={() => setPreviewMode('specimen')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1 text-[11.5px] font-medium rounded-[4px] cursor-pointer transition-colors whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1 text-[11.5px] font-medium rounded-none cursor-pointer transition-colors whitespace-nowrap ${
               previewMode === 'specimen'
-                ? 'bg-[#232833] text-[#F5F7FA] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
-                : 'text-[#8E95A2] hover:text-[#ECEFF4]'
+                ? 'bg-surface-elevated text-ink-bright shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+                : 'text-ink-muted hover:text-ink-primary'
             }`}
           >
             <Article weight={previewMode === 'specimen' ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
             <span>{tr('Waterfall & Specimen', 'عينة الخط والتدرّج')}</span>
           </button>
+          <button
+            type="button"
+            role="tab"
+            data-testid="preview-mode-micro"
+            aria-selected={previewMode === 'micro'}
+            onClick={() => setPreviewMode('micro')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 text-[11.5px] font-medium rounded-none cursor-pointer transition-colors whitespace-nowrap ${
+              previewMode === 'micro'
+                ? 'bg-surface-elevated text-ink-bright shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+                : 'text-ink-muted hover:text-ink-primary'
+            }`}
+          >
+            <GridFour weight={previewMode === 'micro' ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
+            <span>{tr('Micro-Size Lab', 'مختبر الأحجام الصغيرة')}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            data-testid="preview-mode-qa"
+            aria-selected={previewMode === 'qa'}
+            onClick={() => setPreviewMode('qa')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 text-[11.5px] font-medium rounded-none cursor-pointer transition-colors whitespace-nowrap ${
+              previewMode === 'qa'
+                ? 'bg-surface-elevated text-ink-bright shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+                : 'text-ink-muted hover:text-ink-primary'
+            }`}
+          >
+            <CheckSquareOffset weight={previewMode === 'qa' ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
+            <span>{tr('Shaping QA Studio', 'تدقيق الوصل والتشكيل')}</span>
+          </button>
         </div>
 
-        <span dir="ltr" className="hidden sm:inline text-[11px] font-mono tabular-nums text-[#7C8596]">
+        <span dir="ltr" className="hidden sm:inline text-[11px] font-mono tabular-nums text-ink-subtle">
           {project.metadata.familyName} {project.metadata.styleName} · {m.unitsPerEm} UPM
         </span>
       </div>
@@ -614,6 +662,48 @@ export function TextPreviewView({
           onChangeSampleText={setSampleText}
           onOpenGlyph={onOpenGlyph}
         />
+      ) : previewMode === 'micro' ? (
+        <Suspense
+          fallback={
+            <StudioViewSkeleton
+              variant="micro"
+              label={tr('Loading Micro-Size Lab…', 'جارٍ تحميل مختبر الأحجام الصغيرة…')}
+              delayMs={120}
+            />
+          }
+        >
+          <SmallSizeProofPanel
+            project={project}
+            sampleText={sampleText}
+            activeProof={activeProof}
+            fontFeatureSettings={cssFontFeatureSettings}
+            activeFeatures={activeFeatureTags}
+            preferAlternates={featureToggles.salt}
+            onChangeSampleText={setSampleText}
+            onOpenGlyph={onOpenGlyph}
+          />
+        </Suspense>
+      ) : previewMode === 'qa' ? (
+        <Suspense
+          fallback={
+            <StudioViewSkeleton
+              variant="qa"
+              label={tr('Loading Shaping QA Studio…', 'جارٍ تحميل استوديو تدقيق الوصل والتشكيل…')}
+              delayMs={120}
+            />
+          }
+        >
+          <ArabicShapingQaTab
+            project={project}
+            activeProof={activeProof}
+            activeVariableProof={activeVariableProof}
+            onOpenGlyph={onOpenGlyph}
+            onApplySampleText={(text) => {
+              setSampleText(text);
+              setPreviewMode('proof');
+            }}
+          />
+        </Suspense>
       ) : (
         <div className="flex-1 min-h-0 flex overflow-hidden">
           {isDesktopXl && shapingPanelSection ? (

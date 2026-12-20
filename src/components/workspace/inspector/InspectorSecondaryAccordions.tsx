@@ -101,13 +101,13 @@ export function InspectorSecondaryAccordions({
       {glyph.asset && (
         <details
           data-testid="inspector-accordion-geometry"
-          className="pt-3 border-t border-[#3A3E47] group"
+          className="pt-3 border-t border-line-default group"
         >
-          <summary className="flex items-center justify-between gap-2 cursor-pointer select-none list-none text-[11px] font-bold uppercase tracking-wider text-[#B8BEC9] hover:text-white">
+          <summary className="flex items-center justify-between gap-2 cursor-pointer select-none list-none text-[11px] font-bold uppercase tracking-wider text-ink-secondary hover:text-white">
             <span className="inline-flex items-center gap-1.5">
               <CaretRight
                 weight="fill"
-                className={`w-3 h-3 text-[#8CC63F] transition-transform group-open:rotate-90 ${
+                className={`w-3 h-3 text-accent-primary transition-transform group-open:rotate-90 ${
                   locale === 'ar' ? 'rotate-180' : ''
                 }`}
               />
@@ -119,7 +119,7 @@ export function InspectorSecondaryAccordions({
             <div
               dir="ltr"
               data-testid="workspace-geometry-strip"
-              className="flex items-center justify-between gap-1 p-1 bg-[#16181D] border border-[#3A3E47] rounded-none"
+              className="flex items-center justify-between gap-1 p-1 bg-surface-well border border-line-default rounded-none"
             >
               <StudioTooltip label={tr('Flip Horizontal', 'قلب أفقي')} side="top">
                 <button
@@ -175,7 +175,7 @@ export function InspectorSecondaryAccordions({
                   data-testid="workspace-duplicate-contour"
                   onClick={onDuplicateSelection}
                   aria-label={tr('Duplicate Contour', 'تكرار المسار')}
-                  className="studio-btn flex-1 py-1 flex items-center justify-center rounded-none hover:text-[#8CC63F] cursor-pointer"
+                  className="studio-btn flex-1 py-1 flex items-center justify-center rounded-none hover:text-accent-primary cursor-pointer"
                 >
                   <Copy weight="fill" className="w-3.5 h-3.5" />
                 </button>
@@ -239,20 +239,20 @@ export function InspectorSecondaryAccordions({
       {windingReport && (
         <details
           data-testid="inspector-accordion-winding"
-          className="pt-3 border-t border-[#3A3E47] group"
+          className="pt-3 border-t border-line-default group"
         >
-          <summary className="flex items-center justify-between gap-2 cursor-pointer select-none list-none text-[11px] font-bold uppercase tracking-wider text-[#B8BEC9] hover:text-white">
+          <summary className="flex items-center justify-between gap-2 cursor-pointer select-none list-none text-[11px] font-bold uppercase tracking-wider text-ink-secondary hover:text-white">
             <span className="inline-flex items-center gap-1.5">
               <CaretRight
                 weight="fill"
-                className={`w-3 h-3 text-[#8CC63F] transition-transform group-open:rotate-90 ${
+                className={`w-3 h-3 text-accent-primary transition-transform group-open:rotate-90 ${
                   locale === 'ar' ? 'rotate-180' : ''
                 }`}
               />
               <span
                 className={
                   windingReport.hasWindingIssues || windingReport.hasOverlapOrSelfIntersection
-                    ? 'text-[#E6C47A]'
+                    ? 'text-status-warn-soft'
                     : undefined
                 }
               >
@@ -263,8 +263,8 @@ export function InspectorSecondaryAccordions({
               dir="ltr"
               className={`font-mono text-[10px] tabular-nums ${
                 windingReport.hasWindingIssues || windingReport.hasOverlapOrSelfIntersection
-                  ? 'text-[#E6C47A]'
-                  : 'text-[#8CC63F]'
+                  ? 'text-status-warn-soft'
+                  : 'text-accent-primary'
               }`}
             >
               {windingReport.hasWindingIssues
@@ -277,12 +277,12 @@ export function InspectorSecondaryAccordions({
 
           <div data-testid="workspace-winding-panel" className="pt-2.5 space-y-2">
             {windingReport.hasWindingIssues && windingReport.issueMessage ? (
-              <div className="flex items-start gap-1.5 text-[10px] text-[#E6C47A] leading-relaxed">
-                <Warning weight="fill" className="w-3.5 h-3.5 text-[#E6C47A] shrink-0 mt-0.5" />
+              <div className="flex items-start gap-1.5 text-[10px] text-status-warn-soft leading-relaxed">
+                <Warning weight="fill" className="w-3.5 h-3.5 text-status-warn-soft shrink-0 mt-0.5" />
                 <span>{windingReport.issueMessage}</span>
               </div>
             ) : (
-              <div dir="ltr" className="text-[10px] text-[#8CC63F] font-mono">
+              <div dir="ltr" className="text-[10px] text-accent-primary font-mono">
                 CCW / CW OK ({windingReport.outerCount} / {windingReport.counterCount})
               </div>
             )}
@@ -290,9 +290,9 @@ export function InspectorSecondaryAccordions({
             {windingReport.hasOverlapOrSelfIntersection && (
               <div
                 data-testid="workspace-overlap-warning"
-                className="flex items-start gap-1.5 text-[10px] text-[#E6C47A] bg-[#2C2618] border border-[#6B5A2E] rounded-none p-1.5 leading-relaxed"
+                className="flex items-start gap-1.5 text-[10px] text-status-warn-soft bg-status-warn-surface border border-status-warn-border rounded-none p-1.5 leading-relaxed"
               >
-                <Warning weight="fill" className="w-3.5 h-3.5 text-[#E6C47A] shrink-0 mt-0.5" />
+                <Warning weight="fill" className="w-3.5 h-3.5 text-status-warn-soft shrink-0 mt-0.5" />
                 <span>
                   {windingReport.selfIntersectingCount > 0 && windingReport.overlappingContourCount > 0
                     ? tr(
@@ -337,11 +337,11 @@ export function InspectorSecondaryAccordions({
             </div>
 
             {(onBooleanOp || onUnionContours) && (
-              <div className="space-y-2 pt-1.5 border-t border-[#2E333D]">
-                <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#9BA2B0]">
+              <div className="space-y-2 pt-1.5 border-t border-line-subtle">
+                <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-ink-secondary">
                   <span>{tr('Boolean Operations', 'العمليات البولينية')}</span>
                   {outlineTopologyStats && (
-                    <span dir="ltr" className="font-mono font-normal text-[#8E95A2] tabular-nums">
+                    <span dir="ltr" className="font-mono font-normal text-ink-muted tabular-nums">
                       {outlineTopologyStats.contourCount}c · {outlineTopologyStats.nodeCount}n
                     </span>
                   )}
@@ -441,7 +441,7 @@ export function InspectorSecondaryAccordions({
                 {outlineTopologyStats && (
                   <div
                     data-testid="workspace-union-stats"
-                    className="flex items-center justify-between gap-2 text-[10px] font-mono text-[#8E95A2] px-0.5"
+                    className="flex items-center justify-between gap-2 text-[10px] font-mono text-ink-muted px-0.5"
                   >
                     <span>
                       {tr(
@@ -450,7 +450,7 @@ export function InspectorSecondaryAccordions({
                       )}
                     </span>
                     {lastUnionSummary && (
-                      <span dir="ltr" className="text-[#8CC63F] tabular-nums">
+                      <span dir="ltr" className="text-accent-primary tabular-nums">
                         {lastUnionSummary.beforeContours}→{lastUnionSummary.afterContours}c ·{' '}
                         {lastUnionSummary.beforeNodes}→{lastUnionSummary.afterNodes}n
                       </span>
@@ -459,7 +459,7 @@ export function InspectorSecondaryAccordions({
                 )}
 
                 {(onToggleSimplify || onToggleCurvatureComb || onToggleExpandStroke) && (
-                  <div className="space-y-1.5 pt-1 border-t border-[#2E333D]">
+                  <div className="space-y-1.5 pt-1 border-t border-line-subtle">
                     {(onToggleSimplify || onToggleCurvatureComb) && (
                       <div className="grid grid-cols-2 gap-1.5">
                         {onToggleSimplify && (
@@ -507,7 +507,7 @@ export function InspectorSecondaryAccordions({
                       >
                         <Feather
                           weight="fill"
-                          className={`w-3.5 h-3.5 shrink-0 ${expandStrokeActive ? 'text-current' : 'text-[#FBBF24]'}`}
+                          className={`w-3.5 h-3.5 shrink-0 ${expandStrokeActive ? 'text-current' : 'text-status-warn'}`}
                         />
                         <span className="truncate">
                           {tr('Expand Stroke (Qalam)', 'تحويل الحد لمسار مغلق')}
@@ -520,15 +520,15 @@ export function InspectorSecondaryAccordions({
                 {showCurvatureComb && curveDiagnostics && (
                   <div
                     data-testid="workspace-curve-diagnostics-summary"
-                    className="flex items-center justify-between gap-2 px-2 py-1 bg-[#16181D] border border-[#3A3E47] text-[10px] font-mono tabular-nums"
+                    className="flex items-center justify-between gap-2 px-2 py-1 bg-surface-well border border-line-default text-[10px] font-mono tabular-nums"
                   >
-                    <span className={curveDiagnostics.kinks.length > 0 ? 'text-[#FBBF24]' : 'text-[#8CC63F]'}>
+                    <span className={curveDiagnostics.kinks.length > 0 ? 'text-status-warn' : 'text-accent-primary'}>
                       {tr(
                         `Kinks: ${curveDiagnostics.kinks.length}`,
                         `انكسارات: ${curveDiagnostics.kinks.length}`,
                       )}
                     </span>
-                    <span className={curveDiagnostics.inflections.length > 0 ? 'text-[#F472B6]' : 'text-[#8E95A2]'}>
+                    <span className={curveDiagnostics.inflections.length > 0 ? 'text-[#F472B6]' : 'text-ink-muted'}>
                       {tr(
                         `Inflections: ${curveDiagnostics.inflections.length}`,
                         `انعطافات: ${curveDiagnostics.inflections.length}`,
@@ -545,19 +545,19 @@ export function InspectorSecondaryAccordions({
       <details
         data-testid="inspector-accordion-asset"
         open={confirmRemove || undefined}
-        className="pt-3 border-t border-[#3A3E47] group"
+        className="pt-3 border-t border-line-default group"
       >
-        <summary className="flex items-center justify-between gap-2 cursor-pointer select-none list-none text-[11px] font-bold uppercase tracking-wider text-[#B8BEC9] hover:text-white">
+        <summary className="flex items-center justify-between gap-2 cursor-pointer select-none list-none text-[11px] font-bold uppercase tracking-wider text-ink-secondary hover:text-white">
           <span className="inline-flex items-center gap-1.5">
             <CaretRight
               weight="fill"
-              className={`w-3 h-3 text-[#8CC63F] transition-transform group-open:rotate-90 ${
+              className={`w-3 h-3 text-accent-primary transition-transform group-open:rotate-90 ${
                 locale === 'ar' ? 'rotate-180' : ''
               }`}
             />
             <span>{tr('Notes & Asset Actions', 'الملاحظات وإدارة الملف')}</span>
           </span>
-          <span dir={glyph.asset ? 'ltr' : 'auto'} className="text-[10px] font-mono text-[#8E95A2]">
+          <span dir={glyph.asset ? 'ltr' : 'auto'} className="text-[10px] font-mono text-ink-muted">
             {glyph.asset
               ? `${Math.round(transformedBounds?.width ?? 0)}×${Math.round(transformedBounds?.height ?? 0)}`
               : (glyph.components?.length ?? 0) > 0
@@ -571,7 +571,7 @@ export function InspectorSecondaryAccordions({
 
         <div className="pt-2.5 space-y-3">
           <div className="space-y-1">
-            <label htmlFor="ws-glyph-notes" className="block text-[10px] text-[#8E95A2]">
+            <label htmlFor="ws-glyph-notes" className="block text-[10px] text-ink-muted">
               {tr('Notes', 'ملاحظات')}
             </label>
             <textarea
@@ -588,27 +588,27 @@ export function InspectorSecondaryAccordions({
 
           {glyph.asset && (
             <>
-              <dl className="divide-y divide-[#2B303A] text-[11px]">
+              <dl className="divide-y divide-surface-hover text-[11px]">
                 <div className="py-1.5 flex justify-between gap-2">
-                  <dt className="text-[#8E95A2]">{tr('File', 'الملف')}</dt>
+                  <dt className="text-ink-muted">{tr('File', 'الملف')}</dt>
                   <dd
                     dir="ltr"
-                    className="font-mono text-[#DCE0E8] truncate max-w-[165px]"
+                    className="font-mono text-ink-primary truncate max-w-[165px]"
                     title={glyph.asset.originalFilename}
                   >
                     {glyph.asset.originalFilename}
                   </dd>
                 </div>
                 <div className="py-1.5 flex justify-between gap-2">
-                  <dt className="text-[#8E95A2]">{tr('Size', 'الحجم')}</dt>
-                  <dd dir="ltr" className="font-mono text-[#DCE0E8] tabular-nums">
+                  <dt className="text-ink-muted">{tr('Size', 'الحجم')}</dt>
+                  <dd dir="ltr" className="font-mono text-ink-primary tabular-nums">
                     {Math.round(transformedBounds?.width ?? 0)} ×{' '}
                     {Math.round(transformedBounds?.height ?? 0)} u
                   </dd>
                 </div>
                 <div className="py-1.5 flex justify-between gap-2">
-                  <dt className="text-[#8E95A2]">Y</dt>
-                  <dd dir="ltr" className="font-mono text-[#DCE0E8] tabular-nums">
+                  <dt className="text-ink-muted">Y</dt>
+                  <dd dir="ltr" className="font-mono text-ink-primary tabular-nums">
                     {Math.round(transformedBounds?.minY ?? 0)} →{' '}
                     {Math.round(transformedBounds?.maxY ?? 0)}
                   </dd>
@@ -616,7 +616,7 @@ export function InspectorSecondaryAccordions({
               </dl>
 
               {glyph.asset.warnings.length > 0 && (
-                <div className="bg-[#2C2618] border border-[#6B5A2E] rounded-none p-2.5 space-y-1 text-[11px] text-[#E6C47A]">
+                <div className="bg-status-warn-surface border border-status-warn-border rounded-none p-2.5 space-y-1 text-[11px] text-status-warn-soft">
                   <div className="flex items-center gap-1.5 font-semibold">
                     <Warning weight="fill" className="w-3.5 h-3.5 shrink-0" />
                     <span>
@@ -635,8 +635,8 @@ export function InspectorSecondaryAccordions({
               )}
 
               {confirmRemove ? (
-                <div className="bg-[#2C181C] border border-[#7F2D36] rounded-none p-2.5 space-y-2 text-[11px]">
-                  <p className="text-[#FECACA]">
+                <div className="bg-[#2C181C] border border-status-danger-border rounded-none p-2.5 space-y-2 text-[11px]">
+                  <p className="text-status-danger-soft">
                     {tr('Remove outline from', 'إزالة الرسم من')}{' '}
                     <span dir="ltr" className="font-mono">
                       {glyph.productionName}
@@ -680,7 +680,7 @@ export function InspectorSecondaryAccordions({
                       type="button"
                       aria-label={tr('Remove outline', 'إزالة الرسم')}
                       onClick={() => onSetConfirmRemove(true)}
-                      className="studio-btn p-1.5 hover:bg-[#522026] hover:text-[#FECACA] rounded-none cursor-pointer"
+                      className="studio-btn p-1.5 hover:bg-status-danger-surface hover:text-status-danger-soft rounded-none cursor-pointer"
                     >
                       <Trash weight="fill" className="w-3.5 h-3.5" />
                     </button>

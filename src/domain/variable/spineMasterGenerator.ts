@@ -22,9 +22,9 @@ import {
 import { getGlyphLiveSpinesInFontSpace } from '../vector/liveSpineSync';
 import { checkGlyphMasterCompatibility } from './masterCompatibility';
 import {
+  configureVariableAxes,
   createDefaultWeightVariableConfig,
   getDefaultMaster,
-  toggleContrastAxisInVariableConfig,
 } from './variableDesignSpace';
 import type {
   FontMaster,
@@ -478,6 +478,92 @@ export interface GenerateVariableMastersOptions {
   preserveManualGlyphLayers?: boolean;
   /** Explicitly enable (`true`) or disable (`false`) the 2nd Arabic `CNTR` Qalam Contrast axis. */
   enableContrastAxis?: boolean;
+  /** Explicitly enable (`true`) or disable (`false`) the `wdth` Width axis (75–125). */
+  enableWidthAxis?: boolean;
+  /** Explicitly enable (`true`) or disable (`false`) the `KASH` Kashida elongation axis (0–100). */
+  enableKashidaAxis?: boolean;
+}
+
+/**
+ * Computes topology-preserving horizontal scale factor for a glyph at a master
+ * driven by `wdth` (`spineWidthScale`) and/or `KASH` (`spineKashidaAmount`).
+ * Diacritic marks always stay at 1.0 to preserve optical balance.
+ */
+export function computeMasterHorizontalScale(
+  glyph: Pick<GlyphDefinition, 'form' | 'joiningType' | 'unicode' | 'productionName'>,
+  master: Pick<FontMaster, 'isDefault' | 'spineWidthScale' | 'spineKashidaAmount'>,
+): number {
+  if (master.isDefault || glyph.form === 'mark') return 1;
+  let scaleX = 1;
+  if (typeof master.spineWidthScale === 'number' && Number.isFinite(master.spineWidthScale)) {
+    scaleX *= clamp(master.spineWidthScale, 0.5, 2.0);
+  }
+  if (typeof master.spineKashidaAmount === 'number' && master.spineKashidaAmount > 0) {
+    const kash = clamp(master.spineKashidaAmount, 0, 1);
+    const isTatweel =
+      glyph.unicode === 'U+0640' ||
+      glyph.joiningType === 'join_causing' ||
+      glyph.productionName.toLowerCase().includes('tatweel');
+    if (isTatweel) {
+      scaleX *= 1 + 1.4 * kash;
+    } else if (glyph.form === 'medial') {
+      scaleX *= 1 + 0.32 * kash;
+    } else if (glyph.form === 'initial' || glyph.form === 'final') {
+      scaleX *= 1 + 0.22 * kash;
+    }
+  }
+  return Math.abs(scaleX - 1) < 1e-4 ? 1 : scaleX;
+}
+
+function scalePathsHorizontallyAroundX(
+  paths: string[],
+  scaleX: number,
+  centerX: number,
+): string[] {
+  if (Math.abs(scaleX - 1) < 1e-4 || paths.length === 0) return paths;
+  return transformPathDataAffine(paths, {
+    offsetX: centerX * (1 - scaleX),
+    offsetY: 0,
+    scaleX,
+    scaleY: 1,
+  });
+}
+
+function scaleSpinesHorizontallyAroundX(
+  spines: LiveSpineStroke[],
+  scaleX: number,
+  centerX: number,
+): LiveSpineStroke[] {
+  if (Math.abs(scaleX - 1) < 1e-4 || spines.length === 0) return spines;
+  const mapX = (x: number) => centerX + (x - centerX) * scaleX;
+  return spines.map((sp) => ({
+    ...sp,
+    nodes: sp.nodes.map((n) => ({
+      ...n,
+      x: mapX(n.x),
+      handleIn: n.handleIn ? { x: mapX(n.handleIn.x), y: n.handleIn.y } : null,
+      handleOut: n.handleOut ? { x: mapX(n.handleOut.x), y: n.handleOut.y } : null,
+    })),
+  }));
+}
+
+function scaleAnchorsAroundX(
+  anchors: readonly Anchor[],
+  scaleX: number,
+  centerX: number,
+): Anchor[] {
+  if (Math.abs(scaleX - 1) < 1e-4 || anchors.length === 0) {
+    return anchors.map((a) => ({ ...a }));
+  }
+  return anchors.map((anc) => {
+    if (anc.anchorClass === 'entry' || anc.anchorClass === 'exit') {
+      return { ...anc };
+    }
+    return {
+      ...anc,
+      x: Math.round(centerX + (anc.x - centerX) * scaleX),
+    };
+  });
 }
 
 export interface GenerateVariableMastersSummary {
@@ -529,12 +615,17 @@ export function generateVariableMastersFromSpines(
   const now = new Date().toISOString();
 
   let baseConfig: VariableFontConfig;
-  if (typeof options.enableContrastAxis === 'boolean') {
-    baseConfig = toggleContrastAxisInVariableConfig(
-      project.variableFont,
-      project.metrics,
-      options.enableContrastAxis,
-    );
+  const hasAxisToggle =
+    typeof options.enableContrastAxis === 'boolean' ||
+    typeof options.enableWidthAxis === 'boolean' ||
+    typeof options.enableKashidaAxis === 'boolean';
+
+  if (hasAxisToggle) {
+    baseConfig = configureVariableAxes(project.variableFont, project.metrics, {
+      enableContrast: options.enableContrastAxis,
+      enableWidth: options.enableWidthAxis,
+      enableKashida: options.enableKashidaAxis,
+    });
   } else if (project.variableFont) {
     baseConfig = structuredClone(project.variableFont);
   } else {
@@ -623,7 +714,17 @@ export function generateVariableMastersFromSpines(
           continue;
         }
         const mult = m.spineWeightMultiplier ?? 1.0;
-        const rawPaths = perMasterPaths[m.id];
+        const horizScale = computeMasterHorizontalScale(glyph, m);
+        const defCenterX = defaultBounds ? (defaultBounds.minX + defaultBounds.maxX) * 0.5 : 0;
+
+        const rawPaths =
+          horizScale !== 1
+            ? scalePathsHorizontallyAroundX(perMasterPaths[m.id], horizScale, defCenterX)
+            : perMasterPaths[m.id];
+        const rawSpines =
+          horizScale !== 1
+            ? scaleSpinesHorizontallyAroundX(perMasterSpines[m.id], horizScale, defCenterX)
+            : perMasterSpines[m.id];
         const rawBounds = computePathDataBounds(rawPaths);
 
         const metricShift = computeArabicMasterMetricShift({
@@ -645,7 +746,7 @@ export function generateVariableMastersFromSpines(
 
         const shiftedSpines =
           metricShift.shiftX !== 0
-            ? perMasterSpines[m.id].map((sp) => ({
+            ? rawSpines.map((sp) => ({
                 ...sp,
                 nodes: sp.nodes.map((n) => ({
                   ...n,
@@ -654,11 +755,15 @@ export function generateVariableMastersFromSpines(
                   handleOut: n.handleOut ? { x: n.handleOut.x + metricShift.shiftX, y: n.handleOut.y } : null,
                 })),
               }))
-            : perMasterSpines[m.id];
+            : rawSpines;
 
         const shiftedBounds = computePathDataBounds(shiftedPaths);
+        const baseAnchors =
+          horizScale !== 1
+            ? scaleAnchorsAroundX(glyph.anchors, horizScale, defCenterX)
+            : glyph.anchors;
         const shiftedAnchors = computeMasterShiftedAnchors({
-          defaultAnchors: glyph.anchors,
+          defaultAnchors: baseAnchors,
           defaultBounds,
           shiftedMasterBounds: shiftedBounds,
           shiftX: metricShift.shiftX,
@@ -681,15 +786,17 @@ export function generateVariableMastersFromSpines(
       continue;
     }
 
-    // Non-spine static SVG outline glyph (preserve identical contours across masters for safe fallback/composites)
+    // Non-spine static SVG outline glyph (topology-locked across masters; supports wdth/KASH affine stretch)
     const resolvedStatic = resolveGlyphComposite(glyph, glyphsById);
     if (resolvedStatic.ownFontUnitPaths.length > 0) {
       staticGlyphCount += 1;
       const staticBounds = computePathDataBounds(resolvedStatic.ownFontUnitPaths);
+      const staticCenterX = staticBounds ? (staticBounds.minX + staticBounds.maxX) * 0.5 : 0;
+      const defaultAdv = glyph.form === 'mark' ? 0 : Math.max(0, Math.round(glyph.metrics.advanceWidth));
       const staticLayer: FontMasterLayer = {
         glyphId: glyph.id,
         normalizedPathData: [...resolvedStatic.ownFontUnitPaths],
-        advanceWidth: glyph.form === 'mark' ? 0 : Math.max(0, Math.round(glyph.metrics.advanceWidth)),
+        advanceWidth: defaultAdv,
         leftSideBearing: staticBounds
           ? Math.round(staticBounds.minX)
           : Math.round(glyph.metrics.leftSideBearing),
@@ -704,7 +811,51 @@ export function generateVariableMastersFromSpines(
         ) {
           continue;
         }
-        m.glyphLayers[glyph.id] = structuredClone(staticLayer);
+        const horizScale = computeMasterHorizontalScale(glyph, m);
+        if (m.isDefault || horizScale === 1) {
+          m.glyphLayers[glyph.id] = structuredClone(staticLayer);
+          continue;
+        }
+        const scaledPaths = scalePathsHorizontallyAroundX(
+          resolvedStatic.ownFontUnitPaths,
+          horizScale,
+          staticCenterX,
+        );
+        const scaledBounds = computePathDataBounds(scaledPaths);
+        const metricShift = computeArabicMasterMetricShift({
+          glyph,
+          defaultBounds: staticBounds,
+          masterBounds: scaledBounds,
+          weightMultiplier: 1.0,
+        });
+        const finalPaths =
+          metricShift.shiftX !== 0
+            ? transformPathDataAffine(scaledPaths, {
+                offsetX: metricShift.shiftX,
+                offsetY: 0,
+                scaleX: 1,
+                scaleY: 1,
+              })
+            : scaledPaths;
+        const finalBounds = computePathDataBounds(finalPaths);
+        const shiftedAnchors = computeMasterShiftedAnchors({
+          defaultAnchors: scaleAnchorsAroundX(glyph.anchors, horizScale, staticCenterX),
+          defaultBounds: staticBounds,
+          shiftedMasterBounds: finalBounds,
+          shiftX: metricShift.shiftX,
+          defaultAdvanceWidth: defaultAdv,
+          masterAdvanceWidth: metricShift.advanceWidth,
+          weightMultiplier: 1.0,
+          avgStrokeWidth: 0,
+        });
+        m.glyphLayers[glyph.id] = {
+          glyphId: glyph.id,
+          normalizedPathData: finalPaths,
+          advanceWidth: metricShift.advanceWidth,
+          leftSideBearing: metricShift.leftSideBearing,
+          anchors: shiftedAnchors,
+          updatedAt: now,
+        };
       }
     }
   }

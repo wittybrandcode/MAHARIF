@@ -14,8 +14,8 @@ import {
 } from '../domain/svgImporter';
 import type { FontMetrics, GlyphDefinition } from '../domain/types';
 import { localizeGlyphForm, useUiLocale } from '../i18n/uiLocale';
-import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
 import { SvgImportPreviewPane } from './modals/SvgImportPreviewPane';
+import { StudioModal } from './ui/StudioModal';
 
 interface SvgImportModalProps {
   open: boolean;
@@ -48,10 +48,7 @@ export function SvgImportModal({
   const [convertEvenOddToNonZero, setConvertEvenOddToNonZero] = useState(true);
   const [expandStrokes, setExpandStrokes] = useState(true);
   const [isDragging, setIsDragging] = useState(false);
-  const dialogRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  useModalFocusTrap(dialogRef, open && Boolean(targetGlyph));
 
   const loadFile = async (file: File) => {
     setFileError(null);
@@ -122,17 +119,6 @@ export function SvgImportModal({
     }
   }, [open, initialFile, targetGlyph?.id]);
 
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose]);
-
   const analysis = useMemo<SvgImportAnalysis | null>(() => {
     if (!targetGlyph || !rawSvgText) return null;
     return inspectAndNormalizeSvg(rawSvgText, targetGlyph, fontMetrics, {
@@ -181,27 +167,21 @@ export function SvgImportModal({
   };
 
   return (
-    <div
-      ref={dialogRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 overflow-y-auto"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="svg-import-modal-title"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        dir={locale === 'ar' ? 'rtl' : 'ltr'}
-        className="w-full max-w-3xl bg-[#242830] border border-[#494F5C] rounded-none shadow-2xl overflow-hidden my-auto"
-      >
-        <div className="px-6 py-3.5 bg-[#2A2E37] border-b border-[#434853] flex items-center justify-between gap-4">
+    <StudioModal
+      open={open && Boolean(targetGlyph)}
+      onClose={onClose}
+      dir={locale === 'ar' ? 'rtl' : 'ltr'}
+      ariaLabelledBy="svg-import-modal-title"
+      overlayClassName="bg-black/75 overflow-y-auto"
+      panelClassName="max-w-3xl bg-surface-raised border-line-strong rounded-none shadow-2xl my-auto"
+      header={
+        <div className="px-6 py-3.5 bg-surface-hover border-b border-line-default flex items-center justify-between gap-4 shrink-0">
           <div className="min-w-0">
-            <h2 id="svg-import-modal-title" className="text-sm font-semibold text-[#DCE0E8]">
+            <h2 id="svg-import-modal-title" className="text-sm font-semibold text-ink-primary">
               {isReplacing ? tr('Replace SVG', 'استبدال ملف SVG') : tr('Import SVG', 'استيراد ملف SVG')}
             </h2>
-            <p className="text-[11px] text-[#8E95A2] mt-0.5 truncate">
-              <span dir="ltr" className="text-[#8CC63F] font-mono">
+            <p className="text-[11px] text-ink-muted mt-0.5 truncate">
+              <span dir="ltr" className="text-accent-primary font-mono">
                 {targetGlyph.productionName}
               </span>{' '}
               · {locale === 'ar' ? targetGlyph.arabicName : targetGlyph.transliteration} (
@@ -219,8 +199,10 @@ export function SvgImportModal({
             </button>
           </StudioTooltip>
         </div>
+      }
+    >
 
-        <div className="p-6 space-y-5 max-h-[82vh] overflow-y-auto bg-[#1B1E24]">
+        <div className="p-6 space-y-5 max-h-[82vh] overflow-y-auto bg-surface-panel">
           <div
             onDragOver={(e) => {
               e.preventDefault();
@@ -230,14 +212,14 @@ export function SvgImportModal({
             onDrop={handleDrop}
             className={`border border-dashed rounded-none p-4 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
               isDragging
-                ? 'border-[#8CC63F] bg-[#1D2817]'
-                : 'border-[#494F5C] bg-[#242830]'
+                ? 'border-accent-primary bg-accent-surface'
+                : 'border-line-strong bg-surface-raised'
             }`}
           >
             <div className="flex items-center gap-3 min-w-0 flex-1">
-              <FileCode weight="fill" className="w-5 h-5 text-[#8CC63F] shrink-0" />
+              <FileCode weight="fill" className="w-5 h-5 text-accent-primary shrink-0" />
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-medium text-[#DCE0E8] truncate">
+                <div className="text-xs font-medium text-ink-primary truncate">
                   {filename ? (
                     <span dir="ltr" className="font-mono">
                       {filename}
@@ -246,7 +228,7 @@ export function SvgImportModal({
                     tr('Drop Illustrator .svg here', 'اسحب ملف Illustrator .svg هنا')
                   )}
                 </div>
-                <div className="text-[11px] text-[#8E95A2] mt-0.5 truncate">
+                <div className="text-[11px] text-ink-muted mt-0.5 truncate">
                   {tr('Slot:', 'الخانة:')}{' '}
                   <span dir="ltr" className="font-mono">
                     {targetGlyph.productionName}
@@ -281,20 +263,20 @@ export function SvgImportModal({
           {hasBlockingErrors && (
             <div
               role="alert"
-              className="bg-[#522026] border border-[#7F2D36] rounded-none p-4 space-y-2 text-xs"
+              className="bg-status-danger-surface border border-status-danger-border rounded-none p-4 space-y-2 text-xs"
             >
-              <div className="flex items-center gap-2 font-semibold text-[#FECACA]">
+              <div className="flex items-center gap-2 font-semibold text-status-danger-soft">
                 <WarningCircle weight="fill" className="w-4 h-4 shrink-0" />
                 <span>{tr('SVG Rejected — Cannot Import', 'تم رفض ملف SVG — تعذر الاستيراد')}</span>
               </div>
-              <ul className="list-disc ps-5 space-y-1 text-[#FECACA]">
+              <ul className="list-disc ps-5 space-y-1 text-status-danger-soft">
                 {fileError && <li>{fileError}</li>}
                 {analysis?.errors.map((err, i) => (
                   <li key={i}>{err}</li>
                 ))}
               </ul>
               {isReplacing && (
-                <p className="text-[11px] text-[#FECACA]/90 pt-1">
+                <p className="text-[11px] text-status-danger-soft/90 pt-1">
                   {locale === 'ar' ? (
                     <>
                       الرسم الصالح الحالي في الخانة{' '}
@@ -317,9 +299,9 @@ export function SvgImportModal({
           {analysis && analysis.warnings.length > 0 && (
             <div
               role="status"
-              className="bg-[#2C2618] border border-[#6B5A2E] rounded-none p-4 space-y-2 text-xs"
+              className="bg-status-warn-surface border border-status-warn-border rounded-none p-4 space-y-2 text-xs"
             >
-              <div className="flex items-center gap-2 font-semibold text-[#E6C47A]">
+              <div className="flex items-center gap-2 font-semibold text-status-warn-soft">
                 <Warning weight="fill" className="w-4 h-4 shrink-0" />
                 <span>
                   {tr(
@@ -330,7 +312,7 @@ export function SvgImportModal({
                   )}
                 </span>
               </div>
-              <ul className="list-disc ps-5 space-y-1 text-[#E6C47A]">
+              <ul className="list-disc ps-5 space-y-1 text-status-warn-soft">
                 {analysis.warnings.map((warn, i) => (
                   <li key={i}>{warn}</li>
                 ))}
@@ -356,7 +338,7 @@ export function SvgImportModal({
           )}
         </div>
 
-        <div className="px-6 py-3.5 border-t border-[#434853] bg-[#2A2E37] flex items-center justify-end gap-3">
+        <div className="px-6 py-3.5 border-t border-line-default bg-surface-hover flex items-center justify-end gap-3">
           <button
             type="button"
             onClick={onClose}
@@ -377,7 +359,6 @@ export function SvgImportModal({
             {isReplacing ? tr('Replace Outline', 'استبدال المسار') : tr('Import Outline', 'استيراد المسار')}
           </button>
         </div>
-      </div>
-    </div>
+    </StudioModal>
   );
 }

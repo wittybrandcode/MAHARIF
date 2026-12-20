@@ -6,7 +6,6 @@ import type {
 import {
   buildGlyphLookupMap,
   glyphHasResolvedArtwork,
-  resolveGlyphComposite,
 } from '../../../domain/componentResolver';
 import { resolveZoomAdaptiveGrid } from '../../../domain/fontUnits';
 import type { FontProject, GlyphDefinition } from '../../../domain/types';
@@ -16,6 +15,7 @@ import {
   type WorkspaceSnapshot,
   type WorkspaceViewport,
 } from '../../../domain/workspaceEngine';
+import { GlyphCompositeLayers } from '../../preview/primitives';
 import type {
   ActiveTool,
   DragInteraction,
@@ -112,7 +112,6 @@ export function CanvasGridAndMetricsLayer({
     labelMidX: number,
   ) => {
     const nbHasArt = glyphHasResolvedArtwork(nb, glyphsById);
-    const composite = nbHasArt ? resolveGlyphComposite(nb, glyphsById) : null;
     return (
       <g opacity={0.38}>
         <line
@@ -125,31 +124,11 @@ export function CanvasGridAndMetricsLayer({
           strokeDasharray="3 3"
         />
         {nbHasArt ? (
-          <>
-            {nb.asset && nb.asset.normalizedPathData.length > 0 && (
-              <g
-                transform={`translate(${viewport.originScreenX + (shiftX + nb.metrics.offsetX) * viewport.pixelsPerUnit}, ${viewport.originScreenY - (shiftY + nb.metrics.offsetY) * viewport.pixelsPerUnit}) scale(${nb.metrics.scaleX * viewport.pixelsPerUnit}, ${-nb.metrics.scaleY * viewport.pixelsPerUnit})`}
-              >
-                <path d={nb.asset.normalizedPathData.join(' ')} fill="#94A3B8" fillRule="nonzero" />
-              </g>
-            )}
-            {composite && composite.layers.some((l) => !l.cycleBlocked && l.pathData.length > 0) && (
-              <g
-                transform={`translate(${viewport.originScreenX + shiftX * viewport.pixelsPerUnit}, ${viewport.originScreenY - shiftY * viewport.pixelsPerUnit}) scale(${viewport.pixelsPerUnit}, ${-viewport.pixelsPerUnit})`}
-              >
-                {composite.layers.map((layer) =>
-                  !layer.cycleBlocked && layer.pathData.length > 0 ? (
-                    <path
-                      key={layer.componentId}
-                      d={layer.pathData.join(' ')}
-                      fill="#94A3B8"
-                      fillRule="nonzero"
-                    />
-                  ) : null,
-                )}
-              </g>
-            )}
-          </>
+          <g
+            transform={`translate(${viewport.originScreenX + shiftX * viewport.pixelsPerUnit}, ${viewport.originScreenY - shiftY * viewport.pixelsPerUnit}) scale(${viewport.pixelsPerUnit}, ${-viewport.pixelsPerUnit})`}
+          >
+            <GlyphCompositeLayers glyph={nb} glyphsById={glyphsById} fill="#94A3B8" />
+          </g>
         ) : (
           <text
             x={labelMidX}
@@ -500,7 +479,7 @@ export function CanvasGridAndMetricsLayer({
                     y={pillY}
                     width={pillW}
                     height={16}
-                    rx={4}
+                    rx={0}
                     fill={tone.fill}
                     stroke={tone.stroke}
                     strokeWidth={1}

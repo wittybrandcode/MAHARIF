@@ -4,9 +4,9 @@ import type {
   FontImportProjectOptions,
   MatchedFontGlyph,
 } from '../../domain/fontBinaryImporter';
-import { fontYToSvgY } from '../../domain/fontUnits';
 import type { FontMetrics } from '../../domain/types';
 import { useUiLocale } from '../../i18n/uiLocale';
+import { GlyphVectorPreview } from '../preview/primitives';
 import { StudioCheckbox } from '../ui/StudioCheckbox';
 import { StudioSelect } from '../ui/StudioSelect';
 import { STUDIO_TEXT_INPUT_COMPACT_CLASS } from '../ui/studioFieldClasses';
@@ -26,39 +26,22 @@ function ImportedGlyphPreviewThumb({
     );
   }
 
-  const b = glyph.boundsInFontUnits;
-  const topFontY = Math.max(metrics.ascender, metrics.topMarkZoneTop, b.maxY) + metrics.unitsPerEm * 0.14;
-  const bottomFontY =
-    Math.min(metrics.descender, metrics.bottomMarkZoneBottom, b.minY) - metrics.unitsPerEm * 0.12;
-  const viewHeight = Math.max(100, topFontY - bottomFontY);
-
-  const contentMinX = Math.min(0, b.minX);
-  const contentMaxX = Math.max(glyph.advanceWidth, b.maxX, metrics.unitsPerEm * 0.45);
-  const padX = Math.max(metrics.unitsPerEm * 0.16, (contentMaxX - contentMinX) * 0.18);
-  const viewMinX = contentMinX - padX;
-  const viewWidth = Math.max(100, contentMaxX - contentMinX + padX * 2);
-  const baselineSvgY = fontYToSvgY(metrics.baseline, topFontY);
-
   return (
-    <svg
-      viewBox={`${viewMinX} 0 ${viewWidth} ${viewHeight}`}
-      className="w-full h-full"
-      preserveAspectRatio="xMidYMid meet"
-      aria-hidden="true"
-    >
-      <line
-        x1={viewMinX}
-        y1={baselineSvgY}
-        x2={viewMinX + viewWidth}
-        y2={baselineSvgY}
-        stroke="#2E3440"
-        strokeWidth={Math.max(4, metrics.unitsPerEm * 0.01)}
-        strokeDasharray={`${metrics.unitsPerEm * 0.03} ${metrics.unitsPerEm * 0.03}`}
-      />
-      <g transform={`translate(0, ${topFontY}) scale(1, -1)`}>
-        <path d={glyph.normalizedPathData.join(' ')} fill="#ECEEF2" fillRule="nonzero" />
-      </g>
-    </svg>
+    <GlyphVectorPreview
+      source={{
+        kind: 'paths',
+        paths: glyph.normalizedPathData,
+        fillRule: 'nonzero',
+        bounds: glyph.boundsInFontUnits,
+        advanceWidth: glyph.advanceWidth,
+      }}
+      framing="metric"
+      fontMetrics={metrics}
+      metricMinPadXRatio={0.16}
+      fillColor="#ECEEF2"
+      baselineColor="#2E3440"
+      showBaseline
+    />
   );
 }
 
@@ -120,36 +103,36 @@ export function FontImportSummaryStep({
 
   return (
     <>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-[#434853] border border-[#434853] rounded-none overflow-hidden">
-        <div className="bg-[#242830] px-3.5 py-2.5">
-          <div className="text-[11px] text-[#8E95A2]">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-line-default border border-line-default rounded-none overflow-hidden">
+        <div className="bg-surface-raised px-3.5 py-2.5">
+          <div className="text-[11px] text-ink-muted">
             {tr('Mapped Arabic Slots', 'المحارف العربية المطابقة')}
           </div>
-          <div className="text-base font-mono font-semibold text-[#DCE0E8] tabular-nums mt-0.5">
+          <div className="text-base font-mono font-semibold text-ink-primary tabular-nums mt-0.5">
             {inspection.counts.totalMatched}
           </div>
         </div>
-        <div className="bg-[#242830] px-3.5 py-2.5">
-          <div className="text-[11px] text-[#8E95A2]">
+        <div className="bg-surface-raised px-3.5 py-2.5">
+          <div className="text-[11px] text-ink-muted">
             {tr('Positional (init/medi/fina)', 'الأشكال المتصلة')}
           </div>
-          <div className="text-base font-mono font-semibold text-[#8CC63F] tabular-nums mt-0.5">
+          <div className="text-base font-mono font-semibold text-accent-primary tabular-nums mt-0.5">
             {inspection.counts.positional}
           </div>
         </div>
-        <div className="bg-[#242830] px-3.5 py-2.5">
-          <div className="text-[11px] text-[#8E95A2]">
+        <div className="bg-surface-raised px-3.5 py-2.5">
+          <div className="text-[11px] text-ink-muted">
             {tr('Ligatures & Marks', 'اللام ألف والتشكيل')}
           </div>
-          <div className="text-base font-mono font-semibold text-[#DCE0E8] tabular-nums mt-0.5">
+          <div className="text-base font-mono font-semibold text-ink-primary tabular-nums mt-0.5">
             {inspection.counts.ligatures + inspection.counts.diacritics}
           </div>
         </div>
-        <div className="bg-[#242830] px-3.5 py-2.5">
-          <div className="text-[11px] text-[#8E95A2]">
+        <div className="bg-surface-raised px-3.5 py-2.5">
+          <div className="text-[11px] text-ink-muted">
             {tr('Metrics · Kerning', 'المقاييس · Kerning')}
           </div>
-          <div dir="ltr" className="text-xs font-mono text-[#B8BEC9] tabular-nums mt-1 text-start">
+          <div dir="ltr" className="text-xs font-mono text-ink-secondary tabular-nums mt-1 text-start">
             {inspection.metrics.unitsPerEm} UPM · {inspection.kerningPairs.length}{' '}
             {tr('pairs', 'زوج')}
           </div>
@@ -158,7 +141,7 @@ export function FontImportSummaryStep({
 
       <div
         dir="ltr"
-        className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#B8BEC9] border-b border-[#3A3E47] pb-3 font-mono tabular-nums"
+        className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-secondary border-b border-line-default pb-3 font-mono tabular-nums"
       >
         <span>
           Asc {inspection.metrics.ascender} / Desc {inspection.metrics.descender}
@@ -182,9 +165,9 @@ export function FontImportSummaryStep({
       </div>
 
       {inspection.warnings.length > 0 && (
-        <div className="bg-[#2C2618] border border-[#6B5A2E] rounded-none p-3 space-y-1">
+        <div className="bg-status-warn-surface border border-status-warn-border rounded-none p-3 space-y-1">
           {inspection.warnings.map((w, idx) => (
-            <div key={idx} className="flex items-start gap-2 text-xs text-[#E6C47A]">
+            <div key={idx} className="flex items-start gap-2 text-xs text-status-warn-soft">
               <Warning weight="fill" className="w-3.5 h-3.5 shrink-0 mt-0.5" />
               <span>{w}</span>
             </div>
@@ -196,7 +179,7 @@ export function FontImportSummaryStep({
         <div className="sm:col-span-2">
           <label
             htmlFor="font-import-family"
-            className="block text-[11px] font-medium text-[#B8BEC9] mb-1"
+            className="block text-[11px] font-medium text-ink-secondary mb-1"
           >
             {tr('Project Family Name', 'اسم عائلة الخط')}
           </label>
@@ -212,7 +195,7 @@ export function FontImportSummaryStep({
         <div>
           <label
             htmlFor="font-import-style"
-            className="block text-[11px] font-medium text-[#B8BEC9] mb-1"
+            className="block text-[11px] font-medium text-ink-secondary mb-1"
           >
             {tr('Style / Weight', 'النمط / الوزن')}
           </label>
@@ -228,7 +211,7 @@ export function FontImportSummaryStep({
         <div>
           <label
             htmlFor="font-import-coverage"
-            className="block text-[11px] font-medium text-[#B8BEC9] mb-1"
+            className="block text-[11px] font-medium text-ink-secondary mb-1"
           >
             {tr('Target Inventory', 'نطاق المحارف')}
           </label>
@@ -255,7 +238,7 @@ export function FontImportSummaryStep({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-5 text-xs text-[#DCE0E8]">
+      <div className="flex flex-wrap items-center gap-5 text-xs text-ink-primary">
         <label className="inline-flex items-center gap-2 cursor-pointer">
           <StudioCheckbox
             checked={markCleanAsReady}
@@ -286,15 +269,15 @@ export function FontImportSummaryStep({
         )}
       </div>
 
-      <div className="space-y-2.5 pt-2 border-t border-[#3A3E47]">
+      <div className="space-y-2.5 pt-2 border-t border-line-default">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs font-medium text-[#DCE0E8]">
+          <div className="text-xs font-medium text-ink-primary">
             {tr('Extracted Vector Outlines Preview', 'معاينة المسارات المستخرجة')}
           </div>
           <div
             role="group"
             aria-label={tr('Filter extracted glyphs', 'تصفية الحروف المستخرجة')}
-            className="inline-flex items-center p-0.5 bg-[#1B1E24] border border-[#434853] rounded-none gap-0.5"
+            className="inline-flex items-center p-0.5 bg-surface-panel border border-line-default rounded-none gap-0.5"
           >
             {(
               [
@@ -311,7 +294,7 @@ export function FontImportSummaryStep({
                 className={`px-2.5 py-1 text-[11px] rounded-none transition-colors cursor-pointer ${
                   previewFilter === key
                     ? 'studio-btn-active'
-                    : 'studio-btn text-[#B8BEC9]'
+                    : 'studio-btn text-ink-secondary'
                 }`}
               >
                 {label}
@@ -328,33 +311,33 @@ export function FontImportSummaryStep({
             <div
               key={glyph.productionName}
               dir="ltr"
-              className="bg-[#242830] border border-[#434853] rounded-none p-2 flex flex-col gap-1.5"
+              className="bg-surface-raised border border-line-default rounded-none p-2 flex flex-col gap-1.5"
             >
-              <div className="h-14 bg-[#16181D] border border-[#3A3E47] rounded-none flex items-center justify-center overflow-hidden">
+              <div className="h-14 bg-surface-well border border-line-default rounded-none flex items-center justify-center overflow-hidden">
                 <ImportedGlyphPreviewThumb glyph={glyph} metrics={inspection.metrics} />
               </div>
               <div className="flex items-center justify-between gap-1 text-[10px] font-mono tabular-nums">
-                <span className="text-[#DCE0E8] truncate" title={glyph.productionName}>
+                <span className="text-ink-primary truncate" title={glyph.productionName}>
                   {glyph.productionName}
                 </span>
-                <span className="text-[#8E95A2] shrink-0">
+                <span className="text-ink-muted shrink-0">
                   {matchLabel(glyph.matchMethod)}
                 </span>
               </div>
-              <div className="flex items-center justify-between text-[10px] font-mono text-[#8E95A2] tabular-nums">
+              <div className="flex items-center justify-between text-[10px] font-mono text-ink-muted tabular-nums">
                 <span>
                   {tr('AW', 'العرض')} {glyph.advanceWidth}
                 </span>
                 {glyph.warnings.length > 0 ? (
-                  <span className="text-[#E6C47A]">!</span>
+                  <span className="text-status-warn-soft">!</span>
                 ) : (
-                  <CheckCircle weight="fill" className="w-3 h-3 text-[#8CC63F]" />
+                  <CheckCircle weight="fill" className="w-3 h-3 text-accent-primary" />
                 )}
               </div>
             </div>
           ))}
           {filteredPreviewGlyphs.length === 0 && (
-            <div className="col-span-full py-6 text-center text-xs text-[#8E95A2]">
+            <div className="col-span-full py-6 text-center text-xs text-ink-muted">
               {tr('No glyphs in this filter category.', 'لا توجد محارف مطابقة لهذه الفئة.')}
             </div>
           )}

@@ -530,7 +530,10 @@ export function resolveGlyphMasterVariations(
       transform: m.transform,
     })),
     defaultMaster.masterId,
-    options?.compatibility,
+    {
+      canonicalizeDefaultWinding: true,
+      ...options?.compatibility,
+    },
   );
 
   if (!compat.compatible) {

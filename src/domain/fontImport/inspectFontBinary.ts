@@ -2,7 +2,7 @@ import * as opentypeNamespace from 'opentype.js';
 import { generateArabicGlyphInventory, getCoveragePresetConfig } from '../arabicInventory';
 import { calculateRightSideBearing, createDefaultFontMetrics } from '../fontUnits';
 import { computeExactPathDataBounds } from '../nodeToolEngine';
-import { autoFixGlyphWinding } from '../pathGeometry';
+import { canonicalizeBinaryFontGlyphPaths } from '../vector/canonicalOutlinePipeline';
 import { decodeWoff2ToSfnt, isWoff2Magic } from '../sfnt/woff2Codec';
 import { unpackWoff1ToSfnt } from '../sfntTableWriters';
 import type { BoundingBox, FontMetadata, FontMetrics, UnitsPerEm } from '../types';
@@ -493,27 +493,19 @@ export function inspectFontBinary(
 
     let hasWindingIssues = false;
     if (normalizedPathData.length > 0) {
-      if (outlineFormat === 'truetype') {
-        const fixed = autoFixGlyphWinding(normalizedPathData);
-        if (fixed.changedCount > 0) {
-          normalizedPathData = fixed.fixedPathData;
+      const canonical = canonicalizeBinaryFontGlyphPaths(normalizedPathData);
+      if (canonical.stats.fixedWindingCount > 0) {
+        normalizedPathData = canonical.paths;
+        if (outlineFormat === 'truetype') {
           windingFixedFromTrueType = true;
           truetypeWindingNormalized += 1;
-        }
-        hasWindingIssues = fixed.reportAfter.hasWindingIssues;
-        if (fixed.reportAfter.hasWindingIssues && fixed.reportAfter.issueMessage) {
-          slotWarnings.push(fixed.reportAfter.issueMessage);
-        }
-      } else {
-        const fixed = autoFixGlyphWinding(normalizedPathData);
-        if (fixed.changedCount > 0) {
-          normalizedPathData = fixed.fixedPathData;
+        } else {
           cffWindingNormalized += 1;
         }
-        hasWindingIssues = fixed.reportAfter.hasWindingIssues;
-        if (fixed.reportAfter.hasWindingIssues && fixed.reportAfter.issueMessage) {
-          slotWarnings.push(fixed.reportAfter.issueMessage);
-        }
+      }
+      hasWindingIssues = canonical.report.hasWindingIssues;
+      if (canonical.report.hasWindingIssues && canonical.report.issueMessage) {
+        slotWarnings.push(canonical.report.issueMessage);
       }
     } else if (!isSpace) {
       slotWarnings.push(
@@ -609,9 +601,9 @@ export function inspectFontBinary(
       );
     }
 
-    const fixed = autoFixGlyphWinding(normalizedPathData);
-    if (fixed.changedCount > 0) {
-      normalizedPathData = fixed.fixedPathData;
+    const canonical = canonicalizeBinaryFontGlyphPaths(normalizedPathData);
+    if (canonical.stats.fixedWindingCount > 0) {
+      normalizedPathData = canonical.paths;
       if (outlineFormat === 'truetype') {
         windingFixedFromTrueType = true;
         truetypeWindingNormalized += 1;
@@ -619,9 +611,9 @@ export function inspectFontBinary(
         cffWindingNormalized += 1;
       }
     }
-    const hasWindingIssues = fixed.reportAfter.hasWindingIssues;
-    if (fixed.reportAfter.hasWindingIssues && fixed.reportAfter.issueMessage) {
-      slotWarnings.push(fixed.reportAfter.issueMessage);
+    const hasWindingIssues = canonical.report.hasWindingIssues;
+    if (canonical.report.hasWindingIssues && canonical.report.issueMessage) {
+      slotWarnings.push(canonical.report.issueMessage);
     }
 
     const boundsInFontUnits: BoundingBox = computeExactPathDataBounds(normalizedPathData);

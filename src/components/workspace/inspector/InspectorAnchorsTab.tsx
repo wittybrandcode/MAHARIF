@@ -60,7 +60,7 @@ export function InspectorAnchorsTab({
     <>
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#B8BEC9]">
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
             {tr('Anchors', 'الأنكورز')} ({glyph.anchors.length})
           </h3>
           <button
@@ -103,7 +103,7 @@ export function InspectorAnchorsTab({
                   dir="ltr"
                   className="studio-btn inline-flex items-center gap-1.5 px-2 py-1 text-[11px] font-mono rounded-none cursor-pointer"
                 >
-                  <span className="w-1.5 h-1.5 rounded-none shrink-0 bg-[#8CC63F]" />
+                  <span className="w-1.5 h-1.5 rounded-none shrink-0 bg-accent-primary" />
                   + {meta.defaultName}
                 </button>
               );
@@ -112,7 +112,7 @@ export function InspectorAnchorsTab({
         </div>
 
         <div className="flex items-center justify-between gap-2 pt-1">
-          <label htmlFor="ws-anchor-tool-class" className="text-[11px] text-[#8E95A2]">
+          <label htmlFor="ws-anchor-tool-class" className="text-[11px] text-ink-muted">
             {tr('Tool Class (A)', 'نوع الأداة (A)')}
           </label>
           <StudioSelect
@@ -130,11 +130,11 @@ export function InspectorAnchorsTab({
         </div>
       </div>
 
-      <div className="space-y-2 pt-3 border-t border-[#3A3E47]">
+      <div className="space-y-2 pt-3 border-t border-line-default">
         {glyph.anchors.length === 0 ? (
-          <div className="bg-[#16181D] border border-[#3A3E47] rounded-none p-2.5 text-[11px] text-[#8E95A2] text-center">
+          <div className="bg-surface-well border border-line-default rounded-none p-2.5 text-[11px] text-ink-muted text-center">
             {tr('No anchors on', 'لا توجد نقاط أنكور على')}{' '}
-            <span dir="ltr" className="font-mono text-[#DCE0E8]">
+            <span dir="ltr" className="font-mono text-ink-primary">
               {glyph.productionName}
             </span>
           </div>
@@ -149,15 +149,15 @@ export function InspectorAnchorsTab({
                   onClick={() => onSelectAnchorId(anc.id)}
                   className={`rounded-none border p-2 space-y-1.5 transition-colors ${
                     isSelected
-                      ? 'bg-[#1D2817] border-[#8CC63F]'
-                      : 'bg-[#16181D] border-[#3A3E47] hover:border-[#4F5665]'
+                      ? 'bg-accent-surface border-accent-primary'
+                      : 'bg-surface-well border-line-default hover:border-[#4F5665]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1">
                     <div className="flex items-center gap-1.5 min-w-0 flex-1">
                       <span
                         className={`w-1.5 h-1.5 rounded-none shrink-0 ${
-                          isSelected ? 'bg-[#8CC63F]' : 'bg-[#8E95A2]'
+                          isSelected ? 'bg-accent-primary' : 'bg-ink-muted'
                         }`}
                       />
                       <input
@@ -205,7 +205,7 @@ export function InspectorAnchorsTab({
                           ),
                         });
                       }}
-                      className="text-[#DCE0E8]"
+                      className="text-ink-primary"
                     >
                       {ALL_ANCHOR_CLASSES.map((cls) => (
                         <option key={cls} value={cls}>
@@ -227,7 +227,7 @@ export function InspectorAnchorsTab({
                             onSelectAnchorId(remaining[0]?.id ?? null);
                           }
                         }}
-                        className="studio-btn w-[22px] h-[22px] flex items-center justify-center hover:bg-[#522026] hover:text-[#FECACA] rounded-none cursor-pointer shrink-0"
+                        className="studio-btn w-[22px] h-[22px] flex items-center justify-center hover:bg-status-danger-surface hover:text-status-danger-soft rounded-none cursor-pointer shrink-0"
                       >
                         <Trash weight="regular" className="w-3 h-3" />
                       </button>
@@ -283,9 +283,9 @@ export function InspectorAnchorsTab({
         )}
       </div>
 
-      <div className="space-y-2 pt-3 border-t border-[#3A3E47]">
+      <div className="space-y-2 pt-3 border-t border-line-default">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#B8BEC9]">
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
             {tr('Mark Preview', 'معاينة التشكيل')}
           </h3>
           {previewPartnerGlyphId && (
@@ -324,17 +324,17 @@ export function InspectorAnchorsTab({
           (markAttachmentPreview ? (
             <div
               dir="ltr"
-              className="p-2 bg-[#1D2817] border border-[#4A6B29] text-[11px] font-mono text-[#8CC63F] space-y-0.5 rounded-none"
+              className="p-2 bg-accent-surface border border-accent-border text-[11px] font-mono text-accent-primary space-y-0.5 rounded-none"
             >
               <div>
                 {markAttachmentPreview.baseAnchor.name} ↔ {markAttachmentPreview.markAnchor.name}
               </div>
-              <div className="text-[10px] text-[#DCE0E8] tabular-nums">
+              <div className="text-[10px] text-ink-primary tabular-nums">
                 ΔX {markAttachmentPreview.deltaX}u · ΔY {markAttachmentPreview.deltaY}u
               </div>
             </div>
           ) : (
-            <div className="p-2 bg-[#2C2618] border border-[#6B5A2E] text-[11px] text-[#E6C47A] rounded-none">
+            <div className="p-2 bg-status-warn-surface border border-status-warn-border text-[11px] text-status-warn-soft rounded-none">
               {tr('Missing matching anchors', 'تحتاج أنكورز متطابقة')}
             </div>
           ))}
@@ -343,10 +343,10 @@ export function InspectorAnchorsTab({
       {!isMarkGlyph && onToggleMarkCloud && (
         <div
           data-testid="inspector-mark-cloud-panel"
-          className="space-y-2 pt-3 border-t border-[#3A3E47]"
+          className="space-y-2 pt-3 border-t border-line-default"
         >
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#B8BEC9]">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
               {tr('Mark Cloud', 'سحابة التشكيل')}
             </h3>
             <button
@@ -368,15 +368,15 @@ export function InspectorAnchorsTab({
               <div
                 className={`px-2 py-1.5 border rounded-none text-[10.5px] flex items-center justify-between gap-2 ${
                   markCloudOverlay.collisionCount > 0
-                    ? 'bg-[#3B1519] border-[#F87171]/80 text-[#FECACA]'
+                    ? 'bg-status-danger-surface border-status-danger/80 text-status-danger-soft'
                     : markCloudOverlay.tightCount > 0
-                      ? 'bg-[#332512] border-[#FBBF24]/70 text-[#FDE68A]'
-                      : 'bg-[#17232B] border-[#38BDF8]/60 text-[#BAE6FD]'
+                      ? 'bg-status-warn-surface border-status-warn/70 text-status-warn-soft'
+                      : 'bg-[#17232B] border-status-info/60 text-status-info-soft'
                 }`}
               >
                 <span className="inline-flex items-center gap-1 font-medium">
                   {markCloudOverlay.collisionCount > 0 && (
-                    <Warning weight="fill" className="w-3.5 h-3.5 text-[#F87171]" />
+                    <Warning weight="fill" className="w-3.5 h-3.5 text-status-danger" />
                   )}
                   {markCloudOverlay.collisionCount > 0
                     ? tr(
@@ -399,10 +399,10 @@ export function InspectorAnchorsTab({
                     data-testid={`inspector-mark-cloud-row-${item.key}`}
                     className={`px-1.5 py-1 border rounded-none flex items-center justify-between gap-1 text-[10px] ${
                       item.colliding
-                        ? 'bg-[#2E1418] border-[#F87171]/60 text-[#FECACA]'
+                        ? 'bg-[#2E1418] border-status-danger/60 text-status-danger-soft'
                         : item.tight
-                          ? 'bg-[#292013] border-[#FBBF24]/50 text-[#FDE68A]'
-                          : 'bg-[#16181D] border-[#343942] text-[#B8BEC9]'
+                          ? 'bg-[#292013] border-status-warn/50 text-status-warn-soft'
+                          : 'bg-surface-well border-[#343942] text-ink-secondary'
                     }`}
                   >
                     <span className="truncate">
@@ -420,7 +420,7 @@ export function InspectorAnchorsTab({
               </div>
             </div>
           ) : (
-            <p className="text-[10.5px] text-[#8E95A2] leading-relaxed">
+            <p className="text-[10.5px] text-ink-muted leading-relaxed">
               {tr(
                 'Preview all Arabic diacritics simultaneously around top/bottom anchors with live collision alerts (Shift+M).',
                 'اعرض جميع الحركات العربية معاً حول أنكورز الأعلى والأسفل مع تنبيهات فورية للتصادم (Shift+M).',

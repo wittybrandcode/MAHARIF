@@ -164,7 +164,7 @@ export function MetricsAnchorsView({
   }, [categoryFilter, glyphsById, project.glyphs, project.metrics, query, readinessFilter]);
 
   return (
-    <div dir={locale === 'ar' ? 'rtl' : 'ltr'} className="flex-1 overflow-y-auto px-5 py-4 bg-[#14171D]">
+    <div dir={locale === 'ar' ? 'rtl' : 'ltr'} className="flex-1 overflow-y-auto px-5 py-4 bg-surface-base">
       <div className="w-full space-y-4">
         <h1 className="sr-only">
           {tr('Metrics & Anchors', 'المقاييس والأنكورز')}

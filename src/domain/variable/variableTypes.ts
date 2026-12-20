@@ -55,6 +55,10 @@ export interface FontMaster {
   spineWeightMultiplier?: number;
   /** Optional calligraphic nib contrast override (0.05..1.0) for CNTR axis masters. */
   spineContrastOverride?: number;
+  /** Optional horizontal width scale factor (e.g. 0.78 condensed, 1.24 expanded) for wdth axis masters. */
+  spineWidthScale?: number;
+  /** Optional normalized kashida elongation amount (0..1) for KASH axis masters. */
+  spineKashidaAmount?: number;
   /** Vertical & horizontal font metrics at this master (drives MVAR). */
   metrics: FontMetrics;
   /** Sparse glyph overrides keyed by `glyph.id`. */

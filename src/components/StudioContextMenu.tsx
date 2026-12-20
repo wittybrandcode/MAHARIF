@@ -123,11 +123,11 @@ function MenuRows({
           return (
             <div
               key={`hdr_${idx}`}
-              className="px-3 py-1.5 flex items-center justify-between gap-3 border-b border-white/[0.07] mb-1 text-[10px] font-mono text-[#8E95A2] select-none"
+              className="px-3 py-1.5 flex items-center justify-between gap-3 border-b border-white/[0.07] mb-1 text-[10px] font-mono text-ink-muted select-none"
             >
-              <span dir="auto" className="truncate font-semibold text-[#ECEFF4]">{entry.label}</span>
+              <span dir="auto" className="truncate font-semibold text-ink-primary">{entry.label}</span>
               {entry.badge && (
-                <span dir="ltr" className="shrink-0 text-[#9AA2B1] tabular-nums">{entry.badge}</span>
+                <span dir="ltr" className="shrink-0 text-ink-secondary tabular-nums">{entry.badge}</span>
               )}
             </div>
           );
@@ -159,24 +159,24 @@ function MenuRows({
                     onOpenSubmenu(isSubOpen ? null : entry.id);
                   }
                 }}
-                className={`mx-1 w-[calc(100%-8px)] px-2 py-1.5 rounded-[5px] text-start text-xs flex items-center justify-between gap-3 transition-colors ${
+                className={`mx-1 w-[calc(100%-8px)] px-2 py-1.5 rounded-none text-start text-xs flex items-center justify-between gap-3 transition-colors ${
                   entry.disabled
                     ? 'text-[#545B68] cursor-not-allowed'
                     : isSubOpen
                       ? 'bg-white/[0.09] text-white cursor-pointer'
-                      : 'text-[#DCE0E8] hover:bg-white/[0.06] hover:text-white cursor-pointer'
+                      : 'text-ink-primary hover:bg-white/[0.06] hover:text-white cursor-pointer'
                 }`}
               >
                 <span className="flex items-center gap-2 min-w-0">
-                  <span className="w-3.5 h-3.5 flex items-center justify-center shrink-0 text-[#9AA2B1]">
+                  <span className="w-3.5 h-3.5 flex items-center justify-center shrink-0 text-ink-secondary">
                     {entry.icon ?? null}
                   </span>
                   <span className="truncate">{entry.label}</span>
                 </span>
                 {openSubmenuLeft ? (
-                  <CaretLeft weight="bold" className="w-3 h-3 text-[#8E95A2] shrink-0" />
+                  <CaretLeft weight="bold" className="w-3 h-3 text-ink-muted shrink-0" />
                 ) : (
-                  <CaretRight weight="bold" className="w-3 h-3 text-[#8E95A2] shrink-0" />
+                  <CaretRight weight="bold" className="w-3 h-3 text-ink-muted shrink-0" />
                 )}
               </button>
 
@@ -204,12 +204,12 @@ function MenuRows({
               entry.onSelect();
               onClose();
             }}
-            className={`mx-1 w-[calc(100%-8px)] px-2 py-1.5 rounded-[5px] text-start text-xs flex items-center justify-between gap-3 transition-colors ${
+            className={`mx-1 w-[calc(100%-8px)] px-2 py-1.5 rounded-none text-start text-xs flex items-center justify-between gap-3 transition-colors ${
               entry.disabled
                 ? 'text-[#545B68] cursor-not-allowed'
                 : entry.danger
-                  ? 'text-[#FCA5A5] hover:bg-[#EF4444]/15 hover:text-[#FEE2E2] cursor-pointer'
-                  : 'text-[#DCE0E8] hover:bg-white/[0.06] hover:text-white cursor-pointer'
+                  ? 'text-status-danger-soft hover:bg-status-danger/15 hover:text-[#FEE2E2] cursor-pointer'
+                  : 'text-ink-primary hover:bg-white/[0.06] hover:text-white cursor-pointer'
             }`}
           >
             <span className="flex items-center gap-2 min-w-0">
@@ -218,12 +218,12 @@ function MenuRows({
                   entry.disabled
                     ? 'text-[#4B5260]'
                     : entry.danger
-                      ? 'text-[#F87171]'
-                      : 'text-[#9AA2B1]'
+                      ? 'text-status-danger'
+                      : 'text-ink-secondary'
                 }`}
               >
                 {entry.checked ? (
-                  <Check weight="bold" className="w-3.5 h-3.5 text-[#8CC63F]" />
+                  <Check weight="bold" className="w-3.5 h-3.5 text-accent-primary" />
                 ) : (
                   entry.icon ?? null
                 )}
@@ -234,12 +234,12 @@ function MenuRows({
             {(entry.shortcut || entry.rightValue) && (
               <span dir="ltr" className="shrink-0 flex items-center gap-1.5">
                 {entry.rightValue && (
-                  <span className="font-mono text-[10px] text-[#8E95A2] tabular-nums">
+                  <span className="font-mono text-[10px] text-ink-muted tabular-nums">
                     {entry.rightValue}
                   </span>
                 )}
                 {entry.shortcut && (
-                  <kbd className="px-1.5 py-0.5 bg-[#111419] border border-white/[0.09] rounded-[4px] text-[10px] font-mono text-[#9AA2B1]">
+                  <kbd className="px-1.5 py-0.5 bg-surface-input border border-white/[0.09] rounded-none text-[10px] font-mono text-ink-secondary">
                     {entry.shortcut}
                   </kbd>
                 )}

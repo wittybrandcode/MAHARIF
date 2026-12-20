@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { X } from '@phosphor-icons/react';
 import type { MarkAttachmentPreview } from '../../domain/anchorEngine';
 import type {
@@ -27,11 +28,31 @@ import type { SpinePresetId } from '../../domain/vector/liveSpineEngine';
 import type { ProjectLiveSpineStylePatch } from '../../domain/vector/liveSpineSync';
 import type { CaliperMeasurement, OutlineAlignmentCommand } from '../../domain/workspaceEngine';
 import { useUiLocale } from '../../i18n/uiLocale';
-import { InspectorAnchorsTab } from './inspector/InspectorAnchorsTab';
-import { InspectorGuidesSnapTab } from './inspector/InspectorGuidesSnapTab';
-import { InspectorLayersTab } from './inspector/InspectorLayersTab';
+import { lazyWithRetry } from '../../services/lazyWithRetry';
 import { InspectorTransformTab } from './inspector/InspectorTransformTab';
 import type { ActiveTool, GuideDraft, InspectorTab } from './workspaceTypes';
+
+const InspectorLayersTab = lazyWithRetry(() =>
+  import('./inspector/InspectorLayersTab').then((m) => ({ default: m.InspectorLayersTab })),
+);
+const InspectorAnchorsTab = lazyWithRetry(() =>
+  import('./inspector/InspectorAnchorsTab').then((m) => ({ default: m.InspectorAnchorsTab })),
+);
+const InspectorGuidesSnapTab = lazyWithRetry(() =>
+  import('./inspector/InspectorGuidesSnapTab').then((m) => ({
+    default: m.InspectorGuidesSnapTab,
+  })),
+);
+
+function InspectorTabSkeleton() {
+  return (
+    <div data-testid="inspector-tab-skeleton" className="space-y-2.5 animate-pulse">
+      <div className="h-6 bg-surface-well border border-white/[0.06] rounded-none" />
+      <div className="h-24 bg-surface-well border border-white/[0.06] rounded-none" />
+      <div className="h-16 bg-surface-well border border-white/[0.06] rounded-none" />
+    </div>
+  );
+}
 
 interface WorkspaceInspectorProps {
   variant?: 'docked' | 'drawer';
@@ -248,14 +269,14 @@ export function WorkspaceInspector(props: WorkspaceInspectorProps) {
 
   const statusToneClass =
     glyph.status === 'ready'
-      ? 'text-[#8CC63F]'
+      ? 'text-accent-primary'
       : glyph.status === 'needs_review'
-        ? 'text-[#B8BEC9]'
+        ? 'text-ink-secondary'
         : glyph.status === 'invalid'
-          ? 'text-[#F87171]'
+          ? 'text-status-danger'
           : glyph.status === 'imported'
-            ? 'text-[#DCE0E8]'
-            : 'text-[#8E95A2]';
+            ? 'text-ink-primary'
+            : 'text-ink-muted';
 
   return (
     <aside
@@ -267,15 +288,15 @@ export function WorkspaceInspector(props: WorkspaceInspectorProps) {
       }
       className={
         variant === 'drawer'
-          ? 'w-[330px] max-w-[90vw] h-full border-s border-white/[0.08] bg-[#1A1E26] flex flex-col overflow-hidden text-xs shadow-2xl'
-          : 'w-full h-full bg-[#1A1E26] flex flex-col overflow-hidden text-xs'
+          ? 'w-[330px] max-w-[90vw] h-full border-s border-white/[0.08] bg-surface-panel flex flex-col overflow-hidden text-xs shadow-2xl'
+          : 'w-full h-full bg-surface-panel flex flex-col overflow-hidden text-xs'
       }
     >
       {variant === 'drawer' && onCloseDrawer && (
-        <div className="px-3 py-2 border-b border-white/[0.07] bg-[#181C24] flex items-center justify-between shrink-0">
-          <span className="text-xs font-semibold text-[#ECEFF4]">
+        <div className="px-3 py-2 border-b border-white/[0.07] bg-surface-well flex items-center justify-between shrink-0">
+          <span className="text-xs font-semibold text-ink-primary">
             {tr('Inspector', 'المفتش')} ·{' '}
-            <span dir="ltr" className="font-mono text-[#9AA2B1]">
+            <span dir="ltr" className="font-mono text-ink-secondary">
               {glyph.productionName}
             </span>
           </span>
@@ -291,16 +312,16 @@ export function WorkspaceInspector(props: WorkspaceInspectorProps) {
         </div>
       )}
 
-      <div className="px-2.5 pt-2 pb-2 border-b border-white/[0.07] bg-[#1A1E26] shrink-0">
-        <div className="flex w-full h-[26px] p-[2px] bg-[#111419] border border-white/[0.07] rounded-[6px] gap-[2px]">
+      <div className="px-2.5 pt-2 pb-2 border-b border-white/[0.07] bg-surface-panel shrink-0">
+        <div className="flex w-full h-[26px] p-[2px] bg-surface-input border border-white/[0.07] rounded-none gap-[2px]">
           <button
             type="button"
             data-testid="workspace-tab-layers"
             onClick={() => onSetInspectorTab('layers')}
-            className={`flex-1 min-w-0 h-full px-1 rounded-[4px] text-[10.5px] cursor-pointer truncate transition-all duration-150 ${
+            className={`flex-1 min-w-0 h-full px-1 rounded-none text-[10.5px] cursor-pointer truncate transition-all duration-150 ${
               inspectorTab === 'layers'
-                ? 'bg-[#252B36] text-[#F5F7FA] font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.28)]'
-                : 'bg-transparent text-[#8E95A2] font-medium hover:text-[#ECEFF4] hover:bg-white/[0.04]'
+                ? 'bg-surface-raised text-ink-bright font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.28)]'
+                : 'bg-transparent text-ink-muted font-medium hover:text-ink-primary hover:bg-white/[0.04]'
             }`}
           >
             {tr('Layers', 'الطبقات')}
@@ -309,10 +330,10 @@ export function WorkspaceInspector(props: WorkspaceInspectorProps) {
             type="button"
             data-testid="workspace-tab-transform"
             onClick={() => onSetInspectorTab('transform')}
-            className={`flex-1 min-w-0 h-full px-1 rounded-[4px] text-[10.5px] cursor-pointer truncate transition-all duration-150 ${
+            className={`flex-1 min-w-0 h-full px-1 rounded-none text-[10.5px] cursor-pointer truncate transition-all duration-150 ${
               inspectorTab === 'transform'
-                ? 'bg-[#252B36] text-[#F5F7FA] font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.28)]'
-                : 'bg-transparent text-[#8E95A2] font-medium hover:text-[#ECEFF4] hover:bg-white/[0.04]'
+                ? 'bg-surface-raised text-ink-bright font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.28)]'
+                : 'bg-transparent text-ink-muted font-medium hover:text-ink-primary hover:bg-white/[0.04]'
             }`}
           >
             {tr('Transform', 'التحويل')}
@@ -321,10 +342,10 @@ export function WorkspaceInspector(props: WorkspaceInspectorProps) {
             type="button"
             data-testid="workspace-tab-anchors"
             onClick={() => onSetInspectorTab('anchors')}
-            className={`flex-1 min-w-0 h-full px-1 rounded-[4px] text-[10.5px] cursor-pointer truncate transition-all duration-150 ${
+            className={`flex-1 min-w-0 h-full px-1 rounded-none text-[10.5px] cursor-pointer truncate transition-all duration-150 ${
               inspectorTab === 'anchors'
-                ? 'bg-[#252B36] text-[#F5F7FA] font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.28)]'
-                : 'bg-transparent text-[#8E95A2] font-medium hover:text-[#ECEFF4] hover:bg-white/[0.04]'
+                ? 'bg-surface-raised text-ink-bright font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.28)]'
+                : 'bg-transparent text-ink-muted font-medium hover:text-ink-primary hover:bg-white/[0.04]'
             }`}
           >
             {tr('Anchors', 'الأنكورز')} ({glyph.anchors.length})
@@ -333,10 +354,10 @@ export function WorkspaceInspector(props: WorkspaceInspectorProps) {
             type="button"
             data-testid="workspace-tab-guides-snap"
             onClick={() => onSetInspectorTab('guides_snap')}
-            className={`flex-1 min-w-0 h-full px-1 rounded-[4px] text-[10.5px] cursor-pointer truncate transition-all duration-150 ${
+            className={`flex-1 min-w-0 h-full px-1 rounded-none text-[10.5px] cursor-pointer truncate transition-all duration-150 ${
               inspectorTab === 'guides_snap'
-                ? 'bg-[#252B36] text-[#F5F7FA] font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.28)]'
-                : 'bg-transparent text-[#8E95A2] font-medium hover:text-[#ECEFF4] hover:bg-white/[0.04]'
+                ? 'bg-surface-raised text-ink-bright font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.28)]'
+                : 'bg-transparent text-ink-muted font-medium hover:text-ink-primary hover:bg-white/[0.04]'
             }`}
           >
             {tr('Guides', 'الإرشاد')}
@@ -346,14 +367,14 @@ export function WorkspaceInspector(props: WorkspaceInspectorProps) {
 
       <div
         data-testid="workspace-inspector-summary"
-        className="px-3 py-2 border-b border-white/[0.07] bg-[#161920] shrink-0 space-y-1"
+        className="px-3 py-2 border-b border-white/[0.07] bg-surface-well shrink-0 space-y-1"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0 flex items-baseline gap-1.5">
-            <span dir="ltr" className="font-mono text-[11.5px] font-semibold text-[#ECEFF4] truncate">
+            <span dir="ltr" className="font-mono text-[11.5px] font-semibold text-ink-primary truncate">
               {glyph.productionName}
             </span>
-            <span dir="ltr" className="text-[10px] font-mono text-[#7C8596] shrink-0">
+            <span dir="ltr" className="text-[10px] font-mono text-ink-subtle shrink-0">
               {glyph.unicode ?? glyph.openTypeFeature ?? 'GSUB'}
             </span>
           </div>
@@ -361,22 +382,23 @@ export function WorkspaceInspector(props: WorkspaceInspectorProps) {
             <span className={`text-[10px] font-medium whitespace-nowrap ${statusToneClass}`}>
               {statusText}
             </span>
-            <span className="text-[15px] leading-none font-arabic-specimen text-[#ECEFF4]" dir="rtl">
+            <span className="text-[15px] leading-none font-arabic-specimen text-ink-primary" dir="rtl">
               {glyph.referenceDisplay}
             </span>
           </div>
         </div>
         <div
-          className="flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums text-[#8E95A2]"
+          className="flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums text-ink-muted"
           dir="ltr"
         >
-          <span>AW <strong className="text-[#C7CDD8] font-medium">{glyph.metrics.advanceWidth}</strong></span>
-          <span>LSB <strong className="text-[#C7CDD8] font-medium">{glyph.metrics.leftSideBearing}</strong></span>
-          <span>RSB <strong className="text-[#C7CDD8] font-medium">{glyph.metrics.rightSideBearing}</strong></span>
+          <span>AW <strong className="text-ink-secondary font-medium">{glyph.metrics.advanceWidth}</strong></span>
+          <span>LSB <strong className="text-ink-secondary font-medium">{glyph.metrics.leftSideBearing}</strong></span>
+          <span>RSB <strong className="text-ink-secondary font-medium">{glyph.metrics.rightSideBearing}</strong></span>
         </div>
       </div>
 
       <div className="flex-1 overflow-y-auto p-3 space-y-3.5">
+        <Suspense fallback={<InspectorTabSkeleton />}>
         {inspectorTab === 'layers' ? (
           <InspectorLayersTab
             project={project}
@@ -536,6 +558,7 @@ export function WorkspaceInspector(props: WorkspaceInspectorProps) {
             onDeleteGuide={props.onDeleteGuide}
           />
         )}
+        </Suspense>
       </div>
     </aside>
   );

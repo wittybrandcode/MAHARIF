@@ -64,6 +64,12 @@ export const SPECIMEN_PRESETS: readonly SpecimenPreset[] = [
     labelAr: 'عربي + لاتيني',
     text: 'خط MAHARIF 2026 — عام ٢٠٢٦م · OpenType 14px',
   },
+  {
+    id: 'ornaments_honorifics',
+    labelEn: 'Ornaments & Honorifics',
+    labelAr: 'الزخارف والتشريفات',
+    text: '﴿ بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ﴾ ۝ ۞ ◆ ✦ ✽ ﷲ ﷺ ﷻ · ١٠٠ ﷼ · ٩٥٪',
+  },
 ];
 
 export interface JoiningMatrixRow {

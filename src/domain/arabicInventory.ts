@@ -521,8 +521,13 @@ export function reconcileGlyphInventory(
   const existingByName = new Map(existingGlyphs.map((g) => [g.productionName, g]));
   const targetGlyphs = generateArabicGlyphInventory(nextCoverage, fontMetrics, timestamp);
   const generatedNames = new Set(targetGlyphs.map((g) => g.productionName));
-  const customSlots = existingGlyphs.filter(
-    (g) => g.id.startsWith('glyph_custom_') && !generatedNames.has(g.productionName),
+  const preservedExtraSlots = existingGlyphs.filter(
+    (g) =>
+      !generatedNames.has(g.productionName) &&
+      (g.id.startsWith('glyph_custom_') ||
+        g.id.startsWith('glyph_tpl_') ||
+        g.category === 'ornaments' ||
+        g.category === 'symbols'),
   );
 
   return [
@@ -533,7 +538,7 @@ export function reconcileGlyphInventory(
       }
       return generated;
     }),
-    ...customSlots,
+    ...preservedExtraSlots,
   ];
 }
 
@@ -545,6 +550,8 @@ export const GLYPH_CATEGORY_LABELS: Record<GlyphCategory, string> = {
   punctuation: 'Punctuation',
   ligatures: 'Ligatures',
   alternates: 'Optional Alternates',
+  ornaments: 'Ornaments & Borders',
+  symbols: 'Arabic Symbols',
 };
 
 export const GLYPH_FORM_LABELS: Record<GlyphForm, string> = {

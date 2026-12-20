@@ -33,13 +33,13 @@ export function InspectorNodeActions({
   return (
     <div
       data-testid="workspace-node-inspector"
-      className="space-y-2.5 pb-3 border-b border-[#3A3E47]"
+      className="space-y-2.5 pb-3 border-b border-line-default"
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#8CC63F]">
+        <h3 className="text-[11px] font-bold uppercase tracking-wider text-accent-primary">
           {tr('Direct Node Editor', 'محرر النقاط')}
         </h3>
-        <span className="text-[10px] font-mono tabular-nums text-[#8E95A2]">
+        <span className="text-[10px] font-mono tabular-nums text-ink-muted">
           {selectedNodeIds.length > 0
             ? tr(
                 `${selectedNodeIds.length} / ${totalNodesCount} selected`,
@@ -51,13 +51,13 @@ export function InspectorNodeActions({
 
       {singleSelectedNode ? (
         <div className="space-y-1.5 pt-0.5">
-          <div className="flex items-center justify-between text-[10px] text-[#8E95A2]">
+          <div className="flex items-center justify-between text-[10px] text-ink-muted">
             <span dir="ltr" className="font-mono">
               {singleSelectedNode.id}
             </span>
             <span
               dir="ltr"
-              className="px-1.5 py-0.5 rounded-none bg-[#1D2817] border border-[#4A6B29] text-[#8CC63F] font-bold uppercase text-[9.5px]"
+              className="px-1.5 py-0.5 rounded-none bg-accent-surface border border-accent-border text-accent-primary font-bold uppercase text-[9.5px]"
             >
               {singleSelectedNode.nodeType}
             </span>
@@ -88,7 +88,7 @@ export function InspectorNodeActions({
           </div>
         </div>
       ) : (
-        <div className="text-[11px] text-[#8E95A2]">
+        <div className="text-[11px] text-ink-muted">
           {selectedNodeIds.length > 1
             ? tr(`${selectedNodeIds.length} nodes selected`, `${selectedNodeIds.length} نقاط محددة`)
             : tr('Select a node or double-click a segment', 'اختر نقطة أو انقر مرتين على مسار')}
@@ -139,7 +139,7 @@ export function InspectorNodeActions({
           type="button"
           data-testid="node-add-extrema"
           onClick={onAddExtrema}
-          className="flex-1 h-full px-1 text-[10px] font-semibold text-[#8CC63F] bg-transparent hover:bg-[#2F3440] cursor-pointer truncate"
+          className="flex-1 h-full px-1 text-[10px] font-semibold text-accent-primary bg-transparent hover:bg-line-subtle cursor-pointer truncate"
         >
           {tr('+Extremes', '+أطراف')}
         </button>
@@ -147,7 +147,7 @@ export function InspectorNodeActions({
           type="button"
           data-testid="node-round-coords"
           onClick={onRoundCoordinates}
-          className="flex-1 h-full px-1 text-[10px] font-semibold text-[#C7CDD8] bg-transparent hover:bg-[#2F3440] hover:text-white cursor-pointer truncate"
+          className="flex-1 h-full px-1 text-[10px] font-semibold text-ink-secondary bg-transparent hover:bg-line-subtle hover:text-white cursor-pointer truncate"
         >
           {tr('Round Int', 'تقريب')}
         </button>
@@ -156,7 +156,7 @@ export function InspectorNodeActions({
           data-testid="node-retract-handles"
           disabled={selectedNodeIds.length === 0}
           onClick={onRetractHandles}
-          className="flex-1 h-full px-1 text-[10px] font-semibold text-[#C7CDD8] bg-transparent hover:bg-[#2F3440] hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer truncate"
+          className="flex-1 h-full px-1 text-[10px] font-semibold text-ink-secondary bg-transparent hover:bg-line-subtle hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer truncate"
         >
           {tr('Retract', 'سحب الأذرع')}
         </button>

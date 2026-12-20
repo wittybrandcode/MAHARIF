@@ -30,11 +30,16 @@ import type {
 } from '../domain/types';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { localizeGlyphForm, localizeGlyphStatus, useUiLocale } from '../i18n/uiLocale';
+import type {
+  InsertTemplatePackResult,
+  TemplateInsertMode,
+} from '../domain/arabicOrnamentTemplates';
 import { InventoryFilterBar } from './inventory/InventoryFilterBar';
 import { InventoryGlyphGrid } from './inventory/InventoryGlyphGrid';
 import { InventoryGlyphTable } from './inventory/InventoryGlyphTable';
 import { InventoryQuickStartBanner } from './inventory/InventoryQuickStartBanner';
 import { InventorySlotInspector } from './inventory/InventorySlotInspector';
+import { TemplatePacksModal } from './inventory/TemplatePacksModal';
 import { StudioContextMenu, type ContextMenuEntry } from './StudioContextMenu';
 import { SplitPaneContainer } from './ui/SplitPaneContainer';
 
@@ -54,6 +59,10 @@ interface GlyphInventoryViewProps {
   ) => GenerateArabicSiblingsResult | null;
   onBatchAutoFix?: () => BatchAutoFixReport | null;
   onOpenMergeLatinModal?: () => void;
+  onInsertOrnamentTemplates?: (
+    templateIds: readonly string[],
+    mode: TemplateInsertMode,
+  ) => InsertTemplatePackResult | null;
 }
 
 export function GlyphInventoryView({
@@ -70,6 +79,7 @@ export function GlyphInventoryView({
   onGenerateArabicSiblings,
   onBatchAutoFix,
   onOpenMergeLatinModal,
+  onInsertOrnamentTemplates,
 }: GlyphInventoryViewProps) {
   const { locale, tr } = useUiLocale();
   const isDesktopLg = useMediaQuery('(min-width: 1024px)');
@@ -78,6 +88,7 @@ export function GlyphInventoryView({
   const [rootsOnlyFilter, setRootsOnlyFilter] = useState(false);
   const [search, setSearch] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+  const [templatePacksOpen, setTemplatePacksOpen] = useState(false);
   const inventoryScrollRef = useRef<HTMLDivElement | null>(null);
   const [inspectorDrawerOpen, setInspectorDrawerOpen] = useState(false);
   const [dragOverGlyphId, setDragOverGlyphId] = useState<string | null>(null);
@@ -261,6 +272,9 @@ export function GlyphInventoryView({
           viewMode={viewMode}
           onViewModeChange={setViewMode}
           onOpenBatchImportModal={onOpenBatchImportModal}
+          onOpenTemplatePacksModal={
+            onInsertOrnamentTemplates ? () => setTemplatePacksOpen(true) : undefined
+          }
           selectedGlyph={selectedGlyph}
           inspectorDrawerOpen={inspectorDrawerOpen}
           onToggleInspectorDrawer={() => setInspectorDrawerOpen((prev) => !prev)}
@@ -301,15 +315,15 @@ export function GlyphInventoryView({
           }}
         >
           {batchDragOver && !dragOverGlyphId && (
-            <div className="mb-4 px-4 py-3 rounded-[8px] border border-[#8CC63F]/60 bg-[#8CC63F]/[0.08] flex items-center gap-2.5 text-xs text-[#F1F5F9]">
-              <FolderPlus weight="fill" className="w-4 h-4 text-[#A8DC63] shrink-0" />
+            <div className="mb-4 px-4 py-3 rounded-none border border-accent-primary/60 bg-accent-primary/[0.08] flex items-center gap-2.5 text-xs text-ink-bright">
+              <FolderPlus weight="fill" className="w-4 h-4 text-accent-soft shrink-0" />
               <span>{tr('Drop .svg files for Batch Import', 'أفلت ملفات .svg للاستيراد المجمع')}</span>
             </div>
           )}
 
           {filteredGlyphs.length === 0 ? (
-            <div className="bg-[#1A1E26] border border-white/[0.08] rounded-[8px] py-12 px-6 text-center space-y-3">
-              <p className="text-xs font-medium text-[#E5E9F0]">
+            <div className="bg-surface-panel border border-white/[0.08] rounded-none py-12 px-6 text-center space-y-3">
+              <p className="text-xs font-medium text-ink-primary">
                 {tr('No matching glyph slots', 'لا توجد خانات حروف مطابقة')}
               </p>
               <button
@@ -320,7 +334,7 @@ export function GlyphInventoryView({
                   setStatusFilter('all');
                   setRootsOnlyFilter(false);
                 }}
-                className="px-3.5 py-1.5 text-xs font-medium studio-btn-elevated rounded-[5px] cursor-pointer"
+                className="px-3.5 py-1.5 text-xs font-medium studio-btn-elevated rounded-none cursor-pointer"
               >
                 {tr('Reset Filters', 'إعادة ضبط المرشحات')}
               </button>
@@ -363,7 +377,7 @@ export function GlyphInventoryView({
   );
 
   return (
-    <div dir={locale === 'ar' ? 'rtl' : 'ltr'} className="flex-1 min-h-0 flex overflow-hidden bg-[#14171D]">
+    <div dir={locale === 'ar' ? 'rtl' : 'ltr'} className="flex-1 min-h-0 flex overflow-hidden bg-surface-base">
       {selectedGlyph && isDesktopLg ? (
         <SplitPaneContainer
           testId="inventory-inspector-split"
@@ -427,6 +441,21 @@ export function GlyphInventoryView({
         onClose={() => setCardContextMenu(null)}
         testId="inventory-context-menu"
       />
+
+      {onInsertOrnamentTemplates && (
+        <TemplatePacksModal
+          open={templatePacksOpen}
+          project={project}
+          onClose={() => setTemplatePacksOpen(false)}
+          onInsertTemplates={onInsertOrnamentTemplates}
+          onJumpToCategory={(cat) => {
+            setRootsOnlyFilter(false);
+            setStatusFilter('all');
+            setSearch('');
+            setCategoryFilter(cat);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -32,8 +32,8 @@ export function KerningClassesBuilder({
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-4">
-      <div className="space-y-2 pb-3 border-b border-[#3A3E47]">
-        <div className="text-xs font-bold uppercase tracking-wider text-[#B8BEC9]">
+      <div className="space-y-2 pb-3 border-b border-line-default">
+        <div className="text-xs font-bold uppercase tracking-wider text-ink-secondary">
           {tr('New Kerning Class', 'فئة تقارب جديدة')}
         </div>
         <input
@@ -65,8 +65,8 @@ export function KerningClassesBuilder({
       </div>
 
       {classes.length > 0 && (
-        <div className="space-y-2 pb-3 border-b border-[#3A3E47]">
-          <div className="text-xs font-bold uppercase tracking-wider text-[#B8BEC9]">
+        <div className="space-y-2 pb-3 border-b border-line-default">
+          <div className="text-xs font-bold uppercase tracking-wider text-ink-secondary">
             {tr('Defined Classes', 'الفئات المعرّفة')}
           </div>
           <div className="space-y-1.5">
@@ -74,17 +74,17 @@ export function KerningClassesBuilder({
               <div
                 key={cls.id}
                 dir="ltr"
-                className="p-2 bg-[#16181D] border border-[#3A3E47] rounded-none flex items-start justify-between gap-2 text-[11px] font-mono"
+                className="p-2 bg-surface-well border border-line-default rounded-none flex items-start justify-between gap-2 text-[11px] font-mono"
               >
                 <div className="min-w-0">
-                  <div className="text-[#8CC63F] font-semibold truncate">{cls.name}</div>
-                  <div className="text-[#8E95A2] truncate">{cls.members.join(' ')}</div>
+                  <div className="text-accent-primary font-semibold truncate">{cls.name}</div>
+                  <div className="text-ink-muted truncate">{cls.members.join(' ')}</div>
                 </div>
                 <button
                   type="button"
                   aria-label={tr(`Delete class ${cls.name}`, `حذف الفئة ${cls.name}`)}
                   onClick={() => onRemoveClass(cls.id)}
-                  className="studio-btn p-1 hover:bg-[#522026] hover:text-[#FECACA] rounded-none cursor-pointer shrink-0"
+                  className="studio-btn p-1 hover:bg-status-danger-surface hover:text-status-danger-soft rounded-none cursor-pointer shrink-0"
                 >
                   <Trash weight="fill" className="w-3 h-3" />
                 </button>
@@ -96,7 +96,7 @@ export function KerningClassesBuilder({
 
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-[#B8BEC9]">
+          <span className="text-xs font-bold uppercase tracking-wider text-ink-secondary">
             {tr('OpenType FEA (kern)', 'معاينة OpenType FEA (kern)')}
           </span>
           <button
@@ -106,7 +106,7 @@ export function KerningClassesBuilder({
           >
             {copiedFea ? (
               <>
-                <Check weight="fill" className="w-3 h-3 text-[#8CC63F]" />
+                <Check weight="fill" className="w-3 h-3 text-accent-primary" />
                 <span>{tr('Copied', 'تم النسخ')}</span>
               </>
             ) : (
@@ -120,7 +120,7 @@ export function KerningClassesBuilder({
         <pre
           dir="ltr"
           data-testid="kern-fea-preview"
-          className="p-2.5 bg-[#16181D] border border-[#3A3E47] rounded-none text-[10px] font-mono text-[#B8BEC9] overflow-x-auto leading-relaxed text-left"
+          className="p-2.5 bg-surface-well border border-line-default rounded-none text-[10px] font-mono text-ink-secondary overflow-x-auto leading-relaxed text-left"
         >
           {feaSnippet}
         </pre>

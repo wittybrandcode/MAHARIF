@@ -61,7 +61,7 @@ export const StudioSearchInput = forwardRef<HTMLInputElement, StudioSearchInputP
         <MagnifyingGlass
           weight="regular"
           aria-hidden="true"
-          className={`text-[#8E95A2] absolute top-1/2 -translate-y-1/2 pointer-events-none ${
+          className={`text-ink-muted absolute top-1/2 -translate-y-1/2 pointer-events-none ${
             size === 'md' ? 'w-3.5 h-3.5 start-2.5' : 'w-3.5 h-3.5 start-2'
           }`}
         />
@@ -70,7 +70,7 @@ export const StudioSearchInput = forwardRef<HTMLInputElement, StudioSearchInputP
           ref={assignRef}
           type="search"
           value={value}
-          className={`w-full bg-[#16181D] border border-[#3A3E47] hover:border-[#535A68] focus:border-[#8CC63F] focus:ring-1 focus:ring-[#8CC63F]/25 focus:outline-none rounded-none text-[#DCE0E8] placeholder:text-[#7D8593] transition-colors ${sizeClass} ${className}`}
+          className={`w-full bg-surface-well border border-line-default hover:border-[#535A68] focus:border-accent-primary focus:ring-1 focus:ring-accent-primary/25 focus:outline-none rounded-none text-ink-primary placeholder:text-ink-subtle transition-colors ${sizeClass} ${className}`}
         />
         {hasValue && (
           <button
@@ -79,7 +79,7 @@ export const StudioSearchInput = forwardRef<HTMLInputElement, StudioSearchInputP
             onMouseDown={(e) => e.preventDefault()}
             onClick={handleClear}
             aria-label={tr('Clear search', 'مسح البحث')}
-            className="absolute end-1 top-1/2 -translate-y-1/2 w-4 h-4 inline-flex items-center justify-center rounded-none text-[#8E95A2] hover:text-[#FFFFFF] hover:bg-[#313642] transition-colors cursor-pointer"
+            className="absolute end-1 top-1/2 -translate-y-1/2 w-4 h-4 inline-flex items-center justify-center rounded-none text-ink-muted hover:text-white hover:bg-[#313642] transition-colors cursor-pointer"
           >
             <X weight="bold" className="w-2.5 h-2.5" />
           </button>

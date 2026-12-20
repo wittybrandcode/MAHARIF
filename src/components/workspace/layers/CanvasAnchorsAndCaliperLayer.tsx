@@ -1,6 +1,10 @@
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { ANCHOR_CLASS_META, type MarkAttachmentPreview } from '../../../domain/anchorEngine';
 import type { MarkCloudResult } from '../../../domain/arabicSmartTools';
+import {
+  resolvePreviewDisplayPaths,
+  resolvePreviewDisplayPathsForGlyph,
+} from '../../../domain/previewPathResolver';
 import type { GlyphDefinition, PinnedRuler } from '../../../domain/types';
 import {
   cloneWorkspaceSnapshot,
@@ -94,6 +98,8 @@ export function CanvasAnchorsAndCaliperLayer({
                 : item.tight
                   ? '#F59E0B'
                   : '#7DD3FC';
+              const resolvedCloud = resolvePreviewDisplayPaths(item.pathData, 'nonzero');
+              if (!resolvedCloud.d) return null;
               return (
                 <g
                   key={item.key}
@@ -101,7 +107,7 @@ export function CanvasAnchorsAndCaliperLayer({
                   data-colliding={item.colliding ? 'true' : 'false'}
                 >
                   <path
-                    d={item.pathData.join(' ')}
+                    d={resolvedCloud.d}
                     fill={fill}
                     fillOpacity={item.colliding ? 0.36 : item.tight ? 0.3 : 0.22}
                     stroke={stroke}
@@ -114,7 +120,7 @@ export function CanvasAnchorsAndCaliperLayer({
                         ? `${4 / Math.max(0.08, viewport.pixelsPerUnit)} ${2.5 / Math.max(0.08, viewport.pixelsPerUnit)}`
                         : undefined
                     }
-                    fillRule="nonzero"
+                    fillRule={resolvedCloud.fillRule}
                   />
                 </g>
               );
@@ -243,20 +249,23 @@ export function CanvasAnchorsAndCaliperLayer({
             );
             return (
               <>
-                {previewPartnerGlyph.asset ? (
-                  <g
-                    transform={`translate(${viewport.originScreenX + (previewPartnerGlyph.metrics.offsetX + shiftX) * viewport.pixelsPerUnit}, ${viewport.originScreenY - (previewPartnerGlyph.metrics.offsetY + shiftY) * viewport.pixelsPerUnit}) scale(${previewPartnerGlyph.metrics.scaleX * viewport.pixelsPerUnit}, ${-previewPartnerGlyph.metrics.scaleY * viewport.pixelsPerUnit})`}
-                  >
-                    {previewPartnerGlyph.asset.normalizedPathData.length > 0 && (
-                      <path
-                        d={previewPartnerGlyph.asset.normalizedPathData.join(' ')}
-                        fill={isMarkGlyph ? '#8CC63F' : '#B8BEC9'}
-                        fillOpacity={0.58}
-                        fillRule="nonzero"
-                      />
-                    )}
-                  </g>
-                ) : (
+                {previewPartnerGlyph.asset ? (() => {
+                  const resolvedPartner = resolvePreviewDisplayPathsForGlyph(previewPartnerGlyph);
+                  return (
+                    <g
+                      transform={`translate(${viewport.originScreenX + (previewPartnerGlyph.metrics.offsetX + shiftX) * viewport.pixelsPerUnit}, ${viewport.originScreenY - (previewPartnerGlyph.metrics.offsetY + shiftY) * viewport.pixelsPerUnit}) scale(${previewPartnerGlyph.metrics.scaleX * viewport.pixelsPerUnit}, ${-previewPartnerGlyph.metrics.scaleY * viewport.pixelsPerUnit})`}
+                    >
+                      {resolvedPartner.d && (
+                        <path
+                          d={resolvedPartner.d}
+                          fill={isMarkGlyph ? '#8CC63F' : '#B8BEC9'}
+                          fillOpacity={0.58}
+                          fillRule={resolvedPartner.fillRule}
+                        />
+                      )}
+                    </g>
+                  );
+                })() : (
                   <g>
                     <circle cx={targetAnchorPt.x} cy={targetAnchorPt.y} r={14} fill="rgba(140, 198, 63, 0.14)" stroke="#8CC63F" strokeWidth={1.25} strokeDasharray="3 2" />
                     <text x={targetAnchorPt.x} y={targetAnchorPt.y + 4} textAnchor="middle" fill="#DCE0E8" fontSize={14} fontFamily="Noto Naskh Arabic, serif">

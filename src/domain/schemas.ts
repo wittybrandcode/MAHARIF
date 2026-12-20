@@ -23,6 +23,8 @@ export const CoverageConfigSchema = z.object({
   punctuation: z.boolean(),
   ligatures: z.boolean(),
   alternates: z.boolean(),
+  ornaments: z.boolean().optional(),
+  symbols: z.boolean().optional(),
 });
 
 export const FontMetadataSchema = z.object({
@@ -322,6 +324,8 @@ export const GlyphDefinitionSchema = z.object({
     'punctuation',
     'ligatures',
     'alternates',
+    'ornaments',
+    'symbols',
   ]),
   baseChar: z.string(),
   referenceDisplay: z.string(),

@@ -1,15 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as opentypeNamespace from 'opentype.js';
+import { resolveArtboardSvgDisplayPath } from './bridge/bridgeMath';
+import { buildGlyphLookupMap } from './componentResolver';
 import { createDefaultFontMetrics } from './fontUnits';
 import { inspectFontBinary } from './fontImport/inspectFontBinary';
 import { analyzeGlyphWinding, parseSubpaths } from './pathGeometry';
 import {
+  resolvePreviewDisplayLayersForComposite,
   resolvePreviewDisplayPaths,
   resolvePreviewDisplayPathsForGlyph,
 } from './previewPathResolver';
+import {
+  computeMetricGlyphViewBox,
+  computeProofBoxYUpViewBox,
+  computeShapedLineViewBox,
+  computeTightYUpViewBox,
+} from './previewViewport';
 import { createStarterProject } from './projectFactory';
 import { rasterizeOpenTypeCommands } from './rasterOverlapProof';
+import { runArabicQaSuite } from './shaping/arabicQaSuite';
+import { runKashidaSeamAudit } from './shaping/kashidaSeamAudit';
+import { runMarkStackingAudit } from './shaping/markStackingAudit';
+import { createSampleDemoFontProject } from './starterSampleProject';
 import { inspectAndNormalizeSvg } from './svgImporter';
 
 const opentype: typeof opentypeNamespace =
@@ -216,3 +229,172 @@ test('inspectAndNormalizeSvg aligns mixed-winding overlapping nonzero SVG contou
   assert.equal(report.outerCount, 2);
   assert.ok(report.contours.every((c) => c.direction === 'CCW'));
 });
+
+test('multi-contour glyphs with separate outer and inner counter strings render as one compound layer across Shaping QA & Bridge', () => {
+  const project = createSampleDemoFontProject();
+  const fehInit = project.glyphs.find((g) => g.productionName === 'feh.init');
+  const qafFina = project.glyphs.find((g) => g.productionName === 'qaf.fina');
+  const hehFina = project.glyphs.find((g) => g.productionName === 'heh.fina');
+  assert.ok(fehInit);
+  assert.ok(qafFina);
+  assert.ok(hehFina);
+
+  // Outer CCW square (0..360, 0..360) + inner CW counter hole (100..260, 100..260) + floating CCW dot above
+  const outerCCW = 'M 0 0 L 360 0 L 360 360 L 0 360 Z';
+  const innerHoleCW = 'M 100 100 L 100 260 L 260 260 L 260 100 Z';
+  const innerHoleSameWindingCCW = 'M 100 100 L 260 100 L 260 260 L 100 260 Z';
+  const topDotCCW = 'M 140 420 L 220 420 L 220 500 L 140 500 Z';
+
+  fehInit.asset = {
+    id: 'asset_multi_contour_feh',
+    originalFilename: 'feh_init.svg',
+    importedAt: new Date().toISOString(),
+    rawSvg: '',
+    normalizedPathData: [outerCCW, innerHoleCW, topDotCCW],
+    fillRule: 'nonzero',
+    viewBox: { x: 0, y: 0, width: 400, height: 1000 },
+    boundsInFontUnits: { minX: 0, minY: 0, maxX: 360, maxY: 500, width: 360, height: 500 },
+    warnings: [],
+  };
+
+  qafFina.asset = {
+    id: 'asset_multi_contour_qaf',
+    originalFilename: 'qaf_fina.svg',
+    importedAt: new Date().toISOString(),
+    rawSvg: '',
+    normalizedPathData: [outerCCW, innerHoleCW],
+    fillRule: 'nonzero',
+    viewBox: { x: 0, y: 0, width: 400, height: 1000 },
+    boundsInFontUnits: { minX: 0, minY: 0, maxX: 360, maxY: 360, width: 360, height: 360 },
+    warnings: [],
+  };
+
+  // Deliberately give heh.fina a same-winding inner counter to verify auto-fixing too
+  hehFina.asset = {
+    id: 'asset_same_winding_heh',
+    originalFilename: 'heh_fina.svg',
+    importedAt: new Date().toISOString(),
+    rawSvg: '',
+    normalizedPathData: [outerCCW, innerHoleSameWindingCCW],
+    fillRule: 'nonzero',
+    viewBox: { x: 0, y: 0, width: 400, height: 1000 },
+    boundsInFontUnits: { minX: 0, minY: 0, maxX: 360, maxY: 360, width: 360, height: 360 },
+    warnings: [],
+  };
+
+  const glyphsById = buildGlyphLookupMap(project.glyphs);
+
+  // 1. Composite layer resolver keeps all 3 contours of feh.init inside ONE compound SVG <path>
+  const fehLayers = resolvePreviewDisplayLayersForComposite(fehInit, glyphsById);
+  assert.equal(fehLayers.length, 1, 'feh.init must render as one compound layer, not 3 separate paths');
+  assert.equal(parseSubpaths(fehLayers[0].d).length, 3, 'compound path must include outer + counter + dot');
+  const fehBitmap = rasterizeOpenTypeCommands(pathStringsToOpenTypeCommands([fehLayers[0].d]), {
+    width: 180,
+    height: 180,
+  });
+  assert.equal(fehBitmap.opacityAtFontPoint(50, 180), 255, 'outer ring of feh.init must be solid');
+  assert.equal(fehBitmap.opacityAtFontPoint(180, 180), 0, 'inner counter of feh.init must be hollow');
+  assert.equal(fehBitmap.opacityAtFontPoint(180, 460), 255, 'top dot of feh.init must be solid');
+
+  // 2. Same-winding inner counter on heh.fina is auto-flipped so center punches out hollow
+  const hehLayers = resolvePreviewDisplayLayersForComposite(hehFina, glyphsById);
+  assert.equal(hehLayers.length, 1);
+  const hehBitmap = rasterizeOpenTypeCommands(pathStringsToOpenTypeCommands([hehLayers[0].d]), {
+    width: 180,
+    height: 180,
+  });
+  assert.equal(hehBitmap.opacityAtFontPoint(50, 180), 255, 'outer wall of heh.fina must be solid');
+  assert.equal(hehBitmap.opacityAtFontPoint(180, 180), 0, 'same-winding inner counter of heh.fina must become hollow');
+
+  // 3. Kashida Seam Audit emits per-glyph compound previewGlyphLayers (3 glyphs = 3 layers, NOT 1 per contour!)
+  const kashidaReport = runKashidaSeamAudit(project, {
+    kashidaCount: 1,
+    pairs: [
+      { id: 'feh_qaf', rightChar: 'ف', leftChar: 'ق', labelEn: 'Feh + Qaf', labelAr: 'فاء + قاف' },
+      { id: 'tah_heh', rightChar: 'ط', leftChar: 'ه', labelEn: 'Tah + Heh', labelAr: 'طاء + هاء' },
+    ],
+  });
+  const fqCell = kashidaReport.cells.find((c) => c.pairId === 'feh_qaf');
+  assert.ok(fqCell);
+  assert.equal(fqCell.previewGlyphLayers.length, 3, 'feh + tatweel + qaf must emit 3 per-glyph layers');
+  assert.ok(
+    fqCell.previewGlyphLayers.some((l) => parseSubpaths(l.d).length === 3),
+    'feh.init layer inside Kashida cell must keep outer+counter+dot in one compound path',
+  );
+
+  // 4. Mark Stacking Audit emits compound baseLayers
+  const markReport = runMarkStackingAudit(project, {
+    bases: [{ char: 'ف', labelEn: 'Feh', labelAr: 'فاء', groups: ['dotted_top'] }],
+    combos: [{ id: 'fatha', chars: ['\u064E'], labelEn: 'Fatha', labelAr: 'فتحة', isMkmk: false }],
+  });
+  assert.ok(markReport.cells[0].baseLayers.length >= 1);
+  assert.ok(markReport.cells[0].markLayers.every((ml) => ml.renderLayers.length >= 1));
+
+  // 5. Arabic QA Suite emits compound previewGlyphLayers
+  const qaReport = runArabicQaSuite(project, [
+    { id: 'test_fq', groupId: 'stress_words', text: 'فق', titleEn: 'Feh Qaf', titleAr: 'فق' },
+  ]);
+  assert.equal(qaReport.cases[0].previewGlyphLayers.length, 2, 'فق must emit 2 per-glyph layers');
+
+  // 6. Bridge Y-down artboard helper keeps outer+counter inside one compound path with opposite winding
+  const artboard = resolveArtboardSvgDisplayPath(
+    [outerCCW, innerHoleSameWindingCCW],
+    800,
+    'nonzero',
+  );
+  assert.equal(artboard.fillRule, 'nonzero');
+  const artSubpaths = parseSubpaths(artboard.d);
+  assert.equal(artSubpaths.length, 2, 'Bridge artboard path must combine outer + counter in one <path>');
+  const artWinding = analyzeGlyphWinding([artboard.d]);
+  assert.notEqual(
+    artWinding.contours[0].direction,
+    artWinding.contours[1].direction,
+    'Y-flipped artboard outer & inner counter must retain opposite winding',
+  );
+});
+
+test('previewViewport helpers produce consistent, padded viewBoxes for metric, tight, proof-box, and shaped-line previews', () => {
+  const metrics = createDefaultFontMetrics(1000);
+  const sampleBounds = {
+    minX: 40,
+    minY: -120,
+    maxX: 520,
+    maxY: 640,
+    width: 480,
+    height: 760,
+  };
+
+  const metricVb = computeMetricGlyphViewBox(sampleBounds, metrics, 560);
+  assert.ok(metricVb.topFontY > metrics.ascender);
+  assert.ok(metricVb.bottomFontY < metrics.descender);
+  assert.ok(metricVb.minX < 0);
+  assert.ok(metricVb.width > 560);
+  assert.equal(metricVb.baselineSvgY, metricVb.topFontY - metrics.baseline);
+  assert.equal(metricVb.viewBox, `${metricVb.minX} 0 ${metricVb.width} ${metricVb.height}`);
+
+  const tightVb = computeTightYUpViewBox(sampleBounds, { padRatio: 0.16, minPad: 70 });
+  assert.ok(tightVb.minX < sampleBounds.minX);
+  assert.ok(tightVb.width >= sampleBounds.width + 140);
+  assert.equal(tightVb.svgMinY, -(tightVb.minY + tightVb.height));
+  assert.equal(tightVb.viewBox, `${tightVb.minX} ${tightVb.svgMinY} ${tightVb.width} ${tightVb.height}`);
+
+  const emptyTightVb = computeTightYUpViewBox(null);
+  assert.equal(emptyTightVb.viewBox, '0 -800 800 1000');
+
+  const proofVb = computeProofBoxYUpViewBox(sampleBounds, {
+    baseline: metrics.baseline,
+    totalAdvance: 900,
+    unitsPerEm: metrics.unitsPerEm,
+  });
+  assert.ok(proofVb.minX <= -90);
+  assert.ok(proofVb.minX + proofVb.width >= 990);
+  assert.equal(proofVb.svgMinY, -(proofVb.minY + proofVb.height));
+
+  const lineVb = computeShapedLineViewBox(1800, metrics, 32);
+  assert.equal(lineVb.minX, -60);
+  assert.equal(lineVb.width, 1920);
+  assert.ok(lineVb.pixelHeight >= 18);
+  assert.ok(lineVb.pixelWidth >= 80);
+  assert.equal(lineVb.viewBox, `-60 0 1920 ${lineVb.height}`);
+});
+

@@ -20,6 +20,7 @@ import type {
   ProjectSnapshotReason,
 } from '../domain/types';
 import type { ProjectRepository } from '../persistence/projectRepository';
+import type { CommitProjectMutationAsyncFn } from './projectTransaction';
 import { shouldLoadSnapshotsForProject } from './storeStateDecisions';
 import { trStore, type StudioToast } from './storeUtils';
 
@@ -34,6 +35,7 @@ interface UseSnapshotActionsParams {
   commitProjects: (
     updaterOrNext: FontProject[] | ((prev: FontProject[]) => FontProject[]),
   ) => void;
+  commitProjectMutationAsync: CommitProjectMutationAsyncFn;
   flushPendingAutosave: (excludeProjectId?: string) => Promise<void>;
   persistProjectImmediate: (project: FontProject) => Promise<void>;
   notify: (tone: StudioToast['tone'], message: string) => void;
@@ -48,6 +50,7 @@ export function useSnapshotActions({
   setSessionsByProject,
   setSelectedGlyphId,
   commitProjects,
+  commitProjectMutationAsync,
   flushPendingAutosave,
   persistProjectImmediate,
   notify,
@@ -162,14 +165,24 @@ export function useSnapshotActions({
       }
 
       const restored = buildRestoreProjectFromSnapshot(targetSnapshot);
-      await persistProjectImmediate(restored);
-      commitProjects((prev) => {
-        const exists = prev.some((p) => p.id === restored.id);
-        const next = exists
-          ? prev.map((p) => (p.id === restored.id ? restored : p))
-          : [restored, ...prev];
-        return next.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-      });
+      const existsInMemory = projectsRef.current.some((p) => p.id === restored.id);
+      if (existsInMemory) {
+        await commitProjectMutationAsync(() => restored, {
+          projectId: restored.id,
+          label: trStore(
+            `Restore snapshot "${targetSnapshot.label}"`,
+            `استرجاع لقطة "${targetSnapshot.label}"`,
+          ),
+          immediate: true,
+          sortByUpdatedAt: true,
+          invalidateCache: 'all',
+        });
+      } else {
+        await persistProjectImmediate(restored);
+        commitProjects((prev) =>
+          [restored, ...prev].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+        );
+      }
 
       if (activeProjectIdRef.current === restored.id) {
         const validIds = new Set(restored.glyphs.map((g) => g.id));
@@ -200,6 +213,7 @@ export function useSnapshotActions({
     },
     [
       activeProjectIdRef,
+      commitProjectMutationAsync,
       commitProjects,
       flushPendingAutosave,
       notify,

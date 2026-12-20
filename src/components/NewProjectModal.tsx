@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { X } from '@phosphor-icons/react';
-import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
 import { StudioTooltip } from './StudioTooltip';
+import { StudioModal } from './ui/StudioModal';
 import {
   generateArabicGlyphInventory,
   getCoveragePresetConfig,
@@ -81,9 +81,6 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const dialogRef = useRef<HTMLDivElement | null>(null);
-
-  useModalFocusTrap(dialogRef, open);
 
   const activeMetrics = useMemo(
     () => createMetricsForTemplate(templateId, customMetrics, unitsPerEm),
@@ -110,17 +107,6 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
       defaultAdvance: activeMetrics.defaultAdvanceWidth,
     };
   }, [activeMetrics, coverage]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -238,54 +224,55 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
   };
 
   return (
-    <div
-      ref={dialogRef}
+    <StudioModal
+      open={open}
+      onClose={onClose}
+      dismissible={!isSubmitting}
+      size="lg"
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 backdrop-blur-[2px] p-4 overflow-y-auto"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="new-project-modal-title"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="w-full max-w-2xl bg-[#1A1E26] border border-white/[0.11] rounded-[12px] shadow-[0_24px_64px_rgba(0,0,0,0.62)] overflow-hidden my-auto flex flex-col max-h-[90vh]">
-        <div className="flex items-center justify-between px-6 py-3.5 bg-[#181C24] border-b border-white/[0.07] shrink-0">
-          <h2 id="new-project-modal-title" className="text-sm font-semibold text-[#ECEFF4]">
+      ariaLabelledBy="new-project-modal-title"
+      overlayClassName="bg-black/72 backdrop-blur-[2px] overflow-y-auto"
+      panelClassName="max-w-2xl bg-surface-panel border-white/[0.11] rounded-none shadow-[0_24px_64px_rgba(0,0,0,0.62)] my-auto max-h-[90vh]"
+      header={
+        <div className="flex items-center justify-between px-6 py-3.5 bg-surface-well border-b border-white/[0.07] shrink-0">
+          <h2 id="new-project-modal-title" className="text-sm font-semibold text-ink-primary">
             {tr('New MAHARIF Project', 'مشروع محارف جديد')}
           </h2>
           <StudioTooltip label={tr('Close', 'إغلاق')} side={locale === 'ar' ? 'right' : 'left'}>
             <button
               type="button"
               onClick={onClose}
+              disabled={isSubmitting}
               aria-label={tr('Close new project dialog', 'إغلاق نافذة مشروع جديد')}
-              className="studio-btn p-1.5 cursor-pointer"
+              className="studio-btn p-1.5 cursor-pointer disabled:opacity-40"
             >
               <X weight="bold" className="w-3.5 h-3.5" />
             </button>
           </StudioTooltip>
         </div>
+      }
+    >
 
-        <form onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1 bg-[#14171D]">
+        <form onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1 bg-surface-base">
           <div className="p-5 space-y-4 overflow-y-auto flex-1">
             {errors.form && (
               <div
                 role="alert"
-                className="px-3.5 py-2.5 text-xs text-[#FECACA] bg-[#EF4444]/12 border border-[#EF4444]/35 rounded-[6px]"
+                className="px-3.5 py-2.5 text-xs text-status-danger-soft bg-status-danger/12 border border-status-danger/35 rounded-none"
               >
                 {errors.form}
               </div>
             )}
 
             <fieldset className="space-y-3">
-              <legend className="text-xs font-semibold text-[#DCE0E8] mb-1.5">
+              <legend className="text-xs font-semibold text-ink-primary mb-1.5">
                 {tr('Identity', 'الهوية')}
               </legend>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label
                   htmlFor="new-proj-family"
-                  className="block text-xs font-medium text-[#A0A7B4] mb-1.5"
+                  className="block text-xs font-medium text-ink-secondary mb-1.5"
                 >
                   {tr('Font Family Name', 'اسم عائلة الخط')} <span className="text-red-400">*</span>
                 </label>
@@ -306,7 +293,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
               <div>
                 <label
                   htmlFor="new-proj-style"
-                  className="block text-xs font-medium text-[#A0A7B4] mb-1.5"
+                  className="block text-xs font-medium text-ink-secondary mb-1.5"
                 >
                   {tr('Style / Weight', 'النمط / الوزن')} <span className="text-red-400">*</span>
                 </label>
@@ -326,7 +313,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
               <div>
                 <label
                   htmlFor="new-proj-designer"
-                  className="block text-xs font-medium text-[#A0A7B4] mb-1.5"
+                  className="block text-xs font-medium text-ink-secondary mb-1.5"
                 >
                   {tr('Designer', 'المصمم')}
                 </label>
@@ -344,7 +331,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
                 <div>
                   <label
                     htmlFor="new-proj-foundry"
-                    className="block text-xs font-medium text-[#A0A7B4] mb-1.5"
+                    className="block text-xs font-medium text-ink-secondary mb-1.5"
                   >
                     {tr('Foundry', 'المسبك')}
                   </label>
@@ -360,7 +347,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
                 <div>
                   <label
                     htmlFor="new-proj-version"
-                    className="block text-xs font-medium text-[#A0A7B4] mb-1.5"
+                    className="block text-xs font-medium text-ink-secondary mb-1.5"
                   >
                     {tr('Version', 'الإصدار')}
                   </label>
@@ -382,7 +369,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
 
           {/* Section 2: Arabic Metric Templates & UPM */}
           <fieldset className="pt-4 border-t border-white/[0.07] space-y-3">
-            <legend className="text-xs font-semibold text-[#ECEFF4]">
+            <legend className="text-xs font-semibold text-ink-primary">
               {tr('Metric Template', 'قالب المقاييس')}
             </legend>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -395,10 +382,10 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
                     data-testid={`template-card-${tpl.id}`}
                     onClick={() => handleSelectTemplate(tpl.id)}
                     aria-pressed={selected}
-                    className={`text-start px-3.5 py-2.5 rounded-[6px] border transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                    className={`text-start px-3.5 py-2.5 rounded-none border transition-colors cursor-pointer flex items-center justify-between gap-2 ${
                       selected
-                        ? 'bg-[#8CC63F]/[0.12] border-[#8CC63F]/45 text-[#F2F5FA]'
-                        : 'studio-btn text-[#B8BEC9]'
+                        ? 'bg-accent-primary/[0.12] border-accent-primary/45 text-ink-bright'
+                        : 'studio-btn text-ink-secondary'
                     }`}
                   >
                     <span className="text-xs font-semibold truncate">
@@ -407,7 +394,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
                     <span
                       dir="ltr"
                       className={`text-[10px] font-mono tabular-nums shrink-0 ${
-                        selected ? 'text-[#9ED94F]' : 'text-[#8E95A2]'
+                        selected ? 'text-[#9ED94F]' : 'text-ink-muted'
                       }`}
                     >
                       {tpl.id === 'custom'
@@ -422,7 +409,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
             {templateId === 'custom' && (
               <div
                 data-testid="custom-metrics-fields"
-                className="bg-[#1A1E26] border border-white/[0.08] rounded-[8px] p-3.5 space-y-3"
+                className="bg-surface-panel border border-white/[0.08] rounded-none p-3.5 space-y-3"
               >
                 <div className="grid grid-cols-2 gap-2.5">
                   {([1000, 2048] as UnitsPerEm[]).map((upm) => {
@@ -436,7 +423,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
                         className={`px-3 py-1.5 text-xs font-mono tabular-nums cursor-pointer transition-colors ${
                           selected
                             ? 'studio-btn-active'
-                            : 'studio-btn text-[#B8BEC9]'
+                            : 'studio-btn text-ink-secondary'
                         }`}
                       >
                         {upm} UPM
@@ -456,7 +443,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
                     <div key={field}>
                       <label
                         htmlFor={`custom-metric-${field}`}
-                        className="block text-[11px] text-[#B8BEC9] mb-1"
+                        className="block text-[11px] text-ink-secondary mb-1"
                       >
                         {label}
                       </label>
@@ -476,7 +463,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
 
           {/* Section 3: Arabic Coverage */}
           <fieldset className="pt-4 border-t border-white/[0.07] space-y-3">
-            <legend className="text-xs font-semibold text-[#ECEFF4]">
+            <legend className="text-xs font-semibold text-ink-primary">
               {tr('Coverage', 'التغطية')}
             </legend>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -488,10 +475,10 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
                       type="button"
                       onClick={() => handlePresetSelect(preset.id)}
                       aria-pressed={active}
-                      className={`text-start px-3 py-2 rounded-[6px] border transition-colors cursor-pointer ${
+                      className={`text-start px-3 py-2 rounded-none border transition-colors cursor-pointer ${
                         active
-                          ? 'bg-[#8CC63F]/[0.12] border-[#8CC63F]/45 text-[#F2F5FA]'
-                          : 'studio-btn text-[#B8BEC9]'
+                          ? 'bg-accent-primary/[0.12] border-accent-primary/45 text-ink-bright'
+                          : 'studio-btn text-ink-secondary'
                       }`}
                     >
                       <div className="text-xs font-semibold">
@@ -504,7 +491,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2">
-              <label className="flex items-center gap-2 text-xs text-[#7C8596] bg-[#111419] border border-white/[0.06] rounded-[6px] px-3 py-2 cursor-not-allowed">
+              <label className="flex items-center gap-2 text-xs text-ink-subtle bg-surface-input border border-white/[0.06] rounded-none px-3 py-2 cursor-not-allowed">
                 <StudioCheckbox checked disabled onChange={() => {}} />
                 <span>{tr('Core Arabic Letters (28)', 'الحروف العربية (28)')}</span>
               </label>
@@ -521,7 +508,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
               ).map(([key, label]) => (
                 <label
                   key={key}
-                  className="flex items-center gap-2 text-xs text-[#DCE0E8] bg-[#1A1E26] border border-white/[0.08] hover:border-white/[0.14] rounded-[6px] px-3 py-2 cursor-pointer transition-colors"
+                  className="flex items-center gap-2 text-xs text-ink-primary bg-surface-panel border border-white/[0.08] hover:border-white/[0.14] rounded-none px-3 py-2 cursor-pointer transition-colors"
                 >
                   <StudioCheckbox
                     checked={coverage[key]}
@@ -534,9 +521,9 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
           </fieldset>
 
           {/* Live Calculated Inventory Preview */}
-          <div className="border-t border-white/[0.07] pt-3 flex flex-wrap items-center justify-between gap-3 text-[11px] font-mono tabular-nums text-[#8E95A2]">
+          <div className="border-t border-white/[0.07] pt-3 flex flex-wrap items-center justify-between gap-3 text-[11px] font-mono tabular-nums text-ink-muted">
             <span>
-              <strong className="text-[#ECEFF4] font-semibold">{previewSummary.total}</strong>{' '}
+              <strong className="text-ink-primary font-semibold">{previewSummary.total}</strong>{' '}
               {tr('slots', 'خانة')} · {previewSummary.nominalCount} cmap · {previewSummary.contextualCount} GSUB
             </span>
             <span dir="ltr">
@@ -546,7 +533,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
           </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 px-5 py-3 border-t border-white/[0.07] bg-[#181C24] shrink-0">
+          <div className="flex items-center justify-end gap-2.5 px-5 py-3 border-t border-white/[0.07] bg-surface-well shrink-0">
             <button
               type="button"
               onClick={onClose}
@@ -563,7 +550,6 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </StudioModal>
   );
 }

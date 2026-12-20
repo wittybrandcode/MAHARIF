@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
 import { PenNib, SquaresFour } from '@phosphor-icons/react';
+import {
+  extractSvgFromClipboardText,
+  parseClipboardSvgForGlyph,
+} from '../domain/bridge/clipboardSvgParser';
 import { isTypingTarget } from '../domain/domUtils';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useUiLocale } from '../i18n/uiLocale';
@@ -32,6 +36,7 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
     onReopenGlyph,
     onSelectVariableMaster,
     onSyncVariableMasters,
+    onNotify,
   } = props;
 
   const isDesktopLg = useMediaQuery('(min-width: 1024px)');
@@ -67,6 +72,102 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isNodeCyclingActive]);
+
+  // B5: Instant Clipboard SVG Paste (Ctrl+V / Cmd+V) directly from Adobe Illustrator or Figma
+  const activeGlyphForPaste = ws.glyph;
+  useEffect(() => {
+    if (!activeGlyphForPaste || !hasOpenTabs) return;
+    const onPaste = (e: ClipboardEvent) => {
+      if (isTypingTarget(e.target)) return;
+      const dt = e.clipboardData;
+      if (!dt) return;
+      const rawSvg = dt.getData('image/svg+xml') || dt.getData('text/plain') || '';
+      if (!extractSvgFromClipboardText(rawSvg)) return;
+
+      const parsed = parseClipboardSvgForGlyph(
+        rawSvg,
+        activeGlyphForPaste,
+        project.metrics,
+        'auto',
+      );
+      if (!parsed.ok || parsed.normalizedPathData.length === 0) {
+        onNotify?.(
+          'warning',
+          parsed.error ??
+            tr(
+              'Clipboard SVG could not be parsed as vector outlines.',
+              'تعذر تحليل كود SVG من الحافظة كمسارات فيكتور.',
+            ),
+        );
+        return;
+      }
+
+      e.preventDefault();
+      ws.recordHistoryPoint();
+      const nowIso = new Date().toISOString();
+      const bounds = parsed.boundsInFontUnits ?? {
+        minX: 0,
+        minY: 0,
+        maxX: activeGlyphForPaste.metrics.advanceWidth,
+        maxY: project.metrics.arabicBodyHeight,
+        width: activeGlyphForPaste.metrics.advanceWidth,
+        height: project.metrics.arabicBodyHeight,
+      };
+      const nextAdvance =
+        parsed.usedMode === 'exact_1to1' && parsed.suggestedAdvanceWidth !== null
+          ? parsed.suggestedAdvanceWidth
+          : activeGlyphForPaste.metrics.advanceWidth;
+
+      onUpdateGlyph(
+        activeGlyphForPaste.id,
+        {
+          asset: {
+            id: `clipboard_${Date.now()}`,
+            originalFilename: 'illustrator_clipboard.svg',
+            rawSvg,
+            normalizedPathData: parsed.normalizedPathData,
+            fillRule: parsed.fillRule,
+            viewBox: {
+              x: bounds.minX,
+              y: bounds.minY,
+              width: Math.max(1, bounds.width),
+              height: Math.max(1, bounds.height),
+            },
+            boundsInFontUnits: bounds,
+            warnings: parsed.warnings,
+            importedAt: nowIso,
+          },
+          metrics: {
+            ...activeGlyphForPaste.metrics,
+            advanceWidth: nextAdvance,
+            offsetX: 0,
+            offsetY: 0,
+            scaleX: 1,
+            scaleY: 1,
+          },
+          status:
+            activeGlyphForPaste.status === 'empty' ? 'imported' : activeGlyphForPaste.status,
+          updatedAt: nowIso,
+        },
+        true,
+      );
+
+      const modeLabel =
+        parsed.usedMode === 'exact_1to1'
+          ? tr('1:1 Artboard Coordinates', 'إحداثيات اللوح 1:1')
+          : tr('Smart Baseline Fit', 'مواءمة ذكية لخط الأساس');
+      onNotify?.(
+        'success',
+        tr(
+          `Pasted vector outline from clipboard into ${activeGlyphForPaste.productionName} (${modeLabel}).`,
+          `تم لصق المسار من الحافظة داخل ${activeGlyphForPaste.arabicName} (${modeLabel}).`,
+        ),
+      );
+    };
+
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [activeGlyphForPaste, hasOpenTabs, onNotify, onUpdateGlyph, project.metrics, tr, ws]);
 
   // Feed live CAD coordinates, zoom, snap & topology counts to StudioStatusBar
   const glyph = ws.glyph;
@@ -114,7 +215,7 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
     return (
       <div
         dir={locale === 'ar' ? 'rtl' : 'ltr'}
-        className="flex-1 flex items-center justify-center p-6 text-xs text-[#8E95A2] bg-[#1B1E24]"
+        className="flex-1 flex items-center justify-center p-6 text-xs text-ink-muted bg-surface-panel"
       >
         {tr('No glyphs', 'لا توجد حروف')}
       </div>
@@ -126,13 +227,13 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
       <div
         dir={locale === 'ar' ? 'rtl' : 'ltr'}
         data-testid="workspace-empty-tabs"
-        className="flex-1 min-h-0 flex items-center justify-center bg-[#1B1E24] p-6 select-none"
+        className="flex-1 min-h-0 flex items-center justify-center bg-surface-panel p-6 select-none"
       >
         <div className="max-w-xs w-full text-center space-y-4">
-          <div className="w-10 h-10 mx-auto rounded-none bg-[#242830] border border-[#434853] flex items-center justify-center text-[#8CC63F]">
+          <div className="w-10 h-10 mx-auto rounded-none bg-surface-raised border border-line-default flex items-center justify-center text-accent-primary">
             <PenNib weight="fill" className="w-4 h-4" />
           </div>
-          <h2 className="text-sm font-medium text-[#DCE0E8]">
+          <h2 className="text-sm font-medium text-ink-primary">
             {tr('No open tabs', 'لا توجد تبويبات مفتوحة')}
           </h2>
           <div className="flex items-center justify-center gap-2">
@@ -161,7 +262,7 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
   }
 
   const canvasDrawingArea = (
-    <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden bg-[#0F1115] select-none">
+    <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden bg-surface-canvas select-none">
         {project.variableFont?.enabled && onSelectVariableMaster && onSyncVariableMasters && (
           <MasterSwitcherStrip
             project={project}
@@ -376,7 +477,7 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
   );
 
   const canvasViewportStack = (
-    <div dir={locale === 'ar' ? 'rtl' : 'ltr'} className="flex-1 min-w-0 min-h-0 flex overflow-hidden bg-[#0F1115]">
+    <div dir={locale === 'ar' ? 'rtl' : 'ltr'} className="flex-1 min-w-0 min-h-0 flex overflow-hidden bg-surface-canvas">
       <WorkspaceToolDock
         effectiveTool={ws.effectiveTool}
         showNodes={ws.showNodes}

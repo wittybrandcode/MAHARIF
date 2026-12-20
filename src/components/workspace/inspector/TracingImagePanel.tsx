@@ -52,7 +52,7 @@ export function TracingImagePanel({
   return (
     <div
       data-testid="layer-tracing-image-panel"
-      className="space-y-2 pb-2 border-b border-[#2E333D]"
+      className="space-y-2 pb-2 border-b border-line-subtle"
     >
       <input
         ref={fileInputRef}
@@ -64,8 +64,8 @@ export function TracingImagePanel({
       />
 
       <div className="flex items-center justify-between gap-1">
-        <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[#9BA2B0]">
-          <ImageIcon weight="fill" className="w-3 h-3 text-[#38BDF8]" />
+        <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-ink-secondary">
+          <ImageIcon weight="fill" className="w-3 h-3 text-status-info" />
           <span>{tr('Tracing Image', 'صورة الشفّ')}</span>
         </span>
         {tracingImage ? (
@@ -81,7 +81,7 @@ export function TracingImagePanel({
               title={tracingImage.visible ? tr('Hide', 'إخفاء') : tr('Show', 'إظهار')}
               onClick={() => onUpdateTracingImage({ visible: !tracingImage.visible }, true)}
               className={`p-1 cursor-pointer ${
-                tracingImage.visible ? 'text-[#8CC63F]' : 'text-[#6E7582]'
+                tracingImage.visible ? 'text-accent-primary' : 'text-ink-dim'
               }`}
             >
               {tracingImage.visible ? (
@@ -101,7 +101,7 @@ export function TracingImagePanel({
               title={tracingImage.locked ? tr('Unlock', 'فتح القفل') : tr('Lock', 'قفل')}
               onClick={() => onUpdateTracingImage({ locked: !tracingImage.locked }, true)}
               className={`p-1 cursor-pointer ${
-                tracingImage.locked ? 'text-[#FBBF24]' : 'text-[#6E7582] hover:text-[#DCE0E8]'
+                tracingImage.locked ? 'text-status-warn' : 'text-ink-dim hover:text-ink-primary'
               }`}
             >
               {tracingImage.locked ? (
@@ -116,7 +116,7 @@ export function TracingImagePanel({
               aria-label={tr('Replace tracing image', 'استبدال صورة الشفّ')}
               title={tr('Replace image', 'استبدال الصورة')}
               onClick={() => fileInputRef.current?.click()}
-              className="p-1 text-[#8E95A2] hover:text-[#DCE0E8] cursor-pointer"
+              className="p-1 text-ink-muted hover:text-ink-primary cursor-pointer"
             >
               <UploadSimple className="w-3.5 h-3.5" />
             </button>
@@ -126,7 +126,7 @@ export function TracingImagePanel({
               aria-label={tr('Remove tracing image', 'حذف صورة الشفّ')}
               title={tr('Remove image', 'حذف الصورة')}
               onClick={onClearTracingImage}
-              className="p-1 text-[#8E95A2] hover:text-[#F87171] cursor-pointer"
+              className="p-1 text-ink-muted hover:text-status-danger cursor-pointer"
             >
               <Trash className="w-3.5 h-3.5" />
             </button>
@@ -138,7 +138,7 @@ export function TracingImagePanel({
             onClick={() => fileInputRef.current?.click()}
             className="px-2 py-0.5 text-[10px] studio-btn-elevated rounded-none cursor-pointer inline-flex items-center gap-1"
           >
-            <UploadSimple weight="bold" className="w-3 h-3 text-[#38BDF8]" />
+            <UploadSimple weight="bold" className="w-3 h-3 text-status-info" />
             <span>{tr('Upload PNG/JPG', 'رفع صورة')}</span>
           </button>
         )}
@@ -147,14 +147,14 @@ export function TracingImagePanel({
       {uploadError && (
         <div
           data-testid="tracing-image-error"
-          className="px-2 py-1 text-[10px] text-[#FECACA] bg-[#2C181C] border border-[#7F2D36]"
+          className="px-2 py-1 text-[10px] text-status-danger-soft bg-[#2C181C] border border-status-danger-border"
         >
           {uploadError}
         </div>
       )}
 
       {!tracingImage ? (
-        <p className="text-[10px] text-[#7C8391] leading-relaxed">
+        <p className="text-[10px] text-ink-subtle leading-relaxed">
           {tr(
             'Upload or drop a sketch (PNG/JPG/WebP) to trace behind this glyph. Never exported.',
             'ارفع أو أسقط صورة سكتش (PNG/JPG/WebP) للشفّ خلف الحرف. لا تُصدّر مع الخط.',
@@ -162,17 +162,17 @@ export function TracingImagePanel({
         </p>
       ) : (
         <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2 text-[10px] text-[#8E95A2] bg-[#16181D] border border-[#2E333D] px-1.5 py-1">
-            <span dir="ltr" className="font-mono truncate text-[#DCE0E8]">
+          <div className="flex items-center justify-between gap-2 text-[10px] text-ink-muted bg-surface-well border border-line-subtle px-1.5 py-1">
+            <span dir="ltr" className="font-mono truncate text-ink-primary">
               {tracingImage.filename}
             </span>
-            <span dir="ltr" className="font-mono tabular-nums shrink-0 text-[#7C8391]">
+            <span dir="ltr" className="font-mono tabular-nums shrink-0 text-ink-subtle">
               {tracingImage.naturalWidth}×{tracingImage.naturalHeight}
             </span>
           </div>
 
           {/* Opacity */}
-          <label className="flex items-center gap-2 text-[10px] text-[#8E95A2]">
+          <label className="flex items-center gap-2 text-[10px] text-ink-muted">
             <span className="w-12 shrink-0">{tr('Opacity', 'الشفافية')}</span>
             <input
               type="range"
@@ -187,13 +187,13 @@ export function TracingImagePanel({
               }
               className="studio-range flex-1"
             />
-            <span dir="ltr" className="font-mono tabular-nums text-[#DCE0E8] w-8 text-end shrink-0">
+            <span dir="ltr" className="font-mono tabular-nums text-ink-primary w-8 text-end shrink-0">
               {Math.round(tracingImage.opacity * 100)}%
             </span>
           </label>
 
           {/* Scale */}
-          <label className="flex items-center gap-2 text-[10px] text-[#8E95A2]">
+          <label className="flex items-center gap-2 text-[10px] text-ink-muted">
             <span className="w-12 shrink-0">{tr('Scale', 'التحجيم')}</span>
             <input
               type="range"
@@ -208,7 +208,7 @@ export function TracingImagePanel({
               }
               className="studio-range flex-1"
             />
-            <span dir="ltr" className="font-mono tabular-nums text-[#DCE0E8] w-8 text-end shrink-0">
+            <span dir="ltr" className="font-mono tabular-nums text-ink-primary w-8 text-end shrink-0">
               {Math.round(tracingImage.scale * 100)}%
             </span>
           </label>
@@ -268,7 +268,7 @@ export function TracingImagePanel({
               <CircleHalf weight="fill" className="w-3 h-3" />
               <span>{tr('Invert', 'عكس')}</span>
             </button>
-            <label className="flex items-center gap-1.5 flex-1 min-w-0 text-[10px] text-[#8E95A2]">
+            <label className="flex items-center gap-1.5 flex-1 min-w-0 text-[10px] text-ink-muted">
               <span className="shrink-0">{tr('Contrast', 'تباين')}</span>
               <input
                 type="range"
@@ -283,7 +283,7 @@ export function TracingImagePanel({
                 }
                 className="studio-range flex-1 min-w-0"
               />
-              <span dir="ltr" className="font-mono tabular-nums text-[#DCE0E8] w-8 text-end shrink-0">
+              <span dir="ltr" className="font-mono tabular-nums text-ink-primary w-8 text-end shrink-0">
                 {Math.round(tracingImage.contrast * 100)}%
               </span>
             </label>

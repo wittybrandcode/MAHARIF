@@ -127,7 +127,8 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
+          // vite-plugin-pwa's dev SW entry calls import.meta.hot.send(), which throws when server.hmr is false.
+          enabled: process.env.DISABLE_HMR !== 'true',
           type: 'module',
           navigateFallback: 'index.html',
         },
@@ -179,11 +180,26 @@ export default defineConfig(() => {
             if (id.includes('node_modules/fflate/')) {
               return 'vendor-fflate';
             }
-            if (id.includes('node_modules/lucide-react/')) {
-              return 'vendor-icons';
-            }
             if (id.includes('node_modules/zod/')) {
               return 'vendor-zod';
+            }
+            if (id.includes('node_modules/@phosphor-icons/')) {
+              return 'vendor-icons';
+            }
+            if (id.includes('/src/domain/vector/')) {
+              return 'domain-vector';
+            }
+            if (id.includes('/src/domain/nodeTool/')) {
+              return 'domain-nodetool';
+            }
+            if (id.includes('/src/domain/arabic')) {
+              return 'domain-arabic';
+            }
+            if (id.includes('/src/components/workspace/layers/')) {
+              return 'workspace-canvas-layers';
+            }
+            if (id.includes('/src/components/workspace/hooks/')) {
+              return 'workspace-interaction';
             }
             if (
               id.includes('node_modules/react/') ||

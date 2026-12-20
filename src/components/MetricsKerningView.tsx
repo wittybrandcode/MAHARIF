@@ -62,13 +62,13 @@ export function MetricsKerningView({
   return (
     <div
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
-      className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#14171D]"
+      className="flex-1 min-h-0 flex flex-col overflow-hidden bg-surface-base"
     >
-      <div className="h-[40px] shrink-0 px-4 bg-[#171B22] border-b border-white/[0.07] flex items-center justify-between gap-3">
+      <div className="h-[40px] shrink-0 px-4 bg-surface-well border-b border-white/[0.07] flex items-center justify-between gap-3">
         <div
           role="tablist"
           aria-label={tr('Metrics & Kerning views', 'أقسام المقاييس والتقارب')}
-          className="inline-flex p-0.5 bg-[#111419] border border-white/[0.07] rounded-[6px] gap-0.5"
+          className="inline-flex p-0.5 bg-surface-input border border-white/[0.07] rounded-none gap-0.5"
         >
           <button
             type="button"
@@ -76,10 +76,10 @@ export function MetricsKerningView({
             data-testid="metrics-tab-anchors"
             aria-selected={activeTab === 'metrics'}
             onClick={() => onSelectTab('metrics')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-[4px] cursor-pointer transition-colors whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-none cursor-pointer transition-colors whitespace-nowrap ${
               activeTab === 'metrics'
-                ? 'bg-[#232833] text-[#F5F7FA] shadow-sm'
-                : 'text-[#A8B0BE] hover:text-[#F5F7FA]'
+                ? 'bg-surface-elevated text-ink-bright shadow-sm'
+                : 'text-ink-secondary hover:text-ink-bright'
             }`}
           >
             <Ruler weight="bold" className="w-3.5 h-3.5" />
@@ -91,10 +91,10 @@ export function MetricsKerningView({
             data-testid="metrics-tab-kerning"
             aria-selected={activeTab === 'kerning'}
             onClick={() => onSelectTab('kerning')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-[4px] cursor-pointer transition-colors whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-none cursor-pointer transition-colors whitespace-nowrap ${
               activeTab === 'kerning'
-                ? 'bg-[#232833] text-[#F5F7FA] shadow-sm'
-                : 'text-[#A8B0BE] hover:text-[#F5F7FA]'
+                ? 'bg-surface-elevated text-ink-bright shadow-sm'
+                : 'text-ink-secondary hover:text-ink-bright'
             }`}
           >
             <ArrowsLeftRight weight="bold" className="w-3.5 h-3.5" />
@@ -105,13 +105,13 @@ export function MetricsKerningView({
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
-          <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-[#7D8594]">
-            <span dir="ltr" className="font-mono tabular-nums text-[#A8B0BE]">
+          <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-ink-subtle">
+            <span dir="ltr" className="font-mono tabular-nums text-ink-secondary">
               {project.metrics.unitsPerEm} UPM
             </span>
             <span aria-hidden="true">·</span>
             <span>
-              <span dir="ltr" className="font-mono tabular-nums text-[#A8B0BE]">
+              <span dir="ltr" className="font-mono tabular-nums text-ink-secondary">
                 {project.glyphs.length}
               </span>{' '}
               {tr('slots', 'خانة')}
@@ -125,7 +125,7 @@ export function MetricsKerningView({
               type="button"
               onClick={onGoToSettings}
               aria-label={tr('Project Settings', 'إعدادات المشروع')}
-              className="studio-btn p-1.5 rounded-[5px] cursor-pointer shrink-0"
+              className="studio-btn p-1.5 rounded-none cursor-pointer shrink-0"
             >
               <SlidersHorizontal weight="bold" className="w-3.5 h-3.5" />
             </button>

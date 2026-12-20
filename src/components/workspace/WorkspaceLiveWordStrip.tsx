@@ -1,15 +1,12 @@
 import { useMemo, useState } from 'react';
 import { CaretDown, CaretUp, Selection, Sparkle } from '@phosphor-icons/react';
 import { shapeArabicTextForPreview } from '../../domain/arabicShapingEngine';
-import { buildGlyphLookupMap, resolveGlyphComposite } from '../../domain/componentResolver';
+import { buildGlyphLookupMap } from '../../domain/componentResolver';
 import { fontYToSvgY } from '../../domain/fontUnits';
 import { suggestContextWordForGlyph } from '../../domain/pathGeometry';
-import {
-  resolvePreviewDisplayPaths,
-  resolvePreviewDisplayPathsForGlyph,
-} from '../../domain/previewPathResolver';
 import type { FontProject, GlyphDefinition } from '../../domain/types';
 import { useUiLocale } from '../../i18n/uiLocale';
+import { GlyphCompositeLayers } from '../preview/primitives';
 import { StudioTooltip } from '../StudioTooltip';
 import { STUDIO_TEXT_INPUT_BASE } from '../ui/studioFieldClasses';
 
@@ -95,7 +92,7 @@ export function WorkspaceLiveWordStrip({
     <section
       data-testid="workspace-live-word-strip"
       aria-label={tr('Live Arabic word strip', 'شريط الكلمة الحية')}
-      className={`border-t border-white/[0.07] bg-[#181C24] select-none flex flex-col ${
+      className={`border-t border-white/[0.07] bg-surface-well select-none flex flex-col ${
         collapsed ? 'shrink-0' : 'flex-1 min-h-0'
       }`}
     >
@@ -110,12 +107,12 @@ export function WorkspaceLiveWordStrip({
             data-testid="live-word-strip-toggle"
             onClick={toggleCollapsed}
             aria-expanded={!collapsed}
-            className="inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-medium studio-btn rounded-[5px] cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-medium studio-btn rounded-none cursor-pointer whitespace-nowrap"
           >
             {collapsed ? (
-              <CaretUp weight="bold" className="w-3 h-3 text-[#8E95A2]" />
+              <CaretUp weight="bold" className="w-3 h-3 text-ink-muted" />
             ) : (
-              <CaretDown weight="bold" className="w-3 h-3 text-[#8E95A2]" />
+              <CaretDown weight="bold" className="w-3 h-3 text-ink-muted" />
             )}
             <span>{tr('Live Word Strip', 'شريط الكلمة الحية')}</span>
           </button>
@@ -123,7 +120,7 @@ export function WorkspaceLiveWordStrip({
           {collapsed ? (
             <span
               dir="rtl"
-              className="text-xs font-arabic-specimen text-[#B8BEC9] truncate max-w-[180px]"
+              className="text-xs font-arabic-specimen text-ink-secondary truncate max-w-[180px]"
             >
               {effectiveText}
             </span>
@@ -140,13 +137,13 @@ export function WorkspaceLiveWordStrip({
                   type="button"
                   data-testid="live-word-strip-auto"
                   onClick={() => setMode('auto')}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-medium rounded-[5px] cursor-pointer transition-colors border ${
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-medium rounded-none cursor-pointer transition-colors border ${
                     mode === 'auto'
-                      ? 'bg-white/[0.10] border-white/[0.15] text-[#F5F7FA]'
+                      ? 'bg-white/[0.10] border-white/[0.15] text-ink-bright'
                       : 'studio-btn'
                   }`}
                 >
-                  <Sparkle weight="fill" className={`w-2.5 h-2.5 ${mode === 'auto' ? 'text-[#8CC63F]' : 'text-[#8E95A2]'}`} />
+                  <Sparkle weight="fill" className={`w-2.5 h-2.5 ${mode === 'auto' ? 'text-accent-primary' : 'text-ink-muted'}`} />
                   <span>{tr('Auto', 'تلقائي')}</span>
                 </button>
               </StudioTooltip>
@@ -161,9 +158,9 @@ export function WorkspaceLiveWordStrip({
                       setMode('custom');
                       setCustomText(word);
                     }}
-                    className={`px-2 py-0.5 text-[11px] font-arabic-specimen rounded-[5px] cursor-pointer transition-colors border ${
+                    className={`px-2 py-0.5 text-[11px] font-arabic-specimen rounded-none cursor-pointer transition-colors border ${
                       mode === 'custom' && customText === word
-                        ? 'bg-white/[0.10] border-white/[0.15] text-[#F5F7FA]'
+                        ? 'bg-white/[0.10] border-white/[0.15] text-ink-bright'
                         : 'studio-chip'
                     }`}
                   >
@@ -193,7 +190,7 @@ export function WorkspaceLiveWordStrip({
           <span
             dir="ltr"
             data-testid="live-word-strip-metrics"
-            className="text-[10px] font-mono tabular-nums text-[#8E95A2]"
+            className="text-[10px] font-mono tabular-nums text-ink-muted"
           >
             AW {glyph.metrics.advanceWidth}u · LSB {glyph.metrics.leftSideBearing} · RSB{' '}
             {glyph.metrics.rightSideBearing}
@@ -212,9 +209,9 @@ export function WorkspaceLiveWordStrip({
                 )}
                 aria-pressed={showBoxes}
                 onClick={() => setShowBoxes((prev) => !prev)}
-                className={`p-1 rounded-[5px] cursor-pointer transition-colors border ${
+                className={`p-1 rounded-none cursor-pointer transition-colors border ${
                   showBoxes
-                    ? 'bg-white/[0.10] border-white/[0.15] text-[#F5F7FA]'
+                    ? 'bg-white/[0.10] border-white/[0.15] text-ink-bright'
                     : 'studio-btn'
                 }`}
               >
@@ -229,7 +226,7 @@ export function WorkspaceLiveWordStrip({
       {!collapsed && (
         <div
           dir="ltr"
-          className="flex-1 min-h-[56px] bg-[#0F1115] overflow-x-auto overflow-y-hidden flex items-center justify-center px-3"
+          className="flex-1 min-h-[56px] bg-surface-canvas overflow-x-auto overflow-y-hidden flex items-center justify-center px-3"
         >
           <svg
             data-testid="live-word-strip-svg"
@@ -290,42 +287,13 @@ export function WorkspaceLiveWordStrip({
                   )}
 
                   {tok.hasArtwork && tok.glyph ? (
-                    <g>
-                      {(() => {
-                        const own = resolvePreviewDisplayPathsForGlyph(tok.glyph);
-                        if (!own.d) return null;
-                        return (
-                          <g
-                            transform={`translate(${tokenX + tok.glyph.metrics.offsetX}, ${svgGeometry.topFontY - tok.glyph.metrics.offsetY}) scale(${tok.glyph.metrics.scaleX}, ${-tok.glyph.metrics.scaleY})`}
-                          >
-                            <path
-                              d={own.d}
-                              fill={isActive ? '#FFFFFF' : '#B8BEC9'}
-                              fillRule={own.fillRule}
-                            />
-                          </g>
-                        );
-                      })()}
-                      {resolveGlyphComposite(tok.glyph, glyphsById).layers.map((layer) => {
-                        if (layer.cycleBlocked || !layer.visible || layer.pathData.length === 0) {
-                          return null;
-                        }
-                        const resolved = resolvePreviewDisplayPaths(layer.pathData, layer.fillRule);
-                        if (!resolved.d) return null;
-                        return (
-                          <g
-                            key={layer.componentId}
-                            transform={`translate(${tokenX}, ${svgGeometry.topFontY}) scale(1, -1)`}
-                          >
-                            <path
-                              d={resolved.d}
-                              fill={isActive ? '#FFFFFF' : '#B8BEC9'}
-                              fillRule={resolved.fillRule}
-                            />
-                          </g>
-                        );
-                      })}
-                    </g>
+                    <GlyphCompositeLayers
+                      glyph={tok.glyph}
+                      glyphsById={glyphsById}
+                      originX={tokenX}
+                      topFontY={svgGeometry.topFontY}
+                      fill={isActive ? '#FFFFFF' : '#B8BEC9'}
+                    />
                   ) : !isSpace ? (
                     <text
                       x={tokenX + tok.advanceWidth / 2}
@@ -370,42 +338,15 @@ export function WorkspaceLiveWordStrip({
                       const markFill = mark.anchored ? '#8CC63F' : '#B8BEC9';
 
                       return (
-                        <g key={`${tok.id}_m_${markIdx}`}>
-                          {(() => {
-                            const ownMark = resolvePreviewDisplayPathsForGlyph(mark.glyph);
-                            if (!ownMark.d) return null;
-                            return (
-                              <g
-                                transform={`translate(${tokenX + mark.glyph.metrics.offsetX + dx}, ${svgGeometry.topFontY - (mark.glyph.metrics.offsetY + dy)}) scale(${mark.glyph.metrics.scaleX}, ${-mark.glyph.metrics.scaleY})`}
-                              >
-                                <path
-                                  d={ownMark.d}
-                                  fill={markFill}
-                                  fillRule={ownMark.fillRule}
-                                />
-                              </g>
-                            );
-                          })()}
-                          {resolveGlyphComposite(mark.glyph, glyphsById).layers.map((layer) => {
-                            if (layer.cycleBlocked || !layer.visible || layer.pathData.length === 0) {
-                              return null;
-                            }
-                            const resolved = resolvePreviewDisplayPaths(layer.pathData, layer.fillRule);
-                            if (!resolved.d) return null;
-                            return (
-                              <g
-                                key={layer.componentId}
-                                transform={`translate(${tokenX + dx}, ${svgGeometry.topFontY - dy}) scale(1, -1)`}
-                              >
-                                <path
-                                  d={resolved.d}
-                                  fill={markFill}
-                                  fillRule={resolved.fillRule}
-                                />
-                              </g>
-                            );
-                          })}
-                        </g>
+                        <GlyphCompositeLayers
+                          key={`${tok.id}_m_${markIdx}`}
+                          glyph={mark.glyph}
+                          glyphsById={glyphsById}
+                          originX={tokenX + dx}
+                          originY={dy}
+                          topFontY={svgGeometry.topFontY}
+                          fill={markFill}
+                        />
                       );
                     }
 

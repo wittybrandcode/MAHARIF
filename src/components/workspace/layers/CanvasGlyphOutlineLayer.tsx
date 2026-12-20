@@ -6,6 +6,7 @@ import {
 import { getVisibleGlyphOutlineBuckets } from '../../../domain/glyphLayers';
 import type { EditableGlyphGraph, EditableSegmentHit, Point2D } from '../../../domain/nodeToolEngine';
 import { parseSubpaths, serializeSubpaths } from '../../../domain/pathGeometry';
+import { resolvePreviewDisplayPaths } from '../../../domain/previewPathResolver';
 import {
   buildTracingImageCssFilter,
   computeTracingImageBounds,
@@ -427,7 +428,7 @@ export function CanvasGlyphOutlineLayer({
                 d={closedSolidPathD}
                 fill={wireframeMode ? 'transparent' : '#DCE0E8'}
                 fillOpacity={wireframeMode ? 0 : isNodeMode ? 0.78 : 0.93}
-                fillRule="nonzero"
+                fillRule={glyph.asset.fillRule ?? 'nonzero'}
                 stroke={wireframeMode || isNodeMode ? '#8CC63F' : 'none'}
                 strokeWidth={wireframeMode ? 1.4 : isNodeMode ? 1 : 0}
                 strokeOpacity={isNodeMode && !wireframeMode ? 0.65 : 1}
@@ -719,15 +720,21 @@ export function CanvasGlyphOutlineLayer({
                     });
                   }}
                 >
-                  <path
-                    d={layer.pathData.join(' ')}
-                    fill={wireframeMode ? 'transparent' : isSelected ? '#DCE0E8' : '#B8BEC9'}
-                    fillOpacity={wireframeMode ? 0 : isSelected ? 0.96 : 0.88}
-                    fillRule="nonzero"
-                    stroke={wireframeMode || isSelected ? '#8CC63F' : 'none'}
-                    strokeWidth={wireframeMode ? 1.4 : isSelected ? 1.2 : 0}
-                    vectorEffect={wireframeMode || isSelected ? 'non-scaling-stroke' : undefined}
-                  />
+                  {(() => {
+                    const resolvedComp = resolvePreviewDisplayPaths(layer.pathData, layer.fillRule);
+                    if (!resolvedComp.d) return null;
+                    return (
+                      <path
+                        d={resolvedComp.d}
+                        fill={wireframeMode ? 'transparent' : isSelected ? '#DCE0E8' : '#B8BEC9'}
+                        fillOpacity={wireframeMode ? 0 : isSelected ? 0.96 : 0.88}
+                        fillRule={resolvedComp.fillRule}
+                        stroke={wireframeMode || isSelected ? '#8CC63F' : 'none'}
+                        strokeWidth={wireframeMode ? 1.4 : isSelected ? 1.2 : 0}
+                        vectorEffect={wireframeMode || isSelected ? 'non-scaling-stroke' : undefined}
+                      />
+                    );
+                  })()}
                 </g>
               );
             })}

@@ -20,6 +20,7 @@ export type NavigationSection =
   | 'projects'
   | 'inventory'
   | 'workspace'
+  | 'bridge'
   | 'metrics'
   | 'kerning'
   | 'shaping'
@@ -43,6 +44,8 @@ export interface CoverageConfig {
   punctuation: boolean;
   ligatures: boolean;
   alternates: boolean;
+  ornaments?: boolean;
+  symbols?: boolean;
 }
 
 export type GlyphCategory =
@@ -52,7 +55,9 @@ export type GlyphCategory =
   | 'numerals'
   | 'punctuation'
   | 'ligatures'
-  | 'alternates';
+  | 'alternates'
+  | 'ornaments'
+  | 'symbols';
 
 export type JoiningType =
   | 'dual'

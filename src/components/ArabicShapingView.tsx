@@ -88,7 +88,7 @@ export function ArabicShapingPanel({
 
   return (
     <div dir={locale === 'ar' ? 'rtl' : 'ltr'} className="@container space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#3A3E47]">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-line-default">
         <div
           className="studio-segmented h-6"
           role="tablist"
@@ -102,8 +102,8 @@ export function ArabicShapingPanel({
             onClick={() => setActiveTab('overview')}
             className={`h-full px-2.5 text-[11px] font-medium cursor-pointer whitespace-nowrap transition-colors ${
               activeTab === 'overview'
-                ? 'bg-[#8CC63F]/20 text-[#8CC63F] font-semibold'
-                : 'text-[#B8BEC9] hover:bg-[#232731] hover:text-[#FFFFFF]'
+                ? 'bg-accent-primary/20 text-accent-primary font-semibold'
+                : 'text-ink-secondary hover:bg-surface-elevated hover:text-white'
             }`}
           >
             {tr('Overview & Presets', 'القوالب والأساسيات')}
@@ -116,15 +116,15 @@ export function ArabicShapingPanel({
             onClick={() => setActiveTab('advanced')}
             className={`h-full px-2.5 text-[11px] font-medium cursor-pointer whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
               activeTab === 'advanced'
-                ? 'bg-[#8CC63F]/20 text-[#8CC63F] font-semibold'
-                : 'text-[#B8BEC9] hover:bg-[#232731] hover:text-[#FFFFFF]'
+                ? 'bg-accent-primary/20 text-accent-primary font-semibold'
+                : 'text-ink-secondary hover:bg-surface-elevated hover:text-white'
             }`}
           >
             <span>{tr('Advanced OpenType', 'قواعد OpenType المتقدمة')}</span>
             {advancedRuleCount > 0 && (
               <span
                 dir="ltr"
-                className="font-mono text-[10px] tabular-nums text-[#8CC63F]"
+                className="font-mono text-[10px] tabular-nums text-accent-primary"
               >
                 {advancedRuleCount}
               </span>
@@ -138,8 +138,8 @@ export function ArabicShapingPanel({
             onClick={() => setActiveTab('matrix')}
             className={`h-full px-2.5 text-[11px] font-medium cursor-pointer whitespace-nowrap transition-colors ${
               activeTab === 'matrix'
-                ? 'bg-[#8CC63F]/20 text-[#8CC63F] font-semibold'
-                : 'text-[#B8BEC9] hover:bg-[#232731] hover:text-[#FFFFFF]'
+                ? 'bg-accent-primary/20 text-accent-primary font-semibold'
+                : 'text-ink-secondary hover:bg-surface-elevated hover:text-white'
             }`}
           >
             {tr('Joining Matrix', 'مصفوفة الربط')} ({matrix.length})
@@ -180,8 +180,8 @@ export function ArabicShapingPanel({
                   onClick={() => setMatrixFilter(key)}
                   className={`h-full px-2 text-[10.5px] font-medium cursor-pointer whitespace-nowrap tabular-nums transition-colors ${
                     matrixFilter === key
-                      ? 'bg-[#8CC63F]/20 text-[#8CC63F] font-semibold'
-                      : 'text-[#B8BEC9] hover:bg-[#232731] hover:text-[#FFFFFF]'
+                      ? 'bg-accent-primary/20 text-accent-primary font-semibold'
+                      : 'text-ink-secondary hover:bg-surface-elevated hover:text-white'
                   }`}
                 >
                   {label}
@@ -199,10 +199,10 @@ export function ArabicShapingPanel({
             />
           </div>
 
-          <div className="bg-[#1B1E24] border border-[#434853] rounded-none overflow-x-auto">
+          <div className="bg-surface-panel border border-line-default rounded-none overflow-x-auto">
             <table className="w-full text-start border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[#434853] bg-[#2A2E37] text-[11px] text-[#B8BEC9]">
+                <tr className="border-b border-line-default bg-surface-hover text-[11px] text-ink-secondary">
                   <th className="py-2 px-3 text-start">{tr('Letter', 'الحرف')}</th>
                   <th className="py-2 px-3 text-start">{tr('Joining', 'الربط')}</th>
                   <th className="py-2 px-3 text-start">{tr('Isolated', 'منفصل')}</th>
@@ -211,21 +211,21 @@ export function ArabicShapingPanel({
                   <th className="py-2 px-3 text-start">{tr('Final', 'نهاية')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#3A3E47]">
+              <tbody className="divide-y divide-line-default">
                 {filteredMatrix.map((row) => (
-                  <tr key={row.baseUnicode} className="hover:bg-[#242830]">
+                  <tr key={row.baseUnicode} className="hover:bg-surface-raised">
                     <td className="py-1.5 px-3">
-                      <span className="font-arabic-specimen text-base text-[#DCE0E8] me-2" dir="rtl">
+                      <span className="font-arabic-specimen text-base text-ink-primary me-2" dir="rtl">
                         {row.baseChar}
                       </span>
-                      <span className="text-[#DCE0E8] font-medium">
+                      <span className="text-ink-primary font-medium">
                         {locale === 'ar' ? row.arabicName : row.transliteration}
                       </span>
-                      <span dir="ltr" className="font-mono text-[10px] text-[#8E95A2] ms-1.5">
+                      <span dir="ltr" className="font-mono text-[10px] text-ink-muted ms-1.5">
                         {row.baseUnicode}
                       </span>
                     </td>
-                    <td className="py-1.5 px-3 text-[11px] text-[#B8BEC9] whitespace-nowrap">
+                    <td className="py-1.5 px-3 text-[11px] text-ink-secondary whitespace-nowrap">
                       {localizeJoiningType(row.joiningType, locale)}
                     </td>
                     {(['isolated', 'initial', 'medial', 'final'] as const).map((formKey) => {
@@ -239,14 +239,14 @@ export function ArabicShapingPanel({
                       }
                       const statusColor =
                         slot.status === 'ready'
-                          ? 'text-[#8CC63F]'
+                          ? 'text-accent-primary'
                           : slot.status === 'imported'
-                            ? 'text-[#D9F99D]'
+                            ? 'text-accent-bright'
                             : slot.status === 'needs_review'
-                              ? 'text-[#E6C47A]'
+                              ? 'text-status-warn-soft'
                               : slot.status === 'invalid'
-                                ? 'text-[#FECACA]'
-                                : 'text-[#8E95A2]';
+                                ? 'text-status-danger-soft'
+                                : 'text-ink-muted';
 
                       return (
                         <td key={formKey} className="py-1.5 px-3 whitespace-nowrap">
@@ -259,7 +259,7 @@ export function ArabicShapingPanel({
                             <button
                               type="button"
                               onClick={() => onOpenGlyph(slot.id)}
-                              className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#DCE0E8] hover:text-[#8CC63F] cursor-pointer"
+                              className="inline-flex items-center gap-1.5 font-mono text-[11px] text-ink-primary hover:text-accent-primary cursor-pointer"
                             >
                               <span dir="ltr">{slot.productionName}</span>
                               <span className={`text-[10px] ${statusColor}`}>
@@ -281,10 +281,10 @@ export function ArabicShapingPanel({
           {/* 1. Compact Preset Selector */}
           <section className="space-y-2.5" data-testid="shaping-presets-section">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-xs font-semibold text-[#DCE0E8]">
+              <h2 className="text-xs font-semibold text-ink-primary">
                 {tr('Presets', 'القوالب')}
               </h2>
-              <span className="text-[11px] font-mono tabular-nums text-[#8E95A2]">
+              <span className="text-[11px] font-mono tabular-nums text-ink-muted">
                 {readiness.requiredPositionalImported}/{readiness.requiredPositionalTotal} {tr('imported', 'مستورد')} ·{' '}
                 {readiness.requiredPositionalReady} {tr('ready', 'جاهز')}
               </span>
@@ -311,17 +311,17 @@ export function ArabicShapingPanel({
                     }
                     className={`text-start px-3.5 py-2.5 rounded-none border transition-colors cursor-pointer flex items-center justify-between gap-2 ${
                       active
-                        ? 'bg-[#1D2817] border-[#4A6B29] text-[#DCE0E8]'
-                        : 'studio-btn text-[#B8BEC9]'
+                        ? 'bg-accent-surface border-accent-border text-ink-primary'
+                        : 'studio-btn text-ink-secondary'
                     }`}
                   >
                     <div className="min-w-0">
                       <div className="text-xs font-semibold truncate">{localized.label}</div>
-                      <div dir="ltr" className="text-[10px] font-mono text-[#8E95A2] truncate mt-0.5 text-start">
+                      <div dir="ltr" className="text-[10px] font-mono text-ink-muted truncate mt-0.5 text-start">
                         {preset.featuresSummary}
                       </div>
                     </div>
-                    {active && <Check weight="fill" className="w-3.5 h-3.5 text-[#8CC63F] shrink-0" />}
+                    {active && <Check weight="fill" className="w-3.5 h-3.5 text-accent-primary shrink-0" />}
                   </button>
                 );
               })}
@@ -329,32 +329,32 @@ export function ArabicShapingPanel({
           </section>
 
           {/* 2. OpenType Feature Switches */}
-          <section className="bg-[#1B1E24] border border-[#434853] rounded-none divide-y divide-[#3A3E47]">
-            <div className="px-4 py-2.5 bg-[#2A2E37] flex items-center justify-between gap-3">
-              <h2 className="text-xs font-semibold text-[#DCE0E8]">
+          <section className="bg-surface-panel border border-line-default rounded-none divide-y divide-line-default">
+            <div className="px-4 py-2.5 bg-surface-hover flex items-center justify-between gap-3">
+              <h2 className="text-xs font-semibold text-ink-primary">
                 {tr('Features', 'الميزات')}
               </h2>
-              <span className="text-[11px] font-mono text-[#8E95A2] tabular-nums">
+              <span className="text-[11px] font-mono text-ink-muted tabular-nums">
                 {dualCount} {tr('dual', 'ثنائي')} · {rightCount} {tr('right', 'يميني')} · {nonJoinCount} {tr('isolated', 'منفصل')}
               </span>
             </div>
 
-            <div className="grid grid-cols-1 @[420px]:grid-cols-2 @[740px]:grid-cols-3 divide-y @[420px]:divide-y-0 @[420px]:divide-x divide-[#3A3E47] text-xs">
+            <div className="grid grid-cols-1 @[420px]:grid-cols-2 @[740px]:grid-cols-3 divide-y @[420px]:divide-y-0 @[420px]:divide-x divide-line-default text-xs">
               {readiness.features.map((feat) => (
                 <label
                   key={feat.key}
                   data-testid={`shaping-toggle-${feat.key}`}
-                  className={`flex items-center justify-between gap-3 px-4 py-2.5 border-b border-[#3A3E47] ${
+                  className={`flex items-center justify-between gap-3 px-4 py-2.5 border-b border-line-default ${
                     feat.supportedByCoverage
                       ? feat.enabled
-                        ? 'bg-[#1D2817]/60 text-[#DCE0E8] cursor-pointer'
-                        : 'text-[#B8BEC9] hover:bg-[#242830] cursor-pointer'
-                      : 'text-[#6E7685] cursor-not-allowed'
+                        ? 'bg-accent-surface/60 text-ink-primary cursor-pointer'
+                        : 'text-ink-secondary hover:bg-surface-raised cursor-pointer'
+                      : 'text-ink-dim cursor-not-allowed'
                   }`}
                 >
                   <div className="min-w-0">
-                    <div className="font-medium text-[#DCE0E8] truncate">{feat.title}</div>
-                    <div className="text-[10px] font-mono text-[#8E95A2] tabular-nums truncate mt-0.5">
+                    <div className="font-medium text-ink-primary truncate">{feat.title}</div>
+                    <div className="text-[10px] font-mono text-ink-muted tabular-nums truncate mt-0.5">
                       {feat.tag} ·{' '}
                       {feat.supportedByCoverage
                         ? `${feat.importedSlots}/${feat.totalSlots}`
@@ -380,10 +380,10 @@ export function ArabicShapingPanel({
           {ligatureGlyphs.length > 0 && (
             <section className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-xs font-semibold text-[#DCE0E8]">
+                <h2 className="text-xs font-semibold text-ink-primary">
                   {tr('Lam-Alef (rlig)', 'رباط لام ألف (rlig)')}
                 </h2>
-                <span className="text-[11px] font-mono tabular-nums text-[#8E95A2]">
+                <span className="text-[11px] font-mono tabular-nums text-ink-muted">
                   {readiness.ligatureReady}/{readiness.ligatureTotal} {tr('ready', 'جاهز')}
                 </span>
               </div>
@@ -397,14 +397,14 @@ export function ArabicShapingPanel({
                     className="studio-btn rounded-none px-3 py-2 text-start cursor-pointer flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
-                      <div dir="ltr" className="text-[11px] font-mono text-[#DCE0E8] truncate text-start">
+                      <div dir="ltr" className="text-[11px] font-mono text-ink-primary truncate text-start">
                         {lig.productionName}
                       </div>
-                      <div className="text-[10px] text-[#8E95A2] truncate">
+                      <div className="text-[10px] text-ink-muted truncate">
                         {localizeGlyphStatus(lig.status, locale)}
                       </div>
                     </div>
-                    <span className="font-arabic-specimen text-lg text-[#DCE0E8] shrink-0" dir="rtl">
+                    <span className="font-arabic-specimen text-lg text-ink-primary shrink-0" dir="rtl">
                       {lig.referenceDisplay}
                     </span>
                   </button>

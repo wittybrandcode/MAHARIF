@@ -17,6 +17,10 @@ import type {
   SnapTarget,
   ValidationIssue,
 } from '../domain/types';
+import { translateKey, type DictionaryKey } from './dictionaries';
+
+export type { DictionaryKey };
+export { STUDIO_DICTIONARIES, STUDIO_DICTIONARY, translateKey } from './dictionaries';
 
 export type UiLocale = 'en' | 'ar';
 
@@ -73,6 +77,7 @@ export function localizeSectionTitle(section: NavigationSection, locale: UiLocal
     projects: { en: 'Projects', ar: 'المشاريع' },
     inventory: { en: 'Inventory', ar: 'المخزون' },
     workspace: { en: 'Workspace', ar: 'الرسم' },
+    bridge: { en: 'AI Bridge', ar: 'جسر Illustrator' },
     metrics: { en: 'Metrics & Kerning', ar: 'المقاييس والتقارب' },
     kerning: { en: 'Kerning', ar: 'التقارب' },
     shaping: { en: 'Arabic Shaping', ar: 'الربط' },
@@ -93,6 +98,8 @@ export function localizeGlyphCategory(category: GlyphCategory, locale: UiLocale)
     punctuation: { en: 'Punctuation', ar: 'علامات الترقيم' },
     ligatures: { en: 'Ligatures', ar: 'التراكيب (لام ألف)' },
     alternates: { en: 'Optional Alternates', ar: 'البدائل الاختيارية' },
+    ornaments: { en: 'Ornaments', ar: 'الزخارف' },
+    symbols: { en: 'Symbols', ar: 'الرموز' },
   };
   return map[category][locale];
 }
@@ -182,6 +189,7 @@ export interface UiLocaleContextValue {
   setLocale: (next: UiLocale) => void;
   toggleLocale: () => void;
   tr: (en: string, ar: string) => string;
+  t: (key: DictionaryKey, vars?: Readonly<Record<string, string | number>>) => string;
 }
 
 const UiLocaleContext = createContext<UiLocaleContextValue>({
@@ -189,6 +197,7 @@ const UiLocaleContext = createContext<UiLocaleContextValue>({
   setLocale: () => undefined,
   toggleLocale: () => undefined,
   tr: (en) => en,
+  t: (key, vars) => translateKey(key, 'en', vars),
 });
 
 function applyDocumentUiLocale(locale: UiLocale): void {
@@ -224,10 +233,15 @@ export function UiLocaleProvider({ children }: { children: ReactNode }) {
   }, [locale]);
 
   const tr = useCallback((en: string, ar: string) => (locale === 'ar' ? ar : en), [locale]);
+  const t = useCallback(
+    (key: DictionaryKey, vars?: Readonly<Record<string, string | number>>) =>
+      translateKey(key, locale, vars),
+    [locale],
+  );
 
   const value = useMemo<UiLocaleContextValue>(
-    () => ({ locale, setLocale, toggleLocale, tr }),
-    [locale, setLocale, toggleLocale, tr],
+    () => ({ locale, setLocale, toggleLocale, tr, t }),
+    [locale, setLocale, toggleLocale, tr, t],
   );
 
   return <UiLocaleContext.Provider value={value}>{children}</UiLocaleContext.Provider>;

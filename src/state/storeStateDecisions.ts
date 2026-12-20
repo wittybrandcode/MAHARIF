@@ -249,3 +249,219 @@ export function removeOwnArtworkFromGlyph(
     status: nextStatus,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Unified Project-Level Transaction & Undo/Redo History Decisions (Wave 2)
+// ---------------------------------------------------------------------------
+
+export type ProjectCacheInvalidationScope = 'none' | 'compile' | 'all';
+
+export interface ProjectHistoryEntry {
+  label: string;
+  beforeProject: FontProject;
+  coalesceKey?: string;
+  timestamp: number;
+}
+
+export interface ProjectHistoryStack {
+  past: ProjectHistoryEntry[];
+  future: ProjectHistoryEntry[];
+}
+
+export const MAX_PROJECT_HISTORY_DEPTH = 40;
+export const DEFAULT_COALESCE_WINDOW_MS = 1200;
+
+export function createEmptyProjectHistory(): ProjectHistoryStack {
+  return { past: [], future: [] };
+}
+
+/**
+ * Pure recipe evaluator: returns null if the recipe produced a strict reference no-op,
+ * otherwise returns an immutable updated project stamped with `updatedAt`.
+ */
+export function resolveNextProjectOnMutation(
+  current: FontProject,
+  recipe: (project: FontProject) => FontProject,
+  nowIso: string = new Date().toISOString(),
+): FontProject | null {
+  const next = recipe(current);
+  if (next === current) {
+    return null;
+  }
+  return {
+    ...next,
+    updatedAt: nowIso,
+  };
+}
+
+/**
+ * Pushes a project-level undo entry for `projectId`.
+ * Consecutive mutations sharing the same `coalesceKey` within `coalesceWindowMs`
+ * collapse into a single undo step while preserving the original `beforeProject`.
+ */
+export function pushProjectHistoryEntry(
+  historyByProject: Readonly<Record<string, ProjectHistoryStack>>,
+  projectId: string | null | undefined,
+  entry: ProjectHistoryEntry,
+  maxDepth: number = MAX_PROJECT_HISTORY_DEPTH,
+  coalesceWindowMs: number = DEFAULT_COALESCE_WINDOW_MS,
+): Record<string, ProjectHistoryStack> {
+  if (!projectId) {
+    return historyByProject as Record<string, ProjectHistoryStack>;
+  }
+  const existing = historyByProject[projectId] ?? createEmptyProjectHistory();
+  const prevPast = existing.past;
+  const last = prevPast[prevPast.length - 1];
+
+  const canCoalesce =
+    Boolean(entry.coalesceKey) &&
+    Boolean(last?.coalesceKey) &&
+    last.coalesceKey === entry.coalesceKey &&
+    entry.timestamp - last.timestamp <= coalesceWindowMs;
+
+  let nextPast: ProjectHistoryEntry[];
+  if (canCoalesce && last) {
+    nextPast = [
+      ...prevPast.slice(0, -1),
+      {
+        ...last,
+        label: entry.label,
+        timestamp: entry.timestamp,
+      },
+    ];
+  } else {
+    nextPast = [...prevPast, entry];
+    if (nextPast.length > maxDepth) {
+      nextPast = nextPast.slice(nextPast.length - maxDepth);
+    }
+  }
+
+  return {
+    ...historyByProject,
+    [projectId]: {
+      past: nextPast,
+      future: [],
+    },
+  };
+}
+
+export function stepUndoProjectHistory(
+  historyByProject: Readonly<Record<string, ProjectHistoryStack>>,
+  projectId: string | null | undefined,
+  currentProject: FontProject,
+  nowMs: number = Date.now(),
+  maxDepth: number = MAX_PROJECT_HISTORY_DEPTH,
+): {
+  nextHistoryByProject: Record<string, ProjectHistoryStack>;
+  restoredProject: FontProject | null;
+  undoneLabel: string | null;
+} {
+  if (!projectId) {
+    return {
+      nextHistoryByProject: historyByProject as Record<string, ProjectHistoryStack>,
+      restoredProject: null,
+      undoneLabel: null,
+    };
+  }
+  const existing = historyByProject[projectId];
+  if (!existing || existing.past.length === 0) {
+    return {
+      nextHistoryByProject: historyByProject as Record<string, ProjectHistoryStack>,
+      restoredProject: null,
+      undoneLabel: null,
+    };
+  }
+
+  const popped = existing.past[existing.past.length - 1];
+  const nextPast = existing.past.slice(0, -1);
+  let nextFuture: ProjectHistoryEntry[] = [
+    ...existing.future,
+    {
+      label: popped.label,
+      beforeProject: currentProject,
+      timestamp: nowMs,
+    },
+  ];
+  if (nextFuture.length > maxDepth) {
+    nextFuture = nextFuture.slice(nextFuture.length - maxDepth);
+  }
+
+  return {
+    nextHistoryByProject: {
+      ...historyByProject,
+      [projectId]: {
+        past: nextPast,
+        future: nextFuture,
+      },
+    },
+    restoredProject: popped.beforeProject,
+    undoneLabel: popped.label,
+  };
+}
+
+export function stepRedoProjectHistory(
+  historyByProject: Readonly<Record<string, ProjectHistoryStack>>,
+  projectId: string | null | undefined,
+  currentProject: FontProject,
+  nowMs: number = Date.now(),
+  maxDepth: number = MAX_PROJECT_HISTORY_DEPTH,
+): {
+  nextHistoryByProject: Record<string, ProjectHistoryStack>;
+  restoredProject: FontProject | null;
+  redoneLabel: string | null;
+} {
+  if (!projectId) {
+    return {
+      nextHistoryByProject: historyByProject as Record<string, ProjectHistoryStack>,
+      restoredProject: null,
+      redoneLabel: null,
+    };
+  }
+  const existing = historyByProject[projectId];
+  if (!existing || existing.future.length === 0) {
+    return {
+      nextHistoryByProject: historyByProject as Record<string, ProjectHistoryStack>,
+      restoredProject: null,
+      redoneLabel: null,
+    };
+  }
+
+  const popped = existing.future[existing.future.length - 1];
+  const nextFuture = existing.future.slice(0, -1);
+  let nextPast: ProjectHistoryEntry[] = [
+    ...existing.past,
+    {
+      label: popped.label,
+      beforeProject: currentProject,
+      timestamp: nowMs,
+    },
+  ];
+  if (nextPast.length > maxDepth) {
+    nextPast = nextPast.slice(nextPast.length - maxDepth);
+  }
+
+  return {
+    nextHistoryByProject: {
+      ...historyByProject,
+      [projectId]: {
+        past: nextPast,
+        future: nextFuture,
+      },
+    },
+    restoredProject: popped.beforeProject,
+    redoneLabel: popped.label,
+  };
+}
+
+export function clearProjectHistoryForProject(
+  historyByProject: Readonly<Record<string, ProjectHistoryStack>>,
+  projectId: string,
+): Record<string, ProjectHistoryStack> {
+  if (!(projectId in historyByProject)) {
+    return historyByProject as Record<string, ProjectHistoryStack>;
+  }
+  const next = { ...historyByProject };
+  delete next[projectId];
+  return next;
+}
+

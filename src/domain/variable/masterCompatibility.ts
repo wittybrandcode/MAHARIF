@@ -1,7 +1,9 @@
 import {
+  analyzeGlyphWinding,
   classifyWindingDirection,
   computeSubpathSignedArea,
   parseSubpaths,
+  serializeSubpaths,
   type ParsedSubpath,
   type PathSegment,
 } from '../pathGeometry';
@@ -53,6 +55,12 @@ export interface MasterCompatibilityOptions {
   autoRepairWinding?: boolean;
   autoRepairStartPoint?: boolean;
   allowSegmentTypePromotion?: boolean;
+  /**
+   * When true, also canonicalizes the default master's contour winding to CFF
+   * convention (outer CCW / counter CW) via strict topology-preserving reversal
+   * before aligning secondary masters (used by the Variable Font compiler).
+   */
+  canonicalizeDefaultWinding?: boolean;
 }
 
 export interface MasterCompatibilityReport {
@@ -387,6 +395,31 @@ export function checkGlyphMasterCompatibility(
           segments: [...sp.segments],
         });
       }
+    }
+  }
+
+  // 2b. Optional topology-preserving canonical CFF winding normalization on the default master:
+  //     guarantees outer contours run CCW and inner counters run CW before secondary master
+  //     alignment and TrueType reversal, without ever altering contour or segment counts.
+  const canonicalizeDefaultWinding = options.canonicalizeDefaultWinding ?? false;
+  if (autoRepairWinding && canonicalizeDefaultWinding && contourCount > 0) {
+    const defaultSerialized = normalizedByMaster[defaultMasterId].map((sp) =>
+      serializeSubpaths([sp]),
+    );
+    const defaultWindingReport = analyzeGlyphWinding(defaultSerialized);
+    for (const cInfo of defaultWindingReport.contours) {
+      if (!cInfo.hasWindingConflict || !cInfo.expectedDirection) continue;
+      const ci = cInfo.pathIndex;
+      if (ci < 0 || ci >= contourCount) continue;
+      normalizedByMaster[defaultMasterId][ci] = reverseClosedSubpathStrict(
+        normalizedByMaster[defaultMasterId][ci],
+      );
+      repairs.push({
+        masterId: defaultMasterId,
+        contourIndex: ci,
+        action: 'reversed_winding',
+        detail: `Canonicalized default master contour #${ci} (${cInfo.role}: ${cInfo.direction} -> ${cInfo.expectedDirection}) while preserving topology.`,
+      });
     }
   }
 

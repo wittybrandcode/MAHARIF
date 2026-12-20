@@ -106,16 +106,16 @@ export function FamilyOpticalBalancePanel({
     <div
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
       data-testid="family-optical-balance-panel"
-      className="bg-[#20242C] border border-[#434853] rounded-none overflow-hidden"
+      className="bg-[#20242C] border border-line-default rounded-none overflow-hidden"
     >
       {/* Header Bar */}
-      <div className="px-3 py-1.5 border-b border-[#3A3E47] bg-[#242830] flex flex-wrap items-center justify-between gap-2">
+      <div className="px-3 py-1.5 border-b border-line-default bg-surface-raised flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <Scales weight="bold" className="w-3.5 h-3.5 text-[#8CC63F] shrink-0" />
-          <span className="text-xs font-bold text-[#ECEFF4] whitespace-nowrap">
+          <Scales weight="bold" className="w-3.5 h-3.5 text-accent-primary shrink-0" />
+          <span className="text-xs font-bold text-ink-primary whitespace-nowrap">
             {tr('Family Optical Balance', 'موازنة الهوامش البصرية للعائلة')}
           </span>
-          <span className="hidden md:inline text-[10.5px] text-[#8E95A2]">
+          <span className="hidden md:inline text-[10.5px] text-ink-muted">
             ·{' '}
             {tr(
               'Non-destructive — saves an automatic restore point before applying',
@@ -136,11 +136,11 @@ export function FamilyOpticalBalancePanel({
       </div>
 
       {/* Controls Strip */}
-      <div className="px-3 py-2 border-b border-[#323741] bg-[#1B1E24] flex flex-wrap items-center justify-between gap-2.5">
+      <div className="px-3 py-2 border-b border-[#323741] bg-surface-panel flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Scope Selector */}
           <div className="flex items-center gap-1.5">
-            <span className="text-[10.5px] text-[#8E95A2] whitespace-nowrap">
+            <span className="text-[10.5px] text-ink-muted whitespace-nowrap">
               {tr('Scope', 'النطاق')}
             </span>
             <div className="studio-segmented h-6">
@@ -158,8 +158,8 @@ export function FamilyOpticalBalancePanel({
                   onClick={() => setScope(opt.id)}
                   className={`h-full px-2 text-[10.5px] cursor-pointer whitespace-nowrap transition-colors ${
                     scope === opt.id
-                      ? 'bg-[#2C313C] text-[#ECEFF4] font-semibold'
-                      : 'text-[#8E95A2] hover:bg-[#232731] hover:text-[#DCE0E8]'
+                      ? 'bg-surface-hover text-ink-primary font-semibold'
+                      : 'text-ink-muted hover:bg-surface-elevated hover:text-ink-primary'
                   }`}
                 >
                   {opt.label}
@@ -172,7 +172,7 @@ export function FamilyOpticalBalancePanel({
           <div className="flex items-center gap-1.5">
             <label
               htmlFor="optical-balance-target-input"
-              className="text-[10.5px] text-[#8E95A2] whitespace-nowrap"
+              className="text-[10.5px] text-ink-muted whitespace-nowrap"
             >
               {tr('Target Sidebearing', 'الهامش المستهدف')}
             </label>
@@ -186,8 +186,8 @@ export function FamilyOpticalBalancePanel({
                     onClick={() => setTargetSidebearing(preset)}
                     className={`h-full px-1.5 text-[10.5px] font-mono tabular-nums cursor-pointer transition-colors ${
                       targetSidebearing === preset
-                        ? 'bg-[#8CC63F]/20 text-[#8CC63F] font-bold'
-                        : 'text-[#8E95A2] hover:bg-[#232731] hover:text-[#DCE0E8]'
+                        ? 'bg-accent-primary/20 text-accent-primary font-bold'
+                        : 'text-ink-muted hover:bg-surface-elevated hover:text-ink-primary'
                     }`}
                   >
                     {preset}u
@@ -215,7 +215,7 @@ export function FamilyOpticalBalancePanel({
           </div>
 
           {/* Respect Links Toggle */}
-          <label className="inline-flex items-center gap-1.5 text-[11px] text-[#B8BEC9] cursor-pointer select-none whitespace-nowrap">
+          <label className="inline-flex items-center gap-1.5 text-[11px] text-ink-secondary cursor-pointer select-none whitespace-nowrap">
             <StudioCheckbox
               data-testid="optical-balance-respect-links"
               checked={respectMetricLinks}
@@ -241,30 +241,30 @@ export function FamilyOpticalBalancePanel({
       </div>
 
       {/* Live Preview Table */}
-      <div className="bg-[#16181D]">
-        <div className="px-3.5 py-1.5 border-b border-[#2B303A] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8E95A2]">
+      <div className="bg-surface-well">
+        <div className="px-3.5 py-1.5 border-b border-surface-hover flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
           <span>
             {tr('Affected glyphs:', 'المحارف المتأثرة:')}{' '}
-            <span dir="ltr" className="font-mono tabular-nums text-[#ECEFF4] font-semibold">
+            <span dir="ltr" className="font-mono tabular-nums text-ink-primary font-semibold">
               {plan.proposals.length}
             </span>
             {' · '}
             {tr('Evaluated:', 'المفحوصة:')}{' '}
-            <span dir="ltr" className="font-mono tabular-nums text-[#B8BEC9]">
+            <span dir="ltr" className="font-mono tabular-nums text-ink-secondary">
               {plan.evaluatedCount}
             </span>
             {plan.skippedMarksCount > 0 && (
               <>
                 {' · '}
                 {tr('Marks protected:', 'حركات محمية:')}{' '}
-                <span dir="ltr" className="font-mono tabular-nums text-[#B8BEC9]">
+                <span dir="ltr" className="font-mono tabular-nums text-ink-secondary">
                   {plan.skippedMarksCount}
                 </span>
               </>
             )}
           </span>
           {plan.usedEstimatedFallback && (
-            <span className="text-[10.5px] text-[#7D8596]">
+            <span className="text-[10.5px] text-ink-subtle">
               {tr(
                 'Connecting Arabic seams stay untouched; undrawn slots harmonize directly to target',
                 'وصلات الحروف العربية تبقى ثابتة؛ الخانات الفارغة تُضبط مباشرة على الهدف',
@@ -274,7 +274,7 @@ export function FamilyOpticalBalancePanel({
         </div>
 
         {plan.proposals.length === 0 ? (
-          <div className="px-4 py-4 text-center text-xs text-[#8E95A2]">
+          <div className="px-4 py-4 text-center text-xs text-ink-muted">
             {tr(
               `All ${plan.evaluatedCount} evaluated glyphs already match the ${targetSidebearing}u optical target.`,
               `جميع المحارف المفحوصة (${plan.evaluatedCount}) مطابقة بالفعل للهدف البصري ${targetSidebearing}u.`,
@@ -291,16 +291,16 @@ export function FamilyOpticalBalancePanel({
                 type="button"
                 data-testid={`optical-balance-row-${row.productionName}`}
                 onClick={() => onSelectGlyph(row.glyphId)}
-                className="w-full px-3 py-1 flex items-center justify-between gap-3 text-xs hover:bg-[#1E232C] transition-colors text-start cursor-pointer"
+                className="w-full px-3 py-1 flex items-center justify-between gap-3 text-xs hover:bg-surface-panel transition-colors text-start cursor-pointer"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span
                     dir="rtl"
-                    className="font-arabic-specimen text-base text-[#ECEFF4] w-7 text-center shrink-0"
+                    className="font-arabic-specimen text-base text-ink-primary w-7 text-center shrink-0"
                   >
                     {row.referenceDisplay}
                   </span>
-                  <span dir="ltr" className="font-mono text-[11px] text-[#DCE0E8] truncate">
+                  <span dir="ltr" className="font-mono text-[11px] text-ink-primary truncate">
                     {row.productionName}
                   </span>
                 </div>
@@ -309,47 +309,47 @@ export function FamilyOpticalBalancePanel({
                   dir="ltr"
                   className="flex items-center gap-4 font-mono tabular-nums text-[11px] shrink-0"
                 >
-                  <span className="text-[#8E95A2]">
+                  <span className="text-ink-muted">
                     LSB{' '}
-                    <span className="text-[#7D8596]">{row.beforeLsb}</span>
-                    <span className="mx-1 text-[#565E6E]">→</span>
+                    <span className="text-ink-subtle">{row.beforeLsb}</span>
+                    <span className="mx-1 text-line-strong">→</span>
                     <span
                       className={
                         row.afterLsb !== row.beforeLsb
-                          ? 'text-[#38BDF8] font-semibold'
-                          : 'text-[#8E95A2]'
+                          ? 'text-status-info font-semibold'
+                          : 'text-ink-muted'
                       }
                     >
                       {row.afterLsb}
                     </span>
                   </span>
 
-                  <span className="text-[#8E95A2]">
+                  <span className="text-ink-muted">
                     RSB{' '}
-                    <span className="text-[#7D8596]">{row.beforeRsb}</span>
-                    <span className="mx-1 text-[#565E6E]">→</span>
+                    <span className="text-ink-subtle">{row.beforeRsb}</span>
+                    <span className="mx-1 text-line-strong">→</span>
                     <span
                       className={
                         row.afterRsb !== row.beforeRsb
-                          ? 'text-[#8CC63F] font-semibold'
-                          : 'text-[#8E95A2]'
+                          ? 'text-accent-primary font-semibold'
+                          : 'text-ink-muted'
                       }
                     >
                       {row.afterRsb}
                     </span>
                   </span>
 
-                  <span className="hidden sm:inline text-[#8E95A2]">
+                  <span className="hidden sm:inline text-ink-muted">
                     AW{' '}
-                    <span className="text-[#7D8596]">{row.beforeAw}</span>
-                    <span className="mx-1 text-[#565E6E]">→</span>
-                    <span className="text-[#ECEFF4] font-semibold">{row.afterAw}</span>
+                    <span className="text-ink-subtle">{row.beforeAw}</span>
+                    <span className="mx-1 text-line-strong">→</span>
+                    <span className="text-ink-primary font-semibold">{row.afterAw}</span>
                   </span>
                 </div>
               </button>
             ))}
             {plan.proposals.length > 60 && (
-              <div className="px-3.5 py-1.5 text-center text-[11px] text-[#8E95A2]">
+              <div className="px-3.5 py-1.5 text-center text-[11px] text-ink-muted">
                 {tr(
                   `+${plan.proposals.length - 60} more glyphs included when applied`,
                   `+${plan.proposals.length - 60} محرف إضافي سيتم تضمينها عند التطبيق`,

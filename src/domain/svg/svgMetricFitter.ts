@@ -1,9 +1,4 @@
 import { calculateAdvanceWidth } from '../fontUnits';
-import {
-  analyzeGlyphWinding,
-  autoFixGlyphWinding,
-  reverseSingleContour,
-} from '../pathGeometry';
 import type {
   BoundingBox,
   FontMetrics,
@@ -11,7 +6,7 @@ import type {
   GlyphDefinition,
   ValidationIssue,
 } from '../types';
-import { convertEvenOddPathsToNonZero } from '../vector/vectorBooleanOps';
+import { canonicalizeImportedSvgPaths } from '../vector/canonicalOutlinePipeline';
 import {
   computeSegmentsBounds,
   parseSvgPathToSegments,
@@ -299,53 +294,18 @@ export function inspectAndNormalizeSvg(
   const normalizedSegmentsList = scanned.extractedPaths.map((segs) =>
     transformSegments(segs, normalizeMatrix),
   );
-  const normalizedPathData = normalizedSegmentsList.map(serializeSegments);
-  const perPathFillRules = scanned.extractedPathFillRules.slice();
-  let evenOddConverted = false;
-
-  if (shouldConvertEvenOdd && scanned.fillRule === 'evenodd') {
-    for (let idx = 0; idx < normalizedPathData.length; idx += 1) {
-      const pathRule = perPathFillRules[idx] ?? scanned.fillRule;
-      if (pathRule !== 'evenodd') continue;
-      const converted = convertEvenOddPathsToNonZero([normalizedPathData[idx]]);
-      if (converted.normalizedPathData.length > 0) {
-        normalizedPathData[idx] = converted.normalizedPathData.join(' ');
-        perPathFillRules[idx] = 'nonzero';
-        evenOddConverted = true;
-      }
-    }
-  }
-
-  let strokeWindingAdjusted = false;
-  for (let idx = 0; idx < normalizedPathData.length; idx += 1) {
-    if (scanned.extractedPathFromStroke[idx]) {
-      normalizedPathData[idx] = autoFixGlyphWinding([normalizedPathData[idx]]).fixedPathData[0] ?? normalizedPathData[idx];
-      strokeWindingAdjusted = true;
-    }
-  }
-
-  const resolvedFillRule: 'nonzero' | 'evenodd' = evenOddConverted
-    ? 'nonzero'
-    : shouldConvertEvenOdd && scanned.fillRule === 'evenodd'
-      ? 'nonzero'
-      : scanned.fillRule;
-
-  if (resolvedFillRule === 'nonzero' && normalizedPathData.length > 0) {
-    const windingReport = analyzeGlyphWinding(normalizedPathData);
-    const overlappingOuterConflicts = windingReport.contours.filter(
-      (c) => c.role === 'outer' && c.overlapsOtherContour && c.hasWindingConflict,
-    );
-    if (overlappingOuterConflicts.length > 0) {
-      let aligned = normalizedPathData.slice();
-      for (const conflict of overlappingOuterConflicts) {
-        aligned = reverseSingleContour(aligned, conflict.pathIndex, conflict.subpathIndex);
-      }
-      for (let idx = 0; idx < normalizedPathData.length; idx += 1) {
-        normalizedPathData[idx] = aligned[idx] ?? normalizedPathData[idx];
-      }
-      strokeWindingAdjusted = true;
-    }
-  }
+  const rawNormalizedPaths = normalizedSegmentsList.map(serializeSegments);
+  const canonical = canonicalizeImportedSvgPaths(rawNormalizedPaths, {
+    fillRule: scanned.fillRule,
+    perPathFillRules: scanned.extractedPathFillRules,
+    perPathFromStroke: scanned.extractedPathFromStroke,
+    convertEvenOddToNonZero: shouldConvertEvenOdd,
+  });
+  const normalizedPathData = canonical.paths;
+  const perPathFillRules = canonical.perPathFillRules;
+  const evenOddConverted = canonical.stats.evenOddConverted;
+  const strokeWindingAdjusted = canonical.stats.strokeWindingAdjusted;
+  const resolvedFillRule = canonical.fillRule;
 
   const boundsInFontUnits =
     evenOddConverted || strokeWindingAdjusted

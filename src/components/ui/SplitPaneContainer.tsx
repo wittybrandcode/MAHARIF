@@ -304,17 +304,17 @@ export function SplitPaneContainer({
       onDoubleClick={handleDividerDoubleClick}
       onKeyDown={handleDividerKeyDown}
       style={{ touchAction: 'none' }}
-      className={`group relative shrink-0 flex items-center justify-center transition-colors select-none focus-visible:outline-1 focus-visible:outline-[#8CC63F] ${
+      className={`group relative shrink-0 flex items-center justify-center transition-colors select-none focus-visible:outline-1 focus-visible:outline-accent-primary ${
         direction === 'horizontal'
-          ? 'w-[6px] cursor-col-resize border-x border-[#3A3E47] hover:bg-[#8CC63F]/20'
-          : 'h-[6px] cursor-row-resize border-y border-[#3A3E47] hover:bg-[#8CC63F]/20'
-      } ${dragging ? 'bg-[#8CC63F]/45 border-[#8CC63F]/60' : 'bg-[#1A1D23]'}`}
+          ? 'w-[6px] cursor-col-resize border-x border-line-default hover:bg-accent-primary/20'
+          : 'h-[6px] cursor-row-resize border-y border-line-default hover:bg-accent-primary/20'
+      } ${dragging ? 'bg-accent-primary/45 border-accent-primary/60' : 'bg-[#1A1D23]'}`}
     >
       <span
         aria-hidden="true"
         className={`pointer-events-none transition-colors ${
           direction === 'horizontal' ? 'w-[2px] h-7' : 'h-[2px] w-7'
-        } ${dragging ? 'bg-[#8CC63F]' : 'bg-[#494F5C] group-hover:bg-[#8CC63F]'}`}
+        } ${dragging ? 'bg-accent-primary' : 'bg-line-strong group-hover:bg-accent-primary'}`}
       />
       {collapsible && (
         <button
@@ -327,7 +327,7 @@ export function SplitPaneContainer({
             e.stopPropagation();
             setCollapsedState(!isCollapsed);
           }}
-          className={`absolute z-10 flex items-center justify-center bg-[#2A2E37] border border-[#494F5C] text-[#B8BEC9] hover:bg-[#8CC63F] hover:border-[#B5E472] hover:text-[#0E1706] transition-colors cursor-pointer ${
+          className={`absolute z-10 flex items-center justify-center bg-surface-hover border border-line-strong text-ink-secondary hover:bg-accent-primary hover:border-accent-soft hover:text-accent-ink transition-colors cursor-pointer ${
             direction === 'horizontal' ? 'w-[14px] h-6' : 'h-[14px] w-6'
           }`}
         >

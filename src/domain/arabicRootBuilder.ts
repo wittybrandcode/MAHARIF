@@ -272,6 +272,69 @@ export function getArabicSiblingDerivationPairs(): Array<{
   return pairs;
 }
 
+export interface RootSiblingDerivationInfo {
+  rootKey: string;
+  labelEn: string;
+  labelAr: string;
+  sampleChar: string;
+  sourceProductionName: string;
+  targetNames: string[];
+  targetIds: string[];
+  emptyTargetCount: number;
+  existingTargetCount: number;
+}
+
+/**
+ * Returns the dotted/hamza Arabic siblings derived directly from a given root glyph slot
+ * (e.g. `beh` -> `teh`, `theh`; `beh.init` -> `teh.init`, `theh.init`, `noon.init`, `yeh.init`, `yehHamza.init`).
+ */
+export function getRootSiblingDerivationInfo(
+  project: FontProject,
+  sourceProductionName: string,
+): RootSiblingDerivationInfo | null {
+  for (const spec of ARABIC_CORE_ROOT_SPECS) {
+    for (const suffix of spec.forms) {
+      const candidateName = `${spec.rootKey}${suffix}`;
+      if (candidateName !== sourceProductionName) continue;
+      const targets = spec.derivedSiblingsBySuffix[suffix] ?? [];
+      if (targets.length === 0) return null;
+
+      const glyphsById = buildGlyphLookupMap(project.glyphs);
+      const byName = new Map(project.glyphs.map((g) => [g.productionName, g]));
+      const targetNames: string[] = [];
+      const targetIds: string[] = [];
+      let emptyTargetCount = 0;
+      let existingTargetCount = 0;
+
+      for (const name of targets) {
+        const dst = byName.get(name);
+        if (!dst) continue;
+        targetNames.push(dst.productionName);
+        targetIds.push(dst.id);
+        if (glyphHasResolvedArtwork(dst, glyphsById)) {
+          existingTargetCount += 1;
+        } else {
+          emptyTargetCount += 1;
+        }
+      }
+
+      if (targetNames.length === 0) return null;
+      return {
+        rootKey: spec.rootKey,
+        labelEn: spec.labelEn,
+        labelAr: spec.labelAr,
+        sampleChar: spec.sampleChar,
+        sourceProductionName: candidateName,
+        targetNames,
+        targetIds,
+        emptyTargetCount,
+        existingTargetCount,
+      };
+    }
+  }
+  return null;
+}
+
 export interface ArabicRootProgressSummary {
   totalRootSlots: number;
   drawnRootSlots: number;
@@ -352,6 +415,10 @@ export interface GenerateArabicSiblingsOptions {
   attachSmartDots?: boolean;
   /** Dot style used if master nuqta glyphs need to be created (default: 'diamond'). */
   dotStyle?: SmartDotStyle;
+  /** Optional filter: restrict generation to specific root keys (e.g. `['beh', 'hah']`). */
+  onlyRootKeys?: string[];
+  /** Optional filter: restrict generation to specific source glyph productionNames (e.g. `['beh.init']`). */
+  onlySourceNames?: string[];
 }
 
 export interface GenerateArabicSiblingsResult {
@@ -409,7 +476,18 @@ export function generateArabicSiblingsFromRoots(
 
   const patchByTargetId = new Map<string, GlyphDefinition>();
 
+  const onlyRootKeySet =
+    options.onlyRootKeys && options.onlyRootKeys.length > 0
+      ? new Set(options.onlyRootKeys)
+      : null;
+  const onlySourceNameSet =
+    options.onlySourceNames && options.onlySourceNames.length > 0
+      ? new Set(options.onlySourceNames)
+      : null;
+
   for (const pair of pairs) {
+    if (onlyRootKeySet && !onlyRootKeySet.has(pair.rootKey)) continue;
+    if (onlySourceNameSet && !onlySourceNameSet.has(pair.sourceName)) continue;
     const src = byName.get(pair.sourceName);
     const dst = byName.get(pair.targetName);
     if (!src || !dst) continue;

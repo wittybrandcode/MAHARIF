@@ -22,6 +22,10 @@ import type {
   ProjectSnapshot,
 } from '../domain/types';
 import type { ProjectRepository } from '../persistence/projectRepository';
+import type {
+  CommitProjectMutationAsyncFn,
+  CommitProjectMutationFn,
+} from './projectTransaction';
 import { resolveFallbackActiveProjectAfterDelete } from './storeStateDecisions';
 import { trStore, type StudioToast } from './storeUtils';
 
@@ -43,10 +47,8 @@ interface UseProjectCrudActionsParams {
   commitActiveProjectId: (nextId: string | null) => void;
   flushPendingAutosave: (excludeProjectId?: string) => Promise<void>;
   persistProjectImmediate: (project: FontProject) => Promise<void>;
-  updateActiveProject: (
-    updater: (current: FontProject) => FontProject,
-    immediate?: boolean,
-  ) => void;
+  commitProjectMutation: CommitProjectMutationFn;
+  commitProjectMutationAsync: CommitProjectMutationAsyncFn;
   loadSnapshotsForProject: (projectId: string) => Promise<ProjectSnapshot[]>;
   clearProjectWorkspaceHistory: (projectId: string) => void;
   setSnapshotsByProject: Dispatch<SetStateAction<Record<string, ProjectSnapshot[]>>>;
@@ -67,7 +69,8 @@ export function useProjectCrudActions({
   commitActiveProjectId,
   flushPendingAutosave,
   persistProjectImmediate,
-  updateActiveProject,
+  commitProjectMutation,
+  commitProjectMutationAsync,
   loadSnapshotsForProject,
   clearProjectWorkspaceHistory,
   setSnapshotsByProject,
@@ -173,24 +176,24 @@ export function useProjectCrudActions({
 
   const renameProject = useCallback(
     async (projectId: string, familyName: string, styleName: string) => {
-      const target = projectsRef.current.find((p) => p.id === projectId);
-      if (!target) return;
-      await flushPendingAutosave(projectId);
-      const updated: FontProject = {
-        ...target,
-        updatedAt: new Date().toISOString(),
-        metadata: {
-          ...target.metadata,
-          familyName: familyName.trim(),
-          styleName: styleName.trim(),
+      const updated = await commitProjectMutationAsync(
+        (target) => ({
+          ...target,
+          metadata: {
+            ...target.metadata,
+            familyName: familyName.trim(),
+            styleName: styleName.trim(),
+          },
+        }),
+        {
+          projectId,
+          label: trStore('Rename project', 'إعادة تسمية المشروع'),
+          immediate: true,
+          sortByUpdatedAt: true,
+          invalidateCache: 'compile',
         },
-      };
-      await persistProjectImmediate(updated);
-      commitProjects((prev) =>
-        prev
-          .map((p) => (p.id === projectId ? updated : p))
-          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
       );
+      if (!updated) return;
       notify(
         'success',
         trStore(
@@ -199,7 +202,7 @@ export function useProjectCrudActions({
         ),
       );
     },
-    [commitProjects, flushPendingAutosave, notify, persistProjectImmediate, projectsRef],
+    [commitProjectMutationAsync, notify],
   );
 
   const duplicateProject = useCallback(
@@ -223,16 +226,20 @@ export function useProjectCrudActions({
 
   const toggleArchiveProject = useCallback(
     async (projectId: string) => {
-      const target = projectsRef.current.find((p) => p.id === projectId);
-      if (!target) return;
-      await flushPendingAutosave(projectId);
-      const updated: FontProject = {
-        ...target,
-        archived: !target.archived,
-        updatedAt: new Date().toISOString(),
-      };
-      await persistProjectImmediate(updated);
-      commitProjects((prev) => prev.map((p) => (p.id === projectId ? updated : p)));
+      const updated = await commitProjectMutationAsync(
+        (target) => ({
+          ...target,
+          archived: !target.archived,
+        }),
+        {
+          projectId,
+          label: trStore('Archive / Restore project', 'أرشفة / استعادة المشروع'),
+          recordHistory: false,
+          immediate: true,
+          invalidateCache: 'none',
+        },
+      );
+      if (!updated) return;
       notify(
         'neutral',
         updated.archived
@@ -246,7 +253,7 @@ export function useProjectCrudActions({
             ),
       );
     },
-    [commitProjects, flushPendingAutosave, notify, persistProjectImmediate, projectsRef],
+    [commitProjectMutationAsync, notify],
   );
 
   const deleteProject = useCallback(
@@ -458,18 +465,26 @@ export function useProjectCrudActions({
 
   const upsertBuildJob = useCallback(
     (job: BuildJob) => {
-      updateActiveProject((project) => {
-        const exists = project.buildJobs.some((j) => j.id === job.id);
-        const updatedJobs = exists
-          ? project.buildJobs.map((j) => (j.id === job.id ? job : j))
-          : [job, ...project.buildJobs];
-        return {
-          ...project,
-          buildJobs: updatedJobs.slice(0, 20),
-        };
-      }, true);
+      commitProjectMutation(
+        (project) => {
+          const exists = project.buildJobs.some((j) => j.id === job.id);
+          const updatedJobs = exists
+            ? project.buildJobs.map((j) => (j.id === job.id ? job : j))
+            : [job, ...project.buildJobs];
+          return {
+            ...project,
+            buildJobs: updatedJobs.slice(0, 20),
+          };
+        },
+        {
+          label: trStore('Record build job', 'تسجيل عملية بناء'),
+          recordHistory: false,
+          immediate: true,
+          invalidateCache: 'none',
+        },
+      );
     },
-    [updateActiveProject],
+    [commitProjectMutation],
   );
 
   const openSampleDemoProject = useCallback(

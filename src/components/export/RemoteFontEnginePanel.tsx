@@ -82,8 +82,8 @@ export function RemoteFontEnginePanel({
 
   if (!shouldShowServerSection) {
     return (
-      <div className="rounded-[8px] border border-white/[0.07] bg-[#1A1E26] px-4 py-2.5 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-[11px] text-[#7D8594]">
+      <div className="rounded-none border border-white/[0.07] bg-surface-panel px-4 py-2.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-[11px] text-ink-subtle">
           <Cloud className="w-3.5 h-3.5" />
           <span>{tr('External Font Engine (Optional)', 'محرك البناء الخارجي (اختياري)')}</span>
         </div>
@@ -91,7 +91,7 @@ export function RemoteFontEnginePanel({
           type="button"
           data-testid="toggle-advanced-server-mode"
           onClick={() => onSetShowAdvancedServer(!showAdvancedServer)}
-          className="studio-btn h-6 px-2.5 text-[10.5px] rounded-[5px] cursor-pointer"
+          className="studio-btn h-6 px-2.5 text-[10.5px] rounded-none cursor-pointer"
         >
           {tr('Advanced Server Mode', 'وضع الخادم المتقدم')}
         </button>
@@ -102,13 +102,13 @@ export function RemoteFontEnginePanel({
   return (
     <section
       data-testid="external-font-engine-section"
-      className="rounded-[8px] border border-white/[0.08] bg-[#1A1E26] overflow-hidden divide-y divide-white/[0.06]"
+      className="rounded-none border border-white/[0.08] bg-surface-panel overflow-hidden divide-y divide-white/[0.06]"
     >
-      <div className="px-4 py-3 bg-[#181C24] flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-[12.5px] font-semibold text-[#F5F7FA]">
-          <TerminalWindow className="w-4 h-4 text-[#A8B0BE]" />
+      <div className="px-4 py-3 bg-surface-well flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-[12.5px] font-semibold text-ink-bright">
+          <TerminalWindow className="w-4 h-4 text-ink-secondary" />
           <span>{tr('External Font Engine', 'محرك البناء الخارجي')}</span>
-          <span className="text-[10.5px] font-mono text-[#7D8594] font-normal">
+          <span className="text-[10.5px] font-mono text-ink-subtle font-normal">
             {isConnected
               ? tr('Connected', 'متصل')
               : isMockMode
@@ -121,7 +121,7 @@ export function RemoteFontEnginePanel({
             type="button"
             disabled={checkingStatus}
             onClick={onRefreshStatus}
-            className="studio-btn h-6 px-2 text-[10px] rounded-[5px] flex items-center gap-1 cursor-pointer"
+            className="studio-btn h-6 px-2 text-[10px] rounded-none flex items-center gap-1 cursor-pointer"
           >
             <ArrowClockwise className={`w-3 h-3 ${checkingStatus ? 'animate-spin' : ''}`} />
             <span>{tr('Refresh', 'تحديث')}</span>
@@ -131,7 +131,7 @@ export function RemoteFontEnginePanel({
               type="button"
               data-testid="toggle-advanced-server-mode"
               onClick={() => onSetShowAdvancedServer(false)}
-              className="studio-btn h-6 px-2 text-[10px] rounded-[5px] cursor-pointer"
+              className="studio-btn h-6 px-2 text-[10px] rounded-none cursor-pointer"
             >
               {tr('Hide', 'إخفاء')}
             </button>
@@ -140,15 +140,15 @@ export function RemoteFontEnginePanel({
       </div>
 
       <div className="p-4 space-y-3 text-[11px]">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[#7D8594]">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-ink-subtle">
           <span>
             {tr('Required glyphs ready', 'المحارف الأساسية الجاهزة')}:{' '}
-            <span dir="ltr" className="font-mono text-[#E6E9EF]">
+            <span dir="ltr" className="font-mono text-ink-primary">
               {requiredReady}/{requiredTotal}
             </span>
           </span>
           <div className="flex items-center gap-3">
-            <label className="flex items-center gap-1.5 cursor-pointer text-[#E6E9EF]">
+            <label className="flex items-center gap-1.5 cursor-pointer text-ink-primary">
               <StudioCheckbox
                 checked={formatOtf}
                 onChange={(e) => onSetFormatOtf(e.target.checked)}
@@ -157,7 +157,7 @@ export function RemoteFontEnginePanel({
                 OTF
               </span>
             </label>
-            <label className="flex items-center gap-1.5 cursor-pointer text-[#E6E9EF]">
+            <label className="flex items-center gap-1.5 cursor-pointer text-ink-primary">
               <StudioCheckbox
                 checked={formatTtf}
                 onChange={(e) => onSetFormatTtf(e.target.checked)}
@@ -174,7 +174,7 @@ export function RemoteFontEnginePanel({
             type="button"
             disabled={!canSubmitBuild}
             onClick={onSubmitBuild}
-            className="studio-btn-elevated h-7 px-3 text-[11px] rounded-[5px] disabled:opacity-40 flex items-center gap-1.5 cursor-pointer"
+            className="studio-btn-elevated h-7 px-3 text-[11px] rounded-none disabled:opacity-40 flex items-center gap-1.5 cursor-pointer"
           >
             <Play className="w-3 h-3" />
             <span>
@@ -188,20 +188,20 @@ export function RemoteFontEnginePanel({
             type="button"
             disabled={!isEngineConfigured || validatingRemote}
             onClick={onRunRemoteValidation}
-            className="studio-btn h-7 px-3 text-[11px] rounded-[5px] disabled:opacity-40 cursor-pointer"
+            className="studio-btn h-7 px-3 text-[11px] rounded-none disabled:opacity-40 cursor-pointer"
           >
             {validatingRemote ? tr('Validating…', 'جارٍ الفحص…') : tr('Remote Validate', 'فحص الخادم')}
           </button>
         </div>
 
         {remoteError && (
-          <div className="px-3 py-2 rounded-[6px] bg-[#EF4444]/[0.09] border border-[#EF4444]/30 text-[#FCA5A5]">
+          <div className="px-3 py-2 rounded-none bg-status-danger/[0.09] border border-status-danger/30 text-status-danger-soft">
             {remoteError}
           </div>
         )}
 
         {remoteValidation && (
-          <div className="px-3 py-2 rounded-[6px] bg-[#14171D] border border-white/[0.06] text-[#E6E9EF]">
+          <div className="px-3 py-2 rounded-none bg-surface-base border border-white/[0.06] text-ink-primary">
             {remoteValidation.checkedBy}: {remoteValidation.issues.length}{' '}
             {tr('finding(s)', 'ملاحظات')}
           </div>
@@ -226,7 +226,7 @@ export function RemoteFontEnginePanel({
                 type="button"
                 disabled={!selectedArtifactId || runningShapeTest}
                 onClick={onRunShapeTest}
-                className="studio-btn h-6 px-2.5 text-[10px] rounded-[5px] disabled:opacity-40 cursor-pointer shrink-0"
+                className="studio-btn h-6 px-2.5 text-[10px] rounded-none disabled:opacity-40 cursor-pointer shrink-0"
               >
                 {runningShapeTest ? tr('Shaping…', 'جارٍ الاختبار…') : tr('Shape Test', 'اختبار الربط')}
               </button>
@@ -236,11 +236,11 @@ export function RemoteFontEnginePanel({
               dir="rtl"
               value={shapeTestText}
               onChange={(e) => onSetShapeTestText(e.target.value)}
-              className="w-full h-7 px-2.5 rounded-[5px] bg-[#111419] border border-white/[0.08] text-[11px] text-[#F5F7FA]"
+              className="w-full h-7 px-2.5 rounded-none bg-surface-input border border-white/[0.08] text-[11px] text-ink-bright"
             />
-            {shapeTestError && <p className="text-[#FCA5A5]">{shapeTestError}</p>}
+            {shapeTestError && <p className="text-status-danger-soft">{shapeTestError}</p>}
             {shapeTestResult && (
-              <p dir="ltr" className="text-[10px] font-mono text-[#A8DC63]">
+              <p dir="ltr" className="text-[10px] font-mono text-accent-soft">
                 {shapeTestResult.shaperVersion} · {shapeTestResult.glyphs.length} glyphs
               </p>
             )}
@@ -252,7 +252,7 @@ export function RemoteFontEnginePanel({
             {buildJobs.slice(0, 3).map((job) => (
               <div
                 key={job.id}
-                className="flex items-center justify-between text-[10px] font-mono text-[#7D8594]"
+                className="flex items-center justify-between text-[10px] font-mono text-ink-subtle"
               >
                 <span className="truncate">{job.id}</span>
                 <span>{job.status}</span>

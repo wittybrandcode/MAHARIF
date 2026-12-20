@@ -1,10 +1,5 @@
-import {
-  parseSubpaths,
-  prepareNormalizedPathsForFontExport,
-  reverseSubpath,
-  type ParsedSubpath,
-  type PathSegment,
-} from '../pathGeometry';
+import type { PathSegment } from '../pathGeometry';
+import { runCanonicalOutlinePipeline } from '../vector/canonicalOutlinePipeline';
 import {
   assembleSfntContainer,
   BinaryWriter,
@@ -139,83 +134,86 @@ export function convertCubicToQuadratic(
 
 /**
  * Converts normalized CFF-convention glyph paths (Y-up, outer CCW, counter CW)
- * into TrueType-convention quadratic contours (Y-up, outer CW, counter CCW).
+ * into TrueType-convention quadratic contours (Y-up, outer CW, counter CCW)
+ * via the unified canonical outline pipeline.
  */
 export function convertPathDataToTrueTypeContours(
   normalizedPathData: string[],
   transform: { scaleX: number; scaleY: number; offsetX: number; offsetY: number },
   tolerance = 1.0,
+  options?: { alreadyCanonicalized?: boolean },
 ): TtfContourPoint[][] {
   if (normalizedPathData.length === 0) return [];
 
-  const prepared = prepareNormalizedPathsForFontExport(normalizedPathData);
-  if (prepared.normalizedPathData.length === 0) return [];
-
-  const tx = (x: number) => Math.round(x * transform.scaleX + transform.offsetX);
-  const ty = (y: number) => Math.round(y * transform.scaleY + transform.offsetY);
+  const alreadyCanonicalized = options?.alreadyCanonicalized ?? false;
+  const canonical = runCanonicalOutlinePipeline(normalizedPathData, {
+    fillRule: 'nonzero',
+    convertEvenOddToNonZero: !alreadyCanonicalized,
+    sanitizeGeometry: !alreadyCanonicalized,
+    windingMode: alreadyCanonicalized ? 'none' : 'full',
+    targetWinding: 'truetype',
+    removeOverlaps: false,
+    transform,
+    coordinatePrecision: 'integer',
+  });
+  if (canonical.subpaths.length === 0) return [];
 
   const contours: TtfContourPoint[][] = [];
 
-  for (let pIdx = 0; pIdx < prepared.normalizedPathData.length; pIdx += 1) {
-    const subpaths = parseSubpaths(prepared.normalizedPathData[pIdx]);
-    for (let sIdx = 0; sIdx < subpaths.length; sIdx += 1) {
-      const sp: ParsedSubpath = subpaths[sIdx];
-      const ttfSp = reverseSubpath(sp);
+  for (const ttfSp of canonical.subpaths) {
+    const pts: TtfContourPoint[] = [];
+    let curX = ttfSp.startX;
+    let curY = ttfSp.startY;
+    pts.push({ x: curX, y: curY, onCurve: true });
 
-      const pts: TtfContourPoint[] = [];
-      let curX = tx(ttfSp.startX);
-      let curY = ty(ttfSp.startY);
-      pts.push({ x: curX, y: curY, onCurve: true });
+    const pushOnCurve = (x: number, y: number) => {
+      const last = pts[pts.length - 1];
+      if (last && last.onCurve && last.x === x && last.y === y) return;
+      pts.push({ x, y, onCurve: true });
+    };
 
-      const pushOnCurve = (x: number, y: number) => {
-        const last = pts[pts.length - 1];
-        if (last && last.onCurve && last.x === x && last.y === y) return;
-        pts.push({ x, y, onCurve: true });
-      };
-
-      for (const seg of ttfSp.segments as PathSegment[]) {
-        const ex = tx(seg.x);
-        const ey = ty(seg.y);
-        if (seg.type === 'L') {
-          pushOnCurve(ex, ey);
-        } else if (seg.type === 'Q') {
-          pts.push({ x: tx(seg.cx), y: ty(seg.cy), onCurve: false });
-          pushOnCurve(ex, ey);
-        } else {
-          const quads = convertCubicToQuadratic(
-            {
-              x0: curX,
-              y0: curY,
-              x1: tx(seg.x1),
-              y1: ty(seg.y1),
-              x2: tx(seg.x2),
-              y2: ty(seg.y2),
-              x3: ex,
-              y3: ey,
-            },
-            tolerance,
-          );
-          for (const q of quads) {
-            pts.push({ x: Math.round(q.cx), y: Math.round(q.cy), onCurve: false });
-            pushOnCurve(Math.round(q.x), Math.round(q.y));
-          }
+    for (const seg of ttfSp.segments as PathSegment[]) {
+      const ex = seg.x;
+      const ey = seg.y;
+      if (seg.type === 'L') {
+        pushOnCurve(ex, ey);
+      } else if (seg.type === 'Q') {
+        pts.push({ x: seg.cx, y: seg.cy, onCurve: false });
+        pushOnCurve(ex, ey);
+      } else {
+        const quads = convertCubicToQuadratic(
+          {
+            x0: curX,
+            y0: curY,
+            x1: seg.x1,
+            y1: seg.y1,
+            x2: seg.x2,
+            y2: seg.y2,
+            x3: ex,
+            y3: ey,
+          },
+          tolerance,
+        );
+        for (const q of quads) {
+          pts.push({ x: Math.round(q.cx), y: Math.round(q.cy), onCurve: false });
+          pushOnCurve(Math.round(q.x), Math.round(q.y));
         }
-        curX = ex;
-        curY = ey;
       }
+      curX = ex;
+      curY = ey;
+    }
 
-      if (
-        pts.length > 2 &&
-        pts[pts.length - 1].onCurve &&
-        pts[pts.length - 1].x === pts[0].x &&
-        pts[pts.length - 1].y === pts[0].y
-      ) {
-        pts.pop();
-      }
+    if (
+      pts.length > 2 &&
+      pts[pts.length - 1].onCurve &&
+      pts[pts.length - 1].x === pts[0].x &&
+      pts[pts.length - 1].y === pts[0].y
+    ) {
+      pts.pop();
+    }
 
-      if (pts.length >= 3) {
-        contours.push(pts);
-      }
+    if (pts.length >= 3) {
+      contours.push(pts);
     }
   }
 

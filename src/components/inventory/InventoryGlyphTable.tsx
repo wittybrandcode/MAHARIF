@@ -33,7 +33,7 @@ export function InventoryGlyphTable({
   onOpenImportModal,
   onOpenCardContextMenu,
 }: InventoryGlyphTableProps) {
-  const { locale, tr } = useUiLocale();
+  const { locale, tr, t } = useUiLocale();
   const glyphsById = useMemo(
     () => buildGlyphLookupMap(project.glyphs),
     [project.glyphs],
@@ -61,11 +61,11 @@ export function InventoryGlyphTable({
       data-virtualized={range.virtualized ? 'true' : 'false'}
       data-total-count={glyphs.length}
       data-rendered-count={visibleGlyphs.length}
-      className="bg-[#1A1E26] border border-white/[0.08] rounded-[8px] overflow-x-auto"
+      className="bg-surface-panel border border-white/[0.08] rounded-none overflow-x-auto"
     >
       <table className="w-full text-start border-collapse text-xs">
         <thead className="sticky top-0 z-10">
-          <tr className="border-b border-white/[0.07] bg-[#181C24] text-[10.5px] font-medium text-[#8E95A2]">
+          <tr className="border-b border-white/[0.07] bg-surface-well text-[10.5px] font-medium text-ink-muted">
             <th className="py-2.5 px-3 text-start">{tr('Ref', 'المرجع')}</th>
             <th className="py-2.5 px-3 text-start">{tr('Production Name', 'الاسم البرمجي')}</th>
             <th className="py-2.5 px-3 text-start">{tr('Arabic / Name', 'العربي / الاسم')}</th>
@@ -100,7 +100,7 @@ export function InventoryGlyphTable({
               >
                 <td className="py-2 px-3">
                   {glyphHasResolvedArtwork(glyph, glyphsById) ? (
-                    <div className="w-8 h-8 bg-[#0F1115] border border-white/[0.08] rounded-[4px] overflow-hidden">
+                    <div className="w-8 h-8 bg-surface-canvas border border-white/[0.08] rounded-none overflow-hidden">
                       <GlyphOutlineThumb
                         glyph={glyph}
                         fontMetrics={project.metrics}
@@ -109,7 +109,7 @@ export function InventoryGlyphTable({
                       />
                     </div>
                   ) : (
-                    <span dir="rtl" className="font-arabic-specimen text-lg text-[#8E95A2]">
+                    <span dir="rtl" className="font-arabic-specimen text-lg text-ink-muted">
                       {glyph.referenceDisplay}
                     </span>
                   )}
@@ -117,21 +117,21 @@ export function InventoryGlyphTable({
                 <td
                   dir="ltr"
                   className={`py-2 px-3 font-mono text-start ${
-                    isSelected ? 'text-[#A8DC63] font-semibold' : 'text-[#E5E9F0]'
+                    isSelected ? 'text-accent-soft font-semibold' : 'text-ink-primary'
                   }`}
                 >
                   {glyph.productionName}
                 </td>
-                <td className="py-2 px-3 text-[#C7CDD8]">
+                <td className="py-2 px-3 text-ink-secondary">
                   {glyph.transliteration}{' '}
-                  <span className="text-[#8E95A2]" dir="rtl">
+                  <span className="text-ink-muted" dir="rtl">
                     ({glyph.arabicName})
                   </span>
                 </td>
-                <td className="py-2 px-3 text-[#B8BEC9]">
+                <td className="py-2 px-3 text-ink-secondary">
                   {localizeGlyphForm(glyph.form, locale)}
                 </td>
-                <td dir="ltr" className="py-2 px-3 font-mono text-[11px] text-[#8E95A2] text-start">
+                <td dir="ltr" className="py-2 px-3 font-mono text-[11px] text-ink-muted text-start">
                   {glyph.unicode
                     ? `${glyph.unicode} (cmap)`
                     : `GSUB · ${glyph.openTypeFeature ?? 'sub'}`}
@@ -139,13 +139,13 @@ export function InventoryGlyphTable({
                 <td className="py-2 px-3">
                   <InventoryStatusIndicator status={glyph.status} locale={locale} />
                 </td>
-                <td dir="ltr" className="py-2 px-3 text-end font-mono tabular-nums text-[#E5E9F0]">
+                <td dir="ltr" className="py-2 px-3 text-end font-mono tabular-nums text-ink-primary">
                   {glyph.metrics.advanceWidth}
                 </td>
                 <td className="py-2 px-3 text-end">
                   <div className="inline-flex items-center gap-1">
                     <StudioTooltip
-                      label={glyph.asset ? tr('Replace SVG', 'استبدال SVG') : tr('Import SVG', 'استيراد SVG')}
+                      label={glyph.asset ? t('workspace.replaceSvg') : t('workspace.importSvg')}
                       side={locale === 'ar' ? 'right' : 'left'}
                     >
                       <button
@@ -159,7 +159,7 @@ export function InventoryGlyphTable({
                           onSelectGlyph(glyph.id);
                           onOpenImportModal(glyph.id);
                         }}
-                        className="p-1.5 studio-btn rounded-[5px] cursor-pointer"
+                        className="p-1.5 studio-btn rounded-none cursor-pointer"
                       >
                         {glyph.asset ? (
                           <ArrowsClockwise weight="regular" className="w-3.5 h-3.5" />
@@ -169,7 +169,7 @@ export function InventoryGlyphTable({
                       </button>
                     </StudioTooltip>
                     <StudioTooltip
-                      label={tr('Open in Workspace', 'فتح في مساحة الرسم')}
+                      label={t('common.openInWorkspace')}
                       side={locale === 'ar' ? 'right' : 'left'}
                     >
                       <button
@@ -182,7 +182,7 @@ export function InventoryGlyphTable({
                           e.stopPropagation();
                           onOpenWorkspace(glyph.id);
                         }}
-                        className="p-1.5 studio-btn-elevated text-[#A8DC63] rounded-[5px] cursor-pointer"
+                        className="p-1.5 studio-btn-elevated text-accent-soft rounded-none cursor-pointer"
                       >
                         <PenNib weight="fill" className="w-3.5 h-3.5" />
                       </button>

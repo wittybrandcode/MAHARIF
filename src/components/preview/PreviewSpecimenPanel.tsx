@@ -10,13 +10,8 @@ import { shapeArabicTextForPreview } from '../../domain/arabicShapingEngine';
 import {
   buildGlyphLookupMap,
   glyphHasResolvedArtwork,
-  resolveGlyphComposite,
 } from '../../domain/componentResolver';
-import { fontYToSvgY } from '../../domain/fontUnits';
-import {
-  resolvePreviewDisplayPaths,
-  resolvePreviewDisplayPathsForGlyph,
-} from '../../domain/previewPathResolver';
+import { ShapedArabicPreviewLine } from './primitives';
 import {
   buildSpecimenFilename,
   buildSpecimenPrintHtml,
@@ -101,7 +96,7 @@ export function PreviewSpecimenPanel({
   onChangeSampleText,
   onOpenGlyph,
 }: PreviewSpecimenPanelProps) {
-  const { locale, tr } = useUiLocale();
+  const { locale, tr, t } = useUiLocale();
   const [theme, setTheme] = useState<SpecimenTheme>('dark');
   const [renderEngine, setRenderEngine] = useState<'vector' | 'fontface'>('vector');
   const [exportStatus, setExportStatus] = useState<string | null>(null);
@@ -132,11 +127,6 @@ export function PreviewSpecimenPanel({
   );
 
   const m = project.metrics;
-  const lineTopFontY = Math.max(m.ascender, m.topMarkZoneTop) + Math.round(m.unitsPerEm * 0.08);
-  const lineBottomFontY =
-    Math.min(m.descender, m.bottomMarkZoneBottom) - Math.round(m.unitsPerEm * 0.08);
-  const lineViewHeight = Math.max(320, lineTopFontY - lineBottomFontY);
-  const baselineSvgY = fontYToSvgY(m.baseline, lineTopFontY);
 
   const showExportToast = (msg: string) => {
     setExportStatus(msg);
@@ -180,121 +170,20 @@ export function PreviewSpecimenPanel({
         activeFeatures,
         preferAlternates,
       });
-    const customViewWidth = Math.max(200, lineShaped.totalAdvanceWidth + 120);
-    const scale = sizePx / Math.max(100, m.unitsPerEm);
-    const svgHeightPx = Math.max(22, Math.round(lineViewHeight * scale));
-    const svgWidthPx = Math.max(120, Math.round(customViewWidth * scale));
-    const inkColor = isDark ? '#F2F5FA' : '#15181E';
-    const markColor = isDark ? '#8CC63F' : '#4E8219';
-    const mutedColor = isDark ? '#9BA2B0' : '#4B5260';
 
     return (
-      <div dir="rtl" className="flex-1 min-w-0 overflow-x-auto text-right">
-        <svg
-          direction="ltr"
-          width={svgWidthPx}
-          height={svgHeightPx}
-          viewBox={`-60 0 ${customViewWidth} ${lineViewHeight}`}
-          className="inline-block align-top"
-          role="img"
-          aria-label={ariaLabel}
-        >
-          {lineShaped.tokens.map((tok) => {
-            if (tok.kind === 'whitespace') return null;
-            const isSpace = tok.glyph?.productionName === 'space';
-            const tokenX = tok.originX;
-
-            return (
-              <g key={tok.id}>
-                {tok.hasArtwork && tok.glyph ? (
-                  <g>
-                    {(() => {
-                      const own = resolvePreviewDisplayPathsForGlyph(tok.glyph);
-                      if (!own.d) return null;
-                      return (
-                        <g
-                          transform={`translate(${tokenX + tok.glyph.metrics.offsetX}, ${lineTopFontY - tok.glyph.metrics.offsetY}) scale(${tok.glyph.metrics.scaleX}, ${-tok.glyph.metrics.scaleY})`}
-                        >
-                          <path d={own.d} fill={inkColor} fillRule={own.fillRule} />
-                        </g>
-                      );
-                    })()}
-                    {resolveGlyphComposite(tok.glyph, glyphsById).layers.map((layer) => {
-                      if (layer.cycleBlocked || layer.pathData.length === 0) return null;
-                      const resolved = resolvePreviewDisplayPaths(layer.pathData, layer.fillRule);
-                      if (!resolved.d) return null;
-                      return (
-                        <g
-                          key={layer.componentId}
-                          transform={`translate(${tokenX}, ${lineTopFontY}) scale(1, -1)`}
-                        >
-                          <path d={resolved.d} fill={inkColor} fillRule={resolved.fillRule} />
-                        </g>
-                      );
-                    })}
-                  </g>
-                ) : !isSpace ? (
-                  <text
-                    x={tokenX + tok.advanceWidth / 2}
-                    y={baselineSvgY}
-                    textAnchor="middle"
-                    fill={mutedColor}
-                    fillOpacity={0.82}
-                    fontSize={m.unitsPerEm * 0.5}
-                    fontFamily="Noto Naskh Arabic, serif"
-                  >
-                    {tok.glyph?.referenceDisplay ?? tok.sourceText}
-                  </text>
-                ) : null}
-
-                {tok.attachedMarks.map((mark, markIdx) => {
-                  const fallbackY = mark.glyph?.productionName.includes('kasra')
-                    ? m.bottomMarkZoneTop
-                    : m.topMarkZoneBottom + markIdx * 90;
-
-                  if (mark.hasArtwork && mark.glyph) {
-                    const dx = mark.attachmentPreview
-                      ? mark.attachmentPreview.deltaX
-                      : Math.round(tok.advanceWidth / 2);
-                    const dy = mark.attachmentPreview ? mark.attachmentPreview.deltaY : fallbackY;
-                    const fill = mark.anchored ? markColor : inkColor;
-
-                    return (
-                      <g key={`${tok.id}_sm_${markIdx}`}>
-                        {(() => {
-                          const ownMark = resolvePreviewDisplayPathsForGlyph(mark.glyph);
-                          if (!ownMark.d) return null;
-                          return (
-                            <g
-                              transform={`translate(${tokenX + mark.glyph.metrics.offsetX + dx}, ${lineTopFontY - (mark.glyph.metrics.offsetY + dy)}) scale(${mark.glyph.metrics.scaleX}, ${-mark.glyph.metrics.scaleY})`}
-                            >
-                              <path d={ownMark.d} fill={fill} fillRule={ownMark.fillRule} />
-                            </g>
-                          );
-                        })()}
-                        {resolveGlyphComposite(mark.glyph, glyphsById).layers.map((layer) => {
-                          if (layer.cycleBlocked || layer.pathData.length === 0) return null;
-                          const resolved = resolvePreviewDisplayPaths(layer.pathData, layer.fillRule);
-                          if (!resolved.d) return null;
-                          return (
-                            <g
-                              key={layer.componentId}
-                              transform={`translate(${tokenX + dx}, ${lineTopFontY - dy}) scale(1, -1)`}
-                            >
-                              <path d={resolved.d} fill={fill} fillRule={resolved.fillRule} />
-                            </g>
-                          );
-                        })}
-                      </g>
-                    );
-                  }
-                  return null;
-                })}
-              </g>
-            );
-          })}
-        </svg>
-      </div>
+      <ShapedArabicPreviewLine
+        shaped={lineShaped}
+        glyphsById={glyphsById}
+        fontMetrics={m}
+        fontSizePx={sizePx}
+        inkColor={isDark ? '#F2F5FA' : '#15181E'}
+        markColor={isDark ? '#8CC63F' : '#4E8219'}
+        mutedColor={isDark ? '#9BA2B0' : '#4B5260'}
+        ariaLabel={ariaLabel}
+        minPixelWidth={120}
+        minPixelHeight={22}
+      />
     );
   };
 
@@ -309,11 +198,11 @@ export function PreviewSpecimenPanel({
   return (
     <div
       data-testid="preview-specimen-panel"
-      className="flex-1 min-h-0 overflow-y-auto px-5 py-4 bg-[#14171D]"
+      className="flex-1 min-h-0 overflow-y-auto px-5 py-4 bg-surface-base"
     >
-      <div className="w-full max-w-6xl mx-auto space-y-4">
+      <div className="w-full min-w-0 space-y-4">
         {/* Specimen Controls Toolbar */}
-        <div className="bg-[#1A1E26] border border-white/[0.08] rounded-[8px] p-3.5 space-y-3">
+        <div className="bg-surface-panel border border-white/[0.08] rounded-none p-3.5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               {SPECIMEN_PRESETS.map((preset) => {
@@ -324,10 +213,10 @@ export function PreviewSpecimenPanel({
                     type="button"
                     data-testid={`specimen-preset-${preset.id}`}
                     onClick={() => onChangeSampleText(preset.text)}
-                    className={`px-2.5 py-1 text-xs rounded-[5px] border cursor-pointer transition-colors ${
+                    className={`px-2.5 py-1 text-xs rounded-none border cursor-pointer transition-colors ${
                       active
-                        ? 'bg-white/[0.11] border-white/[0.16] text-[#F5F7FA] font-medium'
-                        : 'studio-btn text-[#A8B0BE]'
+                        ? 'bg-white/[0.11] border-white/[0.16] text-ink-bright font-medium'
+                        : 'studio-btn text-ink-secondary'
                     }`}
                   >
                     {locale === 'ar' ? preset.labelAr : preset.labelEn}
@@ -338,12 +227,12 @@ export function PreviewSpecimenPanel({
 
             <div className="flex flex-wrap items-center gap-1.5">
               {hasLoadedFontFace && (
-                <div className="inline-flex p-0.5 bg-[#111419] border border-white/[0.08] rounded-[6px] gap-0.5">
+                <div className="inline-flex p-0.5 bg-surface-input border border-white/[0.08] rounded-none gap-0.5">
                   <button
                     type="button"
                     onClick={() => setRenderEngine('vector')}
-                    className={`px-2 py-0.5 text-[11px] rounded-[4px] cursor-pointer transition-colors ${
-                      !useFontFace ? 'bg-[#232833] text-[#F5F7FA] font-medium' : 'text-[#8E95A2] hover:text-[#ECEFF4]'
+                    className={`px-2 py-0.5 text-[11px] rounded-none cursor-pointer transition-colors ${
+                      !useFontFace ? 'bg-surface-elevated text-ink-bright font-medium' : 'text-ink-muted hover:text-ink-primary'
                     }`}
                   >
                     {tr('Vector', 'متجهي')}
@@ -351,8 +240,8 @@ export function PreviewSpecimenPanel({
                   <button
                     type="button"
                     onClick={() => setRenderEngine('fontface')}
-                    className={`px-2 py-0.5 text-[11px] font-mono rounded-[4px] cursor-pointer transition-colors ${
-                      useFontFace ? 'bg-[#232833] text-[#F5F7FA] font-medium' : 'text-[#8E95A2] hover:text-[#ECEFF4]'
+                    className={`px-2 py-0.5 text-[11px] font-mono rounded-none cursor-pointer transition-colors ${
+                      useFontFace ? 'bg-surface-elevated text-ink-bright font-medium' : 'text-ink-muted hover:text-ink-primary'
                     }`}
                   >
                     @font-face
@@ -364,11 +253,11 @@ export function PreviewSpecimenPanel({
                 type="button"
                 data-testid="specimen-theme-toggle"
                 onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-                className="studio-btn inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-[5px] cursor-pointer"
+                className="studio-btn inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-none cursor-pointer"
               >
                 {isDark ? (
                   <>
-                    <Sun weight="regular" className="w-3.5 h-3.5 text-[#E6C47A]" />
+                    <Sun weight="regular" className="w-3.5 h-3.5 text-status-warn-soft" />
                     <span>{tr('Light Sheet', 'خلفية فاتحة')}</span>
                   </>
                 ) : (
@@ -383,7 +272,7 @@ export function PreviewSpecimenPanel({
                 type="button"
                 data-testid="specimen-export-svg-btn"
                 onClick={handleExportSvg}
-                className="studio-btn-primary inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-[5px] cursor-pointer"
+                className="studio-btn-primary inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-none cursor-pointer"
               >
                 <DownloadSimple weight="bold" className="w-3.5 h-3.5" />
                 <span>{tr('Export SVG', 'تصدير SVG')}</span>
@@ -393,9 +282,9 @@ export function PreviewSpecimenPanel({
                 type="button"
                 data-testid="specimen-export-pdf-btn"
                 onClick={handleExportPdf}
-                className="studio-btn inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-[5px] cursor-pointer"
+                className="studio-btn inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-none cursor-pointer"
               >
-                <Printer weight="regular" className="w-3.5 h-3.5 text-[#8E95A2]" />
+                <Printer weight="regular" className="w-3.5 h-3.5 text-ink-muted" />
                 <span>{tr('Print / PDF', 'طباعة / PDF')}</span>
               </button>
             </div>
@@ -409,12 +298,12 @@ export function PreviewSpecimenPanel({
               value={sampleText}
               onChange={(e) => onChangeSampleText(e.target.value)}
               aria-label={tr('Specimen waterfall text', 'نص عينة التدرج')}
-              className={`flex-1 min-w-[240px] px-3.5 py-1.5 text-right text-lg font-arabic-specimen rounded-[6px] ${STUDIO_TEXT_INPUT_BASE}`}
+              className={`flex-1 min-w-[240px] px-3.5 py-1.5 text-right text-lg font-arabic-specimen rounded-none ${STUDIO_TEXT_INPUT_BASE}`}
             />
             {exportStatus && (
               <span
                 data-testid="specimen-export-feedback"
-                className="inline-flex items-center gap-1 text-[11px] text-[#A8DF5C]"
+                className="inline-flex items-center gap-1 text-[11px] text-accent-soft"
               >
                 <Check weight="bold" className="w-3.5 h-3.5" />
                 {exportStatus}
@@ -427,10 +316,10 @@ export function PreviewSpecimenPanel({
         <article
           data-testid="specimen-sheet"
           data-specimen-theme={theme}
-          className={`border rounded-[10px] transition-colors p-7 sm:p-9 space-y-7 ${
+          className={`border rounded-none transition-colors p-7 sm:p-9 space-y-7 ${
             isDark
-              ? 'bg-[#0F1115] border-white/[0.08] text-[#F2F5FA]'
-              : 'bg-[#FAF9F6] border-[#DFDCD4] text-[#15181E]'
+              ? 'bg-surface-canvas border-white/[0.08] text-ink-bright'
+              : 'bg-[#FAF9F6] border-[#DFDCD4] text-surface-base'
           }`}
         >
           {/* Editorial Specimen Header */}
@@ -443,14 +332,14 @@ export function PreviewSpecimenPanel({
               <div
                 className={`text-[10.5px] font-semibold ${
                   locale === 'en' ? 'font-mono uppercase tracking-[0.16em]' : ''
-                } ${isDark ? 'text-[#8E95A2]' : 'text-[#5D6472]'}`}
+                } ${isDark ? 'text-ink-muted' : 'text-line-strong'}`}
               >
                 {tr('Arabic Type Specimen', 'بطاقة عينة الخط العربي')}
               </div>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight mt-1">
                 {project.metadata.familyName} {project.metadata.styleName}
               </h2>
-              <p className={`text-xs mt-1 ${isDark ? 'text-[#8E95A2]' : 'text-[#5D6472]'}`}>
+              <p className={`text-xs mt-1 ${isDark ? 'text-ink-muted' : 'text-line-strong'}`}>
                 {[project.metadata.designer, project.metadata.foundry]
                   .filter(Boolean)
                   .join(' · ') || tr('MAHARIF Arabic Font Studio', 'استوديو محارف لتصميم الخطوط العربية')}
@@ -459,7 +348,7 @@ export function PreviewSpecimenPanel({
 
             <div
               className={`flex flex-wrap items-center gap-4 text-[11px] ${
-                isDark ? 'text-[#B8BEC9]' : 'text-[#4B5260]'
+                isDark ? 'text-ink-secondary' : 'text-[#4B5260]'
               }`}
             >
               <div>
@@ -468,7 +357,7 @@ export function PreviewSpecimenPanel({
                     locale === 'en' ? 'font-mono uppercase' : ''
                   }`}
                 >
-                  {tr('Version', 'الإصدار')}
+                  {t('common.version')}
                 </div>
                 <div dir="ltr" className="font-mono tabular-nums font-bold">
                   v{project.metadata.version}
@@ -519,7 +408,7 @@ export function PreviewSpecimenPanel({
               <h3
                 className={`text-[11px] font-bold flex items-center gap-1.5 ${
                   locale === 'en' ? 'font-mono uppercase tracking-[0.14em]' : ''
-                } ${isDark ? 'text-[#8CC63F]' : 'text-[#4E8219]'}`}
+                } ${isDark ? 'text-accent-primary' : 'text-[#4E8219]'}`}
               >
                 <span>{tr('Waterfall Scale', 'تدرّج الأحجام')}</span>
                 <span dir="ltr" className="font-mono tabular-nums normal-case tracking-normal">
@@ -529,7 +418,7 @@ export function PreviewSpecimenPanel({
               <span
                 className={`text-[11px] ${
                   useFontFace ? 'font-mono' : ''
-                } ${isDark ? 'text-[#8E95A2]' : 'text-[#5D6472]'}`}
+                } ${isDark ? 'text-ink-muted' : 'text-line-strong'}`}
               >
                 {useFontFace ? '@font-face' : tr('Live Shaped Outlines', 'مسارات عربية مشكّلة')}
               </span>
@@ -537,10 +426,10 @@ export function PreviewSpecimenPanel({
 
             <div
               data-testid="specimen-waterfall-list"
-              className={`divide-y border rounded-[8px] overflow-hidden ${
+              className={`divide-y border rounded-none overflow-hidden ${
                 isDark
-                  ? 'divide-white/[0.06] border-white/[0.07] bg-[#14171D]'
-                  : 'divide-[#E6E2DA] border-[#DFDCD4] bg-[#FFFFFF]'
+                  ? 'divide-white/[0.06] border-white/[0.07] bg-surface-base'
+                  : 'divide-[#E6E2DA] border-[#DFDCD4] bg-white'
               }`}
             >
               {WATERFALL_SIZES.map((sizePx) => (
@@ -552,7 +441,7 @@ export function PreviewSpecimenPanel({
                   <span
                     dir="ltr"
                     className={`w-12 shrink-0 text-[11px] font-mono tabular-nums ${
-                      isDark ? 'text-[#7C8596]' : 'text-[#6A7180]'
+                      isDark ? 'text-ink-subtle' : 'text-[#6A7180]'
                     }`}
                   >
                     {sizePx}px
@@ -585,11 +474,11 @@ export function PreviewSpecimenPanel({
               <h3
                 className={`text-[10.5px] font-semibold flex items-center gap-1.5 ${
                   locale === 'en' ? 'font-mono uppercase tracking-[0.14em]' : ''
-                } ${isDark ? 'text-[#8E95A2]' : 'text-[#5D6472]'}`}
+                } ${isDark ? 'text-ink-muted' : 'text-line-strong'}`}
               >
                 <span>{tr('Real-World Context Proof', 'معاينة الاستخدام الواقعي')}</span>
               </h3>
-              <span className={`text-[11px] ${isDark ? 'text-[#7C8596]' : 'text-[#5D6472]'}`}>
+              <span className={`text-[11px] ${isDark ? 'text-ink-subtle' : 'text-line-strong'}`}>
                 {tr('UI · Editorial · Tashkeel', 'واجهة تطبيق · مقال · تشكيل كامل')}
               </span>
             </div>
@@ -599,10 +488,10 @@ export function PreviewSpecimenPanel({
                 <div
                   key={card.id}
                   data-testid={`specimen-context-card-${card.id}`}
-                  className={`p-4 border rounded-[8px] space-y-2.5 ${
+                  className={`p-4 border rounded-none space-y-2.5 ${
                     isDark
-                      ? 'bg-[#14171D] border-white/[0.07]'
-                      : 'bg-[#FFFFFF] border-[#DFDCD4]'
+                      ? 'bg-surface-base border-white/[0.07]'
+                      : 'bg-white border-[#DFDCD4]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-current/10">
@@ -612,7 +501,7 @@ export function PreviewSpecimenPanel({
                     <span
                       dir="ltr"
                       className={`font-mono text-[10px] ${
-                        isDark ? 'text-[#8E95A2]' : 'text-[#5D6472]'
+                        isDark ? 'text-ink-muted' : 'text-line-strong'
                       }`}
                     >
                       {card.sizePx}px
@@ -672,20 +561,20 @@ export function PreviewSpecimenPanel({
               <h3
                 className={`text-[10.5px] font-semibold flex items-center gap-1.5 ${
                   locale === 'en' ? 'font-mono uppercase tracking-[0.14em]' : ''
-                } ${isDark ? 'text-[#8E95A2]' : 'text-[#5D6472]'}`}
+                } ${isDark ? 'text-ink-muted' : 'text-line-strong'}`}
               >
                 <span>{tr('Arabic Joining Matrix', 'مصفوفة فحص الوصلات العربية')}</span>
               </h3>
-              <span className={`text-[11px] ${isDark ? 'text-[#7C8596]' : 'text-[#5D6472]'}`}>
+              <span className={`text-[11px] ${isDark ? 'text-ink-subtle' : 'text-line-strong'}`}>
                 {tr('Click any row to load into waterfall', 'انقر على أي صف لتحميله في تدرّج الأحجام')}
               </span>
             </div>
 
             <div
-              className={`divide-y border rounded-[8px] overflow-hidden ${
+              className={`divide-y border rounded-none overflow-hidden ${
                 isDark
-                  ? 'divide-white/[0.06] border-white/[0.07] bg-[#14171D]'
-                  : 'divide-[#E6E2DA] border-[#DFDCD4] bg-[#FFFFFF]'
+                  ? 'divide-white/[0.06] border-white/[0.07] bg-surface-base'
+                  : 'divide-[#E6E2DA] border-[#DFDCD4] bg-white'
               }`}
             >
               {JOINING_MATRIX_ROWS.map((row) => (
@@ -700,7 +589,7 @@ export function PreviewSpecimenPanel({
                 >
                   <span
                     className={`w-44 shrink-0 text-[10.5px] font-medium ${
-                      isDark ? 'text-[#8E95A2]' : 'text-[#5D6472]'
+                      isDark ? 'text-ink-muted' : 'text-line-strong'
                     }`}
                   >
                     {locale === 'ar' ? row.labelAr : row.labelEn}
@@ -731,7 +620,7 @@ export function PreviewSpecimenPanel({
               <h3
                 className={`text-[10.5px] font-semibold flex items-center gap-1.5 ${
                   locale === 'en' ? 'font-mono uppercase tracking-[0.14em]' : ''
-                } ${isDark ? 'text-[#8E95A2]' : 'text-[#5D6472]'}`}
+                } ${isDark ? 'text-ink-muted' : 'text-line-strong'}`}
               >
                 <span>{tr('Outlined Character Set', 'جدول المحارف المرسومة')}</span>
                 <span dir="ltr" className="font-mono tabular-nums normal-case tracking-normal">
@@ -739,7 +628,7 @@ export function PreviewSpecimenPanel({
                 </span>
               </h3>
               <span
-                className={`text-[11px] ${isDark ? 'text-[#7C8596]' : 'text-[#5D6472]'}`}
+                className={`text-[11px] ${isDark ? 'text-ink-subtle' : 'text-line-strong'}`}
               >
                 {tr('Click any glyph to inspect in Workspace', 'انقر على أي حرف لفتحه في مساحة الرسم')}
               </span>
@@ -747,10 +636,10 @@ export function PreviewSpecimenPanel({
 
             {outlinedGlyphs.length === 0 ? (
               <div
-                className={`p-6 text-center text-xs border rounded-[8px] ${
+                className={`p-6 text-center text-xs border rounded-none ${
                   isDark
-                    ? 'border-white/[0.07] text-[#7C8596]'
-                    : 'border-[#DFDCD4] text-[#5D6472]'
+                    ? 'border-white/[0.07] text-ink-subtle'
+                    : 'border-[#DFDCD4] text-line-strong'
                 }`}
               >
                 {tr(
@@ -768,15 +657,15 @@ export function PreviewSpecimenPanel({
                     key={glyph.id}
                     type="button"
                     onClick={() => onOpenGlyph(glyph.id)}
-                    className={`p-2 border rounded-[6px] text-center flex flex-col items-center gap-1.5 transition-colors cursor-pointer ${
+                    className={`p-2 border rounded-none text-center flex flex-col items-center gap-1.5 transition-colors cursor-pointer ${
                       isDark
-                        ? 'bg-[#14171D] border-white/[0.06] hover:bg-[#1B202A] hover:border-white/[0.16]'
-                        : 'bg-[#FFFFFF] border-[#DFDCD4] hover:border-[#4E8219]'
+                        ? 'bg-surface-base border-white/[0.06] hover:bg-[#1B202A] hover:border-white/[0.16]'
+                        : 'bg-white border-[#DFDCD4] hover:border-[#4E8219]'
                     }`}
                   >
                     <div
                       className={`w-12 h-12 flex items-center justify-center overflow-hidden ${
-                        isDark ? 'text-[#F2F5FA]' : 'text-[#15181E]'
+                        isDark ? 'text-ink-bright' : 'text-surface-base'
                       }`}
                     >
                       <GlyphOutlineThumb
@@ -790,7 +679,7 @@ export function PreviewSpecimenPanel({
                     <span
                       dir="ltr"
                       className={`text-[10px] font-mono truncate max-w-full ${
-                        isDark ? 'text-[#8E95A2]' : 'text-[#5D6472]'
+                        isDark ? 'text-ink-muted' : 'text-line-strong'
                       }`}
                     >
                       {glyph.productionName}

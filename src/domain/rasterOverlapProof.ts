@@ -119,40 +119,56 @@ export function computeNonZeroWindingAtPoint(edges: Edge[], px: number, py: numb
  */
 export function rasterizeOpenTypeCommands(
   commands: opentypeNamespace.PathCommand[],
-  options: { width?: number; height?: number; padding?: number; supersample?: number } = {},
+  options: {
+    width?: number;
+    height?: number;
+    padding?: number;
+    supersample?: number;
+    fixedBounds?: { minX: number; minY: number; maxX: number; maxY: number };
+  } = {},
 ): RasterBitmap {
   const edges = flattenOpenTypeCommandsToEdges(commands);
   const padding = options.padding ?? 20;
   const supersample = Math.max(1, options.supersample ?? 4);
 
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const e of edges) {
-    if (e.x0 < minX) minX = e.x0;
-    if (e.x1 < minX) minX = e.x1;
-    if (e.y0 < minY) minY = e.y0;
-    if (e.y1 < minY) minY = e.y1;
-    if (e.x0 > maxX) maxX = e.x0;
-    if (e.x1 > maxX) maxX = e.x1;
-    if (e.y0 > maxY) maxY = e.y0;
-    if (e.y1 > maxY) maxY = e.y1;
-  }
+  let paddedBounds: { minX: number; minY: number; maxX: number; maxY: number };
+  if (options.fixedBounds) {
+    paddedBounds = {
+      minX: options.fixedBounds.minX,
+      minY: options.fixedBounds.minY,
+      maxX: options.fixedBounds.maxX,
+      maxY: options.fixedBounds.maxY,
+    };
+  } else {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const e of edges) {
+      if (e.x0 < minX) minX = e.x0;
+      if (e.x1 < minX) minX = e.x1;
+      if (e.y0 < minY) minY = e.y0;
+      if (e.y1 < minY) minY = e.y1;
+      if (e.x0 > maxX) maxX = e.x0;
+      if (e.x1 > maxX) maxX = e.x1;
+      if (e.y0 > maxY) maxY = e.y0;
+      if (e.y1 > maxY) maxY = e.y1;
+    }
 
-  if (!Number.isFinite(minX)) {
-    minX = 0;
-    minY = 0;
-    maxX = 100;
-    maxY = 100;
-  }
+    if (!Number.isFinite(minX)) {
+      minX = 0;
+      minY = 0;
+      maxX = 100;
+      maxY = 100;
+    }
 
-  const paddedBounds = {
-    minX: minX - padding,
-    minY: minY - padding,
-    maxX: maxX + padding,
-    maxY: maxY + padding,
-  };
+    paddedBounds = {
+      minX: minX - padding,
+      minY: minY - padding,
+      maxX: maxX + padding,
+      maxY: maxY + padding,
+    };
+  }
   const spanX = Math.max(1, paddedBounds.maxX - paddedBounds.minX);
   const spanY = Math.max(1, paddedBounds.maxY - paddedBounds.minY);
   const width = options.width ?? 128;

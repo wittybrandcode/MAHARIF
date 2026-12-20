@@ -1,12 +1,8 @@
 import { fontYToSvgY } from '../../domain/fontUnits';
 import type { ArabicShapingPreviewResult } from '../../domain/arabicShapingEngine';
-import { resolveGlyphComposite } from '../../domain/componentResolver';
-import {
-  resolvePreviewDisplayPaths,
-  resolvePreviewDisplayPathsForGlyph,
-} from '../../domain/previewPathResolver';
 import type { FontMetrics, GlyphDefinition } from '../../domain/types';
 import { useUiLocale } from '../../i18n/uiLocale';
+import { GlyphCompositeLayers } from '../preview/primitives';
 import { STUDIO_TEXT_INPUT_BASE } from '../ui/studioFieldClasses';
 
 export interface ContextSvgGeometry {
@@ -45,11 +41,11 @@ export function KerningContextStrip({
   const hasAnyArtwork = contextShaped.tokens.some((t) => t.hasArtwork);
 
   return (
-    <div className="h-full bg-[#1A1E26] flex flex-col overflow-hidden">
-      <div className="h-[34px] shrink-0 px-3.5 border-b border-white/[0.07] bg-[#181C24] flex items-center justify-between gap-2">
+    <div className="h-full bg-surface-panel flex flex-col overflow-hidden">
+      <div className="h-[34px] shrink-0 px-3.5 border-b border-white/[0.07] bg-surface-well flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#A8B0BE]">{tr('Context', 'سياق')}</span>
-          <span dir="ltr" className="text-[11px] font-mono tabular-nums text-[#7D8594]">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">{tr('Context', 'سياق')}</span>
+          <span dir="ltr" className="text-[11px] font-mono tabular-nums text-ink-subtle">
             {contextShaped.totalAdvanceWidth}u
           </span>
         </div>
@@ -64,7 +60,7 @@ export function KerningContextStrip({
         />
       </div>
 
-      <div dir="ltr" className="flex-1 min-h-[58px] bg-[#0F1115] px-3 py-1 flex items-center justify-center overflow-x-auto">
+      <div dir="ltr" className="flex-1 min-h-[58px] bg-surface-canvas px-3 py-1 flex items-center justify-center overflow-x-auto">
         <svg
           data-testid="kerning-context-svg"
           viewBox={`${contextSvgGeometry.minX} 0 ${contextSvgGeometry.viewWidth} ${contextSvgGeometry.viewHeight}`}
@@ -114,40 +110,13 @@ export function KerningContextStrip({
                     strokeWidth={isHighlighted ? 2.5 : 1.5}
                   />
                   {tok.hasArtwork && tok.glyph ? (
-                    <g>
-                      {(() => {
-                        const own = resolvePreviewDisplayPathsForGlyph(tok.glyph);
-                        if (!own.d) return null;
-                        return (
-                          <g
-                            transform={`translate(${tokenX + tok.glyph.metrics.offsetX}, ${contextSvgGeometry.topFontY - tok.glyph.metrics.offsetY}) scale(${tok.glyph.metrics.scaleX}, ${-tok.glyph.metrics.scaleY})`}
-                          >
-                            <path
-                              d={own.d}
-                              fill={isHighlighted ? '#FFFFFF' : '#B8BEC9'}
-                              fillRule={own.fillRule}
-                            />
-                          </g>
-                        );
-                      })()}
-                      {resolveGlyphComposite(tok.glyph, glyphsById).layers.map((layer) => {
-                        if (layer.cycleBlocked || layer.pathData.length === 0) return null;
-                        const resolved = resolvePreviewDisplayPaths(layer.pathData, layer.fillRule);
-                        if (!resolved.d) return null;
-                        return (
-                          <g
-                            key={layer.componentId}
-                            transform={`translate(${tokenX}, ${contextSvgGeometry.topFontY}) scale(1, -1)`}
-                          >
-                            <path
-                              d={resolved.d}
-                              fill={isHighlighted ? '#FFFFFF' : '#B8BEC9'}
-                              fillRule={resolved.fillRule}
-                            />
-                          </g>
-                        );
-                      })}
-                    </g>
+                    <GlyphCompositeLayers
+                      glyph={tok.glyph}
+                      glyphsById={glyphsById}
+                      originX={tokenX}
+                      topFontY={contextSvgGeometry.topFontY}
+                      fill={isHighlighted ? '#FFFFFF' : '#B8BEC9'}
+                    />
                   ) : (
                     <text
                       x={tokenX + tok.advanceWidth / 2}

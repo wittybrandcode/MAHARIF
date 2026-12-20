@@ -3,6 +3,7 @@ import { fontYToSvgY } from '../../domain/fontUnits';
 import { getMarkZonePlacement, type SvgImportAnalysis } from '../../domain/svgImporter';
 import type { FontMetrics, GlyphDefinition } from '../../domain/types';
 import { useUiLocale } from '../../i18n/uiLocale';
+import { ResolvedPathsLayer } from '../preview/primitives';
 import { StudioCheckbox } from '../ui/StudioCheckbox';
 
 interface SvgImportPreviewPaneProps {
@@ -58,15 +59,15 @@ export function SvgImportPreviewPane({
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-      <div className="md:col-span-3 bg-[#16181D] border border-[#434853] rounded-none p-3 flex flex-col">
-        <div className="flex items-center justify-between text-[11px] text-[#8E95A2] mb-2">
+      <div className="md:col-span-3 bg-surface-well border border-line-default rounded-none p-3 flex flex-col">
+        <div className="flex items-center justify-between text-[11px] text-ink-muted mb-2">
           <span>
             {tr(
               `Normalized Font-Unit Preview (${m.unitsPerEm} UPM)`,
               `معاينة بعد المعايرة (${m.unitsPerEm} UPM)`,
             )}
           </span>
-          <span dir="ltr" className="font-mono tabular-nums text-[#DCE0E8]">
+          <span dir="ltr" className="font-mono tabular-nums text-ink-primary">
             {Math.round(previewBounds.width)} × {Math.round(previewBounds.height)} u
           </span>
         </div>
@@ -183,44 +184,41 @@ export function SvgImportPreviewPane({
               Desc {m.descender}
             </text>
 
-            <g transform={`translate(0, ${topFontY}) scale(1, -1)`}>
-              {analysis.normalizedPathData.length > 0 && (
-                <path
-                  d={analysis.normalizedPathData.join(' ')}
-                  fill="#F3F5F8"
-                  fillRule="nonzero"
-                />
-              )}
-            </g>
+            <ResolvedPathsLayer
+              paths={analysis.normalizedPathData}
+              fillRule={analysis.fillRule}
+              transform={`translate(0, ${topFontY}) scale(1, -1)`}
+              fill="#F3F5F8"
+            />
           </svg>
         </div>
       </div>
 
       <div className="md:col-span-2 flex flex-col justify-between space-y-4 text-xs">
         <div className="space-y-3">
-          <div className="flex items-center gap-1.5 text-[#8CC63F] font-medium">
+          <div className="flex items-center gap-1.5 text-accent-primary font-medium">
             <CheckCircle weight="fill" className="w-3.5 h-3.5" />
             <span>{tr('Ready', 'جاهز')}</span>
           </div>
 
-          <dl className="bg-[#242830] border border-[#434853] rounded-none divide-y divide-[#3A3E47] text-[11px]">
+          <dl className="bg-surface-raised border border-line-default rounded-none divide-y divide-line-default text-[11px]">
             <div className="px-3 py-2 flex justify-between">
-              <dt className="text-[#8E95A2]">{tr('Paths', 'المسارات')}</dt>
-              <dd dir="ltr" className="font-mono tabular-nums text-[#DCE0E8]">
+              <dt className="text-ink-muted">{tr('Paths', 'المسارات')}</dt>
+              <dd dir="ltr" className="font-mono tabular-nums text-ink-primary">
                 {analysis.pathCount}
               </dd>
             </div>
             <div className="px-3 py-2 flex justify-between gap-2">
-              <dt className="text-[#8E95A2]">{tr('Fill rule', 'قاعدة التعبئة')}</dt>
+              <dt className="text-ink-muted">{tr('Fill rule', 'قاعدة التعبئة')}</dt>
               <dd
                 dir="ltr"
                 data-testid="svg-import-fill-rule-value"
                 className={`font-mono ${
                   analysis.evenOddConverted
-                    ? 'text-[#8CC63F]'
+                    ? 'text-accent-primary'
                     : analysis.fillRule === 'evenodd'
-                      ? 'text-[#E6C47A]'
-                      : 'text-[#DCE0E8]'
+                      ? 'text-status-warn-soft'
+                      : 'text-ink-primary'
                 }`}
               >
                 {analysis.evenOddConverted
@@ -231,21 +229,21 @@ export function SvgImportPreviewPane({
               </dd>
             </div>
             <div className="px-3 py-2 flex justify-between">
-              <dt className="text-[#8E95A2]">{tr('Y range', 'المدى العمودي')}</dt>
-              <dd dir="ltr" className="font-mono tabular-nums text-[#DCE0E8]">
+              <dt className="text-ink-muted">{tr('Y range', 'المدى العمودي')}</dt>
+              <dd dir="ltr" className="font-mono tabular-nums text-ink-primary">
                 {Math.round(previewBounds.minY)} → {Math.round(previewBounds.maxY)}
               </dd>
             </div>
             <div className="px-3 py-2 flex justify-between">
-              <dt className="text-[#8E95A2]">{tr('Advance', 'عرض التقدم')}</dt>
-              <dd dir="ltr" className="font-mono tabular-nums text-[#DCE0E8]">
+              <dt className="text-ink-muted">{tr('Advance', 'عرض التقدم')}</dt>
+              <dd dir="ltr" className="font-mono tabular-nums text-ink-primary">
                 {previewAw} u
               </dd>
             </div>
           </dl>
 
           <div className="space-y-2 pt-1">
-            <label className="flex items-center gap-2 text-[#D2D6DF] cursor-pointer">
+            <label className="flex items-center gap-2 text-ink-primary cursor-pointer">
               <StudioCheckbox
                 checked={autoFitToMetrics}
                 onChange={(e) => onSetAutoFitToMetrics(e.target.checked)}
@@ -261,7 +259,7 @@ export function SvgImportPreviewPane({
             </label>
 
             {isReplacing && (
-              <label className="flex items-center gap-2 text-[#D2D6DF] cursor-pointer">
+              <label className="flex items-center gap-2 text-ink-primary cursor-pointer">
                 <StudioCheckbox
                   checked={preserveExistingMetrics}
                   onChange={(e) => onSetPreserveExistingMetrics(e.target.checked)}
@@ -273,7 +271,7 @@ export function SvgImportPreviewPane({
             )}
 
             {analysis.sourceFillRule === 'evenodd' && (
-              <label className="flex items-center gap-2 text-[#D2D6DF] cursor-pointer">
+              <label className="flex items-center gap-2 text-ink-primary cursor-pointer">
                 <StudioCheckbox
                   data-testid="svg-import-convert-evenodd-checkbox"
                   checked={convertEvenOddToNonZero}
@@ -289,7 +287,7 @@ export function SvgImportPreviewPane({
             )}
 
             {analysis.hasStrokes && (
-              <label className="flex items-center gap-2 text-[#D2D6DF] cursor-pointer">
+              <label className="flex items-center gap-2 text-ink-primary cursor-pointer">
                 <StudioCheckbox
                   data-testid="svg-import-expand-strokes-checkbox"
                   checked={expandStrokes}

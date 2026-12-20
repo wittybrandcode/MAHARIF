@@ -77,28 +77,28 @@ export function InventoryQuickStartBanner({
             type="button"
             data-testid="quickstart-collapse-toggle"
             onClick={toggleCollapsed}
-            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#E5E9F0] hover:text-white cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-ink-primary hover:text-white cursor-pointer"
           >
             {collapsed ? (
               <CaretRight
                 weight="fill"
-                className={`w-3 h-3 text-[#8E95A2] ${locale === 'ar' ? 'rotate-180' : ''}`}
+                className={`w-3 h-3 text-ink-muted ${locale === 'ar' ? 'rotate-180' : ''}`}
               />
             ) : (
-              <CaretDown weight="fill" className="w-3 h-3 text-[#8E95A2]" />
+              <CaretDown weight="fill" className="w-3 h-3 text-ink-muted" />
             )}
-            <Sparkle weight="fill" className="w-3.5 h-3.5 text-[#A8DC63]" />
+            <Sparkle weight="fill" className="w-3.5 h-3.5 text-accent-soft" />
             <span>{tr('18-Root Arabic Quick-Start', 'دليل البداية السريعة (18 جذراً عربياً)')}</span>
           </button>
 
           <div className="flex items-center gap-2" dir="ltr">
-            <div className="w-24 h-1.5 rounded-full bg-[#0F1115] border border-white/[0.06] overflow-hidden">
+            <div className="w-24 h-1.5 rounded-none bg-surface-canvas border border-white/[0.06] overflow-hidden">
               <div
-                className="h-full rounded-full bg-[#8CC63F] transition-all"
+                className="h-full rounded-none bg-accent-primary transition-all"
                 style={{ width: `${rootProgress.percent}%` }}
               />
             </div>
-            <span className="font-mono text-[10.5px] text-[#9AA2B1] tabular-nums">
+            <span className="font-mono text-[10.5px] text-ink-secondary tabular-nums">
               {rootProgress.drawnRootSlots}/{rootProgress.totalRootSlots} ({rootProgress.percent}%)
             </span>
           </div>
@@ -110,9 +110,9 @@ export function InventoryQuickStartBanner({
             data-testid="quickstart-filter-18-roots"
             aria-pressed={rootsOnlyFilter}
             onClick={onToggleRootsOnlyFilter}
-            className={`px-2.5 py-1 text-[11px] font-medium rounded-[5px] inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+            className={`px-2.5 py-1 text-[11px] font-medium rounded-none inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
               rootsOnlyFilter
-                ? 'bg-[#8CC63F]/[0.12] border border-[#8CC63F]/40 text-[#A8DC63] font-semibold'
+                ? 'bg-accent-primary/[0.12] border border-accent-primary/40 text-accent-soft font-semibold'
                 : 'studio-btn'
             }`}
           >
@@ -125,17 +125,17 @@ export function InventoryQuickStartBanner({
               type="button"
               data-testid="quickstart-next-root"
               onClick={() => onOpenWorkspace(rootProgress.nextUndrawnRootGlyph!.id)}
-              className="studio-btn px-2.5 py-1 text-[11px] font-medium rounded-[5px] inline-flex items-center gap-1.5 cursor-pointer"
+              className="studio-btn px-2.5 py-1 text-[11px] font-medium rounded-none inline-flex items-center gap-1.5 cursor-pointer"
             >
               <span>
                 {tr('Next Root:', 'الجذر التالي:')}{' '}
-                <span className="font-arabic-specimen text-xs text-[#A8DC63]">
+                <span className="font-arabic-specimen text-xs text-accent-soft">
                   {rootProgress.nextUndrawnRootGlyph.referenceDisplay}
                 </span>
               </span>
               <ArrowRight
                 weight="bold"
-                className={`w-3 h-3 text-[#9AA2B1] ${locale === 'ar' ? 'rotate-180' : ''}`}
+                className={`w-3 h-3 text-ink-secondary ${locale === 'ar' ? 'rotate-180' : ''}`}
               />
             </button>
           )}
@@ -148,7 +148,7 @@ export function InventoryQuickStartBanner({
                 value={dotStyle}
                 onChange={(e) => setDotStyle(e.target.value as SmartDotStyle)}
                 title={tr('Smart Dot shape for generated siblings', 'شكل النقاط الذكية للحروف الشقيقة المولّدة')}
-                className="bg-[#111419] border border-white/[0.09] border-e-0 px-2 py-1 text-[10.5px] text-[#C7CDD8] focus:border-[#8CC63F] focus:outline-none rounded-s-[5px] cursor-pointer"
+                className="bg-surface-input border border-white/[0.09] border-e-0 px-2 py-1 text-[10.5px] text-ink-secondary focus:border-accent-primary focus:outline-none rounded-none cursor-pointer"
               >
                 <option value="diamond">{tr('◆ Diamond', '◆ معيّن')}</option>
                 <option value="square">{tr('■ Square', '■ مربع')}</option>
@@ -165,13 +165,13 @@ export function InventoryQuickStartBanner({
                     dotStyle,
                   })
                 }
-                className={`px-2.5 py-1 text-[11px] font-medium rounded-e-[5px] inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                className={`px-2.5 py-1 text-[11px] font-medium rounded-none inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                   rootProgress.siblingsReadyToGenerateCount > 0
-                    ? 'bg-[#8CC63F]/[0.14] border border-[#8CC63F]/45 text-[#C8F08D] hover:bg-[#8CC63F]/[0.20] font-semibold'
+                    ? 'bg-accent-primary/[0.14] border border-accent-primary/45 text-accent-bright hover:bg-accent-primary/[0.20] font-semibold'
                     : 'studio-btn'
                 }`}
               >
-                <MagicWand weight="regular" className="w-3.5 h-3.5 text-[#A8DC63]" />
+                <MagicWand weight="regular" className="w-3.5 h-3.5 text-accent-soft" />
                 <span>
                   {rootProgress.siblingsReadyToGenerateCount > 0
                     ? tr(
@@ -193,9 +193,9 @@ export function InventoryQuickStartBanner({
                 'Auto-fix winding, open contours, mark zero-advance, bearings, and missing Arabic anchors',
                 'إصلاح تلقائي للاتجاهات والمسارات المفتوحة والمقاييس والمرتكزات الناقصة',
               )}
-              className="studio-btn px-2.5 py-1 text-[11px] font-medium rounded-[5px] inline-flex items-center gap-1.5 cursor-pointer"
+              className="studio-btn px-2.5 py-1 text-[11px] font-medium rounded-none inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Wrench weight="regular" className="w-3.5 h-3.5 text-[#9AA2B1]" />
+              <Wrench weight="regular" className="w-3.5 h-3.5 text-ink-secondary" />
               <span>{tr('Pre-Flight Fix', 'إصلاح شامل')}</span>
             </button>
           )}
@@ -209,9 +209,9 @@ export function InventoryQuickStartBanner({
                 'Merge 0–9, A–Z, a–z and punctuation from any OTF/TTF/WOFF2 font into this Arabic project',
                 'دمج الأرقام والحروف اللاتينية من أي خط OTF/TTF/WOFF2 داخل مشروعك العربي مع مطابقة الارتفاع',
               )}
-              className="studio-btn px-2.5 py-1 text-[11px] font-medium rounded-[5px] inline-flex items-center gap-1.5 cursor-pointer"
+              className="studio-btn px-2.5 py-1 text-[11px] font-medium rounded-none inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Translate weight="regular" className="w-3.5 h-3.5 text-[#9AA2B1]" />
+              <Translate weight="regular" className="w-3.5 h-3.5 text-ink-secondary" />
               <span>{tr('Merge Latin 0–9', 'دمج لاتيني 0–9')}</span>
             </button>
           )}
@@ -219,14 +219,14 @@ export function InventoryQuickStartBanner({
       </div>
 
       {!collapsed && (
-        <div className="mt-2 pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#8E95A2]">
+        <div className="mt-2 pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-ink-muted">
           <span>
             {tr(
               'Draw the 18 core Arabic skeletons (ا ب ح د ر س ص ط ع ف ق ك ل م ن ه و ي), then click Generate Siblings to auto-link dotted letters & Hamza forms.',
               'ارسم الجذور الـ 18 الأساسية (ا ب ح د ر س ص ط ع ف ق ك ل م ن ه و ي)، ثم اضغط «توليد الشقيقات» لربط الحروف المنقوطة والهمزات تلقائياً كمكونات حية.',
             )}
           </span>
-          <span className="font-mono text-[10px] text-[#7D8593] tabular-nums">
+          <span className="font-mono text-[10px] text-ink-subtle tabular-nums">
             {tr(
               `${rootProgress.completedRootLetters}/${rootProgress.totalRootLetters} full root letters`,
               `${rootProgress.completedRootLetters}/${rootProgress.totalRootLetters} جذر مكتمل بجميع أشكاله`,

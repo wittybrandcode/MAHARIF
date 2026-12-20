@@ -66,7 +66,7 @@ export function LiveSpineTerminalControls({
     <div className="space-y-2 pt-0.5">
       <div className="grid grid-cols-2 gap-1.5">
         <div className="space-y-0.5">
-          <span className="block text-[9.5px] text-[#8E95A2]">
+          <span className="block text-[9.5px] text-ink-muted">
             {tr('Start Cap', 'نهاية البداية')}
           </span>
           <StudioSelect
@@ -92,7 +92,7 @@ export function LiveSpineTerminalControls({
           </StudioSelect>
         </div>
         <div className="space-y-0.5">
-          <span className="block text-[9.5px] text-[#8E95A2]">
+          <span className="block text-[9.5px] text-ink-muted">
             {tr('End Cap', 'نهاية الطرف')}
           </span>
           <StudioSelect
@@ -121,7 +121,7 @@ export function LiveSpineTerminalControls({
 
       {/* Arabic Terminal Presets */}
       <div className="space-y-1.5">
-        <div className="text-[10px] font-medium text-[#8E95A2]">
+        <div className="text-[10px] font-medium text-ink-muted">
           {tr('Arabic Terminal Presets', 'قوالب النهايات العربية')}
         </div>
         <div className="flex flex-wrap gap-1">
@@ -147,24 +147,24 @@ export function LiveSpineTerminalControls({
       </div>
 
       {/* Per-End Parametric Terminal Fine-Tuning (Progressive Disclosure) */}
-      <div className="rounded-[6px] bg-[#111419] border border-white/[0.07] overflow-hidden">
+      <div className="rounded-none bg-surface-input border border-white/[0.07] overflow-hidden">
         <button
           type="button"
           data-testid="live-spine-terminal-tuning-toggle"
           aria-expanded={tuneOpen}
           onClick={() => setTuneOpen((prev) => !prev)}
-          className="w-full px-2 py-1.5 flex items-center justify-between gap-2 text-[10px] font-medium text-[#C7CDD8] hover:text-white hover:bg-white/[0.03] transition-colors cursor-pointer"
+          className="w-full px-2 py-1.5 flex items-center justify-between gap-2 text-[10px] font-medium text-ink-secondary hover:text-white hover:bg-white/[0.03] transition-colors cursor-pointer"
         >
           <span className="inline-flex items-center gap-1.5 min-w-0">
             <CaretRight
               weight="bold"
-              className={`w-2.5 h-2.5 text-[#7C8596] transition-transform ${
+              className={`w-2.5 h-2.5 text-ink-subtle transition-transform ${
                 tuneOpen ? 'rotate-90' : locale === 'ar' ? 'rotate-180' : ''
               }`}
             />
             <span className="truncate">{tr('Fine-Tune Terminals', 'ضبط دقيق للنهايات')}</span>
           </span>
-          <span className="text-[9.5px] font-mono text-[#7C8596] truncate max-w-[116px]">
+          <span className="text-[9.5px] font-mono text-ink-subtle truncate max-w-[116px]">
             {startCapLabel} · {endCapLabel}
           </span>
         </button>
@@ -179,10 +179,10 @@ export function LiveSpineTerminalControls({
                 type="button"
                 data-testid="live-spine-terminal-tab-start"
                 onClick={() => onSelectTerminalTab('start')}
-                className={`flex-1 h-full rounded-[3px] text-[9.5px] font-medium cursor-pointer transition-colors ${
+                className={`flex-1 h-full rounded-none text-[9.5px] font-medium cursor-pointer transition-colors ${
                   isStart
-                    ? 'bg-[#252B36] text-[#F5F7FA] font-semibold'
-                    : 'bg-transparent text-[#8E95A2] hover:text-white hover:bg-white/[0.04]'
+                    ? 'bg-surface-raised text-ink-bright font-semibold'
+                    : 'bg-transparent text-ink-muted hover:text-white hover:bg-white/[0.04]'
                 }`}
               >
                 {tr('Start Tune', 'ضبط البداية')}
@@ -191,10 +191,10 @@ export function LiveSpineTerminalControls({
                 type="button"
                 data-testid="live-spine-terminal-tab-end"
                 onClick={() => onSelectTerminalTab('end')}
-                className={`flex-1 h-full rounded-[3px] text-[9.5px] font-medium cursor-pointer transition-colors ${
+                className={`flex-1 h-full rounded-none text-[9.5px] font-medium cursor-pointer transition-colors ${
                   !isStart
-                    ? 'bg-[#252B36] text-[#F5F7FA] font-semibold'
-                    : 'bg-transparent text-[#8E95A2] hover:text-white hover:bg-white/[0.04]'
+                    ? 'bg-surface-raised text-ink-bright font-semibold'
+                    : 'bg-transparent text-ink-muted hover:text-white hover:bg-white/[0.04]'
                 }`}
               >
                 {tr('End Tune', 'ضبط النهاية')}
@@ -204,7 +204,7 @@ export function LiveSpineTerminalControls({
         {(capStyle === 'chisel' || capStyle === 'flat') && (
           <div className="grid grid-cols-3 gap-1">
             <div className="space-y-0.5">
-              <span className="block text-[8.5px] text-[#8E95A2]">
+              <span className="block text-[8.5px] text-ink-muted">
                 {tr('Cut ∠°', 'زاوية القص°')}
               </span>
               <StudioNumberInput
@@ -222,7 +222,7 @@ export function LiveSpineTerminalControls({
               />
             </div>
             <div className="space-y-0.5">
-              <span className="block text-[8.5px] text-[#8E95A2]">
+              <span className="block text-[8.5px] text-ink-muted">
                 {tr('Ref', 'المرجع')}
               </span>
               <button
@@ -233,13 +233,13 @@ export function LiveSpineTerminalControls({
                     cfg.angleMode === 'absolute' ? 'relative' : 'absolute';
                   patchTerminalCfg({ angleMode: nextMode });
                 }}
-                className="w-full h-[22px] px-1 studio-btn font-mono text-[9.5px] text-[#DCE0E8] cursor-pointer"
+                className="w-full h-[22px] px-1 studio-btn font-mono text-[9.5px] text-ink-primary cursor-pointer"
               >
                 {cfg.angleMode === 'absolute' ? tr('Abs', 'ثابت') : tr('Rel', 'نسبي')}
               </button>
             </div>
             <div className="space-y-0.5">
-              <span className="block text-[8.5px] text-[#8E95A2]">
+              <span className="block text-[8.5px] text-ink-muted">
                 {tr('Ink %', 'نعومة %')}
               </span>
               <StudioNumberInput
@@ -264,7 +264,7 @@ export function LiveSpineTerminalControls({
         {capStyle === 'taper' && (
           <div className="grid grid-cols-2 gap-1">
             <div className="space-y-0.5">
-              <span className="block text-[8.5px] text-[#8E95A2]">
+              <span className="block text-[8.5px] text-ink-muted">
                 {tr('Length %', 'الطول %')}
               </span>
               <StudioNumberInput
@@ -282,7 +282,7 @@ export function LiveSpineTerminalControls({
               />
             </div>
             <div className="space-y-0.5">
-              <span className="block text-[8.5px] text-[#8E95A2]">
+              <span className="block text-[8.5px] text-ink-muted">
                 {tr('Tip %', 'السن %')}
               </span>
               <StudioNumberInput
@@ -302,7 +302,7 @@ export function LiveSpineTerminalControls({
               />
             </div>
             <div className="space-y-0.5">
-              <span className="block text-[8.5px] text-[#8E95A2]">
+              <span className="block text-[8.5px] text-ink-muted">
                 {tr('Curve', 'الانحناء')}
               </span>
               <StudioNumberInput
@@ -320,7 +320,7 @@ export function LiveSpineTerminalControls({
               />
             </div>
             <div className="space-y-0.5">
-              <span className="block text-[8.5px] text-[#8E95A2]">
+              <span className="block text-[8.5px] text-ink-muted">
                 {tr('Bias', 'الميل')}
               </span>
               <StudioNumberInput
@@ -343,7 +343,7 @@ export function LiveSpineTerminalControls({
         {capStyle === 'tarwis' && (
           <div className="grid grid-cols-3 gap-1">
             <div className="space-y-0.5">
-              <span className="block text-[8.5px] text-[#8E95A2]">
+              <span className="block text-[8.5px] text-ink-muted">
                 {tr('Beak %', 'الترويس %')}
               </span>
               <StudioNumberInput
@@ -361,7 +361,7 @@ export function LiveSpineTerminalControls({
               />
             </div>
             <div className="space-y-0.5">
-              <span className="block text-[8.5px] text-[#8E95A2]">
+              <span className="block text-[8.5px] text-ink-muted">
                 {tr('Side', 'الاتجاه')}
               </span>
               <StudioNumberInput
@@ -379,7 +379,7 @@ export function LiveSpineTerminalControls({
               />
             </div>
             <div className="space-y-0.5">
-              <span className="block text-[8.5px] text-[#8E95A2]">
+              <span className="block text-[8.5px] text-ink-muted">
                 {tr('Cut ∠°', 'الزاوية°')}
               </span>
               <StudioNumberInput
@@ -402,7 +402,7 @@ export function LiveSpineTerminalControls({
         {capStyle === 'teardrop' && (
           <div className="grid grid-cols-3 gap-1">
             <div className="space-y-0.5">
-              <span className="block text-[8.5px] text-[#8E95A2]">
+              <span className="block text-[8.5px] text-ink-muted">
                 {tr('Bulb %', 'الانتفاخ %')}
               </span>
               <StudioNumberInput
@@ -420,7 +420,7 @@ export function LiveSpineTerminalControls({
               />
             </div>
             <div className="space-y-0.5">
-              <span className="block text-[8.5px] text-[#8E95A2]">
+              <span className="block text-[8.5px] text-ink-muted">
                 {tr('Swell', 'التضخم')}
               </span>
               <StudioNumberInput
@@ -438,7 +438,7 @@ export function LiveSpineTerminalControls({
               />
             </div>
             <div className="space-y-0.5">
-              <span className="block text-[8.5px] text-[#8E95A2]">
+              <span className="block text-[8.5px] text-ink-muted">
                 {tr('Bias', 'الميل')}
               </span>
               <StudioNumberInput
@@ -460,7 +460,7 @@ export function LiveSpineTerminalControls({
 
         {capStyle === 'round' && (
           <div className="space-y-0.5">
-            <span className="block text-[8.5px] text-[#8E95A2]">
+            <span className="block text-[8.5px] text-ink-muted">
               {tr('Round Elongation %', 'استطالة القوس %')}
             </span>
             <StudioNumberInput

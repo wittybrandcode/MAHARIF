@@ -26,6 +26,24 @@ export const DEFAULT_CNTR_AXIS: VariationAxis = {
   maxValue: 100,
 };
 
+export const DEFAULT_WDTH_AXIS: VariationAxis = {
+  tag: 'wdth',
+  nameEn: 'Width',
+  nameAr: 'العرض',
+  minValue: 75,
+  defaultValue: 100,
+  maxValue: 125,
+};
+
+export const DEFAULT_KASH_AXIS: VariationAxis = {
+  tag: 'KASH',
+  nameEn: 'Kashida',
+  nameAr: 'الكشيدة',
+  minValue: 0,
+  defaultValue: 0,
+  maxValue: 100,
+};
+
 export const DEFAULT_WGHT_INSTANCES: readonly NamedVariationInstance[] = [
   {
     id: 'inst_light',
@@ -94,10 +112,25 @@ export const CONTRAST_MASTER_IDS = {
   blackHighContrast: 'master_wght_900_cntr_100',
 } as const;
 
+export const WIDTH_MASTER_IDS = {
+  condensed: 'master_wdth_75',
+  expanded: 'master_wdth_125',
+} as const;
+
+export const KASHIDA_MASTER_IDS = {
+  elongated: 'master_kash_100',
+} as const;
+
 /** Calligraphic nib thin/thick ratio targets for the CNTR (0..100) axis. */
 export const CONTRAST_AXIS_NIB_RATIOS = {
   monoline: 0.96,
   highContrast: 0.1,
+} as const;
+
+/** Horizontal scaling targets for the wdth (75..125) axis. */
+export const WIDTH_AXIS_SCALES = {
+  condensed: 0.78,
+  expanded: 1.24,
 } as const;
 
 export const DEFAULT_WGHT_CNTR_INSTANCES: readonly NamedVariationInstance[] = [
@@ -184,8 +217,67 @@ export const DEFAULT_WGHT_CNTR_INSTANCES: readonly NamedVariationInstance[] = [
   },
 ] as const;
 
+export const DEFAULT_WDTH_INSTANCES: readonly NamedVariationInstance[] = [
+  {
+    id: 'inst_condensed',
+    nameEn: 'Condensed',
+    nameAr: 'مضغوط',
+    postScriptSuffix: 'Condensed',
+    coordinates: { wght: 400, wdth: 75 },
+    weightClass: 400,
+  },
+  {
+    id: 'inst_expanded',
+    nameEn: 'Expanded',
+    nameAr: 'ممتد',
+    postScriptSuffix: 'Expanded',
+    coordinates: { wght: 400, wdth: 125 },
+    weightClass: 400,
+  },
+] as const;
+
+export const DEFAULT_KASH_INSTANCES: readonly NamedVariationInstance[] = [
+  {
+    id: 'inst_kashida_elongated',
+    nameEn: 'Kashida Elongated',
+    nameAr: 'كشيدة ممتدة',
+    postScriptSuffix: 'Kashida',
+    coordinates: { wght: 400, KASH: 100 },
+    weightClass: 400,
+  },
+] as const;
+
+const BUILT_IN_CNTR_INSTANCE_IDS = new Set([
+  'inst_monoline',
+  'inst_high_contrast',
+  'inst_bold_monoline',
+  'inst_bold_high_contrast',
+]);
+const BUILT_IN_WDTH_INSTANCE_IDS = new Set(['inst_condensed', 'inst_expanded']);
+const BUILT_IN_KASH_INSTANCE_IDS = new Set(['inst_kashida_elongated']);
+const ALL_BUILT_IN_INSTANCE_IDS = new Set([
+  ...DEFAULT_WGHT_INSTANCES.map((i) => i.id),
+  ...BUILT_IN_CNTR_INSTANCE_IDS,
+  ...BUILT_IN_WDTH_INSTANCE_IDS,
+  ...BUILT_IN_KASH_INSTANCE_IDS,
+]);
+
 export function hasContrastAxis(config: VariableFontConfig | undefined | null): boolean {
   return Boolean(config?.axes.some((a) => a.tag === 'CNTR'));
+}
+
+export function hasWidthAxis(config: VariableFontConfig | undefined | null): boolean {
+  return Boolean(config?.axes.some((a) => a.tag === 'wdth'));
+}
+
+export function hasKashidaAxis(config: VariableFontConfig | undefined | null): boolean {
+  return Boolean(config?.axes.some((a) => a.tag === 'KASH'));
+}
+
+export interface VariableAxisSelection {
+  enableContrast?: boolean;
+  enableWidth?: boolean;
+  enableKashida?: boolean;
 }
 
 /**
@@ -420,27 +512,99 @@ export function createWeightAndContrastVariableConfig(
 }
 
 /**
- * Cleanly upgrades an existing VariableFontConfig to include the `CNTR` Qalam Contrast axis
- * (with corner masters) or downgrades it back to 1-axis `wght`, preserving existing
- * `manual_override` master layers on shared weight masters.
+ * Composably enables/disables `CNTR`, `wdth`, and `KASH` axes on top of `wght`,
+ * keeping existing `manual_override` master layers and user-defined named instances intact.
  */
-export function toggleContrastAxisInVariableConfig(
+export function configureVariableAxes(
   existing: VariableFontConfig | undefined | null,
   baseMetrics: FontMetrics,
-  enableContrast: boolean,
+  selection: VariableAxisSelection,
 ): VariableFontConfig {
-  if (!existing) {
-    return enableContrast
-      ? createWeightAndContrastVariableConfig(baseMetrics, true)
-      : createDefaultWeightVariableConfig(baseMetrics, true);
+  const enableContrast = selection.enableContrast ?? hasContrastAxis(existing);
+  const enableWidth = selection.enableWidth ?? hasWidthAxis(existing);
+  const enableKashida = selection.enableKashida ?? hasKashidaAxis(existing);
+
+  const base = enableContrast
+    ? createWeightAndContrastVariableConfig(baseMetrics, existing?.enabled ?? true)
+    : createDefaultWeightVariableConfig(baseMetrics, existing?.enabled ?? true);
+
+  const axes: VariationAxis[] = [...base.axes];
+  if (enableWidth) axes.push({ ...DEFAULT_WDTH_AXIS });
+  if (enableKashida) axes.push({ ...DEFAULT_KASH_AXIS });
+
+  const defaultCoords = (): Record<string, number> => {
+    const out: Record<string, number> = {};
+    for (const axis of axes) out[axis.tag] = axis.defaultValue;
+    return out;
+  };
+
+  const completeLocation = (loc: Record<string, number>): Record<string, number> => {
+    const out: Record<string, number> = {};
+    for (const axis of axes) {
+      out[axis.tag] =
+        typeof loc[axis.tag] === 'number' && Number.isFinite(loc[axis.tag])
+          ? Math.max(axis.minValue, Math.min(axis.maxValue, loc[axis.tag]))
+          : axis.defaultValue;
+    }
+    return out;
+  };
+
+  const cloneMetrics = (): FontMetrics => ({ ...baseMetrics });
+  const rawMasters: FontMaster[] = base.masters.map((m) => ({
+    ...m,
+    location: completeLocation(m.location),
+  }));
+
+  if (enableWidth) {
+    rawMasters.push(
+      {
+        id: WIDTH_MASTER_IDS.condensed,
+        nameEn: 'Condensed',
+        nameAr: 'مضغوط',
+        location: { ...defaultCoords(), wdth: DEFAULT_WDTH_AXIS.minValue },
+        isDefault: false,
+        sourceMode: 'auto_spine',
+        spineWeightMultiplier: 1.0,
+        spineWidthScale: WIDTH_AXIS_SCALES.condensed,
+        metrics: cloneMetrics(),
+        glyphLayers: {},
+        kerningDeltas: {},
+      },
+      {
+        id: WIDTH_MASTER_IDS.expanded,
+        nameEn: 'Expanded',
+        nameAr: 'ممتد',
+        location: { ...defaultCoords(), wdth: DEFAULT_WDTH_AXIS.maxValue },
+        isDefault: false,
+        sourceMode: 'auto_spine',
+        spineWeightMultiplier: 1.0,
+        spineWidthScale: WIDTH_AXIS_SCALES.expanded,
+        metrics: cloneMetrics(),
+        glyphLayers: {},
+        kerningDeltas: {},
+      },
+    );
   }
 
-  const template = enableContrast
-    ? createWeightAndContrastVariableConfig(baseMetrics, existing.enabled)
-    : createDefaultWeightVariableConfig(baseMetrics, existing.enabled);
+  if (enableKashida) {
+    rawMasters.push({
+      id: KASHIDA_MASTER_IDS.elongated,
+      nameEn: 'Kashida Elongated',
+      nameAr: 'كشيدة ممتدة',
+      location: { ...defaultCoords(), KASH: DEFAULT_KASH_AXIS.maxValue },
+      isDefault: false,
+      sourceMode: 'auto_spine',
+      spineWeightMultiplier: 1.0,
+      spineKashidaAmount: 1.0,
+      metrics: cloneMetrics(),
+      glyphLayers: {},
+      kerningDeltas: {},
+    });
+  }
 
-  const existingById = new Map(existing.masters.map((m) => [m.id, m]));
-  const mergedMasters = template.masters.map((tmplMaster) => {
+  // Merge preserved manual_override layers and kerningDeltas by master id
+  const existingById = new Map((existing?.masters ?? []).map((m) => [m.id, m]));
+  const mergedMasters = rawMasters.map((tmplMaster) => {
     const prev = existingById.get(tmplMaster.id);
     if (!prev) return tmplMaster;
     return {
@@ -451,25 +615,76 @@ export function toggleContrastAxisInVariableConfig(
     };
   });
 
+  // Preserve user-customized instances & edited built-ins, add newly enabled built-in presets
+  const mergedInstances: NamedVariationInstance[] = [];
+  const addedIds = new Set<string>();
+
+  if (existing && existing.instances.length > 0) {
+    for (const inst of existing.instances) {
+      if (!enableContrast && BUILT_IN_CNTR_INSTANCE_IDS.has(inst.id)) continue;
+      if (!enableWidth && BUILT_IN_WDTH_INSTANCE_IDS.has(inst.id)) continue;
+      if (!enableKashida && BUILT_IN_KASH_INSTANCE_IDS.has(inst.id)) continue;
+      mergedInstances.push({
+        ...inst,
+        coordinates: completeLocation(inst.coordinates),
+      });
+      addedIds.add(inst.id);
+    }
+  }
+
+  const candidateBuiltIns: NamedVariationInstance[] = [
+    ...base.instances,
+    ...(enableWidth ? DEFAULT_WDTH_INSTANCES : []),
+    ...(enableKashida ? DEFAULT_KASH_INSTANCES : []),
+  ];
+  for (const preset of candidateBuiltIns) {
+    if (addedIds.has(preset.id)) continue;
+    // Only auto-restore built-ins if there was no prior config OR if the preset belongs to a newly toggled axis
+    const isExistingCustomOnly =
+      existing && existing.instances.some((i) => !ALL_BUILT_IN_INSTANCE_IDS.has(i.id));
+    if (
+      !existing ||
+      !isExistingCustomOnly ||
+      (enableContrast && BUILT_IN_CNTR_INSTANCE_IDS.has(preset.id)) ||
+      (enableWidth && BUILT_IN_WDTH_INSTANCE_IDS.has(preset.id)) ||
+      (enableKashida && BUILT_IN_KASH_INSTANCE_IDS.has(preset.id))
+    ) {
+      mergedInstances.push({
+        ...preset,
+        coordinates: completeLocation(preset.coordinates),
+      });
+      addedIds.add(preset.id);
+    }
+  }
+
   const validActiveMasterId =
-    existing.activeMasterId && mergedMasters.some((m) => m.id === existing.activeMasterId)
+    existing?.activeMasterId && mergedMasters.some((m) => m.id === existing.activeMasterId)
       ? existing.activeMasterId
       : DEFAULT_MASTER_IDS.regular;
 
-  const previewCoordinates: Record<string, number> = {
-    wght: existing.previewCoordinates?.wght ?? DEFAULT_WGHT_AXIS.defaultValue,
-  };
-  if (enableContrast) {
-    previewCoordinates.CNTR = existing.previewCoordinates?.CNTR ?? DEFAULT_CNTR_AXIS.defaultValue;
-  }
+  const previewCoordinates = completeLocation(existing?.previewCoordinates ?? {});
 
   return {
-    ...template,
     enabled: true,
+    axes,
     masters: mergedMasters,
+    instances: mergedInstances,
     activeMasterId: validActiveMasterId,
     previewCoordinates,
   };
+}
+
+/**
+ * Cleanly upgrades an existing VariableFontConfig to include the `CNTR` Qalam Contrast axis
+ * (with corner masters) or downgrades it back to 1-axis `wght`, preserving existing
+ * `manual_override` master layers on shared weight masters (and preserving `wdth`/`KASH`).
+ */
+export function toggleContrastAxisInVariableConfig(
+  existing: VariableFontConfig | undefined | null,
+  baseMetrics: FontMetrics,
+  enableContrast: boolean,
+): VariableFontConfig {
+  return configureVariableAxes(existing, baseMetrics, { enableContrast });
 }
 
 /**

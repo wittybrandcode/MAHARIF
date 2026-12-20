@@ -29,9 +29,9 @@ export function PwaStatusBar({
         <div
           data-testid="pwa-offline-indicator"
           role="status"
-          className="flex items-center gap-2 px-3 py-2 bg-[#202328] border border-[#494F5C] text-[#DCE0E8] rounded-none shadow-xl text-xs font-semibold"
+          className="flex items-center gap-2 px-3 py-2 bg-[#202328] border border-line-strong text-ink-primary rounded-none shadow-xl text-xs font-semibold"
         >
-          <WifiSlash weight="fill" className="w-3.5 h-3.5 text-[#8CC63F] shrink-0" />
+          <WifiSlash weight="fill" className="w-3.5 h-3.5 text-accent-primary shrink-0" />
           <span>
             {tr(
               'Offline Mode — Local Studio & WASM Shaper Active',
@@ -45,10 +45,10 @@ export function PwaStatusBar({
         <div
           data-testid="pwa-update-banner"
           role="status"
-          className="flex items-center justify-between gap-2.5 px-3 py-2 bg-[#242830] border border-[#8CC63F] text-[#DCE0E8] rounded-none shadow-xl text-xs"
+          className="flex items-center justify-between gap-2.5 px-3 py-2 bg-surface-raised border border-accent-primary text-ink-primary rounded-none shadow-xl text-xs"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <ArrowsClockwise weight="fill" className="w-3.5 h-3.5 text-[#8CC63F] shrink-0" />
+            <ArrowsClockwise weight="fill" className="w-3.5 h-3.5 text-accent-primary shrink-0" />
             <span className="truncate">
               {tr(
                 'A studio update is ready.',

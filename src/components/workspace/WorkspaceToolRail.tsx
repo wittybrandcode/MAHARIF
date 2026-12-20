@@ -237,27 +237,27 @@ export function WorkspaceToolRail({
       case 'ready':
         return {
           label: tr('Ready', 'جاهز'),
-          dotClass: 'bg-[#8CC63F]',
-          chipClass: 'bg-[#8CC63F]/[0.12] border-[#8CC63F]/35 text-[#B5E472] hover:bg-[#8CC63F]/[0.18]',
+          dotClass: 'bg-accent-primary',
+          chipClass: 'bg-accent-primary/[0.12] border-accent-primary/35 text-accent-soft hover:bg-accent-primary/[0.18]',
         };
       case 'needs_review':
         return {
           label: tr('Review', 'مراجعة'),
-          dotClass: 'bg-[#F59E0B]',
-          chipClass: 'bg-[#F59E0B]/[0.12] border-[#F59E0B]/35 text-[#FCD34D] hover:bg-[#F59E0B]/[0.18]',
+          dotClass: 'bg-status-warn',
+          chipClass: 'bg-status-warn/[0.12] border-status-warn/35 text-status-warn-soft hover:bg-status-warn/[0.18]',
         };
       case 'invalid':
         return {
           label: tr('Invalid', 'خلل'),
-          dotClass: 'bg-[#F87171]',
-          chipClass: 'bg-[#EF4444]/[0.12] border-[#EF4444]/35 text-[#FCA5A5] hover:bg-[#EF4444]/[0.18]',
+          dotClass: 'bg-status-danger',
+          chipClass: 'bg-status-danger/[0.12] border-status-danger/35 text-status-danger-soft hover:bg-status-danger/[0.18]',
         };
       case 'imported':
       default:
         return {
           label: tr('Draft', 'مسودة'),
           dotClass: 'bg-[#94A3B8]',
-          chipClass: 'bg-[#1E232C] border-white/[0.09] text-[#C7CDD8] hover:bg-[#262C38] hover:text-white',
+          chipClass: 'bg-surface-panel border-white/[0.09] text-ink-secondary hover:bg-surface-raised hover:text-white',
         };
     }
   })();
@@ -272,8 +272,8 @@ export function WorkspaceToolRail({
   const segIconBtn = (active: boolean) =>
     `w-[22px] h-full shrink-0 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent ${
       active
-        ? 'bg-white/[0.11] text-[#F5F7FA]'
-        : 'bg-transparent text-[#8E95A2] hover:bg-white/[0.06] hover:text-white disabled:hover:text-[#8E95A2]'
+        ? 'bg-white/[0.11] text-ink-bright'
+        : 'bg-transparent text-ink-muted hover:bg-white/[0.06] hover:text-white disabled:hover:text-ink-muted'
     }`;
 
   return (
@@ -281,11 +281,11 @@ export function WorkspaceToolRail({
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
       aria-label={tr('Workspace context options bar', 'شريط خيارات مساحة الرسم السياقي')}
       data-testid="workspace-tool-bar"
-      className="h-[30px] shrink-0 bg-[#171B22] border-b border-white/[0.07] px-2.5 flex items-center justify-between gap-2 select-none overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="h-[30px] shrink-0 bg-surface-well border-b border-white/[0.07] px-2.5 flex items-center justify-between gap-2 select-none overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {/* Left/Start Cluster: Compact Active Tool Pill + Grid/Snap + Display Overlays */}
       <div className="flex items-center gap-1.5 shrink-0">
-        <span className="hidden xl:inline-flex items-center px-2 h-[22px] bg-[#111419] border border-white/[0.08] rounded-[5px] text-[10.5px] font-medium text-[#C7CDD8] whitespace-nowrap">
+        <span className="hidden xl:inline-flex items-center px-2 h-[22px] bg-surface-input border border-white/[0.08] rounded-none text-[10.5px] font-medium text-ink-secondary whitespace-nowrap">
           {toolLabel}
         </span>
 
@@ -338,8 +338,8 @@ export function WorkspaceToolRail({
                       onClick={() => onApplyGridPreset(preset)}
                       className={`h-full min-w-[20px] px-1 text-[10px] font-mono tabular-nums transition-colors cursor-pointer flex items-center justify-center ${
                         isActive
-                          ? 'bg-white/[0.11] text-[#F5F7FA] font-semibold'
-                          : 'text-[#8E95A2] hover:bg-white/[0.06] hover:text-white'
+                          ? 'bg-white/[0.11] text-ink-bright font-semibold'
+                          : 'text-ink-muted hover:bg-white/[0.06] hover:text-white'
                       }`}
                     >
                       {preset}
@@ -531,9 +531,9 @@ export function WorkspaceToolRail({
               data-status={glyph.status}
               onClick={handleCycleStatus}
               aria-label={tr(`Glyph status: ${statusMeta.label}`, `حالة الحرف: ${statusMeta.label}`)}
-              className={`h-[22px] inline-flex items-center gap-1.5 px-2 border rounded-[5px] text-[10px] font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 ${statusMeta.chipClass}`}
+              className={`h-[22px] inline-flex items-center gap-1.5 px-2 border rounded-none text-[10px] font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 ${statusMeta.chipClass}`}
             >
-              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusMeta.dotClass}`} />
+              <span className={`w-1.5 h-1.5 rounded-none shrink-0 ${statusMeta.dotClass}`} />
               <span>{statusMeta.label}</span>
             </button>
           </StudioTooltip>
@@ -541,21 +541,21 @@ export function WorkspaceToolRail({
 
         <div
           dir="ltr"
-          className="h-[22px] inline-flex items-stretch bg-[#111419] border border-white/[0.08] divide-x divide-white/[0.06] rounded-[5px] overflow-hidden shrink-0"
+          className="h-[22px] inline-flex items-stretch bg-surface-input border border-white/[0.08] divide-x divide-white/[0.06] rounded-none overflow-hidden shrink-0"
         >
           <StudioTooltip label={tr('Zoom Out', 'تصغير')} shortcut="-" side="bottom">
             <button
               type="button"
               onClick={() => onZoomByFactor(0.8)}
               aria-label={tr('Zoom out', 'تصغير')}
-              className="h-full px-1.5 bg-transparent text-[#9AA2B1] hover:bg-white/[0.07] hover:text-white transition-colors cursor-pointer"
+              className="h-full px-1.5 bg-transparent text-ink-secondary hover:bg-white/[0.07] hover:text-white transition-colors cursor-pointer"
             >
               <MagnifyingGlassMinus weight="regular" className="w-3 h-3" />
             </button>
           </StudioTooltip>
           <span
             data-testid="workspace-zoom-readout"
-            className="px-1.5 text-[10.5px] font-mono tabular-nums text-[#ECEFF4] min-w-[38px] inline-flex items-center justify-center"
+            className="px-1.5 text-[10.5px] font-mono tabular-nums text-ink-primary min-w-[38px] inline-flex items-center justify-center"
           >
             {zoomPercent}%
           </span>
@@ -564,7 +564,7 @@ export function WorkspaceToolRail({
               type="button"
               onClick={() => onZoomByFactor(1.25)}
               aria-label={tr('Zoom in', 'تكبير')}
-              className="h-full px-1.5 bg-transparent text-[#9AA2B1] hover:bg-white/[0.07] hover:text-white transition-colors cursor-pointer"
+              className="h-full px-1.5 bg-transparent text-ink-secondary hover:bg-white/[0.07] hover:text-white transition-colors cursor-pointer"
             >
               <MagnifyingGlassPlus weight="regular" className="w-3 h-3" />
             </button>
@@ -574,7 +574,7 @@ export function WorkspaceToolRail({
               type="button"
               onClick={onFitGlyph}
               aria-label={tr('Fit glyph', 'ملاءمة الحرف')}
-              className="h-full w-[22px] flex items-center justify-center bg-transparent text-[#9AA2B1] hover:bg-white/[0.07] hover:text-white transition-colors cursor-pointer"
+              className="h-full w-[22px] flex items-center justify-center bg-transparent text-ink-secondary hover:bg-white/[0.07] hover:text-white transition-colors cursor-pointer"
             >
               <ArrowsOutSimple weight="regular" className="w-3 h-3" />
             </button>
@@ -584,7 +584,7 @@ export function WorkspaceToolRail({
               type="button"
               onClick={onFitWidth}
               dir="ltr"
-              className="h-full px-1.5 text-[10px] font-mono bg-transparent text-[#9AA2B1] hover:bg-white/[0.07] hover:text-white transition-colors cursor-pointer whitespace-nowrap hidden 2xl:inline-flex items-center"
+              className="h-full px-1.5 text-[10px] font-mono bg-transparent text-ink-secondary hover:bg-white/[0.07] hover:text-white transition-colors cursor-pointer whitespace-nowrap hidden 2xl:inline-flex items-center"
             >
               AW
             </button>
@@ -594,7 +594,7 @@ export function WorkspaceToolRail({
               type="button"
               onClick={onZoomHundredPercent}
               dir="ltr"
-              className="h-full px-1.5 text-[10px] font-mono bg-transparent text-[#9AA2B1] hover:bg-white/[0.07] hover:text-white transition-colors cursor-pointer whitespace-nowrap inline-flex items-center"
+              className="h-full px-1.5 text-[10px] font-mono bg-transparent text-ink-secondary hover:bg-white/[0.07] hover:text-white transition-colors cursor-pointer whitespace-nowrap inline-flex items-center"
             >
               1:1
             </button>
@@ -612,9 +612,9 @@ export function WorkspaceToolRail({
             className="h-[22px] inline-flex items-center gap-1 px-2 text-[10.5px] font-medium studio-btn cursor-pointer whitespace-nowrap shrink-0"
           >
             {glyph.asset ? (
-              <ArrowsClockwise weight="regular" className="w-3 h-3 text-[#8E95A2]" />
+              <ArrowsClockwise weight="regular" className="w-3 h-3 text-ink-muted" />
             ) : (
-              <UploadSimple weight="bold" className="w-3 h-3 text-[#8CC63F]" />
+              <UploadSimple weight="bold" className="w-3 h-3 text-accent-primary" />
             )}
             <span>{glyph.asset ? tr('Replace', 'استبدال') : tr('Import', 'استيراد')}</span>
           </button>
@@ -656,7 +656,7 @@ export function WorkspaceToolRail({
               type="button"
               onClick={onGoToInventory}
               aria-label={tr('Inventory', 'المخزون')}
-              className="w-[22px] h-full flex items-center justify-center bg-transparent text-[#9AA2B1] hover:bg-white/[0.06] hover:text-white transition-colors cursor-pointer shrink-0"
+              className="w-[22px] h-full flex items-center justify-center bg-transparent text-ink-secondary hover:bg-white/[0.06] hover:text-white transition-colors cursor-pointer shrink-0"
             >
               <SquaresFour weight="regular" className="w-[13px] h-[13px]" />
             </button>

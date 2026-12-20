@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { GridFour, HardDrive, Keyboard, Magnet, SpinnerGap, WifiSlash } from '@phosphor-icons/react';
+import { GridFour, HardDrive, Keyboard, Magnet, WifiSlash } from '@phosphor-icons/react';
 import { buildGlyphLookupMap, glyphHasResolvedArtwork } from '../domain/componentResolver';
 import type { FontProject, NavigationSection, SaveState } from '../domain/types';
 import { APP_RELEASE_INFO } from '../domain/welcomeScreenModel';
@@ -7,6 +7,7 @@ import { formatStatusSaveTime } from '../i18n/arabicFormatting';
 import { useUiLocale } from '../i18n/uiLocale';
 import { useOnlineStatus } from '../services/useOnlineStatus';
 import { useStudioStatus } from '../state/StudioStatusContext';
+import { StudioInlineStatus } from './ui/StudioInlineStatus';
 
 interface StudioStatusBarProps {
   activeProject: FontProject | null;
@@ -45,39 +46,44 @@ export function StudioStatusBar({
     <footer
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
       data-testid="studio-status-bar"
-      className="h-[24px] shrink-0 bg-[#14171D] border-t border-white/[0.06] px-2.5 flex items-center justify-between gap-2 text-[10.5px] text-[#8E95A2] select-none overflow-hidden"
+      className="h-[24px] shrink-0 bg-surface-base border-t border-white/[0.06] px-2.5 flex items-center justify-between gap-2 text-[10.5px] text-ink-muted select-none overflow-hidden"
     >
       {/* Left/Start Cluster: Project & Persistence */}
       <div className="flex items-center gap-2 min-w-0">
-        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-          {saveState.status === 'saving' ? (
-            <SpinnerGap weight="bold" className="w-3 h-3 animate-spin text-[#8CC63F]" />
-          ) : (
-            <HardDrive weight="regular" className="w-3 h-3 text-[#7C8596]" />
-          )}
-          {saveState.status === 'saving' ? (
-            <span>{tr('Saving…', 'جارٍ الحفظ…')}</span>
-          ) : saveState.status === 'error' ? (
-            <span className="text-[#F87171]">{tr('Save error', 'تعذر الحفظ')}</span>
-          ) : saveState.status === 'saved' && savedTimeText ? (
-            <span className="inline-flex items-center gap-1">
-              <span>{tr('Saved', 'محفوظ')}</span>
-              <span aria-hidden="true" className="text-white/20">·</span>
-              <span dir="ltr" className="font-mono tabular-nums text-[#A8B0BE]">
-                {savedTimeText}
-              </span>
-            </span>
-          ) : (
-            <span>{tr('Local ready', 'جاهز محلياً')}</span>
-          )}
-        </span>
+        {saveState.status === 'saving' ? (
+          <StudioInlineStatus
+            state="working"
+            label={tr('Saving…', 'جارٍ الحفظ…')}
+            testId="status-bar-save-state"
+          />
+        ) : saveState.status === 'error' ? (
+          <StudioInlineStatus
+            state="error"
+            label={tr('Save error', 'تعذر الحفظ')}
+            testId="status-bar-save-state"
+          />
+        ) : saveState.status === 'saved' && savedTimeText ? (
+          <StudioInlineStatus
+            state="success"
+            label={tr('Saved', 'محفوظ')}
+            detail={savedTimeText}
+            testId="status-bar-save-state"
+          />
+        ) : (
+          <StudioInlineStatus
+            state="idle"
+            idleIcon={<HardDrive weight="regular" className="w-3 h-3 text-ink-subtle" />}
+            label={tr('Local ready', 'جاهز محلياً')}
+            testId="status-bar-save-state"
+          />
+        )}
 
         {!isOnline && (
           <>
             <span className="text-white/[0.12]" aria-hidden="true">
               |
             </span>
-            <span className="inline-flex items-center gap-1 text-[#D9A74A] whitespace-nowrap">
+            <span className="inline-flex items-center gap-1 text-status-warn whitespace-nowrap">
               <WifiSlash weight="regular" className="w-3 h-3" />
               <span>{tr('Offline', 'دون اتصال')}</span>
             </span>
@@ -91,7 +97,7 @@ export function StudioStatusBar({
             </span>
             <span
               dir="ltr"
-              className="hidden sm:inline font-mono tabular-nums text-[#A8B0BE] whitespace-nowrap"
+              className="hidden sm:inline font-mono tabular-nums text-ink-secondary whitespace-nowrap"
             >
               {activeProject.metrics.unitsPerEm} UPM
             </span>
@@ -99,7 +105,7 @@ export function StudioStatusBar({
               |
             </span>
             <span className="hidden md:inline whitespace-nowrap">
-              <span dir="ltr" className="font-mono tabular-nums text-[#DCE0E8] font-medium">
+              <span dir="ltr" className="font-mono tabular-nums text-ink-primary font-medium">
                 {outlinedCount}/{activeProject.glyphs.length}
               </span>{' '}
               {tr('glyphs', 'حرف')}
@@ -114,14 +120,14 @@ export function StudioStatusBar({
             </span>
             <span
               dir="ltr"
-              className="hidden lg:inline font-mono text-[#ECEFF4] font-medium truncate max-w-[150px]"
+              className="hidden lg:inline font-mono text-ink-primary font-medium truncate max-w-[150px]"
             >
               {workspaceStatus.glyphName}
             </span>
             {workspaceStatus.contourCount !== null && workspaceStatus.nodeCount !== null && (
               <span
                 dir="ltr"
-                className="hidden xl:inline font-mono tabular-nums text-[#7C8596] whitespace-nowrap"
+                className="hidden xl:inline font-mono tabular-nums text-ink-subtle whitespace-nowrap"
               >
                 {workspaceStatus.contourCount}c · {workspaceStatus.nodeCount}n ·{' '}
                 {workspaceStatus.anchorCount ?? 0}a
@@ -138,7 +144,7 @@ export function StudioStatusBar({
             <span
               dir="ltr"
               data-testid="status-bar-coords"
-              className="hidden sm:inline-block min-w-[104px] text-center font-mono tabular-nums text-[#C7CDD8]"
+              className="hidden sm:inline-block min-w-[104px] text-center font-mono tabular-nums text-ink-secondary"
             >
               {workspaceStatus.cursorPos
                 ? `X ${Math.round(workspaceStatus.cursorPos.x)}  Y ${Math.round(workspaceStatus.cursorPos.y)}`
@@ -152,15 +158,15 @@ export function StudioStatusBar({
                     type="button"
                     onClick={workspaceStatus.onToggleGrid}
                     aria-pressed={Boolean(workspaceStatus.showGrid)}
-                    className={`h-full px-1.5 rounded-[4px] inline-flex items-center gap-1 text-[10px] cursor-pointer transition-colors hover:bg-white/[0.06] ${
+                    className={`h-full px-1.5 rounded-none inline-flex items-center gap-1 text-[10px] cursor-pointer transition-colors hover:bg-white/[0.06] ${
                       workspaceStatus.showGrid
-                        ? 'text-[#DCE0E8] font-medium'
-                        : 'text-[#6F7785] hover:text-[#B8BEC9]'
+                        ? 'text-ink-primary font-medium'
+                        : 'text-ink-dim hover:text-ink-secondary'
                     }`}
                   >
                     <span
-                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                        workspaceStatus.showGrid ? 'bg-[#8CC63F]/85' : 'bg-white/20'
+                      className={`w-1.5 h-1.5 rounded-none shrink-0 ${
+                        workspaceStatus.showGrid ? 'bg-accent-primary/85' : 'bg-white/20'
                       }`}
                     />
                     <GridFour weight="regular" className="w-2.5 h-2.5 opacity-80" />
@@ -173,15 +179,15 @@ export function StudioStatusBar({
                     type="button"
                     onClick={workspaceStatus.onToggleSnap}
                     aria-pressed={Boolean(workspaceStatus.snapEnabled)}
-                    className={`h-full px-1.5 rounded-[4px] inline-flex items-center gap-1 text-[10px] cursor-pointer transition-colors hover:bg-white/[0.06] ${
+                    className={`h-full px-1.5 rounded-none inline-flex items-center gap-1 text-[10px] cursor-pointer transition-colors hover:bg-white/[0.06] ${
                       workspaceStatus.snapEnabled
-                        ? 'text-[#DCE0E8] font-medium'
-                        : 'text-[#6F7785] hover:text-[#B8BEC9]'
+                        ? 'text-ink-primary font-medium'
+                        : 'text-ink-dim hover:text-ink-secondary'
                     }`}
                   >
                     <span
-                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                        workspaceStatus.snapEnabled ? 'bg-[#8CC63F]/85' : 'bg-white/20'
+                      className={`w-1.5 h-1.5 rounded-none shrink-0 ${
+                        workspaceStatus.snapEnabled ? 'bg-accent-primary/85' : 'bg-white/20'
                       }`}
                     />
                     <Magnet weight="regular" className="w-2.5 h-2.5 opacity-80" />
@@ -197,7 +203,7 @@ export function StudioStatusBar({
                 onClick={workspaceStatus.onFitGlyph}
                 title={tr('Fit glyph in viewport (0)', 'ملاءمة الحرف في اللوحة (0)')}
                 dir="ltr"
-                className="h-[18px] px-1.5 rounded-[4px] text-[10px] font-mono tabular-nums text-[#9AA2B1] hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+                className="h-[18px] px-1.5 rounded-none text-[10px] font-mono tabular-nums text-ink-secondary hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
               >
                 {workspaceStatus.zoomPercent}%
               </button>
@@ -211,7 +217,7 @@ export function StudioStatusBar({
             data-testid="status-bar-command-palette-btn"
             onClick={onOpenCommandPalette}
             dir="ltr"
-            className="hidden md:inline-flex items-center gap-1 h-[18px] px-1.5 rounded-[4px] text-[10px] font-mono text-[#8E95A2] hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+            className="hidden md:inline-flex items-center gap-1 h-[18px] px-1.5 rounded-none text-[10px] font-mono text-ink-muted hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
           >
             <span>Ctrl+K</span>
           </button>
@@ -225,9 +231,9 @@ export function StudioStatusBar({
             title={tr('Keyboard Shortcuts (?)', 'اختصارات لوحة المفاتيح (?)')}
             aria-label={tr('Keyboard Shortcuts', 'اختصارات لوحة المفاتيح')}
             dir="ltr"
-            className="inline-flex items-center gap-1 h-[18px] px-1.5 rounded-[4px] text-[10px] font-mono text-[#8E95A2] hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 h-[18px] px-1.5 rounded-none text-[10px] font-mono text-ink-muted hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
           >
-            <Keyboard weight="regular" className="w-2.5 h-2.5 text-[#7C8596]" />
+            <Keyboard weight="regular" className="w-2.5 h-2.5 text-ink-subtle" />
             <span>?</span>
           </button>
         )}
@@ -239,7 +245,7 @@ export function StudioStatusBar({
             onClick={onOpenAbout}
             title={tr('About MAHARIF & Release Notes', 'حول محارف وملاحظات الإصدار')}
             dir="ltr"
-            className="hidden sm:inline-flex items-center h-[18px] px-1.5 rounded-[4px] text-[10px] font-mono tabular-nums text-[#7C8596] hover:text-[#ECEFF4] hover:bg-white/[0.06] transition-colors cursor-pointer"
+            className="hidden sm:inline-flex items-center h-[18px] px-1.5 rounded-none text-[10px] font-mono tabular-nums text-ink-subtle hover:text-ink-primary hover:bg-white/[0.06] transition-colors cursor-pointer"
           >
             {APP_RELEASE_INFO.releaseTag}
           </button>

@@ -42,7 +42,7 @@ export function MaharifWordmark({ className = 'text-[24px]' }: MaharifWordmarkPr
       </span>
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 text-[#8CC63F]"
+        className="pointer-events-none absolute inset-0 text-accent-primary"
         style={{
           clipPath: 'polygon(24% -8%, 40% -8%, 40% 36.6%, 24% 36.6%)',
           filter: 'url(#maharif-green-dot-filter)',

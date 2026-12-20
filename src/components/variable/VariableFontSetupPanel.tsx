@@ -13,17 +13,26 @@ import {
   runVariableFontSmokeAudit,
   type BinarySmokeReport,
 } from '../../domain/validation';
-import { hasContrastAxis } from '../../domain/variable/variableDesignSpace';
+import {
+  hasContrastAxis,
+  hasKashidaAxis,
+  hasWidthAxis,
+} from '../../domain/variable/variableDesignSpace';
 import type {
   VariableFontCompileOptions,
   VariableFontCompileResult,
 } from '../../domain/variable/variableFontCompiler';
+import type { VariableFontConfig } from '../../domain/variable/variableTypes';
 import { useUiLocale } from '../../i18n/uiLocale';
+import { StudioProgressBar } from '../ui/StudioProgressBar';
+import { StudioSpinner } from '../ui/StudioSpinner';
 import {
   compileVariableFontInWorker,
   isAbortError,
 } from '../../services/fontCompilerWorkerClient';
 import { shapeTextWithLocalHarfBuzz } from '../../services/localHarfBuzzShaper';
+import { MasterCompatibilityPanel } from './MasterCompatibilityPanel';
+import { NamedInstancesEditor } from './NamedInstancesEditor';
 
 interface VariableFontSetupPanelProps {
   project: FontProject;
@@ -32,8 +41,13 @@ interface VariableFontSetupPanelProps {
   formatBytes: (bytes: number) => string;
   onSyncVariableMasters?: () => void;
   onToggleContrastAxis?: (enable: boolean) => void;
+  onToggleWidthAxis?: (enable: boolean) => void;
+  onToggleKashidaAxis?: (enable: boolean) => void;
+  onUpdateVariableFontConfig?: (next: VariableFontConfig) => void;
   onBuildAndPreviewVariableFont?: (options?: VariableFontCompileOptions) => Promise<void>;
   onDownloadVariableFont?: (options?: VariableFontCompileOptions) => Promise<void>;
+  onOpenGlyph?: (glyphId: string) => void;
+  onNotify?: (tone: 'neutral' | 'success' | 'warning' | 'error', message: string) => void;
 }
 
 export function VariableFontSetupPanel({
@@ -43,10 +57,15 @@ export function VariableFontSetupPanel({
   formatBytes,
   onSyncVariableMasters,
   onToggleContrastAxis,
+  onToggleWidthAxis,
+  onToggleKashidaAxis,
+  onUpdateVariableFontConfig,
   onBuildAndPreviewVariableFont,
   onDownloadVariableFont,
+  onOpenGlyph,
+  onNotify,
 }: VariableFontSetupPanelProps) {
-  const { locale, tr } = useUiLocale();
+  const { locale, tr, t } = useUiLocale();
   const vfConfig = project.variableFont;
   const enabled = Boolean(vfConfig?.enabled);
 
@@ -143,6 +162,8 @@ export function VariableFontSetupPanel({
   }, [enabled, locale, project, smokeNonce, vfTtf]);
 
   const contrastEnabled = hasContrastAxis(vfConfig);
+  const widthEnabled = hasWidthAxis(vfConfig);
+  const kashidaEnabled = hasKashidaAxis(vfConfig);
   const axesSummaryText =
     vfConfig && vfConfig.axes.length > 0
       ? vfConfig.axes
@@ -165,41 +186,41 @@ export function VariableFontSetupPanel({
   return (
     <section
       data-testid="variable-font-setup-panel"
-      className="bg-[#1A1E26] border border-white/[0.08] rounded-[8px] overflow-hidden"
+      className="bg-surface-panel border border-white/[0.08] rounded-none overflow-hidden"
     >
       {/* Panel Header */}
-      <div className="px-4 py-3 bg-[#181C24] border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2.5">
+      <div className="px-4 py-3 bg-surface-well border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
-          <SlidersHorizontal weight="bold" className="w-4 h-4 text-[#A8B0BE] shrink-0" />
+          <SlidersHorizontal weight="bold" className="w-4 h-4 text-ink-secondary shrink-0" />
           <div className="min-w-0">
-            <h2 className="text-[12.5px] font-semibold text-[#F5F7FA] truncate">
+            <h2 className="text-[12.5px] font-semibold text-ink-bright truncate">
               {tr('OpenType 1.9 Variable Font', 'الخط المتغير (OpenType 1.9 Variable Font)')}
             </h2>
             {enabled && vfConfig && axesSummaryText ? (
               <p
                 data-testid="vf-axes-summary"
-                className="text-[11px] text-[#7D8594] mt-0.5 flex flex-wrap items-center gap-x-1.5"
+                className="text-[11px] text-ink-subtle mt-0.5 flex flex-wrap items-center gap-x-1.5"
               >
-                <span dir="ltr" className="font-mono tabular-nums text-[#A8DC63]">
+                <span dir="ltr" className="font-mono tabular-nums text-accent-soft">
                   {axesSummaryText}
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>
-                  <span dir="ltr" className="font-mono tabular-nums text-[#A8B0BE]">
+                  <span dir="ltr" className="font-mono tabular-nums text-ink-secondary">
                     {vfConfig.masters.length}
                   </span>{' '}
                   {tr('masters', 'ماسترز')}
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>
-                  <span dir="ltr" className="font-mono tabular-nums text-[#A8B0BE]">
+                  <span dir="ltr" className="font-mono tabular-nums text-ink-secondary">
                     {vfConfig.instances.length}
                   </span>{' '}
                   {tr('instances', 'أنماط مسماة')}
                 </span>
               </p>
             ) : (
-              <p className="text-[11px] text-[#7D8594] mt-0.5">
+              <p className="text-[11px] text-ink-subtle mt-0.5">
                 {tr(
                   'Compile one continuous variable binary (fvar, STAT, gvar, HVAR, GDEF/GPOS) from Light 300 to Black 900.',
                   'بناء ملف خط متغير واحد (fvar, STAT, gvar, HVAR, GDEF/GPOS) بسماكة متصلة من خفيف 300 إلى سميك 900.',
@@ -216,7 +237,7 @@ export function VariableFontSetupPanel({
                 type="button"
                 data-testid="vf-enable-btn"
                 onClick={onSyncVariableMasters}
-                className="studio-btn-active inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium rounded-[5px] cursor-pointer whitespace-nowrap"
+                className="studio-btn-active inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium rounded-none cursor-pointer whitespace-nowrap"
               >
                 <SlidersHorizontal weight="bold" className="w-3.5 h-3.5" />
                 <span>
@@ -232,17 +253,57 @@ export function VariableFontSetupPanel({
                   data-testid="vf-toggle-cntr-btn"
                   aria-pressed={contrastEnabled}
                   onClick={() => onToggleContrastAxis(!contrastEnabled)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium rounded-[5px] cursor-pointer whitespace-nowrap transition-colors ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium rounded-none cursor-pointer whitespace-nowrap transition-colors ${
                     contrastEnabled
                       ? 'studio-btn-active'
-                      : 'studio-btn text-[#E6E9EF]'
+                      : 'studio-btn text-ink-primary'
                   }`}
                 >
                   <SlidersHorizontal weight="bold" className="w-3.5 h-3.5" />
                   <span>
                     {contrastEnabled
-                      ? tr('CNTR Contrast Active (0–100)', 'محور التباين CNTR مفعّل')
-                      : tr('+ CNTR Contrast Axis', '+ محور تباين القلم CNTR')}
+                      ? tr('CNTR Active', 'تباين CNTR')
+                      : tr('+ CNTR', '+ CNTR')}
+                  </span>
+                </button>
+              )}
+              {onToggleWidthAxis && (
+                <button
+                  type="button"
+                  data-testid="vf-toggle-wdth-btn"
+                  aria-pressed={widthEnabled}
+                  onClick={() => onToggleWidthAxis(!widthEnabled)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium rounded-none cursor-pointer whitespace-nowrap transition-colors ${
+                    widthEnabled
+                      ? 'studio-btn-active'
+                      : 'studio-btn text-ink-primary'
+                  }`}
+                >
+                  <SlidersHorizontal weight="bold" className="w-3.5 h-3.5" />
+                  <span>
+                    {widthEnabled
+                      ? tr('wdth Active', 'عرض wdth')
+                      : tr('+ wdth', '+ wdth')}
+                  </span>
+                </button>
+              )}
+              {onToggleKashidaAxis && (
+                <button
+                  type="button"
+                  data-testid="vf-toggle-kash-btn"
+                  aria-pressed={kashidaEnabled}
+                  onClick={() => onToggleKashidaAxis(!kashidaEnabled)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium rounded-none cursor-pointer whitespace-nowrap transition-colors ${
+                    kashidaEnabled
+                      ? 'studio-btn-active'
+                      : 'studio-btn text-ink-primary'
+                  }`}
+                >
+                  <SlidersHorizontal weight="bold" className="w-3.5 h-3.5" />
+                  <span>
+                    {kashidaEnabled
+                      ? tr('KASH Active', 'كشيدة KASH')
+                      : tr('+ KASH', '+ KASH')}
                   </span>
                 </button>
               )}
@@ -251,7 +312,7 @@ export function VariableFontSetupPanel({
                   type="button"
                   data-testid="vf-sync-masters-btn"
                   onClick={onSyncVariableMasters}
-                  className="studio-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium rounded-[5px] cursor-pointer whitespace-nowrap"
+                  className="studio-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium rounded-none cursor-pointer whitespace-nowrap"
                 >
                   <ArrowsClockwise weight="bold" className="w-3.5 h-3.5" />
                   <span>{tr('Sync Masters', 'مزامنة الأوزان')}</span>
@@ -263,9 +324,13 @@ export function VariableFontSetupPanel({
                   data-testid="vf-load-proof-btn"
                   disabled={buildingVariableFont}
                   onClick={() => void onBuildAndPreviewVariableFont({ format: 'vf-ttf' })}
-                  className="studio-btn-active inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium rounded-[5px] cursor-pointer whitespace-nowrap disabled:opacity-50"
+                  className="studio-btn-active inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium rounded-none cursor-pointer whitespace-nowrap disabled:opacity-50"
                 >
-                  <Play weight="fill" className="w-3 h-3" />
+                  {buildingVariableFont ? (
+                    <StudioSpinner size="xs" tone="accent" />
+                  ) : (
+                    <Play weight="fill" className="w-3 h-3" />
+                  )}
                   <span>
                     {buildingVariableFont
                       ? tr('Loading VF…', 'جارٍ التحميل…')
@@ -278,11 +343,19 @@ export function VariableFontSetupPanel({
         </div>
       </div>
 
+      {buildingVariableFont && (
+        <StudioProgressBar
+          size="xs"
+          tone="accent"
+          ariaLabel={tr('Compiling variable font', 'جارٍ تجميع الخط المتغير')}
+        />
+      )}
+
       {/* Body when Enabled */}
       {enabled && (
-        <div className="p-4 space-y-3.5 bg-[#1A1E26]">
+        <div className="p-4 space-y-3.5 bg-surface-panel">
           {compileError && (
-            <div className="px-3 py-2 rounded-[6px] border border-[#EF4444]/30 bg-[#EF4444]/[0.09] text-xs text-[#FCA5A5]">
+            <div className="px-3 py-2 rounded-none border border-status-danger/30 bg-status-danger/[0.09] text-xs text-status-danger-soft">
               {compileError}
             </div>
           )}
@@ -290,28 +363,28 @@ export function VariableFontSetupPanel({
           {/* Deliverables Grid: VF .TTF & VF .WOFF2 */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {/* Variable TTF */}
-            <div className="rounded-[6px] bg-[#14171D] border border-white/[0.07] p-3.5 flex flex-col justify-between gap-3">
+            <div className="rounded-none bg-surface-base border border-white/[0.07] p-3.5 flex flex-col justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex items-center justify-between gap-2">
-                  <span dir="ltr" className="text-xs font-mono font-semibold text-[#F5F7FA]">
+                  <span dir="ltr" className="text-xs font-mono font-semibold text-ink-bright">
                     Variable .TTF
                   </span>
                   <span
                     dir="ltr"
                     data-testid="vf-ttf-size"
-                    className="text-[11px] font-mono tabular-nums text-[#A8B0BE]"
+                    className="text-[11px] font-mono tabular-nums text-ink-secondary"
                   >
                     {vfTtf ? formatBytes(vfTtf.bytes.byteLength) : compiling ? '…' : '—'}
                   </span>
                 </div>
-                <p className="text-[11px] text-[#A8B0BE] leading-relaxed">
+                <p className="text-[11px] text-ink-secondary leading-relaxed">
                   {tr(
                     'Desktop & design apps (Figma, Illustrator, macOS, Windows)',
                     'لسطح المكتب وبرامج التصميم (Figma، Illustrator، macOS، Windows)',
                   )}
                 </p>
                 {vfTtf && (
-                  <p className="text-[10px] font-mono tabular-nums text-[#7D8594]" dir="ltr">
+                  <p className="text-[10px] font-mono tabular-nums text-ink-subtle" dir="ltr">
                     {vfTtf.variableGlyphCount} variable · {vfTtf.staticFallbackGlyphCount} static ·{' '}
                     {vfTtf.tables.filter((t) => ['fvar', 'STAT', 'gvar', 'HVAR', 'GDEF', 'GPOS'].includes(t)).join('/')}
                   </p>
@@ -323,31 +396,31 @@ export function VariableFontSetupPanel({
                 data-testid="vf-download-ttf-btn"
                 disabled={buildingVariableFont || !onDownloadVariableFont}
                 onClick={() => void onDownloadVariableFont?.({ format: 'vf-ttf' })}
-                className="studio-btn w-full h-8 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-medium rounded-[5px] cursor-pointer whitespace-nowrap disabled:opacity-50"
+                className="studio-btn w-full h-8 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-medium rounded-none cursor-pointer whitespace-nowrap disabled:opacity-50"
               >
                 <DownloadSimple weight="bold" className="w-3.5 h-3.5" />
                 <span>
-                  {tr('Download', 'تنزيل')} <span dir="ltr" className="font-mono">VF.TTF</span>
+                  {t('common.download')} <span dir="ltr" className="font-mono">VF.TTF</span>
                 </span>
               </button>
             </div>
 
             {/* Variable WOFF2 */}
-            <div className="rounded-[6px] bg-[#14171D] border border-white/[0.07] p-3.5 flex flex-col justify-between gap-3">
+            <div className="rounded-none bg-surface-base border border-white/[0.07] p-3.5 flex flex-col justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex items-center justify-between gap-2">
-                  <span dir="ltr" className="text-xs font-mono font-semibold text-[#F5F7FA]">
+                  <span dir="ltr" className="text-xs font-mono font-semibold text-ink-bright">
                     Variable .WOFF2
                   </span>
                   <span
                     dir="ltr"
                     data-testid="vf-woff2-size"
-                    className="text-[11px] font-mono tabular-nums text-[#A8B0BE]"
+                    className="text-[11px] font-mono tabular-nums text-ink-secondary"
                   >
                     {vfWoff2 ? formatBytes(vfWoff2.bytes.byteLength) : compiling ? '…' : '—'}
                   </span>
                 </div>
-                <p className="text-[11px] text-[#A8B0BE] leading-relaxed">
+                <p className="text-[11px] text-ink-secondary leading-relaxed">
                   {contrastEnabled
                     ? tr(
                         `Production webfont (Brotli · 1 file replaces ${staticEquivalentCount} static masters)`,
@@ -361,7 +434,7 @@ export function VariableFontSetupPanel({
                 {vfWoff2 && staticEstimateBytes && savingsPercent !== null && (
                   <p
                     data-testid="vf-size-savings"
-                    className="text-[10.5px] font-mono tabular-nums text-[#A8DC63]"
+                    className="text-[10.5px] font-mono tabular-nums text-accent-soft"
                     dir="ltr"
                   >
                     {formatBytes(vfWoff2.bytes.byteLength)} vs {staticEquivalentCount}× static ~
@@ -375,11 +448,11 @@ export function VariableFontSetupPanel({
                 data-testid="vf-download-woff2-btn"
                 disabled={buildingVariableFont || !onDownloadVariableFont}
                 onClick={() => void onDownloadVariableFont?.({ format: 'vf-woff2' })}
-                className="studio-btn-primary w-full h-8 inline-flex items-center justify-center gap-1.5 px-3 text-xs rounded-[5px] cursor-pointer whitespace-nowrap disabled:opacity-50"
+                className="studio-btn-primary w-full h-8 inline-flex items-center justify-center gap-1.5 px-3 text-xs rounded-none cursor-pointer whitespace-nowrap disabled:opacity-50"
               >
                 <DownloadSimple weight="bold" className="w-3.5 h-3.5" />
                 <span>
-                  {tr('Download', 'تنزيل')} <span dir="ltr" className="font-mono">VF.WOFF2</span>
+                  {t('common.download')} <span dir="ltr" className="font-mono">VF.WOFF2</span>
                 </span>
               </button>
             </div>
@@ -388,15 +461,15 @@ export function VariableFontSetupPanel({
           {/* Post-Build Variable Smoke Gate */}
           <div
             data-testid="vf-smoke-gate"
-            className="rounded-[6px] bg-[#14171D] border border-white/[0.07] overflow-hidden"
+            className="rounded-none bg-surface-base border border-white/[0.07] overflow-hidden"
           >
             <div className="px-3.5 py-2.5 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs">
-                <span className="font-semibold text-[#F5F7FA]">
+                <span className="font-semibold text-ink-bright">
                   {tr('Variable Font Smoke Gate', 'بوابة فحص الخط المتغير')}
                 </span>
                 {smokeRunning ? (
-                  <span className="text-[11px] text-[#7D8594]">
+                  <span className="text-[11px] text-ink-subtle">
                     {tr('Verifying fvar / gvar / HarfBuzz…', 'جارٍ فحص fvar وgvar وHarfBuzz…')}
                   </span>
                 ) : smokeReport ? (
@@ -404,10 +477,10 @@ export function VariableFontSetupPanel({
                     data-testid="vf-smoke-summary"
                     className={`text-[11px] font-mono tabular-nums ${
                       smokeReport.failCount > 0
-                        ? 'text-[#FCA5A5]'
+                        ? 'text-status-danger-soft'
                         : smokeReport.warningCount > 0
-                          ? 'text-[#F2C97D]'
-                          : 'text-[#A8DC63]'
+                          ? 'text-status-warn-soft'
+                          : 'text-accent-soft'
                     }`}
                   >
                     {smokeReport.passCount}/{smokeReport.checks.length}{' '}
@@ -421,7 +494,7 @@ export function VariableFontSetupPanel({
                 data-testid="vf-smoke-rerun-btn"
                 disabled={smokeRunning || !vfTtf}
                 onClick={() => setSmokeNonce((n) => n + 1)}
-                className="studio-btn h-6 px-2.5 text-[10.5px] rounded-[4px] cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                className="studio-btn h-6 px-2.5 text-[10.5px] rounded-none cursor-pointer disabled:opacity-40 whitespace-nowrap"
               >
                 {tr('Re-run Gate', 'إعادة الفحص')}
               </button>
@@ -439,30 +512,30 @@ export function VariableFontSetupPanel({
                       {check.status === 'pass' ? (
                         <CheckCircle
                           weight="fill"
-                          className="w-3.5 h-3.5 text-[#8CC63F] shrink-0 mt-0.5"
+                          className="w-3.5 h-3.5 text-accent-primary shrink-0 mt-0.5"
                         />
                       ) : check.status === 'warning' ? (
                         <Warning
                           weight="fill"
-                          className="w-3.5 h-3.5 text-[#F2C97D] shrink-0 mt-0.5"
+                          className="w-3.5 h-3.5 text-status-warn-soft shrink-0 mt-0.5"
                         />
                       ) : check.status === 'skipped' ? (
                         <Warning
                           weight="regular"
-                          className="w-3.5 h-3.5 text-[#7D8594] shrink-0 mt-0.5"
+                          className="w-3.5 h-3.5 text-ink-subtle shrink-0 mt-0.5"
                         />
                       ) : (
                         <XCircle
                           weight="fill"
-                          className="w-3.5 h-3.5 text-[#F87171] shrink-0 mt-0.5"
+                          className="w-3.5 h-3.5 text-status-danger shrink-0 mt-0.5"
                         />
                       )}
                       <div className="min-w-0 flex-1">
-                        <div className="font-medium text-[#E6E9EF]">
+                        <div className="font-medium text-ink-primary">
                           {locale === 'ar' ? check.titleAr : check.titleEn}
                         </div>
                         <div
-                          className="text-[10.5px] text-[#7D8594] font-mono break-words mt-0.5"
+                          className="text-[10.5px] text-ink-subtle font-mono break-words mt-0.5"
                           dir={locale === 'ar' ? 'rtl' : 'ltr'}
                         >
                           {locale === 'ar' ? check.detailAr : check.detailEn}
@@ -473,12 +546,12 @@ export function VariableFontSetupPanel({
                       dir="ltr"
                       className={`shrink-0 text-[10px] font-mono uppercase tracking-[0.04em] mt-0.5 ${
                         check.status === 'pass'
-                          ? 'text-[#A8DC63]'
+                          ? 'text-accent-soft'
                           : check.status === 'warning'
-                            ? 'text-[#F2C97D]'
+                            ? 'text-status-warn-soft'
                             : check.status === 'fail'
-                              ? 'text-[#F87171]'
-                              : 'text-[#7D8594]'
+                              ? 'text-status-danger'
+                              : 'text-ink-subtle'
                       }`}
                     >
                       {check.status}
@@ -488,6 +561,18 @@ export function VariableFontSetupPanel({
               </div>
             )}
           </div>
+
+          <NamedInstancesEditor
+            project={project}
+            onUpdateVariableFontConfig={onUpdateVariableFontConfig}
+            onNotify={onNotify}
+          />
+
+          <MasterCompatibilityPanel
+            project={project}
+            onOpenGlyph={onOpenGlyph}
+            onSyncVariableMasters={onSyncVariableMasters}
+          />
         </div>
       )}
     </section>

@@ -483,6 +483,35 @@ export function compileLocalVariableFont(
         }
         statExtraNames.push({ key: extraKey, nameEn: labelEn, nameAr: labelAr });
         plannedStatValues.push({ axisIndex, flags, value: val, extraKey });
+      } else if (axis.tag === 'wdth') {
+        const extraKey = `stat_${axis.tag}_${key}`;
+        let labelEn = `Width ${Math.round(val)}`;
+        let labelAr = `عرض ${Math.round(val)}`;
+        if (Math.abs(val - axis.minValue) < 1e-4) {
+          labelEn = 'Condensed';
+          labelAr = 'مضغوط';
+        } else if (isDefaultVal) {
+          labelEn = 'Normal';
+          labelAr = 'قياسي';
+        } else if (Math.abs(val - axis.maxValue) < 1e-4) {
+          labelEn = 'Expanded';
+          labelAr = 'ممتد';
+        }
+        statExtraNames.push({ key: extraKey, nameEn: labelEn, nameAr: labelAr });
+        plannedStatValues.push({ axisIndex, flags, value: val, extraKey });
+      } else if (axis.tag === 'KASH') {
+        const extraKey = `stat_${axis.tag}_${key}`;
+        let labelEn = `Kashida ${Math.round(val)}`;
+        let labelAr = `كشيدة ${Math.round(val)}`;
+        if (isDefaultVal) {
+          labelEn = 'Normal';
+          labelAr = 'قياسي';
+        } else if (Math.abs(val - axis.maxValue) < 1e-4) {
+          labelEn = 'Elongated';
+          labelAr = 'ممتدة';
+        }
+        statExtraNames.push({ key: extraKey, nameEn: labelEn, nameAr: labelAr });
+        plannedStatValues.push({ axisIndex, flags, value: val, extraKey });
       } else if (isDefaultOnOtherAxes(inst.coordinates)) {
         plannedStatValues.push({ axisIndex, flags, value: val, instanceId: inst.id });
       } else {

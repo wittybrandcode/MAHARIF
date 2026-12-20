@@ -450,7 +450,7 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
       onDragLeave={onDragLeave}
       onDrop={onDrop}
       className={`flex-1 min-w-0 min-h-0 relative overflow-hidden ${cursorClass} ${
-        isDraggingSvg ? 'ring-2 ring-inset ring-[#8CC63F] bg-[#162112]' : 'bg-[#0F1115]'
+        isDraggingSvg ? 'ring-2 ring-inset ring-accent-primary bg-[#162112]' : 'bg-surface-canvas'
       }`}
     >
       <svg

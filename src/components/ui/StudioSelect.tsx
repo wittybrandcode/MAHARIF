@@ -47,14 +47,14 @@ export const StudioSelect = forwardRef<HTMLSelectElement, StudioSelectProps>(
           ref={ref}
           dir={dir}
           disabled={disabled}
-          className={`w-full appearance-none bg-[#111419] border border-white/[0.08] hover:border-white/[0.16] focus:border-[#8CC63F]/80 focus:ring-1 focus:ring-[#8CC63F]/25 focus:outline-none rounded-[5px] text-[#ECEFF4] transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${sizeClasses} ${className}`}
+          className={`w-full appearance-none bg-surface-input border border-white/[0.08] hover:border-white/[0.16] focus:border-accent-primary/80 focus:ring-1 focus:ring-accent-primary/25 focus:outline-none rounded-none text-ink-primary transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${sizeClasses} ${className}`}
         >
           {children}
         </select>
         <CaretDown
           weight="bold"
           aria-hidden="true"
-          className={`w-2.5 h-2.5 text-[#7C8596] group-hover/sel:text-[#ECEFF4] pointer-events-none absolute top-1/2 -translate-y-1/2 transition-colors ${iconPositionClass} ${
+          className={`w-2.5 h-2.5 text-ink-subtle group-hover/sel:text-ink-primary pointer-events-none absolute top-1/2 -translate-y-1/2 transition-colors ${iconPositionClass} ${
             disabled ? 'opacity-35' : ''
           }`}
         />

@@ -5,7 +5,8 @@ import {
   filterKeyboardShortcuts,
 } from '../../domain/keyboardShortcuts';
 import { useUiLocale } from '../../i18n/uiLocale';
-import { useModalFocusTrap } from '../../hooks/useModalFocusTrap';
+import { StudioEmptyState } from '../ui/StudioEmptyState';
+import { StudioModal } from '../ui/StudioModal';
 
 interface KeyboardShortcutsModalProps {
   open: boolean;
@@ -13,61 +14,41 @@ interface KeyboardShortcutsModalProps {
 }
 
 export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModalProps) {
-  const { locale, tr } = useUiLocale();
+  const { locale, tr, t } = useUiLocale();
   const isRtl = locale === 'ar';
   const [query, setQuery] = useState('');
-  const dialogRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-
-  useModalFocusTrap(dialogRef, open, searchInputRef);
 
   useEffect(() => {
     if (!open) return;
     setQuery('');
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown, true);
-    };
-  }, [open, onClose]);
+  }, [open]);
 
   const filtered = useMemo(
     () => filterKeyboardShortcuts(query, locale),
     [query, locale],
   );
 
-  if (!open) return null;
-
   return (
-    <div
-      ref={dialogRef}
+    <StudioModal
+      open={open}
+      onClose={onClose}
+      initialFocusRef={searchInputRef}
       dir={isRtl ? 'rtl' : 'ltr'}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="keyboard-shortcuts-title"
-      data-testid="keyboard-shortcuts-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="w-full max-w-[740px] max-h-[85vh] flex flex-col bg-[#1B1E24] border border-[#494F5C] rounded-none shadow-2xl text-[#DCE0E8] overflow-hidden">
-        {/* Header */}
-        <div className="px-5 py-3 bg-[#242830] border-b border-[#3A3E47] flex items-center justify-between gap-3 shrink-0">
+      ariaLabelledBy="keyboard-shortcuts-title"
+      testId="keyboard-shortcuts-modal"
+      overlayClassName="bg-black/70"
+      panelClassName="max-w-[740px] max-h-[85vh] bg-surface-panel border-line-strong rounded-none shadow-2xl text-ink-primary"
+      header={
+        <div className="px-5 py-3 bg-surface-raised border-b border-line-default flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Keyboard weight="fill" className="w-4 h-4 text-[#8CC63F] shrink-0" />
+            <Keyboard weight="fill" className="w-4 h-4 text-accent-primary shrink-0" />
             <h2 id="keyboard-shortcuts-title" className="text-sm font-bold text-white truncate">
               {tr('Keyboard Shortcuts Reference', 'دليل اختصارات لوحة المفاتيح')}
             </h2>
             <span
               dir="ltr"
-              className="px-1.5 py-0.5 text-[10px] font-mono bg-[#14171C] border border-[#434853] text-[#8CC63F]"
+              className="px-1.5 py-0.5 text-[10px] font-mono bg-surface-base border border-line-default text-accent-primary"
             >
               ?
             </span>
@@ -83,13 +64,15 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
             <X weight="bold" className="w-3.5 h-3.5" />
           </button>
         </div>
+      }
+    >
 
         {/* Search Strip */}
-        <div className="px-5 py-2.5 bg-[#181B21] border-b border-[#2E333D] flex items-center gap-2.5 shrink-0">
+        <div className="px-5 py-2.5 bg-[#181B21] border-b border-line-subtle flex items-center gap-2.5 shrink-0">
           <div className="relative flex-1">
             <MagnifyingGlass
               weight="bold"
-              className={`w-3.5 h-3.5 text-[#8E95A2] pointer-events-none absolute top-1/2 -translate-y-1/2 ${
+              className={`w-3.5 h-3.5 text-ink-muted pointer-events-none absolute top-1/2 -translate-y-1/2 ${
                 isRtl ? 'right-2.5' : 'left-2.5'
               }`}
             />
@@ -103,7 +86,7 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
                 'Search shortcuts by tool, action, or key (e.g. Grid, Spine, Ctrl+K)…',
                 'ابحث عن اختصار بالأداة أو الوظيفة أو المفتاح (مثل: الشبكة، سبلاين، Ctrl+K)…',
               )}
-              className={`w-full h-[30px] bg-[#12151A] border border-[#3A3E47] focus:border-[#8CC63F] focus:outline-none text-xs text-[#ECEFF4] placeholder-[#6E7685] rounded-none ${
+              className={`w-full h-[30px] bg-[#12151A] border border-line-default focus:border-accent-primary focus:outline-none text-xs text-ink-primary placeholder-ink-dim rounded-none ${
                 isRtl ? 'pr-8 pl-3' : 'pl-8 pr-3'
               }`}
             />
@@ -111,18 +94,20 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
           <span
             dir="ltr"
             data-testid="shortcuts-match-count"
-            className="text-[11px] font-mono tabular-nums text-[#8E95A2] shrink-0"
+            className="text-[11px] font-mono tabular-nums text-ink-muted shrink-0"
           >
             {filtered.length}
           </span>
         </div>
 
         {/* Categorized Shortcuts Grid */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+        <div className="flex-1 overflow-y-auto p-5 space-y-5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent-primary/50">
           {filtered.length === 0 ? (
-            <div className="py-10 text-center text-xs text-[#8E95A2]">
-              {tr('No shortcuts match your search.', 'لا توجد اختصارات مطابقة لبحثك.')}
-            </div>
+            <StudioEmptyState
+              compact
+              icon={<MagnifyingGlass weight="bold" className="w-4 h-4" />}
+              title={tr('No shortcuts match your search.', 'لا توجد اختصارات مطابقة لبحثك.')}
+            />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {SHORTCUT_CATEGORIES.map((category) => {
@@ -131,12 +116,12 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
                 return (
                   <section
                     key={category.id}
-                    className="bg-[#15181E] border border-[#343944] flex flex-col"
+                    className="bg-surface-base border border-line-subtle flex flex-col"
                   >
-                    <div className="px-3 py-2 bg-[#1F232B] border-b border-[#343944] text-[11px] font-bold text-[#ECEFF4]">
+                    <div className="px-3 py-2 bg-[#1F232B] border-b border-line-subtle text-[11px] font-bold text-ink-primary">
                       {tr(category.titleEn, category.titleAr)}
                     </div>
-                    <div className="divide-y divide-[#252A34]">
+                    <div className="divide-y divide-surface-raised">
                       {items.map((item) => (
                         <div
                           key={item.id}
@@ -144,10 +129,10 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
                           className="px-3 py-2 flex items-start justify-between gap-3"
                         >
                           <div className="min-w-0">
-                            <div className="text-xs font-semibold text-[#E5E9F0]">
+                            <div className="text-xs font-semibold text-ink-primary">
                               {tr(item.labelEn, item.labelAr)}
                             </div>
-                            <div className="text-[10.5px] text-[#8E95A2] leading-snug mt-0.5">
+                            <div className="text-[10.5px] text-ink-muted leading-snug mt-0.5">
                               {tr(item.descriptionEn, item.descriptionAr)}
                             </div>
                           </div>
@@ -160,14 +145,14 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
                               token === '/' ? (
                                 <span
                                   key={`${item.id}_k_${idx}`}
-                                  className="text-[10px] font-mono text-[#6E7685]"
+                                  className="text-[10px] font-mono text-ink-dim"
                                 >
                                   /
                                 </span>
                               ) : (
                                 <kbd
                                   key={`${item.id}_k_${idx}`}
-                                  className="px-1.5 py-0.5 min-w-[22px] text-center bg-[#12151A] border border-[#434853] text-[10px] font-mono text-[#8CC63F] whitespace-nowrap"
+                                  className="px-1.5 py-0.5 min-w-[22px] text-center bg-[#12151A] border border-line-default text-[10px] font-mono text-accent-primary whitespace-nowrap"
                                 >
                                   {token}
                                 </kbd>
@@ -185,7 +170,7 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-2.5 bg-[#14171C] border-t border-[#3A3E47] flex items-center justify-between gap-2 text-[11px] text-[#8E95A2] shrink-0">
+        <div className="px-5 py-2.5 bg-surface-base border-t border-line-default flex items-center justify-between gap-2 text-[11px] text-ink-muted shrink-0">
           <span>
             {tr(
               'Tip: Press ? anytime outside text fields to toggle this guide.',
@@ -197,10 +182,9 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
             onClick={onClose}
             className="h-[26px] px-3 text-xs studio-btn cursor-pointer"
           >
-            {tr('Close', 'إغلاق')}
+            {t('common.close')}
           </button>
         </div>
-      </div>
-    </div>
+    </StudioModal>
   );
 }

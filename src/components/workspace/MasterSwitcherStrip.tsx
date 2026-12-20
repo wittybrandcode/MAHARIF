@@ -146,15 +146,15 @@ export function MasterSwitcherStrip({
     <div
       data-testid="workspace-master-switcher-strip"
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
-      className="shrink-0 h-[32px] px-3 bg-[#171B22] border-b border-white/[0.07] flex items-center justify-between gap-2.5 overflow-hidden select-none"
+      className="shrink-0 h-[32px] px-3 bg-surface-well border-b border-white/[0.07] flex items-center justify-between gap-2.5 overflow-hidden select-none"
     >
       {/* Master selector segmented controls */}
       <div className="flex items-center gap-2 flex-1 min-w-0">
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#9AA2B1] whitespace-nowrap shrink-0">
-          <SlidersHorizontal weight="regular" className="w-3.5 h-3.5 text-[#7C8596]" />
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-ink-secondary whitespace-nowrap shrink-0">
+          <SlidersHorizontal weight="regular" className="w-3.5 h-3.5 text-ink-subtle" />
           <span>{tr('Masters', 'الماسترز')}</span>
           {axesTagSummary && (
-            <span dir="ltr" className="font-mono text-[10px] text-[#6F7785]">
+            <span dir="ltr" className="font-mono text-[10px] text-ink-dim">
               ({axesTagSummary})
             </span>
           )}
@@ -164,7 +164,7 @@ export function MasterSwitcherStrip({
           <div
             role="group"
             aria-label={tr('Variable font masters', 'ماسترز الخط المتغير')}
-            className="inline-flex items-center bg-[#111419] border border-white/[0.07] rounded-[6px] p-[2px] gap-[2px] w-max"
+            className="inline-flex items-center bg-surface-input border border-white/[0.07] rounded-none p-[2px] gap-[2px] w-max"
           >
             {vf.masters.map((master) => {
               const isSelected = master.id === activeMaster.id;
@@ -185,10 +185,10 @@ export function MasterSwitcherStrip({
                   title={fullCoordTitle}
                   aria-pressed={isSelected}
                   onClick={() => onSelectMaster(master.id)}
-                  className={`h-[22px] rounded-[4px] ${isDenseMultiAxis ? 'px-1.5 gap-1' : 'px-2 gap-1.5'} text-[11px] font-medium whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer inline-flex items-center ${
+                  className={`h-[22px] rounded-none ${isDenseMultiAxis ? 'px-1.5 gap-1' : 'px-2 gap-1.5'} text-[11px] font-medium whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer inline-flex items-center ${
                     isSelected
-                      ? 'bg-[#8CC63F]/[0.16] text-[#F2F8EA] font-semibold ring-1 ring-inset ring-[#8CC63F]/45'
-                      : 'text-[#A8B0BE] hover:bg-white/[0.06] hover:text-[#F3F5F8]'
+                      ? 'bg-accent-primary/[0.16] text-[#F2F8EA] font-semibold ring-1 ring-inset ring-accent-primary/45'
+                      : 'text-ink-secondary hover:bg-white/[0.06] hover:text-[#F3F5F8]'
                   }`}
                 >
                   <span>{locale === 'ar' ? master.nameAr : master.nameEn}</span>
@@ -196,7 +196,7 @@ export function MasterSwitcherStrip({
                     <span
                       dir="ltr"
                       className={`font-mono tabular-nums text-[10px] ${
-                        isSelected ? 'text-[#B5E472]' : 'text-[#6F7785]'
+                        isSelected ? 'text-accent-soft' : 'text-ink-dim'
                       }`}
                     >
                       {compactCoordText}
@@ -210,21 +210,21 @@ export function MasterSwitcherStrip({
       </div>
 
       {/* Right zone: Compatibility status + Ghost overlay toggle + Sync */}
-      <div className="flex items-center gap-1.5 shrink-0 ps-2.5 border-s border-white/[0.07] bg-[#171B22]">
+      <div className="flex items-center gap-1.5 shrink-0 ps-2.5 border-s border-white/[0.07] bg-surface-well">
         {compatibilityStatus && (
           <span
             data-testid="workspace-master-compat-status"
             title={compatibilityDetail ?? undefined}
             className={`inline-flex items-center gap-1 text-[11px] whitespace-nowrap shrink-0 pe-1 ${
               compatibilityStatus === 'compatible'
-                ? 'text-[#C7CDD8]'
+                ? 'text-ink-secondary'
                 : compatibilityStatus === 'mismatch'
-                  ? 'text-[#F59E0B]'
-                  : 'text-[#8E95A2]'
+                  ? 'text-status-warn'
+                  : 'text-ink-muted'
             }`}
           >
             {compatibilityStatus === 'compatible' ? (
-              <CheckCircle weight="fill" className="w-3.5 h-3.5 shrink-0 text-[#8CC63F]" />
+              <CheckCircle weight="fill" className="w-3.5 h-3.5 shrink-0 text-accent-primary" />
             ) : (
               <WarningCircle weight="fill" className="w-3.5 h-3.5 shrink-0" />
             )}
@@ -243,16 +243,16 @@ export function MasterSwitcherStrip({
           data-testid="workspace-master-ghost-toggle"
           aria-pressed={showMasterOverlay}
           onClick={onToggleMasterOverlay}
-          className={`h-[22px] px-2 rounded-[5px] text-[11px] font-medium border whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+          className={`h-[22px] px-2 rounded-none text-[11px] font-medium border whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
             showMasterOverlay
-              ? 'border-[#8CC63F]/45 bg-[#8CC63F]/[0.14] text-[#EDF7E1]'
-              : 'border-white/[0.09] bg-[#1E232C] text-[#C8CDD7] hover:bg-[#262C38] hover:border-white/[0.16] hover:text-white'
+              ? 'border-accent-primary/45 bg-accent-primary/[0.14] text-[#EDF7E1]'
+              : 'border-white/[0.09] bg-surface-panel text-[#C8CDD7] hover:bg-surface-raised hover:border-white/[0.16] hover:text-white'
           }`}
         >
           {showMasterOverlay ? (
-            <Eye weight="fill" className="w-3.5 h-3.5 text-[#8CC63F]" />
+            <Eye weight="fill" className="w-3.5 h-3.5 text-accent-primary" />
           ) : (
-            <EyeSlash className="w-3.5 h-3.5 text-[#8E95A2]" />
+            <EyeSlash className="w-3.5 h-3.5 text-ink-muted" />
           )}
           <span>{tr('Master Ghost', 'شبح الماستر')}</span>
         </button>
@@ -261,9 +261,9 @@ export function MasterSwitcherStrip({
           type="button"
           data-testid="workspace-master-sync-btn"
           onClick={onSyncMasters}
-          className="h-[22px] px-2 rounded-[5px] text-[11px] font-medium border border-white/[0.09] bg-[#1E232C] hover:bg-[#262C38] hover:border-white/[0.16] text-[#DCE0E8] hover:text-white whitespace-nowrap shrink-0 inline-flex items-center gap-1 cursor-pointer transition-colors"
+          className="h-[22px] px-2 rounded-none text-[11px] font-medium border border-white/[0.09] bg-surface-panel hover:bg-surface-raised hover:border-white/[0.16] text-ink-primary hover:text-white whitespace-nowrap shrink-0 inline-flex items-center gap-1 cursor-pointer transition-colors"
         >
-          <ArrowsClockwise className="w-3 h-3 text-[#9AA2B1]" />
+          <ArrowsClockwise className="w-3 h-3 text-ink-secondary" />
           <span>{tr('Sync Masters', 'مزامنة')}</span>
         </button>
       </div>

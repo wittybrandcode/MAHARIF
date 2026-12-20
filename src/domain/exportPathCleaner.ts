@@ -4,8 +4,8 @@ import {
   glyphHasComponents,
 } from './componentResolver';
 import { glyphHasNonExportableContours } from './glyphLayers';
-import { resolveExportNormalizedPathsForGlyph } from './localFontCompiler';
 import type { FontProject, GlyphDefinition } from './types';
+import { canonicalizeGlyphExportOutlines } from './vector/canonicalOutlinePipeline';
 
 export interface TransientExportCleanResult {
   project: FontProject;
@@ -67,11 +67,13 @@ export async function prepareTransientProjectForExportAsync(
       continue;
     }
 
-    const resolvedPaths = resolveExportNormalizedPathsForGlyph(
-      slot,
+    const resolvedPaths = canonicalizeGlyphExportOutlines(slot, {
       removeOverlapsOnExport,
       glyphsById,
-    );
+      targetWinding: 'cff',
+      coordinatePrecision: 'float',
+      applyMetricsTransform: false,
+    }).paths;
 
     if (hasComps) {
       const bakedBounds = computePathDataBounds(resolvedPaths) ?? {

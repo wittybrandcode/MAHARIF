@@ -47,3 +47,9 @@ export function setCachedCompiledLocalFormats(
   }
   byOpts.set(buildCompileOptionsCacheKey(project, options), matrix);
 }
+
+export function invalidateCachedCompiledLocalFormats(project: FontProject | null | undefined): void {
+  if (!project) return;
+  compiledMatrixCache.delete(project);
+}
+

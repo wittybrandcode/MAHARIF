@@ -10,6 +10,7 @@ import {
   Hammer,
   KeyReturn,
   PenNib,
+  PlugsConnected,
   Plus,
   Ruler,
   SquaresFour,
@@ -25,8 +26,9 @@ import {
   localizeGlyphStatus,
   useUiLocale,
 } from '../i18n/uiLocale';
-import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
 import { GlyphOutlineThumb } from './GlyphOutlineThumb';
+import { StudioEmptyState } from './ui/StudioEmptyState';
+import { StudioModal } from './ui/StudioModal';
 import { StudioSearchInput } from './ui/StudioSearchInput';
 
 interface GlyphPickerModalProps {
@@ -63,6 +65,8 @@ const CATEGORIES: Array<'all' | GlyphCategory> = [
   'punctuation',
   'ligatures',
   'alternates',
+  'ornaments',
+  'symbols',
 ];
 
 export function GlyphPickerModal({
@@ -82,10 +86,7 @@ export function GlyphPickerModal({
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | GlyphCategory>('all');
   const [activeCommandIdx, setActiveCommandIdx] = useState(0);
-  const dialogRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-
-  useModalFocusTrap(dialogRef, open, searchInputRef);
 
   useEffect(() => {
     if (!open) return;
@@ -117,6 +118,16 @@ export function GlyphPickerModal({
           keywords: 'workspace draw bezier editor رسم مساحة',
           icon: PenNib,
           run: () => onNavigateSection('workspace'),
+        },
+        {
+          id: 'cmd-bridge',
+          labelEn: 'Open Adobe Illustrator Bridge',
+          labelAr: 'فتح جسر Adobe Illustrator',
+          hintEn: 'View',
+          hintAr: 'قسم',
+          keywords: 'illustrator bridge jsx svg sheet sync artboard جسر اليستريتور كراسة',
+          icon: PlugsConnected,
+          run: () => onNavigateSection('bridge'),
         },
         {
           id: 'cmd-metrics',
@@ -256,26 +267,19 @@ export function GlyphPickerModal({
   }, [query]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !isCommandMode || filteredCommands.length === 0) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'ArrowDown') {
         e.preventDefault();
-        onClose();
-        return;
-      }
-      if (isCommandMode && filteredCommands.length > 0) {
-        if (e.key === 'ArrowDown') {
-          e.preventDefault();
-          setActiveCommandIdx((prev) => (prev + 1) % filteredCommands.length);
-        } else if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          setActiveCommandIdx((prev) => (prev - 1 + filteredCommands.length) % filteredCommands.length);
-        }
+        setActiveCommandIdx((prev) => (prev + 1) % filteredCommands.length);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setActiveCommandIdx((prev) => (prev - 1 + filteredCommands.length) % filteredCommands.length);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [filteredCommands.length, isCommandMode, open, onClose]);
+  }, [filteredCommands.length, isCommandMode, open]);
 
   const glyphsById = useMemo(
     () => buildGlyphLookupMap(project.glyphs),
@@ -325,27 +329,23 @@ export function GlyphPickerModal({
   };
 
   return createPortal(
-    <div
-      ref={dialogRef}
-      role="dialog"
-      aria-modal="true"
-      aria-label={tr('Open glyph in tab', 'فتح لسان حرف')}
-      data-testid="glyph-tab-launcher"
+    <StudioModal
+      open={open}
+      onClose={onClose}
+      initialFocusRef={searchInputRef}
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      className="fixed inset-0 z-[150] bg-black/75 flex items-start justify-center pt-[8vh] p-4"
-    >
-      <div className="w-full max-w-3xl max-h-[82vh] bg-[#242830] border border-[#494F5C] rounded-none shadow-2xl flex flex-col overflow-hidden studio-bevel">
-        {/* Modal Header */}
-        <div className="px-3.5 py-2.5 border-b border-[#434853] bg-[#2A2E37] flex items-center justify-between gap-3 shrink-0">
+      ariaLabel={tr('Open glyph in tab', 'فتح لسان حرف')}
+      testId="glyph-tab-launcher"
+      overlayClassName="z-[150] bg-black/75 items-start pt-[8vh] backdrop-blur-none"
+      panelClassName="max-w-3xl max-h-[82vh] bg-surface-raised border-line-strong rounded-none shadow-2xl studio-bevel"
+      header={
+        <div className="px-3.5 py-2.5 border-b border-line-default bg-surface-hover flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Command weight="fill" className="w-3.5 h-3.5 text-[#8CC63F] shrink-0" />
-            <h2 className="text-xs font-semibold text-[#DCE0E8] whitespace-nowrap">
+            <Command weight="fill" className="w-3.5 h-3.5 text-accent-primary shrink-0" />
+            <h2 className="text-xs font-semibold text-ink-primary whitespace-nowrap">
               {tr('Open Glyph Tab', 'فتح لسان حرف')}
             </h2>
-            <span dir="ltr" className="text-[11px] font-mono tabular-nums text-[#8E95A2]">
+            <span dir="ltr" className="text-[11px] font-mono tabular-nums text-ink-muted">
               {isCommandMode
                 ? `${filteredCommands.length} ${tr('commands', 'أوامر')}`
                 : `${filteredGlyphs.length} / ${project.glyphs.length}`}
@@ -362,7 +362,7 @@ export function GlyphPickerModal({
                   searchInputRef.current?.focus();
                 }}
                 className={`h-[24px] px-2 text-[10px] font-mono rounded-none transition-colors cursor-pointer ${
-                  isCommandMode ? 'studio-btn-active' : 'studio-btn text-[#B8BEC9]'
+                  isCommandMode ? 'studio-btn-active' : 'studio-btn text-ink-secondary'
                 }`}
               >
                 &gt; {tr('Commands', 'الأوامر')}
@@ -378,9 +378,11 @@ export function GlyphPickerModal({
             </button>
           </div>
         </div>
+      }
+    >
 
         {/* Search & Category Strip */}
-        <div className="px-3.5 py-2.5 border-b border-[#434853] bg-[#242830] space-y-2 shrink-0">
+        <div className="px-3.5 py-2.5 border-b border-line-default bg-surface-raised space-y-2 shrink-0">
           <StudioSearchInput
             ref={searchInputRef}
             size="md"
@@ -424,7 +426,7 @@ export function GlyphPickerModal({
                     aria-selected={active}
                     onClick={() => setCategoryFilter(cat)}
                     className={`px-2 py-0.5 text-[11px] font-medium rounded-none transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
-                      active ? 'studio-btn-active' : 'studio-btn text-[#B8BEC9]'
+                      active ? 'studio-btn-active' : 'studio-btn text-ink-secondary'
                     }`}
                   >
                     {cat === 'all' ? tr('All', 'الكل') : localizeGlyphCategory(cat, locale)}{' '}
@@ -437,14 +439,14 @@ export function GlyphPickerModal({
         </div>
 
         {/* Scrollable Results Viewport */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-3.5 bg-[#1B1E24]">
+        <div className="flex-1 min-h-0 overflow-y-auto p-3.5 bg-surface-panel">
           {isCommandMode ? (
             filteredCommands.length === 0 ? (
-              <div className="py-10 text-center text-xs text-[#8E95A2]">
+              <div className="py-10 text-center text-xs text-ink-muted">
                 {tr('No matching studio commands', 'لا توجد أوامر مطابقة')}
               </div>
             ) : (
-              <div className="divide-y divide-[#3A3E47] border border-[#434853] rounded-none bg-[#242830]">
+              <div className="divide-y divide-line-default border border-line-default rounded-none bg-surface-raised">
                 {filteredCommands.map((cmd, idx) => {
                   const Icon = cmd.icon;
                   const active = idx === activeCommandIdx;
@@ -457,19 +459,19 @@ export function GlyphPickerModal({
                       onClick={() => handleRunCommand(cmd)}
                       className={`w-full px-3 py-2 flex items-center justify-between gap-3 text-xs text-start transition-colors cursor-pointer ${
                         active
-                          ? 'bg-[#1D2817] text-[#DCE0E8]'
-                          : 'text-[#DCE0E8] hover:bg-[#2C3038]'
+                          ? 'bg-accent-surface text-ink-primary'
+                          : 'text-ink-primary hover:bg-surface-hover'
                       }`}
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
-                        <Icon weight="fill" className="w-3.5 h-3.5 text-[#8CC63F] shrink-0" />
+                        <Icon weight="fill" className="w-3.5 h-3.5 text-accent-primary shrink-0" />
                         <span className="truncate font-medium">
                           {locale === 'ar' ? cmd.labelAr : cmd.labelEn}
                         </span>
                       </span>
-                      <span className="flex items-center gap-2 text-[10px] font-mono text-[#8E95A2] shrink-0">
+                      <span className="flex items-center gap-2 text-[10px] font-mono text-ink-muted shrink-0">
                         <span>{locale === 'ar' ? cmd.hintAr : cmd.hintEn}</span>
-                        {active && <KeyReturn weight="fill" className="w-3 h-3 text-[#8CC63F]" />}
+                        {active && <KeyReturn weight="fill" className="w-3 h-3 text-accent-primary" />}
                       </span>
                     </button>
                   );
@@ -477,21 +479,22 @@ export function GlyphPickerModal({
               </div>
             )
           ) : filteredGlyphs.length === 0 ? (
-            <div className="py-12 text-center space-y-2.5">
-              <p className="text-xs font-medium text-[#DCE0E8]">
-                {tr('No matching glyph slots', 'لا توجد خانات حروف مطابقة')}
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery('');
-                  setCategoryFilter('all');
-                }}
-                className="studio-btn-elevated px-3 py-1.5 text-xs font-medium rounded-none cursor-pointer"
-              >
-                {tr('Reset Search', 'إعادة ضبط البحث')}
-              </button>
-            </div>
+            <StudioEmptyState
+              compact
+              title={tr('No matching glyph slots', 'لا توجد خانات حروف مطابقة')}
+              action={
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery('');
+                    setCategoryFilter('all');
+                  }}
+                  className="studio-btn-elevated px-3 py-1.5 text-xs font-medium rounded-none cursor-pointer"
+                >
+                  {tr('Reset Search', 'إعادة ضبط البحث')}
+                </button>
+              }
+            />
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
               {filteredGlyphs.map((g) => {
@@ -508,29 +511,29 @@ export function GlyphPickerModal({
                     } ${localizeGlyphForm(g.form, locale)}, ${localizeGlyphStatus(g.status, locale)}`}
                     className={`group text-start rounded-none border transition-colors flex flex-col overflow-hidden cursor-pointer ${
                       isActive
-                        ? 'bg-[#1D2817] border-[#8CC63F]'
+                        ? 'bg-accent-surface border-accent-primary'
                         : isOpen
-                          ? 'bg-[#242830] border-[#4A6B29] hover:border-[#8CC63F]'
-                          : 'bg-[#242830] border-[#434853] hover:border-[#8CC63F] hover:bg-[#2C3038]'
+                          ? 'bg-surface-raised border-accent-border hover:border-accent-primary'
+                          : 'bg-surface-raised border-line-default hover:border-accent-primary hover:bg-surface-hover'
                     }`}
                   >
                     <div
                       dir="ltr"
-                      className="px-2 py-1 border-b border-[#3A3E47] bg-[#2A2E37] flex items-center justify-between gap-1"
+                      className="px-2 py-1 border-b border-line-default bg-surface-hover flex items-center justify-between gap-1"
                     >
-                      <span className="text-[11px] font-mono text-[#DCE0E8] truncate">
+                      <span className="text-[11px] font-mono text-ink-primary truncate">
                         {g.productionName}
                       </span>
                       {isOpen && (
                         <Check
                           weight="fill"
                           aria-label={tr('Already open in tab', 'مفتوح في لسان')}
-                          className="w-3 h-3 text-[#8CC63F] shrink-0"
+                          className="w-3 h-3 text-accent-primary shrink-0"
                         />
                       )}
                     </div>
 
-                    <div className="h-14 flex items-center justify-center bg-[#16181D] relative overflow-hidden">
+                    <div className="h-14 flex items-center justify-center bg-surface-well relative overflow-hidden">
                       {glyphHasResolvedArtwork(g, glyphsById) ? (
                         <GlyphOutlineThumb
                           glyph={g}
@@ -541,18 +544,18 @@ export function GlyphPickerModal({
                       ) : (
                         <span
                           dir="rtl"
-                          className="font-arabic-specimen text-2xl leading-none text-[#8E95A2] group-hover:text-[#DCE0E8] select-none"
+                          className="font-arabic-specimen text-2xl leading-none text-ink-muted group-hover:text-ink-primary select-none"
                         >
                           {g.referenceDisplay}
                         </span>
                       )}
                     </div>
 
-                    <div className="px-2 py-1 border-t border-[#3A3E47] flex items-center justify-between gap-1 text-[10px]">
-                      <span className="text-[#B8BEC9] truncate">
+                    <div className="px-2 py-1 border-t border-line-default flex items-center justify-between gap-1 text-[10px]">
+                      <span className="text-ink-secondary truncate">
                         {localizeGlyphForm(g.form, locale)}
                       </span>
-                      <span dir="ltr" className="font-mono text-[#8E95A2] shrink-0">
+                      <span dir="ltr" className="font-mono text-ink-muted shrink-0">
                         {g.unicode ?? g.openTypeFeature ?? 'sub'}
                       </span>
                     </div>
@@ -564,7 +567,7 @@ export function GlyphPickerModal({
         </div>
 
         {/* Footer Quick Navigation & Keyboard Hints */}
-        <div className="px-3.5 py-2 border-t border-[#434853] bg-[#2A2E37] flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#8E95A2] shrink-0">
+        <div className="px-3.5 py-2 border-t border-line-default bg-surface-hover flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-ink-muted shrink-0">
           {commands.length > 0 ? (
             <div className="flex flex-wrap items-center gap-1">
               {commands.slice(0, 5).map((cmd) => (
@@ -586,8 +589,7 @@ export function GlyphPickerModal({
             Enter {tr('Open', 'فتح')} · &gt; {tr('Commands', 'أوامر')} · Esc {tr('Close', 'إغلاق')}
           </span>
         </div>
-      </div>
-    </div>,
+    </StudioModal>,
     document.body,
   );
 }

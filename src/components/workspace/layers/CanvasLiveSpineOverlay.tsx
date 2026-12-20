@@ -647,10 +647,10 @@ export function SpineWidthStopPopover({
       data-testid="spine-width-stop-popover"
       onMouseDown={(e) => e.stopPropagation()}
       style={{ left: `${clampedLeft}px`, top: `${clampedTop}px` }}
-      className="absolute z-30 w-[232px] bg-[#1B1E24] border border-[#8CC63F] shadow-2xl p-2 space-y-2 text-[11px] text-[#DCE0E8]"
+      className="absolute z-30 w-[232px] bg-surface-panel border border-accent-primary shadow-2xl p-2 space-y-2 text-[11px] text-ink-primary"
     >
-      <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#3A3E47]">
-        <span className="font-semibold text-[#8CC63F] text-[10px] uppercase tracking-wide font-mono tabular-nums">
+      <div className="flex items-center justify-between gap-2 pb-1 border-b border-line-default">
+        <span className="font-semibold text-accent-primary text-[10px] uppercase tracking-wide font-mono tabular-nums">
           {tr('Width Stop', 'نقطة السماكة')} · {Math.round(stop.position * 100)}%
         </span>
         <button
@@ -665,7 +665,7 @@ export function SpineWidthStopPopover({
 
       <div className="grid grid-cols-2 gap-1.5">
         <div className="space-y-0.5">
-          <span className="block text-[9.5px] text-[#8E95A2]">{tr('Total', 'الإجمالي')}</span>
+          <span className="block text-[9.5px] text-ink-muted">{tr('Total', 'الإجمالي')}</span>
           <StudioNumberInput
             size="2xs"
             prefix="W"
@@ -685,7 +685,7 @@ export function SpineWidthStopPopover({
           />
         </div>
         <div className="space-y-0.5">
-          <span className="block text-[9.5px] text-[#8E95A2]">{tr('Position', 'الموضع')}</span>
+          <span className="block text-[9.5px] text-ink-muted">{tr('Position', 'الموضع')}</span>
           <StudioNumberInput
             size="2xs"
             prefix="T"
@@ -706,7 +706,7 @@ export function SpineWidthStopPopover({
           />
         </div>
         <div className="space-y-0.5">
-          <span className="block text-[9.5px] text-[#8E95A2]">{tr('Left', 'يسار')}</span>
+          <span className="block text-[9.5px] text-ink-muted">{tr('Left', 'يسار')}</span>
           <StudioNumberInput
             size="2xs"
             prefix="L"
@@ -725,7 +725,7 @@ export function SpineWidthStopPopover({
           />
         </div>
         <div className="space-y-0.5">
-          <span className="block text-[9.5px] text-[#8E95A2]">{tr('Right', 'يمين')}</span>
+          <span className="block text-[9.5px] text-ink-muted">{tr('Right', 'يمين')}</span>
           <StudioNumberInput
             size="2xs"
             prefix="R"
@@ -747,7 +747,7 @@ export function SpineWidthStopPopover({
 
       {spine.mode === 'calligraphic' && (
         <div className="space-y-0.5">
-          <span className="block text-[9.5px] text-[#8E95A2]">
+          <span className="block text-[9.5px] text-ink-muted">
             {tr('Local Nib Angle', 'زاوية القلم الموضعية')}
           </span>
           <StudioNumberInput

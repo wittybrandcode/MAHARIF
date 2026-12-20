@@ -2,6 +2,7 @@ import { Component, Fragment, type ErrorInfo, type ReactNode } from 'react';
 import { ArrowCounterClockwise, Folders, Warning } from '@phosphor-icons/react';
 import { SESSION_STORAGE_KEY } from '../domain/projectSession';
 import { readStoredUiLocale } from '../i18n/uiLocale';
+import { isDynamicImportFetchError } from '../services/lazyWithRetry';
 
 export const CRASH_LOOP_WINDOW_MS = 8_000;
 export const CRASH_LOOP_THRESHOLD = 2;
@@ -48,6 +49,7 @@ interface Props {
 interface State {
   hasError: boolean;
   errorMessage: string;
+  isChunkError: boolean;
   recoveryGeneration: number;
   consecutiveCrashCount: number;
   lastCrashAt: number | null;
@@ -58,16 +60,20 @@ export class ErrorBoundary extends Component<Props, State> {
   state: State = {
     hasError: false,
     errorMessage: '',
+    isChunkError: false,
     recoveryGeneration: 0,
     consecutiveCrashCount: 0,
     lastCrashAt: null,
     isCrashLoop: false,
   };
 
-  static getDerivedStateFromError(error: Error): Pick<State, 'hasError' | 'errorMessage'> {
+  static getDerivedStateFromError(
+    error: Error,
+  ): Pick<State, 'hasError' | 'errorMessage' | 'isChunkError'> {
     return {
       hasError: true,
       errorMessage: error.message || '',
+      isChunkError: isDynamicImportFetchError(error),
     };
   }
 
@@ -86,9 +92,14 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   handleRecover = () => {
+    if (this.state.isChunkError && typeof window !== 'undefined') {
+      window.location.reload();
+      return;
+    }
     this.setState((prev) => ({
       hasError: false,
       errorMessage: '',
+      isChunkError: false,
       recoveryGeneration: prev.recoveryGeneration + 1,
     }));
   };
@@ -99,6 +110,7 @@ export class ErrorBoundary extends Component<Props, State> {
     this.setState((prev) => ({
       hasError: false,
       errorMessage: '',
+      isChunkError: false,
       recoveryGeneration: prev.recoveryGeneration + 1,
       consecutiveCrashCount: 0,
       lastCrashAt: null,
@@ -117,23 +129,28 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <div
           dir={locale === 'ar' ? 'rtl' : 'ltr'}
-          className="min-h-screen bg-[#22252A] text-[#DCE0E8] flex items-center justify-center p-6"
+          className="min-h-screen bg-[#22252A] text-ink-primary flex items-center justify-center p-6"
         >
-          <div className="max-w-lg w-full bg-[#242830] border border-[#494F5C] rounded-none p-6 space-y-4">
+          <div className="max-w-lg w-full bg-surface-raised border border-line-strong rounded-none p-6 space-y-4">
             <div className="flex items-center gap-3">
-              <Warning weight="fill" className="w-5 h-5 text-[#D9A74A] shrink-0" />
-              <h1 className="text-base font-bold text-[#DCE0E8]">
+              <Warning weight="fill" className="w-5 h-5 text-status-warn shrink-0" />
+              <h1 className="text-base font-bold text-ink-primary">
                 {tr('Workspace Recovery Required', 'مطلوب استعادة مساحة العمل')}
               </h1>
             </div>
-            <p className="text-sm text-[#B8BEC9] leading-relaxed">
-              {tr(
-                'MAHARIF (محارف) encountered a runtime error while rendering this view. Your saved projects remain stored locally in your browser database.',
-                'واجه محارف خطأً أثناء عرض هذه الواجهة. مشاريعك المحفوظة لا تزال مخزنة بأمان في قاعدة بيانات المتصفح المحلية.',
-              )}
+            <p className="text-sm text-ink-secondary leading-relaxed">
+              {this.state.isChunkError
+                ? tr(
+                    'A studio view module could not be fetched — usually after a fresh update or a brief network interruption. Reloading restores the latest module cleanly while keeping all local projects intact.',
+                    'تعذر جلب وحدة هذه الواجهة — يحدث ذلك عادةً بعد تحديث فوري أو انقطاع لحظي في الاتصال. إعادة التحميل تستعيد أحدث وحدة بأمان مع بقاء جميع مشاريعك المحلية محفوظة.',
+                  )
+                : tr(
+                    'MAHARIF (محارف) encountered a runtime error while rendering this view. Your saved projects remain stored locally in your browser database.',
+                    'واجه محارف خطأً أثناء عرض هذه الواجهة. مشاريعك المحفوظة لا تزال مخزنة بأمان في قاعدة بيانات المتصفح المحلية.',
+                  )}
             </p>
             {this.state.isCrashLoop && (
-              <div className="bg-[#2F2418] border border-[#D9A74A]/50 rounded-none p-3 text-xs text-[#F2D399] leading-relaxed">
+              <div className="bg-[#2F2418] border border-status-warn/50 rounded-none p-3 text-xs text-[#F2D399] leading-relaxed">
                 {tr(
                   'Repeated crash detected in the active workspace session. Use Safe Reset to return to the Projects Hub without deleting any saved projects.',
                   'تم رصد تكرار الخطأ في الجلسة الحالية. استخدم الإعادة الآمنة للعودة إلى مكتبة المشاريع دون حذف أي مشروع محفوظ.',
@@ -142,7 +159,7 @@ export class ErrorBoundary extends Component<Props, State> {
             )}
             <div
               dir="ltr"
-              className="bg-[#16181D] border border-[#3A3E47] rounded-none p-3 text-xs font-mono text-[#DCE0E8] break-words text-left"
+              className="bg-surface-well border border-line-default rounded-none p-3 text-xs font-mono text-ink-primary break-words text-left"
             >
               {displayError}
             </div>
