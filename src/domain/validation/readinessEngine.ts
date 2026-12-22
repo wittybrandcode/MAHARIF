@@ -76,9 +76,14 @@ const STRICT_UPGRADE_TO_ERROR = new Set<string>([
   'ARABIC_INCOMPLETE_POSITIONAL_FAMILY',
   'ORPHAN_KERNING_PAIR',
   'META_POSTSCRIPT_NAME',
+  'META_LICENSE_URL_INVALID',
 ]);
 
-const STRICT_UPGRADE_TO_WARNING = new Set<string>(['EXCESSIVE_NODE_COUNT']);
+const STRICT_UPGRADE_TO_WARNING = new Set<string>([
+  'EXCESSIVE_NODE_COUNT',
+  'META_COPYRIGHT_EMPTY',
+  'META_VENDOR_ID_MISSING',
+]);
 
 function resolveSeverityForProfile(
   issue: ValidationIssue,
@@ -107,6 +112,13 @@ const RULE_TITLES: Record<string, { en: string; ar: string }> = {
   META_INVALID: { en: 'Invalid Font Metadata', ar: 'بيانات الخط غير صالحة' },
   META_DESIGNER_EMPTY: { en: 'Missing Designer Credit', ar: 'اسم المصمم غير محدد' },
   META_POSTSCRIPT_NAME: { en: 'PostScript Name Compliance', ar: 'توافق اسم PostScript' },
+  META_COPYRIGHT_EMPTY: { en: 'Missing Copyright Notice', ar: 'بيان حقوق الملكية مفقود' },
+  META_VENDOR_ID_MISSING: { en: 'Missing OpenType Vendor ID', ar: 'معرّف المسبك (Vendor ID) غير محدد' },
+  META_LICENSE_URL_INVALID: { en: 'Invalid Metadata URL', ar: 'رابط غير صالح في بيانات الخط' },
+  META_WEIGHT_STYLE_MISMATCH: {
+    en: 'Weight Class / Style Name Mismatch',
+    ar: 'تعارض فئة الوزن مع اسم النمط',
+  },
   METRICS_INVALID: { en: 'Invalid Global Metrics', ar: 'مقاييس عامة غير صالحة' },
   METRICS_VERTICAL_SPAN: { en: 'Narrow Vertical Span', ar: 'ضيق النطاق الرأسي' },
   SPACE_GLYPH_ZERO_ADVANCE: { en: 'Zero-Width Space Glyph', ar: 'محرف المسافة بعرض صفري' },

@@ -31,7 +31,10 @@ interface ProjectsDashboardProps {
   onToggleArchive: (projectId: string) => Promise<void>;
   onDeleteProject: (projectId: string) => Promise<void>;
   onExportArchive: (project: FontProject) => void;
-  onImportArchive: (input: ArrayBuffer | Uint8Array | string) => Promise<{ ok: boolean; error?: string }>;
+  onImportArchive: (
+    input: ArrayBuffer | Uint8Array | string,
+    filename?: string,
+  ) => Promise<{ ok: boolean; error?: string }>;
 }
 
 export function ProjectsDashboard({
@@ -135,7 +138,7 @@ export function ProjectsDashboard({
     if (!file) return;
     try {
       const buffer = await file.arrayBuffer();
-      const result = await onImportArchive(buffer);
+      const result = await onImportArchive(buffer, file.name);
       if (!result.ok && result.error) {
         setImportError(result.error);
       }
@@ -166,10 +169,10 @@ export function ProjectsDashboard({
       onOpenFontImport(file);
       return;
     }
-    if (/\.(mft|json)$/i.test(file.name)) {
+    if (/\.(mft|json|zip)$/i.test(file.name)) {
       try {
         const buffer = await file.arrayBuffer();
-        const result = await onImportArchive(buffer);
+        const result = await onImportArchive(buffer, file.name);
         if (!result.ok && result.error) setImportError(result.error);
       } catch {
         setImportError(
@@ -252,7 +255,7 @@ export function ProjectsDashboard({
             className="w-full h-7 px-2.5 flex items-center gap-2 text-[11px] font-medium studio-btn rounded-none cursor-pointer"
           >
             <UploadSimple weight="regular" className="w-3.5 h-3.5 text-ink-secondary shrink-0" />
-            <span>{tr('Open .mft Package', 'فتح حزمة .mft')}</span>
+            <span>{tr('Open .mft / .ufo.zip', 'فتح .mft أو .ufo.zip')}</span>
           </button>
           {onOpenSampleProject && (
             <button
@@ -290,8 +293,8 @@ export function ProjectsDashboard({
 
       <div className="mt-4 px-2.5 py-2 bg-surface-base border border-white/[0.06] rounded-none text-[10.5px] text-ink-subtle leading-relaxed">
         {tr(
-          'Drag & drop .OTF, .TTF, .WOFF2, or .MFT anywhere in this window.',
-          'اسحب وأفلت ملفات .OTF أو .TTF أو .WOFF2 أو .MFT في أي مكان داخل النافذة.',
+          'Drag & drop .OTF, .TTF, .WOFF2, .MFT, or .UFO.ZIP anywhere in this window.',
+          'اسحب وأفلت ملفات .OTF أو .TTF أو .WOFF2 أو .MFT أو .UFO.ZIP في أي مكان داخل النافذة.',
         )}
       </div>
     </aside>
@@ -356,7 +359,7 @@ export function ProjectsDashboard({
               ref={fileInputRef}
               type="file"
               data-testid="dashboard-import-mft-input"
-              accept=".mft,.json,.afstudio.json,application/json,application/octet-stream"
+              accept=".mft,.json,.afstudio.json,.zip,.ufo.zip,application/json,application/zip,application/octet-stream"
               onChange={handleArchiveFileChange}
               className="hidden"
               aria-label={tr('Import MAHARIF .mft or legacy archive file', 'استيراد ملف .mft أو أرشيف مشروع')}

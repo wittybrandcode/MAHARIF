@@ -32,6 +32,7 @@ export interface BuildExportViewProps {
   onDownloadVariableFont?: (options?: VariableFontCompileOptions) => Promise<void>;
   onExportWebfontKit: (options?: WebfontKitOptions) => Promise<void>;
   onExportProjectArchive: () => void;
+  onExportUfoPackage?: () => void;
   onNavigate: (section: NavigationSection) => void;
   onOpenGlyph: (glyphId: string) => void;
   onBatchAutoFix?: () => BatchAutoFixReport | null;

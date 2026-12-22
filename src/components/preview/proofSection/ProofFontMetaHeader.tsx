@@ -156,7 +156,7 @@ export function ProofFontMetaHeader({
               </span>
             )
           ) : (
-            tr('JS Preview', 'معاينة JS السريعة')
+            tr('JS Preview', 'المعاينة السريعة (JS)')
           )}
         </span>
       </div>

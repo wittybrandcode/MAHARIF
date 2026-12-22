@@ -22,6 +22,7 @@ import type {
 import type { ProjectRepository } from '../persistence/projectRepository';
 import type { CommitProjectMutationAsyncFn } from './projectTransaction';
 import { shouldLoadSnapshotsForProject } from './storeStateDecisions';
+import { getCurrentStudioPreferences } from './StudioPreferencesContext';
 import { trStore, type StudioToast } from './storeUtils';
 
 interface UseSnapshotActionsParams {
@@ -111,7 +112,10 @@ export function useSnapshotActions({
       if (!target) return null;
       const record = createProjectSnapshotRecord(target, label, reason);
       try {
-        const kept = await repoRef.current.saveSnapshot(record, MAX_SNAPSHOTS_PER_PROJECT);
+        const maxSnapshots =
+          getCurrentStudioPreferences().persistence.maxSnapshotsPerProject ||
+          MAX_SNAPSHOTS_PER_PROJECT;
+        const kept = await repoRef.current.saveSnapshot(record, maxSnapshots);
         setSnapshotsByProject((prev) => ({ ...prev, [target.id]: kept }));
         if (reason === 'manual') {
           notify(
@@ -160,7 +164,10 @@ export function useSnapshotActions({
           ),
           'auto_before_restore',
         );
-        const kept = await repoRef.current.saveSnapshot(backup, MAX_SNAPSHOTS_PER_PROJECT);
+        const maxSnapshots =
+          getCurrentStudioPreferences().persistence.maxSnapshotsPerProject ||
+          MAX_SNAPSHOTS_PER_PROJECT;
+        const kept = await repoRef.current.saveSnapshot(backup, maxSnapshots);
         setSnapshotsByProject((prev) => ({ ...prev, [currentProject.id]: kept }));
       }
 

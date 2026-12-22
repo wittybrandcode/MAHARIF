@@ -1,3 +1,4 @@
+import type { FontMetadata } from '../types';
 import { BinaryWriter } from './sfntContainer';
 
 // ---------------------------------------------------------------------------
@@ -292,6 +293,64 @@ export function patchNameTableForVariations(
     extraNameIds,
     elidedFallbackNameId,
   };
+}
+
+const ARABIC_SCRIPT_REGEX = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+
+function replaceNameIdRecords(
+  records: ParsedNameRecord[],
+  nameID: number,
+  rawValue: string | undefined,
+): void {
+  const clean = rawValue?.trim() ?? '';
+  if (!clean) return;
+  // Remove previous entries for this nameID before writing fresh standardized records
+  for (let i = records.length - 1; i >= 0; i -= 1) {
+    if (records[i].nameID === nameID) {
+      records.splice(i, 1);
+    }
+  }
+  const hasArabic = ARABIC_SCRIPT_REGEX.test(clean);
+  pushLocalizedNameRecords(records, nameID, clean, hasArabic ? clean : undefined);
+  if (hasArabic) {
+    // Also ensure explicit Windows Arabic (0x0401) record exists even when text is Arabic-only
+    records.push({
+      platformID: 3,
+      encodingID: 1,
+      languageID: 0x0401,
+      nameID,
+      rawBytes: encodeUtf16Be(clean),
+    });
+  }
+}
+
+/**
+ * Patches commercial foundry metadata into an OpenType `name` table (Format 0)
+ * while preserving existing family/style/PostScript/variation records.
+ * Writes NameIDs 0 (Copyright), 7 (Trademark), 8 (Manufacturer), 9 (Designer),
+ * 10 (Description), 11 (Vendor URL), 12 (Designer URL), 13 (License),
+ * 14 (License URL), 16/17 (Typographic Family/Subfamily), and 19 (Sample Text).
+ */
+export function patchCommercialMetadataInNameTable(
+  baseNameBytes: Uint8Array,
+  metadata: FontMetadata,
+): Uint8Array {
+  const records = parseExistingNameRecords(baseNameBytes);
+
+  replaceNameIdRecords(records, 0, metadata.copyright);
+  replaceNameIdRecords(records, 7, metadata.trademark);
+  replaceNameIdRecords(records, 8, metadata.foundry || 'MAHARIF Studio');
+  replaceNameIdRecords(records, 9, metadata.designer);
+  replaceNameIdRecords(records, 10, metadata.description);
+  replaceNameIdRecords(records, 11, metadata.manufacturerUrl);
+  replaceNameIdRecords(records, 12, metadata.designerUrl);
+  replaceNameIdRecords(records, 13, metadata.license);
+  replaceNameIdRecords(records, 14, metadata.licenseUrl);
+  replaceNameIdRecords(records, 16, metadata.preferredFamily);
+  replaceNameIdRecords(records, 17, metadata.preferredSubfamily);
+  replaceNameIdRecords(records, 19, metadata.sampleText);
+
+  return serializeNameTableFormat0(records);
 }
 
 export interface InspectedNameTable {

@@ -51,6 +51,7 @@ export function BuildExportView(props: BuildExportViewProps) {
         includeLegacyKern={ctrl.includeLegacyKern}
         includeEmptySlots={ctrl.includeEmptySlots}
         removeOverlapsOnExport={ctrl.removeOverlapsOnExport}
+        enableScreenHinting={ctrl.enableScreenHinting}
         inlineProofText={ctrl.inlineProofText}
         buildingLocalFont={buildingLocalFont}
         activeProofForProject={ctrl.activeProofForProject}
@@ -66,13 +67,24 @@ export function BuildExportView(props: BuildExportViewProps) {
         onSetIncludeLegacyKern={ctrl.setIncludeLegacyKern}
         onSetIncludeEmptySlots={ctrl.setIncludeEmptySlots}
         onSetRemoveOverlapsOnExport={(next) =>
-          props.onUpdateExportConfig({ removeOverlapsOnExport: next })
+          props.onUpdateExportConfig({
+            removeOverlapsOnExport: next,
+            enableScreenHinting: ctrl.enableScreenHinting,
+          })
+        }
+        onSetEnableScreenHinting={(next) =>
+          props.onUpdateExportConfig({
+            removeOverlapsOnExport: ctrl.removeOverlapsOnExport,
+            enableScreenHinting: next,
+          })
         }
         onSetInlineProofText={ctrl.setInlineProofText}
         onBuildAndDownloadLocalFont={props.onBuildAndDownloadLocalFont}
         onBuildAndPreviewLocalFont={props.onBuildAndPreviewLocalFont}
         onExportWebfontKit={props.onExportWebfontKit}
         onExportProjectArchive={props.onExportProjectArchive}
+        onExportUfoPackage={props.onExportUfoPackage}
+        onExportCommercialSpecimen={ctrl.handleDownloadCommercialSpecimen}
       />
 
       <VariableFontSetupPanel

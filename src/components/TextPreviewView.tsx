@@ -367,6 +367,13 @@ export function TextPreviewView({
         onAddCustomGlyphSlot={onAddCustomGlyphSlot}
         onApplySampleText={setSampleText}
         onEnablePreviewFeature={enablePreviewFeature}
+        buildingLocalFont={buildingLocalFont}
+        onBuildLocalFontProof={() =>
+          onBuildLocalFontProof({
+            removeOverlapsOnExport:
+              project.exportConfig?.removeOverlapsOnExport ?? true,
+          })
+        }
       />
     </section>
   ) : null;

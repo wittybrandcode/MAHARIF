@@ -7,7 +7,7 @@ import {
   type ChangeEvent,
   type DragEvent,
 } from 'react';
-import { TextT, Translate, UploadSimple, WarningCircle, X } from '@phosphor-icons/react';
+import { Code, TextT, Translate, UploadSimple, WarningCircle, X } from '@phosphor-icons/react';
 import {
   buildProjectFromFontInspection,
   type FontBinaryInspection,
@@ -17,6 +17,7 @@ import {
   mergeLatinCompanionFromFontBuffer,
   type LatinCompanionMergeResult,
 } from '../domain/fontImport/latinCompanionMerger';
+import type { UfoImportSuccess } from '../domain/interop/ufoV3Codec';
 import type { FontProject } from '../domain/types';
 import { useUiLocale } from '../i18n/uiLocale';
 import { StudioModal } from './ui/StudioModal';
@@ -65,6 +66,7 @@ export function FontImportModal({
   const [mergeMatchCap, setMergeMatchCap] = useState(true);
   const [mergeOverwrite, setMergeOverwrite] = useState(false);
   const [inspection, setInspection] = useState<FontBinaryInspection | null>(null);
+  const [ufoImport, setUfoImport] = useState<UfoImportSuccess | null>(null);
   const [isParsing, setIsParsing] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
@@ -90,10 +92,38 @@ export function FontImportModal({
 
     setIsParsing(true);
     setSubmitError(null);
+    setUfoImport(null);
     try {
       const buffer = await file.arrayBuffer();
       if (controller.signal.aborted) return;
       setSelectedFileMeta({ name: file.name, buffer: buffer.slice(0) });
+
+      if (file.name.toLowerCase().endsWith('.zip')) {
+        const { isUfoZipArchive, importUfoZipToProject } = await import('../domain/interop/ufoV3Codec');
+        if (controller.signal.aborted) return;
+        if (!isUfoZipArchive(buffer)) {
+          setInspection(null);
+          setSubmitError(
+            tr(
+              'The selected .zip archive does not contain a valid UFO metainfo.plist.',
+              'ملف .zip المحدد لا يحتوي على حزمة UFO صالحة (ملف metainfo.plist مفقود).',
+            ),
+          );
+          return;
+        }
+        const parsedUfo = importUfoZipToProject(buffer, file.name);
+        if (!parsedUfo.ok) {
+          setInspection(null);
+          setSubmitError(parsedUfo.error);
+          return;
+        }
+        setInspection(null);
+        setUfoImport(parsedUfo);
+        setFamilyName(parsedUfo.project.metadata.familyName);
+        setStyleName(parsedUfo.project.metadata.styleName);
+        setDesigner(parsedUfo.project.metadata.designer);
+        return;
+      }
 
       const result = await inspectFontBinaryInWorker(buffer, file.name, controller.signal);
       if (controller.signal.aborted) return;
@@ -117,6 +147,7 @@ export function FontImportModal({
         return;
       }
       setInspection(null);
+      setUfoImport(null);
       setSubmitError(
         err instanceof Error
           ? err.message
@@ -134,6 +165,7 @@ export function FontImportModal({
       inspectAbortRef.current?.abort();
       inspectAbortRef.current = null;
       setInspection(null);
+      setUfoImport(null);
       setSelectedFileMeta(null);
       setIsParsing(false);
       setIsDragging(false);
@@ -228,6 +260,39 @@ export function FontImportModal({
       return;
     }
 
+    if (ufoImport) {
+      if (!familyName.trim() || !styleName.trim()) {
+        setSubmitError(
+          tr('Family name and style name are required.', 'اسم العائلة والنمط مطلوبان.'),
+        );
+        return;
+      }
+      setSubmitError(null);
+      setIsCreating(true);
+      try {
+        const nextProject: FontProject = {
+          ...ufoImport.project,
+          metadata: {
+            ...ufoImport.project.metadata,
+            familyName: familyName.trim(),
+            styleName: styleName.trim(),
+            designer: designer.trim() || ufoImport.project.metadata.designer,
+          },
+        };
+        await onCreateProject(nextProject);
+        onClose();
+      } catch (err) {
+        setSubmitError(
+          err instanceof Error
+            ? err.message
+            : tr('Failed to import UFO project.', 'تعذر استيراد مشروع UFO.'),
+        );
+      } finally {
+        setIsCreating(false);
+      }
+      return;
+    }
+
     if (!inspection?.ok) return;
     if (!familyName.trim() || !styleName.trim()) {
       setSubmitError(
@@ -275,7 +340,10 @@ export function FontImportModal({
       header={
         <div className="px-6 py-3.5 bg-surface-hover border-b border-line-default flex items-center justify-between gap-4 shrink-0">
           <h2 id="font-import-modal-title" className="text-sm font-semibold text-ink-primary">
-            {tr('Import Font (.OTF / .TTF / .WOFF / .WOFF2)', 'استيراد خط (.OTF / .TTF / .WOFF / .WOFF2)')}
+            {tr(
+              'Import Font (.OTF / .TTF / .WOFF2 / .UFO.ZIP)',
+              'استيراد خط (.OTF / .TTF / .WOFF2 / .UFO.ZIP)',
+            )}
           </h2>
           <StudioTooltip label={tr('Close', 'إغلاق')} side={locale === 'ar' ? 'right' : 'left'}>
             <button
@@ -357,12 +425,17 @@ export function FontImportModal({
                 <div dir="ltr" className="text-xs font-medium text-ink-primary truncate text-start">
                   {selectedFileMeta
                     ? selectedFileMeta.name
-                    : tr('Drop .otf, .ttf, .woff, or .woff2 file', 'اسحب ملف .otf أو .ttf أو .woff أو .woff2')}
+                    : tr(
+                        'Drop .otf, .ttf, .woff, .woff2, or .ufo.zip file',
+                        'اسحب ملف .otf أو .ttf أو .woff أو .woff2 أو .ufo.zip',
+                      )}
                 </div>
                 <div dir="ltr" className="text-[11px] font-mono tabular-nums text-ink-muted mt-0.5 text-start">
-                  {inspection?.ok
-                    ? `${inspection.outlineFormat === 'truetype' ? 'TTF' : 'OTF'} · ${inspection.rawUnitsPerEm} UPM · ${inspection.totalSourceGlyphs} ${tr('glyphs', 'محرف')}`
-                    : '.otf · .ttf · .woff · .woff2'}
+                  {ufoImport
+                    ? `UFO v${ufoImport.stats.ufoFormatVersion} · ${ufoImport.stats.scaledToUnitsPerEm} UPM · ${ufoImport.stats.outlinedGlyphs} ${tr('outlined', 'مرسوم')} · ${ufoImport.stats.kerningPairCount} ${tr('kerning pairs', 'أزواج تقارب')}`
+                    : inspection?.ok
+                      ? `${inspection.outlineFormat === 'truetype' ? 'TTF' : 'OTF'} · ${inspection.rawUnitsPerEm} UPM · ${inspection.totalSourceGlyphs} ${tr('glyphs', 'محرف')}`
+                      : '.otf · .ttf · .woff · .woff2 · .ufo.zip'}
                 </div>
               </div>
             </div>
@@ -371,10 +444,10 @@ export function FontImportModal({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".otf,.ttf,.woff,.woff2,font/otf,font/ttf,font/woff,font/woff2,application/font-sfnt,application/font-woff"
+                accept=".otf,.ttf,.woff,.woff2,.zip,.ufo.zip,font/otf,font/ttf,font/woff,font/woff2,application/font-sfnt,application/font-woff,application/zip"
                 onChange={handleFileChange}
                 className="hidden"
-                aria-label={tr('Choose compiled font file', 'اختيار ملف خط مُجمّع')}
+                aria-label={tr('Choose compiled font or UFO v3 file', 'اختيار ملف خط أو حزمة UFO v3')}
                 data-testid="font-import-file-input"
               />
               <button
@@ -502,6 +575,76 @@ export function FontImportModal({
                 </label>
               </div>
             </div>
+          ) : ufoImport ? (
+            <div
+              data-testid="ufo-import-preview"
+              className="bg-surface-raised border border-line-default rounded-none p-4 space-y-4"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs font-semibold text-ink-bright">
+                  <Code weight="bold" className="w-4 h-4 text-accent-soft shrink-0" />
+                  <span>
+                    {tr(
+                      `UFO v${ufoImport.stats.ufoFormatVersion} Source Package Ready`,
+                      `حزمة مصدر UFO v${ufoImport.stats.ufoFormatVersion} جاهزة للاستيراد`,
+                    )}
+                  </span>
+                </div>
+                <span dir="ltr" className="text-[11px] font-mono tabular-nums text-ink-secondary">
+                  {ufoImport.stats.rawUnitsPerEm !== ufoImport.stats.scaledToUnitsPerEm
+                    ? `${ufoImport.stats.rawUnitsPerEm} -> ${ufoImport.stats.scaledToUnitsPerEm} UPM`
+                    : `${ufoImport.stats.scaledToUnitsPerEm} UPM`}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="space-y-1 text-xs">
+                  <span className="text-ink-secondary block">{tr('Family Name', 'اسم العائلة')}</span>
+                  <input
+                    type="text"
+                    value={familyName}
+                    onChange={(e) => setFamilyName(e.target.value)}
+                    className="studio-input w-full h-8 px-2.5 text-xs rounded-none"
+                  />
+                </label>
+                <label className="space-y-1 text-xs">
+                  <span className="text-ink-secondary block">{tr('Style Name', 'النمط')}</span>
+                  <input
+                    type="text"
+                    value={styleName}
+                    onChange={(e) => setStyleName(e.target.value)}
+                    className="studio-input w-full h-8 px-2.5 text-xs rounded-none"
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                <div className="px-3 py-2 bg-surface-base border border-line-default rounded-none">
+                  <div className="text-[10.5px] text-ink-subtle">{tr('Outlined GLIFs', 'محارف مرسومة')}</div>
+                  <div dir="ltr" className="font-mono font-semibold text-ink-bright tabular-nums mt-0.5">
+                    {ufoImport.stats.outlinedGlyphs}
+                  </div>
+                </div>
+                <div className="px-3 py-2 bg-surface-base border border-line-default rounded-none">
+                  <div className="text-[10.5px] text-ink-subtle">{tr('Composites', 'محارف مركّبة')}</div>
+                  <div dir="ltr" className="font-mono font-semibold text-ink-bright tabular-nums mt-0.5">
+                    {ufoImport.stats.compositeGlyphs}
+                  </div>
+                </div>
+                <div className="px-3 py-2 bg-surface-base border border-line-default rounded-none">
+                  <div className="text-[10.5px] text-ink-subtle">{tr('Anchors', 'مرتكزات')}</div>
+                  <div dir="ltr" className="font-mono font-semibold text-ink-bright tabular-nums mt-0.5">
+                    {ufoImport.stats.anchorCount}
+                  </div>
+                </div>
+                <div className="px-3 py-2 bg-surface-base border border-line-default rounded-none">
+                  <div className="text-[10.5px] text-ink-subtle">{tr('Kerning Pairs', 'أزواج تقارب')}</div>
+                  <div dir="ltr" className="font-mono font-semibold text-ink-bright tabular-nums mt-0.5">
+                    {ufoImport.stats.kerningPairCount}
+                  </div>
+                </div>
+              </div>
+            </div>
           ) : (
             inspection?.ok && (
               <FontImportSummaryStep
@@ -539,7 +682,7 @@ export function FontImportModal({
             disabled={
               isParsing ||
               isCreating ||
-              (modalMode === 'merge_latin' ? !selectedFileMeta : !inspection?.ok)
+              (modalMode === 'merge_latin' ? !selectedFileMeta : !inspection?.ok && !ufoImport)
             }
             onClick={() => void handleCreate()}
             data-testid="font-import-accept"

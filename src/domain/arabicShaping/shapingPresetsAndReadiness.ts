@@ -61,6 +61,8 @@ export function buildShapingConfigForPreset(
     customLigatures: existing?.customLigatures ?? [],
     contextualRules: existing?.contextualRules ?? [],
     stylisticSetLabels: existing?.stylisticSetLabels ?? {},
+    customFeaCode: existing?.customFeaCode ?? '',
+    enableCustomFea: existing?.enableCustomFea ?? true,
   };
 
   switch (preset) {

@@ -99,6 +99,14 @@ export type GlyphStatus =
   | 'invalid'
   | 'ready';
 
+export type FontWidthClass = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+
+export type FontEmbeddingPermission =
+  | 'installable'
+  | 'editable'
+  | 'preview_print'
+  | 'restricted';
+
 export interface FontMetadata {
   familyName: string;
   styleName: string;
@@ -108,6 +116,34 @@ export interface FontMetadata {
   copyright: string;
   license: string;
   description: string;
+  /** 4-character ASCII Vendor ID written into OS/2.achVendID (e.g. "MHRF"). */
+  vendorId?: string;
+  /** OpenType NameID 7 (Trademark notice). */
+  trademark?: string;
+  /** OpenType NameID 11 (Foundry / Vendor URL). */
+  manufacturerUrl?: string;
+  /** OpenType NameID 12 (Designer URL). */
+  designerUrl?: string;
+  /** OpenType NameID 14 (License Info URL). */
+  licenseUrl?: string;
+  /** OpenType NameID 16 (Typographic / Preferred Family for multi-weight families). */
+  preferredFamily?: string;
+  /** OpenType NameID 17 (Typographic / Preferred Subfamily). */
+  preferredSubfamily?: string;
+  /** OpenType NameID 19 (Sample Text shown in OS font managers). */
+  sampleText?: string;
+  /** Explicit OS/2.usWeightClass override (100–900) or null to infer from styleName. */
+  weightClassOverride?: number | null;
+  /** OpenType OS/2.usWidthClass (1 = Ultra-condensed .. 5 = Medium/Normal .. 9 = Ultra-expanded). */
+  widthClass?: FontWidthClass;
+  /** OpenType OS/2.fsType embedding licensing permission. */
+  embeddingPermission?: FontEmbeddingPermission;
+  /** OpenType post.italicAngle in counter-clockwise degrees (e.g. -12 for oblique/italic). */
+  italicAngle?: number;
+  /** OpenType post.underlinePosition in font units (typically negative, e.g. -100). */
+  underlinePosition?: number;
+  /** OpenType post.underlineThickness in font units (typically positive, e.g. 50). */
+  underlineThickness?: number;
 }
 
 export interface FontMetrics {
@@ -402,10 +438,16 @@ export interface ShapingConfig {
   customLigatures?: CustomLigatureRule[];
   contextualRules?: ContextualShapingRule[];
   stylisticSetLabels?: Partial<Record<StylisticSetTag, string>>;
+  /** Optional custom Adobe OpenType FEA source compiled into GSUB. */
+  customFeaCode?: string;
+  /** Enables or disables compiling customFeaCode without erasing it. */
+  enableCustomFea?: boolean;
 }
 
 export interface ProjectExportConfig {
   removeOverlapsOnExport: boolean;
+  /** Emit OpenType `gasp` v1 ClearType symmetric smoothing & screen hinting metadata (default: true). */
+  enableScreenHinting?: boolean;
 }
 
 export interface KerningPair {

@@ -1,3 +1,9 @@
+import {
+  embeddingPermissionToFsType,
+  encodeSignedFixed16_16,
+  normalizeVendorIdBytes,
+} from '../commercialMetadata';
+import type { FontEmbeddingPermission, FontWidthClass } from '../types';
 import { parseSfntContainer, rebuildSfntWithTables } from './sfntContainer';
 
 export interface FontStyleFlags {
@@ -40,11 +46,21 @@ export function inferWeightClassFromStyleName(styleName: string): number {
  * from a typeface style name so Windows Word, macOS, Adobe, and browsers classify
  * font weight, italic slant, and Arabic vertical metrics accurately.
  */
-export function inferFontStyleFlags(styleName: string): FontStyleFlags {
+export function inferFontStyleFlags(
+  styleName: string,
+  weightClassOverride?: number | null,
+  italicAngle?: number,
+): FontStyleFlags {
   const s = styleName.trim().toLowerCase();
-  const usWeightClass = inferWeightClassFromStyleName(styleName);
+  const explicitWeight =
+    typeof weightClassOverride === 'number' && Number.isFinite(weightClassOverride)
+      ? Math.max(100, Math.min(900, Math.round(weightClassOverride)))
+      : null;
+  const usWeightClass = explicitWeight ?? inferWeightClassFromStyleName(styleName);
   const isBold = usWeightClass >= 700;
-  const isItalic = /(italic|oblique|slanted|مائل)/.test(s);
+  const isItalic =
+    /(italic|oblique|slanted|مائل)/.test(s) ||
+    (typeof italicAngle === 'number' && Number.isFinite(italicAngle) && Math.abs(italicAngle) >= 1);
 
   let fsSelection = FS_SELECTION_USE_TYPO_METRICS;
   if (isItalic) fsSelection |= FS_SELECTION_ITALIC;
@@ -180,14 +196,22 @@ export interface Os2HeadPatchOptions {
   xHeight?: number;
   capHeight?: number;
   codePoints?: Iterable<number>;
+  vendorId?: string;
+  weightClassOverride?: number | null;
+  widthClass?: FontWidthClass;
+  embeddingPermission?: FontEmbeddingPermission;
+  italicAngle?: number;
+  underlinePosition?: number;
+  underlineThickness?: number;
 }
 
 /**
- * Patches binary `OS/2`, `hhea`, and `head` tables inside an SFNT font container so
- * `usWeightClass`, `fsSelection` (including `USE_TYPO_METRICS`), `ulUnicodeRange1..4`,
- * `ulCodePageRange1..2`, `sxHeight`/`sCapHeight`, `usWinAscent/usWinDescent`
- * (expanded safely to avoid clipping Arabic diacritics on Windows), `head.fontRevision`,
- * and `head.macStyle` conform to cross-platform production standards.
+ * Patches binary `OS/2`, `hhea`, `head`, and `post` tables inside an SFNT font container so
+ * `usWeightClass`, `usWidthClass`, `fsType`, `achVendID`, `fsSelection` (including
+ * `USE_TYPO_METRICS`), `ulUnicodeRange1..4`, `ulCodePageRange1..2`, `sxHeight`/`sCapHeight`,
+ * `usWinAscent/usWinDescent` (expanded safely to avoid clipping Arabic diacritics on Windows),
+ * `head.fontRevision`, `head.macStyle`, and `post` italic/underline fields conform to commercial
+ * foundry standards.
  */
 export function patchOs2AndHeadTables(
   sfntBytes: Uint8Array<ArrayBuffer>,
@@ -195,7 +219,11 @@ export function patchOs2AndHeadTables(
 ): Uint8Array<ArrayBuffer> {
   const parsed = parseSfntContainer(sfntBytes);
   const upsert: Record<string, Uint8Array> = {};
-  const flags = inferFontStyleFlags(options.styleName);
+  const flags = inferFontStyleFlags(
+    options.styleName,
+    options.weightClassOverride,
+    options.italicAngle,
+  );
 
   const os2Raw = parsed.tables.get('OS/2');
   if (os2Raw && os2Raw.length >= 78) {
@@ -213,6 +241,16 @@ export function patchOs2AndHeadTables(
     // usWeightClass (offset 4)
     view.setUint16(4, flags.usWeightClass, false);
 
+    // usWidthClass (offset 6): 1..9, default 5 (Medium/Normal)
+    const widthClass =
+      typeof options.widthClass === 'number' && options.widthClass >= 1 && options.widthClass <= 9
+        ? Math.round(options.widthClass)
+        : 5;
+    view.setUint16(6, widthClass, false);
+
+    // fsType (offset 8): embedding licensing permission bitmask
+    view.setUint16(8, embeddingPermissionToFsType(options.embeddingPermission), false);
+
     // ulUnicodeRange1..4 (offsets 42, 46, 50, 54) & ulCodePageRange1..2 (offsets 78, 82)
     if (options.codePoints) {
       const ranges = computeOs2UnicodeAndCodePageRanges(options.codePoints);
@@ -223,6 +261,13 @@ export function patchOs2AndHeadTables(
       view.setUint32(78, ranges.ulCodePageRange1, false);
       view.setUint32(82, ranges.ulCodePageRange2, false);
     }
+
+    // achVendID (offsets 58..61): 4-byte ASCII vendor tag
+    const [v0, v1, v2, v3] = normalizeVendorIdBytes(options.vendorId);
+    os2[58] = v0;
+    os2[59] = v1;
+    os2[60] = v2;
+    os2[61] = v3;
 
     // fsSelection (offset 62)
     view.setUint16(62, flags.fsSelection, false);
@@ -287,6 +332,32 @@ export function patchOs2AndHeadTables(
     view.setUint16(44, flags.macStyle, false);
 
     upsert.head = head;
+  }
+
+  const postRaw = parsed.tables.get('post');
+  const hasPostPatch =
+    typeof options.italicAngle === 'number' ||
+    typeof options.underlinePosition === 'number' ||
+    typeof options.underlineThickness === 'number';
+  if (postRaw && postRaw.length >= 12 && hasPostPatch) {
+    const post = new Uint8Array(postRaw);
+    const pv = new DataView(post.buffer, post.byteOffset, post.byteLength);
+    if (typeof options.italicAngle === 'number' && Number.isFinite(options.italicAngle)) {
+      pv.setInt32(4, encodeSignedFixed16_16(options.italicAngle), false);
+    }
+    if (
+      typeof options.underlinePosition === 'number' &&
+      Number.isFinite(options.underlinePosition)
+    ) {
+      pv.setInt16(8, Math.max(-32768, Math.min(32767, Math.round(options.underlinePosition))), false);
+    }
+    if (
+      typeof options.underlineThickness === 'number' &&
+      Number.isFinite(options.underlineThickness)
+    ) {
+      pv.setInt16(10, Math.max(0, Math.min(32767, Math.round(options.underlineThickness))), false);
+    }
+    upsert.post = post;
   }
 
   if (Object.keys(upsert).length === 0) return sfntBytes;

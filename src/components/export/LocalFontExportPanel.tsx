@@ -2,7 +2,9 @@ import {
   Archive,
   ArrowSquareOut,
   CheckCircle,
+  Code,
   DownloadSimple,
+  FileText,
   Package,
   Sparkle,
   WarningCircle,
@@ -31,6 +33,7 @@ export interface LocalFontExportPanelProps {
   includeLegacyKern: boolean;
   includeEmptySlots: boolean;
   removeOverlapsOnExport: boolean;
+  enableScreenHinting: boolean;
   inlineProofText: string;
   buildingLocalFont: boolean;
   activeProofForProject: LocalFontProofState | null;
@@ -51,11 +54,14 @@ export interface LocalFontExportPanelProps {
   onSetIncludeLegacyKern: (next: boolean) => void;
   onSetIncludeEmptySlots: (next: boolean) => void;
   onSetRemoveOverlapsOnExport: (next: boolean) => void;
+  onSetEnableScreenHinting: (next: boolean) => void;
   onSetInlineProofText: (text: string) => void;
   onBuildAndDownloadLocalFont: (options?: LocalFontCompileOptions) => Promise<void>;
   onBuildAndPreviewLocalFont: (options?: LocalFontCompileOptions) => Promise<void>;
   onExportWebfontKit: (options?: WebfontKitOptions) => Promise<void>;
   onExportProjectArchive: () => void;
+  onExportUfoPackage?: () => void;
+  onExportCommercialSpecimen?: () => void;
 }
 
 const FORMAT_META: Array<{
@@ -80,6 +86,7 @@ export function LocalFontExportPanel({
   includeLegacyKern,
   includeEmptySlots,
   removeOverlapsOnExport,
+  enableScreenHinting,
   inlineProofText,
   buildingLocalFont,
   activeProofForProject,
@@ -95,11 +102,14 @@ export function LocalFontExportPanel({
   onSetIncludeLegacyKern,
   onSetIncludeEmptySlots,
   onSetRemoveOverlapsOnExport,
+  onSetEnableScreenHinting,
   onSetInlineProofText,
   onBuildAndDownloadLocalFont,
   onBuildAndPreviewLocalFont,
   onExportWebfontKit,
   onExportProjectArchive,
+  onExportUfoPackage,
+  onExportCommercialSpecimen,
 }: LocalFontExportPanelProps) {
   const { locale, tr } = useUiLocale();
   const activeCompiled = formatMatrix[localFormat];
@@ -204,6 +214,19 @@ export function LocalFontExportPanel({
               {tr('Include empty glyph slots', 'تضمين خانات المحارف الفارغة')}
             </span>
           </label>
+          <label className="sm:col-span-2 flex items-center gap-2 px-2.5 py-2 rounded-none bg-surface-base border border-white/[0.06] hover:border-white/[0.14] cursor-pointer select-none transition-colors">
+            <StudioCheckbox
+              data-testid="screen-hinting-checkbox"
+              checked={enableScreenHinting}
+              onChange={(e) => onSetEnableScreenHinting(e.target.checked)}
+            />
+            <span className="text-ink-primary">
+              {tr(
+                'Screen Hinting & ClearType smoothing (gasp v1 + CFF stem metrics)',
+                'تحسين حدة الشاشات الصغيرة (جدول gasp v1 ومقاييس CFF)',
+              )}
+            </span>
+          </label>
         </div>
 
         {/* Primary Export Actions */}
@@ -252,6 +275,7 @@ export function LocalFontExportPanel({
                 includeLegacyKern,
                 includeEmptySlots,
                 removeOverlapsOnExport,
+                enableScreenHinting,
               })
             }
             className="studio-btn h-8 px-3 text-[11.5px] font-medium rounded-none disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
@@ -259,6 +283,19 @@ export function LocalFontExportPanel({
             <Package className="w-3.5 h-3.5" />
             <span>{tr('Webfont Kit (.zip)', 'حزمة الويب (.zip)')}</span>
           </button>
+
+          {onExportCommercialSpecimen && (
+            <button
+              type="button"
+              data-testid="local-specimen-export-btn"
+              disabled={!canCompile}
+              onClick={onExportCommercialSpecimen}
+              className="studio-btn h-8 px-3 text-[11.5px] font-medium rounded-none disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
+            >
+              <FileText className="w-3.5 h-3.5 text-accent-soft" />
+              <span>{tr('Print Specimen (.html / PDF)', 'عينة طباعية (.html / PDF)')}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -268,6 +305,18 @@ export function LocalFontExportPanel({
             <Archive className="w-3.5 h-3.5" />
             <span>{tr('Save .mft', 'حفظ .mft')}</span>
           </button>
+
+          {onExportUfoPackage && (
+            <button
+              type="button"
+              data-testid="local-ufo-export-btn"
+              onClick={onExportUfoPackage}
+              className="studio-btn h-8 px-3 text-[11.5px] font-medium rounded-none flex items-center gap-1.5 cursor-pointer"
+            >
+              <Code className="w-3.5 h-3.5 text-accent-soft" />
+              <span>{tr('Export UFO v3 (.ufo.zip)', 'تصدير UFO v3 (.ufo.zip)')}</span>
+            </button>
+          )}
         </div>
 
         {buildingLocalFont && (

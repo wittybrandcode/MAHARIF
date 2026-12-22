@@ -5,6 +5,7 @@ import {
   type EditableNode,
   type Point2D,
 } from '../../../domain/nodeToolEngine';
+import { getCanvasHandleScale } from '../../../domain/studioPreferences';
 import type { GlyphDefinition } from '../../../domain/types';
 import {
   cloneWorkspaceSnapshot,
@@ -13,6 +14,7 @@ import {
   type WorkspaceSnapshot,
   type WorkspaceViewport,
 } from '../../../domain/workspaceEngine';
+import { useStudioPreferences } from '../../../state/StudioPreferencesContext';
 import type {
   ActiveTool,
   CalligraphicNibSettings,
@@ -25,6 +27,7 @@ import {
   ContourNodeMarkers,
   SmartAlignGuidesOverlay,
 } from './nodesLayer/ContourNodeMarkers';
+import { NodeDragCoordBadge } from './nodesLayer/NodeDragCoordBadge';
 import { ToolDrawingPreviewsOverlay } from './nodesLayer/ToolDrawingPreviewsOverlay';
 import type { HandleRenderItem, NodeRenderItem } from './nodesLayer/nodesLayerTypes';
 
@@ -85,6 +88,8 @@ export function CanvasNodesAndHandlesLayer({
   onRetractSingleHandle,
   onOpenContextMenu,
 }: CanvasNodesAndHandlesLayerProps) {
+  const { preferences } = useStudioPreferences();
+  const handleScale = getCanvasHandleScale(preferences.canvas.handleSize);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [hoveredHandle, setHoveredHandle] = useState<{
     nodeId: string;
@@ -390,6 +395,7 @@ export function CanvasNodesAndHandlesLayer({
             testId="vector-handles-ambient"
             items={layeredElements.ambientHandles}
             isNodeMode={isNodeMode}
+            handleScale={handleScale}
             onHoverHandle={setHoveredHandle}
             onLeaveHandle={handleLeaveHandle}
             onHandleMouseDown={handleControlHandleMouseDown}
@@ -401,6 +407,7 @@ export function CanvasNodesAndHandlesLayer({
             items={layeredElements.unselectedNodes}
             isNodeMode={isNodeMode}
             altPressed={altPressed}
+            handleScale={handleScale}
             onHoverNode={setHoveredNodeId}
             onLeaveNode={handleLeaveNode}
             onNodeMouseDown={handleNodeMouseDown}
@@ -414,6 +421,7 @@ export function CanvasNodesAndHandlesLayer({
             items={layeredElements.selectedNodes}
             isNodeMode={isNodeMode}
             altPressed={altPressed}
+            handleScale={handleScale}
             onHoverNode={setHoveredNodeId}
             onLeaveNode={handleLeaveNode}
             onNodeMouseDown={handleNodeMouseDown}
@@ -426,6 +434,7 @@ export function CanvasNodesAndHandlesLayer({
             testId="vector-handles-active"
             items={layeredElements.activeHandles}
             isNodeMode={isNodeMode}
+            handleScale={handleScale}
             onHoverHandle={setHoveredHandle}
             onLeaveHandle={handleLeaveHandle}
             onHandleMouseDown={handleControlHandleMouseDown}
@@ -435,6 +444,13 @@ export function CanvasNodesAndHandlesLayer({
           <SmartAlignGuidesOverlay
             dragState={dragState}
             editableGraph={editableGraph}
+            viewport={viewport}
+          />
+
+          <NodeDragCoordBadge
+            enabled={preferences.canvas.showNodeCoordinatesOnDrag}
+            editableGraph={editableGraph}
+            dragState={dragState}
             viewport={viewport}
           />
         </g>

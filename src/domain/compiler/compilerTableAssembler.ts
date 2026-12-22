@@ -1,11 +1,13 @@
 import {
   buildAdvancedGsubTable,
+  buildGaspTable,
   buildGdefTable,
   buildGposTable,
   buildKernTable,
   convertCffSfntToTrueTypeSfnt,
   packageWoff1,
   parseSfntContainer,
+  patchCommercialMetadataInNameTable,
   rebuildSfntWithTables,
   type CompiledKernPair,
   type GdefGlyphClassification,
@@ -114,6 +116,7 @@ export function assembleAndFinalizeSfnt(params: {
   includeGdef: boolean;
   includeGpos: boolean;
   includeLegacyKern: boolean;
+  enableScreenHinting?: boolean;
   exportedEntries: Array<{ glyphId: number; glyph: GlyphDefinition }>;
   glyphIndexByName: Map<string, number>;
   seenCodePoints: Set<number>;
@@ -129,6 +132,7 @@ export function assembleAndFinalizeSfnt(params: {
     includeGdef,
     includeGpos,
     includeLegacyKern,
+    enableScreenHinting = true,
     exportedEntries,
     glyphIndexByName,
     seenCodePoints,
@@ -215,11 +219,24 @@ export function assembleAndFinalizeSfnt(params: {
     }
   }
 
+  // Emit OpenType `gasp` v1 ClearType symmetric smoothing table for crisp small-size screen rendering
+  if (enableScreenHinting) {
+    upsertTables.gasp = buildGaspTable();
+  }
+
+  // Patch commercial foundry metadata records (NameIDs 0, 7–14, 16, 17, 19) into OpenType `name` table
+  const baseParsedForName = parseSfntContainer(sfntBytes);
+  const existingNameTable = baseParsedForName.tables.get('name');
+  if (existingNameTable) {
+    upsertTables.name = patchCommercialMetadataInNameTable(existingNameTable, project.metadata);
+  }
+
   if (Object.keys(upsertTables).length > 0) {
     sfntBytes = new Uint8Array(rebuildSfntWithTables(sfntBytes, { upsert: upsertTables }));
   }
 
-  // Harden OS/2 (usWeightClass, fsSelection + USE_TYPO_METRICS, ulUnicodeRange/CodePageRange, sxHeight/sCapHeight, Win mark bounds), hhea & head
+  // Harden OS/2 (usWeightClass, usWidthClass, fsType, achVendID, fsSelection + USE_TYPO_METRICS,
+  // ulUnicodeRange/CodePageRange, sxHeight/sCapHeight, Win mark bounds), hhea, head, and post
   sfntBytes = new Uint8Array(
     patchOs2AndHeadTables(sfntBytes, {
       styleName: project.metadata.styleName,
@@ -231,6 +248,13 @@ export function assembleAndFinalizeSfnt(params: {
       xHeight: project.metrics.xHeight,
       capHeight: project.metrics.capHeight,
       codePoints: seenCodePoints,
+      vendorId: project.metadata.vendorId,
+      weightClassOverride: project.metadata.weightClassOverride,
+      widthClass: project.metadata.widthClass,
+      embeddingPermission: project.metadata.embeddingPermission,
+      italicAngle: project.metadata.italicAngle,
+      underlinePosition: project.metadata.underlinePosition,
+      underlineThickness: project.metadata.underlineThickness,
     }),
   );
 

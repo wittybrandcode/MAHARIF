@@ -9,14 +9,24 @@ export const APP_RELEASE_INFO = {
   releaseTag: 'v1.0.0',
   releaseDate: '2026',
   license: 'Apache-2.0',
-  editionEn: 'Arabic Type & OpenType Studio',
-  editionAr: 'استوديو تصميم وهندسة الخطوط العربية',
+  editionEn: 'Arabic Type Design & Engineering',
+  editionAr: 'محارف لتصميم وهندسة الخطوط العربية',
   sloganEn:
-    'Craft Arabic typefaces with live variable spines, precise OpenType shaping, and direct font compilation.',
+    'Live variable spines, precise OpenType Arabic shaping, and direct local font compilation.',
   sloganAr:
-    'صمّم وهندس خطوطك العربية بدقة المتجهات والسبلاين الحي، مع تشكيل OpenType وتصدير مباشر للخطوط.',
+    'دقة المتجهات والسبلاين الحي، مع تشكيل OpenType عربي أصيل وتصدير مباشر للخطوط.',
   githubUrl: 'https://github.com/wittybrandcode/MAHARIF',
   githubRepoLabel: 'wittybrandcode/MAHARIF',
+  /**
+   * Replaceable release splash artwork displayed inside the Welcome brand card.
+   * Swap this path per release (PNG, WebP, JPG, or SVG in /public/assets/releases/).
+   */
+  releaseCoverImage: '/assets/releases/v1.0.0-cover.svg',
+  /**
+   * Renders the cropped oversized `محارف` gradient-stroke watermark over the release cover.
+   * Set to false when a future version uses a standalone photographic/illustrated cover image.
+   */
+  releaseCoverStrokeWatermark: true,
 } as const;
 
 export interface ReleaseNoteItem {

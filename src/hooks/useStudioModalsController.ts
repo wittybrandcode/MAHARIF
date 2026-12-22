@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type MutableRefObject } from 'react';
 import type { MetricsKerningSubTab } from '../components/MetricsKerningView';
+import type { PreferencesModalTabId } from '../components/modals/StudioPreferencesModal';
 import type { FontProject, NavigationSection } from '../domain/types';
 import {
-  persistWelcomeStartupPreference,
-  readWelcomeStartupPreference,
   resolveWelcomeTargetProject,
   shouldShowWelcomeOnStartup,
 } from '../domain/welcomeScreenModel';
+import { useStudioPreferences } from '../state/StudioPreferencesContext';
 import type { StudioStoreInstance } from './useStudioGlobalShortcuts';
 
 export interface SvgImportModalState {
@@ -56,6 +56,15 @@ export function useStudioModalsController({
   const [glyphPickerOpen, setGlyphPickerOpen] = useState(false);
   const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
   const [aboutModalOpen, setAboutModalOpen] = useState(false);
+  const [preferencesModalOpen, setPreferencesModalOpen] = useState(false);
+  const [preferencesInitialSection, setPreferencesInitialSection] =
+    useState<PreferencesModalTabId>('general');
+  const { preferences, updatePreferences } = useStudioPreferences();
+
+  const openPreferencesModal = useCallback((section: PreferencesModalTabId = 'general') => {
+    setPreferencesInitialSection(section);
+    setPreferencesModalOpen(true);
+  }, []);
 
   const [importModalState, setImportModalState] = useState<SvgImportModalState>({
     open: false,
@@ -75,15 +84,13 @@ export function useStudioModalsController({
   const [metricsSubTab, setMetricsSubTab] = useState<MetricsKerningSubTab>('metrics');
   const [lastWorkspaceGlyphId, setLastWorkspaceGlyphId] = useState<string | null>(null);
 
-  const [showWelcomeOnStartup, setShowWelcomeOnStartup] = useState<boolean>(() =>
-    readWelcomeStartupPreference(),
-  );
+  const showWelcomeOnStartup = preferences.general.showWelcomeOnStartup;
   const [welcomeOpen, setWelcomeOpen] = useState<boolean>(() =>
     skipWelcomeOnMount
       ? false
       : shouldShowWelcomeOnStartup({
           search: typeof window !== 'undefined' ? window.location.search : '',
-          storedPreference: readWelcomeStartupPreference() ? 'true' : 'false',
+          storedPreference: showWelcomeOnStartup ? 'true' : 'false',
         }),
   );
 
@@ -136,10 +143,12 @@ export function useStudioModalsController({
     setBatchImportState({ open: false, initialFiles: [] });
   }, []);
 
-  const handleToggleWelcomeOnStartup = useCallback((next: boolean) => {
-    setShowWelcomeOnStartup(next);
-    persistWelcomeStartupPreference(next);
-  }, []);
+  const handleToggleWelcomeOnStartup = useCallback(
+    (next: boolean) => {
+      updatePreferences({ general: { showWelcomeOnStartup: next } });
+    },
+    [updatePreferences],
+  );
 
   const importTargetGlyph = useMemo(() => {
     if (!activeProject || !importModalState.glyphId) return null;
@@ -222,6 +231,10 @@ export function useStudioModalsController({
     setShortcutsModalOpen,
     aboutModalOpen,
     setAboutModalOpen,
+    preferencesModalOpen,
+    setPreferencesModalOpen,
+    preferencesInitialSection,
+    openPreferencesModal,
     importModalState,
     importTargetGlyph,
     openImportModal,

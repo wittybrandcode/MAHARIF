@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Suspense, useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
+import { useEffect, Suspense, useCallback, useDeferredValue, useRef, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GlyphTabBar } from './components/GlyphTabBar';
 import { PwaStatusBar } from './components/pwa/PwaStatusBar';
@@ -18,13 +18,13 @@ import {
 import { StudioModalLoadingFallback } from './components/ui/StudioSkeleton';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { stepGlyphInProject } from './domain/glyphTabs';
-import { validateProject } from './domain/validation';
 import { useStudioGlobalShortcuts } from './hooks/useStudioGlobalShortcuts';
 import { useStudioModalsController } from './hooks/useStudioModalsController';
 import { useStudioProofController } from './hooks/useStudioProofController';
 import { UiLocaleProvider, useUiLocale } from './i18n/uiLocale';
 import { lazyWithRetry } from './services/lazyWithRetry';
 import { usePwaRegistration } from './services/usePwaRegistration';
+import { StudioPreferencesProvider } from './state/StudioPreferencesContext';
 import { StudioStatusProvider } from './state/StudioStatusContext';
 import { useStudioStore } from './state/useStudioStore';
 
@@ -41,8 +41,19 @@ const AboutReleaseModal = lazyWithRetry(() =>
     default: m.AboutReleaseModal,
   })),
 );
+const StudioPreferencesModal = lazyWithRetry(() =>
+  import('./components/modals/StudioPreferencesModal').then((m) => ({
+    default: m.StudioPreferencesModal,
+  })),
+);
 
-function StudioApp({ skipWelcomeOnMount = false }: { skipWelcomeOnMount?: boolean }) {
+function StudioApp({
+  skipWelcomeOnMount = false,
+  skipBootPreloader = false,
+}: {
+  skipWelcomeOnMount?: boolean;
+  skipBootPreloader?: boolean;
+}) {
   const { locale, setLocale, tr } = useUiLocale();
   const store = useStudioStore();
   const modalFallback = (
@@ -71,6 +82,7 @@ function StudioApp({ skipWelcomeOnMount = false }: { skipWelcomeOnMount?: boolea
     activeProject: store.activeProject,
     setActiveSection: store.setActiveSection,
     notify: store.notify,
+    createSnapshot: store.createSnapshot,
   });
 
   const hasActiveStudioProject = Boolean(store.activeProject) && store.activeSection !== 'projects';
@@ -82,15 +94,31 @@ function StudioApp({ skipWelcomeOnMount = false }: { skipWelcomeOnMount?: boolea
     setGlyphPickerOpen: modals.setGlyphPickerOpen,
     shortcutsModalOpen: modals.shortcutsModalOpen,
     setShortcutsModalOpen: modals.setShortcutsModalOpen,
+    preferencesModalOpen: modals.preferencesModalOpen,
+    setPreferencesModalOpen: modals.setPreferencesModalOpen,
     openFontImportModal: modals.openFontImportModal,
   });
 
   const deferredProjectForBadge = useDeferredValue(store.activeProject);
+  const [validationErrorCount, setValidationErrorCount] = useState(0);
 
-  const validationErrorCount = useMemo(() => {
-    if (!deferredProjectForBadge) return 0;
-    return validateProject(deferredProjectForBadge).filter((i) => i.severity === 'error').length;
-  }, [deferredProjectForBadge]);
+  useEffect(() => {
+    if (modals.welcomeOpen || !deferredProjectForBadge) {
+      if (!deferredProjectForBadge) setValidationErrorCount(0);
+      return;
+    }
+    let cancelled = false;
+    void import('./domain/validation/readinessEngine').then(({ evaluateProjectReadiness }) => {
+      if (cancelled) return;
+      const report = evaluateProjectReadiness(deferredProjectForBadge);
+      setValidationErrorCount(
+        report.activeIssues.filter((i) => i.severity === 'error').length,
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [deferredProjectForBadge, modals.welcomeOpen]);
 
   const globalContextMenu = useGlobalAppContextMenu({
     activeProject: store.activeProject,
@@ -121,6 +149,7 @@ function StudioApp({ skipWelcomeOnMount = false }: { skipWelcomeOnMount?: boolea
       modals.setNewProjectOpen(true);
     },
     onOpenWelcome: () => modals.setWelcomeOpen(true),
+    onOpenPreferences: () => modals.openPreferencesModal('general'),
     onToggleLocale: () => setLocale(locale === 'ar' ? 'en' : 'ar'),
   });
 
@@ -138,6 +167,8 @@ function StudioApp({ skipWelcomeOnMount = false }: { skipWelcomeOnMount?: boolea
         onOpenCommandPalette={() => modals.setGlyphPickerOpen(true)}
         onOpenWelcome={() => modals.setWelcomeOpen(true)}
         onOpenShortcuts={() => modals.setShortcutsModalOpen(true)}
+        onOpenPreferences={() => modals.openPreferencesModal('general')}
+        onOpenStorageManager={() => modals.openPreferencesModal('storage')}
         onOpenAbout={() => modals.setAboutModalOpen(true)}
         topTabsBar={
           store.activeProject && store.activeSection !== 'projects' ? (
@@ -172,7 +203,9 @@ function StudioApp({ skipWelcomeOnMount = false }: { skipWelcomeOnMount?: boolea
           ) : null
         }
       >
-        <StudioActiveWorkspaceRouter store={store} modals={modals} proof={proof} />
+        {!modals.welcomeOpen && (
+          <StudioActiveWorkspaceRouter store={store} modals={modals} proof={proof} />
+        )}
       </StudioShell>
 
       <StudioAppModals
@@ -213,6 +246,7 @@ function StudioApp({ skipWelcomeOnMount = false }: { skipWelcomeOnMount?: boolea
         onSyncVariableMasters={() => store.syncVariableFontMasters()}
         onExportWebfontKit={(kitOptions) => proof.handleExportWebfontKit(kitOptions)}
         onExportProjectArchive={() => void store.exportProjectArchive()}
+        onExportUfoPackage={() => void store.exportProjectUfo()}
         onOpenBuildWorkspace={() => store.setActiveSection('build')}
         toast={store.toast}
         toasts={store.toasts}
@@ -232,6 +266,7 @@ function StudioApp({ skipWelcomeOnMount = false }: { skipWelcomeOnMount?: boolea
             onOpenNewProject={() => modals.setNewProjectOpen(true)}
             onExportArchive={() => void store.exportProjectArchive()}
             onToggleLocale={() => setLocale(locale === 'ar' ? 'en' : 'ar')}
+            onOpenPreferences={() => modals.openPreferencesModal('general')}
             onClose={() => modals.setGlyphPickerOpen(false)}
           />
         </Suspense>
@@ -251,6 +286,7 @@ function StudioApp({ skipWelcomeOnMount = false }: { skipWelcomeOnMount?: boolea
           targetProject={modals.welcomeTargetProject}
           projectCount={store.projects.length}
           isLoadingProjects={store.isLoading}
+          skipBootPreloader={skipBootPreloader}
           showOnStartup={modals.showWelcomeOnStartup}
           onToggleShowOnStartup={modals.handleToggleWelcomeOnStartup}
           onDismiss={() => modals.setWelcomeOpen(false)}
@@ -288,6 +324,17 @@ function StudioApp({ skipWelcomeOnMount = false }: { skipWelcomeOnMount?: boolea
         </Suspense>
       )}
 
+      {modals.preferencesModalOpen && (
+        <Suspense fallback={modalFallback}>
+          <StudioPreferencesModal
+            open
+            initialSection={modals.preferencesInitialSection}
+            storageActions={store.storageActions}
+            onClose={() => modals.setPreferencesModalOpen(false)}
+          />
+        </Suspense>
+      )}
+
       <PwaStatusBar
         updateAvailable={updateAvailable}
         onApplyUpdate={applyUpdate}
@@ -297,7 +344,7 @@ function StudioApp({ skipWelcomeOnMount = false }: { skipWelcomeOnMount?: boolea
   );
 }
 
-export default function App() {
+export default function App({ skipBootPreloader = false }: { skipBootPreloader?: boolean } = {}) {
   const [safeResetCount, setSafeResetCount] = useState(0);
   const handleSafeReset = useCallback(() => {
     setSafeResetCount((count) => count + 1);
@@ -306,9 +353,14 @@ export default function App() {
   return (
     <ErrorBoundary onSafeReset={handleSafeReset}>
       <UiLocaleProvider>
-        <StudioStatusProvider>
-          <StudioApp skipWelcomeOnMount={safeResetCount > 0} />
-        </StudioStatusProvider>
+        <StudioPreferencesProvider>
+          <StudioStatusProvider>
+            <StudioApp
+              skipWelcomeOnMount={safeResetCount > 0}
+              skipBootPreloader={skipBootPreloader}
+            />
+          </StudioStatusProvider>
+        </StudioPreferencesProvider>
       </UiLocaleProvider>
     </ErrorBoundary>
   );

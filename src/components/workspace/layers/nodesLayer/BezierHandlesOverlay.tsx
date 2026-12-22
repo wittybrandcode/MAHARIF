@@ -6,6 +6,7 @@ interface BezierHandlesOverlayProps {
   testId: string;
   items: HandleRenderItem[];
   isNodeMode: boolean;
+  handleScale?: number;
   onHoverHandle: (handle: { nodeId: string; which: 'in' | 'out' } | null) => void;
   onLeaveHandle: (nodeId: string, which: 'in' | 'out') => void;
   onHandleMouseDown: (
@@ -21,6 +22,7 @@ export function BezierHandlesOverlay({
   testId,
   items,
   isNodeMode,
+  handleScale = 1,
   onHoverHandle,
   onLeaveHandle,
   onHandleMouseDown,
@@ -34,10 +36,10 @@ export function BezierHandlesOverlay({
         const accentColor = emphasized ? '#FBBF24' : '#38BDF8';
         const armStroke = isActive ? accentColor : '#6E7685';
         const armOpacity = emphasized ? 1 : isActive ? 0.96 : 0.34;
-        const dotRadius = emphasized ? 6.5 : isActive ? 5.6 : 3.2;
+        const dotRadius = (emphasized ? 6.5 : isActive ? 5.6 : 3.2) * handleScale;
         const dotStroke = isActive ? '#111419' : '#7B8394';
         const dotFill = isActive ? accentColor : '#1A1E26';
-        const haloRadius = emphasized ? 10 : 8.2;
+        const haloRadius = (emphasized ? 10 : 8.2) * handleScale;
         const haloFill = emphasized
           ? 'rgba(251, 191, 36, 0.22)'
           : 'rgba(56, 189, 248, 0.16)';

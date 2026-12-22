@@ -4,9 +4,11 @@ import type { StudioModalsController } from '../hooks/useStudioModalsController'
 import type { StudioProofController } from '../hooks/useStudioProofController';
 import { useUiLocale } from '../i18n/uiLocale';
 import { lazyWithRetry } from '../services/lazyWithRetry';
-import { ProjectsDashboard } from './ProjectsDashboard';
 import { StudioViewSkeleton } from './ui/StudioSkeleton';
 
+const ProjectsDashboard = lazyWithRetry(() =>
+  import('./ProjectsDashboard').then((m) => ({ default: m.ProjectsDashboard })),
+);
 const GlyphInventoryView = lazyWithRetry(() =>
   import('./GlyphInventoryView').then((m) => ({ default: m.GlyphInventoryView })),
 );
@@ -232,6 +234,7 @@ export function StudioActiveWorkspaceRouter({
             }
             onExportWebfontKit={(kitOptions) => proof.handleExportWebfontKit(kitOptions)}
             onExportProjectArchive={() => void store.exportProjectArchive()}
+            onExportUfoPackage={() => void store.exportProjectUfo()}
             onNavigate={(section) => {
               if (section === 'kerning') {
                 modals.setMetricsSubTab('kerning');

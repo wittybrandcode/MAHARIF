@@ -14,6 +14,7 @@ interface ContourNodeMarkersProps {
   items: NodeRenderItem[];
   isNodeMode: boolean;
   altPressed: boolean;
+  handleScale?: number;
   onHoverNode: (nodeId: string) => void;
   onLeaveNode: (nodeId: string) => void;
   onNodeMouseDown: (
@@ -31,6 +32,7 @@ export function ContourNodeMarkers({
   items,
   isNodeMode,
   altPressed,
+  handleScale = 1,
   onHoverNode,
   onLeaveNode,
   onNodeMouseDown,
@@ -78,8 +80,8 @@ export function ContourNodeMarkers({
           onOpenContextMenu(e, { kind: 'node', nodeId: node.id, contourId: contour.id });
         };
 
-        const visualRadius = isSelected ? 4.8 : isHovered ? 4.6 : 3.9;
-        const visualSquareHalf = isSelected ? 4.3 : isHovered ? 4.1 : 3.4;
+        const visualRadius = (isSelected ? 4.8 : isHovered ? 4.6 : 3.9) * handleScale;
+        const visualSquareHalf = (isSelected ? 4.3 : isHovered ? 4.1 : 3.4) * handleScale;
 
         return (
           <g key={node.id}>
@@ -87,7 +89,7 @@ export function ContourNodeMarkers({
               <circle
                 cx={np.x}
                 cy={np.y}
-                r={isSelected ? 7.8 : 7.2}
+                r={(isSelected ? 7.8 : 7.2) * handleScale}
                 fill={isHovered && !isSelected ? 'rgba(140, 198, 63, 0.12)' : 'none'}
                 stroke="#8CC63F"
                 strokeWidth={isSelected ? 1.25 : 1}

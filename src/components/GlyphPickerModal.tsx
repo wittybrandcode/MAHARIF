@@ -13,6 +13,7 @@ import {
   PlugsConnected,
   Plus,
   Ruler,
+  SlidersHorizontal,
   SquaresFour,
   Translate,
   X,
@@ -42,6 +43,7 @@ interface GlyphPickerModalProps {
   onOpenNewProject?: () => void;
   onExportArchive?: () => void;
   onToggleLocale?: () => void;
+  onOpenPreferences?: () => void;
   onClose: () => void;
 }
 
@@ -80,6 +82,7 @@ export function GlyphPickerModal({
   onOpenNewProject,
   onExportArchive,
   onToggleLocale,
+  onOpenPreferences,
   onClose,
 }: GlyphPickerModalProps) {
   const { locale, tr } = useUiLocale();
@@ -227,6 +230,18 @@ export function GlyphPickerModal({
         run: onOpenNewProject,
       });
     }
+    if (onOpenPreferences) {
+      list.push({
+        id: 'cmd-studio-preferences',
+        labelEn: 'Open Studio Preferences (Ctrl+,)',
+        labelAr: 'فتح تفضيلات التطبيق العامة (Ctrl+,)',
+        hintEn: 'Preferences',
+        hintAr: 'تفضيلات',
+        keywords: 'preferences settings nudge handles autosave shortcuts تفضيلات اعدادات تحريك حفظ اختصارات',
+        icon: SlidersHorizontal,
+        run: onOpenPreferences,
+      });
+    }
     if (onToggleLocale) {
       list.push({
         id: 'cmd-toggle-locale',
@@ -245,6 +260,7 @@ export function GlyphPickerModal({
     onNavigateSection,
     onOpenExportModal,
     onOpenNewProject,
+    onOpenPreferences,
     onToggleLocale,
   ]);
 

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
+  Code,
   DownloadSimple,
   FileArchive,
   Package,
@@ -41,6 +42,7 @@ interface ExportFontModalProps {
   onSyncVariableMasters?: () => void;
   onExportWebfontKit: (options?: WebfontKitOptions) => Promise<void>;
   onExportProjectArchive: () => void;
+  onExportUfoPackage?: () => void;
   onOpenBuildWorkspace: () => void;
 }
 
@@ -56,10 +58,12 @@ export function ExportFontModal({
   onSyncVariableMasters,
   onExportWebfontKit,
   onExportProjectArchive,
+  onExportUfoPackage,
   onOpenBuildWorkspace,
 }: ExportFontModalProps) {
   const { locale, tr } = useUiLocale();
   const removeOverlapsOnExport = project.exportConfig?.removeOverlapsOnExport ?? true;
+  const enableScreenHinting = project.exportConfig?.enableScreenHinting ?? true;
 
   const matrixBaseOptions = useMemo(
     () => ({
@@ -68,8 +72,9 @@ export function ExportFontModal({
       includeLegacyKern: true,
       includeEmptySlots: false,
       removeOverlapsOnExport,
+      enableScreenHinting,
     }),
-    [removeOverlapsOnExport],
+    [enableScreenHinting, removeOverlapsOnExport],
   );
 
   const [formatMatrix, setFormatMatrix] = useState<{
@@ -381,7 +386,7 @@ export function ExportFontModal({
               {tr('Packages & Source Backup', 'الحزم الشاملة وملف المشروع')}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className={`grid grid-cols-1 ${onExportUfoPackage ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-3`}>
               <div className="bg-surface-panel border border-white/[0.08] rounded-none p-4 flex flex-col justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 text-xs font-semibold text-ink-bright">
@@ -410,12 +415,13 @@ export function ExportFontModal({
                       includeLegacyKern: true,
                       includeEmptySlots: false,
                       removeOverlapsOnExport,
+                      enableScreenHinting,
                     })
                   }
                   className="studio-btn w-full h-8 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-medium rounded-none transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
                 >
                   <Package weight="regular" className="w-3.5 h-3.5" />
-                  <span>{tr('Download Webfont Kit (.zip)', 'تنزيل الحزمة الشاملة (.zip)')}</span>
+                  <span>{tr('Webfont Kit (.zip)', 'حزمة الويب (.zip)')}</span>
                 </button>
               </div>
 
@@ -439,33 +445,91 @@ export function ExportFontModal({
                   className="studio-btn w-full h-8 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-medium rounded-none transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <FileArchive weight="regular" className="w-3.5 h-3.5" />
-                  <span>{tr('Save Source (.mft)', 'حفظ ملف المشروع (.mft)')}</span>
+                  <span>{tr('Save Source (.mft)', 'حفظ المشروع (.mft)')}</span>
                 </button>
               </div>
+
+              {onExportUfoPackage && (
+                <div className="bg-surface-panel border border-white/[0.08] rounded-none p-4 flex flex-col justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-ink-bright">
+                      <Code weight="regular" className="w-4 h-4 text-accent-soft shrink-0" />
+                      <span>{tr('UFO v3 Source (.ufo.zip)', 'مصدر UFO v3 القياسي (.ufo.zip)')}</span>
+                    </div>
+                    <p className="text-[11px] text-ink-secondary leading-relaxed">
+                      {tr(
+                        'Standard Unified Font Object (GLIF, plists, kerning & features.fea) for Glyphs, RoboFont & FontLab.',
+                        'حزمة UFO v3 قياسية (ملفات GLIF وبيانات الخط والتقارب وfeatures.fea) للتبادل مع Glyphs وRoboFont وFontLab.',
+                      )}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="export-modal-ufo-btn"
+                    onClick={onExportUfoPackage}
+                    className="studio-btn w-full h-8 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-medium rounded-none transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Code weight="regular" className="w-3.5 h-3.5 text-accent-soft" />
+                    <span>{tr('Export UFO v3 (.ufo.zip)', 'تصدير UFO v3 (.ufo.zip)')}</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Non-destructive cleanup toggle */}
-          <label className="flex items-center justify-between gap-3 px-4 py-3 bg-surface-panel border border-white/[0.08] rounded-none cursor-pointer select-none">
-            <div className="min-w-0">
-              <div className="text-xs font-medium text-ink-bright">
-                {tr('Remove overlaps on export', 'دمج التداخلات تلقائياً عند التصدير')}
+          {/* Non-destructive cleanup & Screen Hinting toggles */}
+          <div className="space-y-2">
+            <label className="flex items-center justify-between gap-3 px-4 py-3 bg-surface-panel border border-white/[0.08] rounded-none cursor-pointer select-none">
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-ink-bright">
+                  {tr('Remove overlaps on export', 'دمج التداخلات تلقائياً عند التصدير')}
+                </div>
+                <div className="text-[11px] text-ink-subtle mt-0.5">
+                  {tr(
+                    'Unites overlapping strokes cleanly in exported binaries without altering Workspace curves.',
+                    'يوحّد المسارات المتداخلة في ملف الخط النهائي دون تعديل منحنياتك الأصلية.',
+                  )}
+                </div>
               </div>
-              <div className="text-[11px] text-ink-subtle mt-0.5">
-                {tr(
-                  'Unites overlapping strokes cleanly in exported binaries without altering Workspace curves.',
-                  'يوحّد المسارات المتداخلة في ملف الخط النهائي دون تعديل منحنياتك الأصلية.',
-                )}
+              <StudioCheckbox
+                data-testid="export-modal-remove-overlaps-checkbox"
+                checked={removeOverlapsOnExport}
+                onChange={(e) =>
+                  onUpdateExportConfig({
+                    removeOverlapsOnExport: e.target.checked,
+                    enableScreenHinting,
+                  })
+                }
+              />
+            </label>
+
+            <label className="flex items-center justify-between gap-3 px-4 py-3 bg-surface-panel border border-white/[0.08] rounded-none cursor-pointer select-none">
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-ink-bright">
+                  {tr(
+                    'Screen Hinting & ClearType (gasp v1)',
+                    'تحسين حدة الشاشات الصغيرة (gasp v1)',
+                  )}
+                </div>
+                <div className="text-[11px] text-ink-subtle mt-0.5">
+                  {tr(
+                    'Emits OpenType gasp symmetric ClearType smoothing ranges for crisp rendering at 8–16pt.',
+                    'يدرج جدول gasp قياسياً لتنعيم ClearType وضمان وضوح الحروف في المقاسات الصغيرة.',
+                  )}
+                </div>
               </div>
-            </div>
-            <StudioCheckbox
-              data-testid="export-modal-remove-overlaps-checkbox"
-              checked={removeOverlapsOnExport}
-              onChange={(e) =>
-                onUpdateExportConfig({ removeOverlapsOnExport: e.target.checked })
-              }
-            />
-          </label>
+              <StudioCheckbox
+                data-testid="export-modal-screen-hinting-checkbox"
+                checked={enableScreenHinting}
+                onChange={(e) =>
+                  onUpdateExportConfig({
+                    removeOverlapsOnExport,
+                    enableScreenHinting: e.target.checked,
+                  })
+                }
+              />
+            </label>
+          </div>
         </div>
 
         {/* Footer */}

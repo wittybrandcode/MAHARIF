@@ -10,6 +10,8 @@ import {
   layoutTokensWithKerningAndBidi,
   summarizePreviewStats,
 } from './shapingBidiLayout';
+import { parseCustomFea } from '../shaping/customFeaParser';
+import { applyCustomFeaFeaturePass } from './customFeaPreviewPass';
 import {
   STYLISTIC_SET_TAGS,
   applyContextualPass,
@@ -337,17 +339,36 @@ export function shapeArabicTextForPreview(
   });
 
   // Step 2..7: Exact Arabic OpenType GSUB execution order matching buildAdvancedGsubTable()
+  const parsedCustomFea =
+    !options?.ignoreCustomRules &&
+    sc.enableCustomFea !== false &&
+    sc.customFeaCode?.trim()
+      ? parseCustomFea(sc.customFeaCode)
+      : null;
+
   if (!options?.ignoreCustomRules) {
     working = applyLigaturePass(working, sc, byProductionName, 'rlig');
-    if (isCaltActive) working = applyContextualPass(working, sc, byProductionName, 'calt');
-    if (isLigaActive) working = applyLigaturePass(working, sc, byProductionName, 'liga');
-    if (isDligActive) working = applyLigaturePass(working, sc, byProductionName, 'dlig');
+    working = applyCustomFeaFeaturePass(working, parsedCustomFea, byProductionName, 'rlig');
+
+    if (isCaltActive) {
+      working = applyContextualPass(working, sc, byProductionName, 'calt');
+      working = applyCustomFeaFeaturePass(working, parsedCustomFea, byProductionName, 'calt');
+    }
+    if (isLigaActive) {
+      working = applyLigaturePass(working, sc, byProductionName, 'liga');
+      working = applyCustomFeaFeaturePass(working, parsedCustomFea, byProductionName, 'liga');
+    }
+    if (isDligActive) {
+      working = applyLigaturePass(working, sc, byProductionName, 'dlig');
+      working = applyCustomFeaFeaturePass(working, parsedCustomFea, byProductionName, 'dlig');
+    }
   }
 
   for (const ssTag of STYLISTIC_SET_TAGS) {
     if (!activeStylisticSets.has(ssTag)) continue;
     if (!options?.ignoreCustomRules) {
       working = applyContextualPass(working, sc, byProductionName, ssTag);
+      working = applyCustomFeaFeaturePass(working, parsedCustomFea, byProductionName, ssTag);
     }
     working = working.map((tok) => {
       if (!tok.glyph || tok.kind === 'whitespace' || tok.kind === 'uncovered') return tok;
@@ -357,6 +378,7 @@ export function shapeArabicTextForPreview(
   }
 
   if (preferAlternates) {
+    working = applyCustomFeaFeaturePass(working, parsedCustomFea, byProductionName, 'salt');
     working = working.map((tok) => {
       if (!tok.glyph || tok.kind === 'whitespace' || tok.kind === 'uncovered') return tok;
       const alt = saltAlternateLookup.get(`${tok.baseChar}|${tok.targetForm}`);

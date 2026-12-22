@@ -1,5 +1,16 @@
-import { GithubLogo, Keyboard, Sparkle, X } from '@phosphor-icons/react';
-import { APP_RELEASE_INFO, APP_RELEASE_NOTES } from '../../domain/welcomeScreenModel';
+import { useState } from 'react';
+import {
+  Check,
+  Copy,
+  GithubLogo,
+  Hammer,
+  HardDrive,
+  Keyboard,
+  PenNib,
+  Translate,
+  X,
+} from '@phosphor-icons/react';
+import { APP_RELEASE_INFO } from '../../domain/welcomeScreenModel';
 import { useUiLocale } from '../../i18n/uiLocale';
 import { MaharifWordmark } from '../MaharifWordmark';
 import { StudioModal } from '../ui/StudioModal';
@@ -10,12 +21,47 @@ interface AboutReleaseModalProps {
   onOpenShortcuts?: () => void;
 }
 
-const ENGINE_STACK = [
-  'HarfBuzz WASM',
-  'SFNT CFF / TrueType',
-  'WOFF2 Brotli',
-  'GSUB / GPOS / GDEF / OS/2',
-  'Local .mft + Offline PWA',
+const CAPABILITY_ITEMS = [
+  {
+    id: 'vector',
+    Icon: PenNib,
+    titleEn: 'Live Spine & Vector Precision',
+    titleAr: 'الرسم المتجهي والسبلاين الحي',
+    summaryEn:
+      'Variable-width calligraphic strokes with Tarwis and Chisel terminals on an integer grid down to 1u.',
+    summaryAr:
+      'مسارات متغيرة السماكة بنهايات الترويس والقصبة فوق شبكة هندسية صحيحة حتى دقة 1u.',
+  },
+  {
+    id: 'shaping',
+    Icon: Translate,
+    titleEn: 'Arabic Shaping & HarfBuzz Proofing',
+    titleAr: 'الربط العربي ومعاينة HarfBuzz',
+    summaryEn:
+      'Automatic positional joining, Lam-Alef ligatures, diacritic anchors, and class kerning.',
+    summaryAr:
+      'أشكال موضعية تلقائية، تراكيب لام ألف، نقاط إرساء للتشكيل، وتقنين فئوي مباشر.',
+  },
+  {
+    id: 'export',
+    Icon: Hammer,
+    titleEn: 'Direct Offline Font Compilation',
+    titleAr: 'بناء وتصدير الخطوط محلياً',
+    summaryEn:
+      'Export production OTF, TTF, Variable Fonts, and WOFF2 web kits alongside portable .mft projects.',
+    summaryAr:
+      'إنتاج ملفات OTF وTTF وWOFF2 والخطوط المتغيرة مع حفظ المشاريع بصيغة .mft.',
+  },
+  {
+    id: 'local',
+    Icon: HardDrive,
+    titleEn: 'Local-First Privacy',
+    titleAr: 'خصوصية وعمل محلي كامل',
+    summaryEn:
+      'Projects and snapshots stay directly on your device with full offline reliability.',
+    summaryAr:
+      'تُحفظ خطوطك ونسخك الاحتياطية على جهازك مباشرة وتعمل بكفاءة دون اتصال بالإنترنت.',
+  },
 ] as const;
 
 export function AboutReleaseModal({
@@ -25,6 +71,18 @@ export function AboutReleaseModal({
 }: AboutReleaseModalProps) {
   const { locale, tr } = useUiLocale();
   const isRtl = locale === 'ar';
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyVersionInfo = async () => {
+    const infoLine = `${APP_RELEASE_INFO.brandEn} ${APP_RELEASE_INFO.releaseTag} (${APP_RELEASE_INFO.releaseDate}) · ${APP_RELEASE_INFO.license} · ${APP_RELEASE_INFO.githubUrl}`;
+    try {
+      await navigator.clipboard.writeText(infoLine);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard unavailable in restricted context
+    }
+  };
 
   return (
     <StudioModal
@@ -33,28 +91,29 @@ export function AboutReleaseModal({
       dir={isRtl ? 'rtl' : 'ltr'}
       ariaLabelledBy="about-maharif-title"
       testId="about-release-modal"
-      overlayClassName="bg-black/70"
-      panelClassName="max-w-[640px] max-h-[86vh] bg-surface-panel border-line-strong rounded-none shadow-2xl text-ink-primary"
+      overlayClassName="!bg-black/48 !backdrop-blur-md"
+      panelClassName="!max-w-[540px] max-h-[86vh] !bg-transparent !border-0 !shadow-none welcome-liquid-glass-modal rounded-none text-ink-primary"
       header={
-        <div className="px-5 py-3.5 bg-surface-raised border-b border-line-default flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <MaharifWordmark className="text-[28px]" />
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 id="about-maharif-title" className="text-sm font-bold text-white truncate">
-                  {tr(APP_RELEASE_INFO.brandEn, APP_RELEASE_INFO.brandAr)}
-                </h2>
-                <span
-                  dir="ltr"
-                  data-testid="about-version-tag"
-                  className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-accent-primary text-accent-ink tabular-nums"
-                >
-                  {APP_RELEASE_INFO.releaseTag}
-                </span>
-              </div>
-              <p className="text-[11px] text-[#9BA3B2] truncate">
-                {tr(APP_RELEASE_INFO.editionEn, APP_RELEASE_INFO.editionAr)}
-              </p>
+        <div className="px-6 pt-5 pb-4 border-b border-white/[0.08] flex items-start justify-between gap-4 shrink-0">
+          <div className="min-w-0">
+            <h2 id="about-maharif-title" className="sr-only">
+              {tr(`${APP_RELEASE_INFO.brandEn} ${APP_RELEASE_INFO.releaseTag}`, `${APP_RELEASE_INFO.brandAr} ${APP_RELEASE_INFO.releaseTag}`)}
+            </h2>
+            <MaharifWordmark className="text-[36px] leading-[1.08]" />
+            <div
+              dir="ltr"
+              data-testid="about-version-tag"
+              className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono text-ink-muted tabular-nums"
+            >
+              <span className="text-accent-soft font-semibold tracking-[0.22em]">
+                {APP_RELEASE_INFO.brandEn}
+              </span>
+              <span aria-hidden="true" className="text-white/20">·</span>
+              <span className="text-ink-primary">{APP_RELEASE_INFO.releaseTag}</span>
+              <span aria-hidden="true" className="text-white/20">·</span>
+              <span>{APP_RELEASE_INFO.releaseDate}</span>
+              <span aria-hidden="true" className="text-white/20">·</span>
+              <span>{APP_RELEASE_INFO.license}</span>
             </div>
           </div>
 
@@ -62,111 +121,123 @@ export function AboutReleaseModal({
             type="button"
             data-testid="about-modal-close-btn"
             onClick={onClose}
-            aria-label={tr('Close About dialog', 'إغلاق نافذة حول محارف')}
-            className="w-7 h-7 flex items-center justify-center studio-btn cursor-pointer shrink-0"
+            aria-label={tr('Close', 'إغلاق')}
+            className="w-7 h-7 inline-flex items-center justify-center rounded-none text-ink-muted hover:text-ink-bright hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
           >
             <X weight="bold" className="w-3.5 h-3.5" />
           </button>
         </div>
       }
     >
-
-        {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-5">
-          {/* Release Highlights */}
-          <section className="space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-ink-primary">
-                <Sparkle weight="fill" className="w-3.5 h-3.5 text-accent-primary" />
-                <span>{tr('Version 1.0.0 Production Highlights', 'أبرز مزايا الإصدار الأول 1.0.0')}</span>
-              </div>
-              <span dir="ltr" className="text-[10px] font-mono text-ink-muted">
-                {APP_RELEASE_INFO.license} · {APP_RELEASE_INFO.releaseDate}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {APP_RELEASE_NOTES.map((note) => (
-                <div
-                  key={note.id}
-                  className="p-3 bg-surface-base border border-line-subtle space-y-1.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-[#F3F5F8]">
-                      {tr(note.titleEn, note.titleAr)}
-                    </span>
-                    <span
-                      dir="ltr"
-                      className="text-[9.5px] font-mono text-accent-primary shrink-0"
-                    >
-                      {note.tag}
-                    </span>
-                  </div>
-                  <p className="text-[11px] leading-relaxed text-[#9BA3B2]">
-                    {tr(note.summaryEn, note.summaryAr)}
-                  </p>
+      {/* Clean, spacious body — zero cards-in-cards or badge clutter */}
+      <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+        <ul className="divide-y divide-white/[0.07]">
+          {CAPABILITY_ITEMS.map(({ id, Icon, titleEn, titleAr, summaryEn, summaryAr }) => (
+            <li key={id} className="py-3 first:pt-0 last:pb-0 flex items-start gap-3">
+              <Icon
+                weight="regular"
+                className="w-4 h-4 text-accent-soft shrink-0 mt-0.5"
+              />
+              <div className="min-w-0 space-y-0.5">
+                <div className="text-[13px] font-semibold text-ink-bright leading-snug">
+                  {tr(titleEn, titleAr)}
                 </div>
-              ))}
-            </div>
-          </section>
+                <p className="text-[12px] text-ink-secondary/80 leading-relaxed">
+                  {tr(summaryEn, summaryAr)}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
 
-          {/* Local Engine Stack */}
-          <section className="space-y-2">
-            <div className="text-[10.5px] font-mono uppercase tracking-[0.06em] text-ink-muted">
-              {tr('BUILT-IN LOCAL ENGINES', 'المحركات المحلية المدمجة')}
+        {/* Calm typographic quick-reference specs (zero pill/chip clutter) */}
+        <div className="pt-4 border-t border-white/[0.08] grid grid-cols-3 gap-4">
+          <div className="text-start">
+            <div className="text-[10.5px] text-ink-muted">
+              {tr('Formats', 'الصيغ')}
             </div>
-            <div dir="ltr" className="flex flex-wrap gap-1.5">
-              {ENGINE_STACK.map((item) => (
-                <span
-                  key={item}
-                  className="px-2 py-1 text-[10.5px] font-mono bg-surface-raised border border-line-default text-[#C5CBD6]"
-                >
-                  {item}
-                </span>
-              ))}
+            <div className="mt-1 text-[11px] font-mono text-ink-primary">
+              <span dir="ltr" className="inline-block">OTF · TTF · WOFF2</span>
             </div>
-          </section>
-        </div>
-
-        {/* Footer Actions */}
-        <div className="px-5 py-3 bg-surface-base border-t border-line-default flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2">
-            {onOpenShortcuts && (
-              <button
-                type="button"
-                data-testid="about-open-shortcuts-btn"
-                onClick={() => {
-                  onClose();
-                  onOpenShortcuts();
-                }}
-                className="h-[28px] px-2.5 inline-flex items-center gap-1.5 text-xs studio-btn cursor-pointer"
-              >
-                <Keyboard weight="fill" className="w-3.5 h-3.5 text-accent-primary" />
-                <span>{tr('Keyboard Shortcuts (?)', 'اختصارات لوحة المفاتيح (?)')}</span>
-              </button>
-            )}
-
-            <a
-              href={APP_RELEASE_INFO.githubUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="h-[28px] px-2.5 inline-flex items-center gap-1.5 text-xs studio-btn cursor-pointer"
-            >
-              <GithubLogo weight="fill" className="w-3.5 h-3.5 text-ink-secondary" />
-              <span dir="ltr" className="font-mono text-[11px]">
-                {APP_RELEASE_INFO.githubRepoLabel}
-              </span>
-            </a>
           </div>
+
+          <div className="text-start">
+            <div className="text-[10.5px] text-ink-muted">
+              {tr('OpenType', 'معايير OpenType')}
+            </div>
+            <div className="mt-1 text-[11px] font-mono text-ink-primary">
+              <span dir="ltr" className="inline-block">GSUB · GPOS · GDEF</span>
+            </div>
+          </div>
+
+          <div className="text-start">
+            <div className="text-[10.5px] text-ink-muted">
+              {tr('Workspace', 'التخزين')}
+            </div>
+            <div className="mt-1 text-[11px] font-medium text-ink-primary">
+              {tr('Offline .mft', 'محلي بصيغة .mft')}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Minimal, genuinely useful Footer */}
+      <div className="px-6 py-3 border-t border-white/[0.08] bg-white/[0.02] flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-1">
+          {onOpenShortcuts && (
+            <button
+              type="button"
+              data-testid="about-open-shortcuts-btn"
+              onClick={() => {
+                onClose();
+                onOpenShortcuts();
+              }}
+              className="h-7 px-2.5 inline-flex items-center gap-1.5 text-[11.5px] text-ink-secondary hover:text-ink-bright hover:bg-white/[0.07] rounded-none transition-colors cursor-pointer"
+            >
+              <Keyboard weight="regular" className="w-3.5 h-3.5" />
+              <span>{tr('Shortcuts', 'الاختصارات')}</span>
+            </button>
+          )}
 
           <button
             type="button"
-            onClick={onClose}
-            className="h-[28px] px-3.5 text-xs studio-btn-primary cursor-pointer"
+            data-testid="about-copy-version-btn"
+            onClick={() => {
+              void handleCopyVersionInfo();
+            }}
+            className="h-7 px-2.5 inline-flex items-center gap-1.5 text-[11.5px] text-ink-secondary hover:text-ink-bright hover:bg-white/[0.07] rounded-none transition-colors cursor-pointer"
           >
-            {tr('Done', 'تم')}
+            {copied ? (
+              <Check weight="bold" className="w-3.5 h-3.5 text-accent-soft" />
+            ) : (
+              <Copy weight="regular" className="w-3.5 h-3.5" />
+            )}
+            <span>
+              {copied
+                ? tr('Copied', 'تم النسخ')
+                : tr('Copy Info', 'نسخ الإصدار')}
+            </span>
           </button>
+
+          <a
+            href={APP_RELEASE_INFO.githubUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="h-7 px-2.5 inline-flex items-center gap-1.5 text-[11.5px] text-ink-secondary hover:text-ink-bright hover:bg-white/[0.07] rounded-none transition-colors cursor-pointer"
+          >
+            <GithubLogo weight="fill" className="w-3.5 h-3.5" />
+            <span dir="ltr">GitHub</span>
+          </a>
         </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="h-7 px-3.5 text-[11.5px] studio-btn-primary rounded-none cursor-pointer"
+        >
+          {tr('Done', 'تم')}
+        </button>
+      </div>
     </StudioModal>
   );
 }

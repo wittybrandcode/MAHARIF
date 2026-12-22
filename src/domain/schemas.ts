@@ -27,6 +27,34 @@ export const CoverageConfigSchema = z.object({
   symbols: z.boolean().optional(),
 });
 
+const OptionalHttpUrlSchema = z
+  .string()
+  .trim()
+  .max(240, 'URL must be 240 characters or fewer')
+  .refine(
+    (val) => val === '' || /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(val),
+    'Must be a valid http:// or https:// URL',
+  );
+
+export const FontWidthClassSchema = z.union([
+  z.literal(1),
+  z.literal(2),
+  z.literal(3),
+  z.literal(4),
+  z.literal(5),
+  z.literal(6),
+  z.literal(7),
+  z.literal(8),
+  z.literal(9),
+]);
+
+export const FontEmbeddingPermissionSchema = z.enum([
+  'installable',
+  'editable',
+  'preview_print',
+  'restricted',
+]);
+
 export const FontMetadataSchema = z.object({
   familyName: z
     .string()
@@ -44,9 +72,28 @@ export const FontMetadataSchema = z.object({
     .string()
     .trim()
     .regex(/^\d+\.\d{1,3}$/, 'Version must follow OpenType format (e.g. 1.000)'),
-  copyright: z.string().trim().max(200),
-  license: z.string().trim().max(120),
+  copyright: z.string().trim().max(240),
+  license: z.string().trim().max(320),
   description: z.string().trim().max(500),
+  vendorId: z
+    .string()
+    .trim()
+    .max(4, 'Vendor ID must be 4 ASCII characters or fewer')
+    .regex(/^[\x20-\x7E]{0,4}$/, 'Vendor ID must use printable ASCII characters')
+    .optional(),
+  trademark: z.string().trim().max(200).optional(),
+  manufacturerUrl: OptionalHttpUrlSchema.optional(),
+  designerUrl: OptionalHttpUrlSchema.optional(),
+  licenseUrl: OptionalHttpUrlSchema.optional(),
+  preferredFamily: z.string().trim().max(64).optional(),
+  preferredSubfamily: z.string().trim().max(32).optional(),
+  sampleText: z.string().trim().max(200).optional(),
+  weightClassOverride: z.number().int().min(100).max(900).nullable().optional(),
+  widthClass: FontWidthClassSchema.optional(),
+  embeddingPermission: FontEmbeddingPermissionSchema.optional(),
+  italicAngle: z.number().finite().min(-45).max(45).optional(),
+  underlinePosition: z.number().int().min(-1000).max(1000).optional(),
+  underlineThickness: z.number().int().min(0).max(500).optional(),
 });
 
 export const FontMetricsSchema = z
@@ -450,10 +497,13 @@ const ShapingConfigSchema = z.object({
   customLigatures: z.array(CustomLigatureRuleSchema).optional().default([]),
   contextualRules: z.array(ContextualShapingRuleSchema).optional().default([]),
   stylisticSetLabels: StylisticSetLabelsSchema.optional().default({}),
+  customFeaCode: z.string().max(64000).optional().default(''),
+  enableCustomFea: z.boolean().optional().default(true),
 });
 
 export const ExportConfigSchema = z.object({
   removeOverlapsOnExport: z.boolean(),
+  enableScreenHinting: z.boolean().optional(),
 });
 
 export const ValidationConfigSchema = z.object({
@@ -638,7 +688,10 @@ export const FontProjectSchema = z.object({
   userGuides: z.array(GuideSchema),
   snapPreferences: SnapPreferencesSchema,
   shapingConfig: ShapingConfigSchema,
-  exportConfig: ExportConfigSchema.optional().default({ removeOverlapsOnExport: true }),
+  exportConfig: ExportConfigSchema.optional().default({
+    removeOverlapsOnExport: true,
+    enableScreenHinting: true,
+  }),
   validationConfig: ValidationConfigSchema.optional().default({
     profile: 'webfont',
     mutedKeys: [],

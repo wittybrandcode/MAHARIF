@@ -1,0 +1,241 @@
+import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
+import { Pixels } from './ui/Pixels';
+import { WelcomeBootStage } from './welcome/WelcomeBootStage';
+import {
+  canEnterWelcomeContainers,
+  computeStrokeFormationProgress,
+  shouldRenderWelcomeContainers,
+  type WelcomeBootStagePhase,
+} from '../domain/welcomeBootState';
+
+interface StudioAppProps {
+  skipBootPreloader?: boolean;
+}
+
+function readBootLocale(): 'ar' | 'en' {
+  try {
+    const saved = window.localStorage.getItem('maharif-ui-locale');
+    if (saved === 'ar' || saved === 'en') return saved;
+  } catch {
+    // Ignore storage access failures in restricted frames
+  }
+  return 'en';
+}
+
+/**
+ * Featherweight entry gateway mounted immediately by `src/main.tsx`.
+ * Keeps the critical boot graph to ~6 tiny modules (<1s mount) while loading
+ * the full Studio application asynchronously during Stage 01's RTL stroke trace.
+ */
+export function StudioBootGateway() {
+  const mountTimeRef = useRef<number>(
+    typeof performance !== 'undefined' ? performance.now() : Date.now(),
+  );
+  const initialStrokeRef = useRef<number>(
+    typeof window !== 'undefined'
+      ? Math.max(
+          0.08,
+          Math.min(
+            0.55,
+            Number(
+              (window as Window & { __MAHARIF_BOOT_STROKE__?: number })
+                .__MAHARIF_BOOT_STROKE__ ?? 0.08,
+            ),
+          ),
+        )
+      : 0.08,
+  );
+
+  const loadCompletedAtRef = useRef<number | null>(null);
+  const [LoadedApp, setLoadedApp] = useState<ComponentType<StudioAppProps> | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [phase, setPhase] = useState<WelcomeBootStagePhase>('loading');
+  const [strokeProgress, setStrokeProgress] = useState<number>(initialStrokeRef.current);
+
+  const locale = typeof window !== 'undefined' ? readBootLocale() : 'en';
+  const isStudioLoading = LoadedApp === null;
+
+  // Dynamically load the full Studio bundle immediately after lightweight boot mount
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadAppWithRetry = async () => {
+      try {
+        const mod = await import('../App');
+        if (!cancelled) {
+          const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          loadCompletedAtRef.current = Math.max(0, now - mountTimeRef.current);
+          setLoadedApp(() => mod.default);
+        }
+      } catch {
+        // Retry once after a brief backoff in case the dev server just restarted
+        await new Promise((r) => window.setTimeout(r, 900));
+        if (cancelled) return;
+        try {
+          const mod = await import('../App');
+          if (!cancelled) {
+            const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+            loadCompletedAtRef.current = Math.max(0, now - mountTimeRef.current);
+            setLoadedApp(() => mod.default);
+          }
+        } catch {
+          if (!cancelled) {
+            setLoadError(true);
+          }
+        }
+      }
+    };
+
+    void loadAppWithRetry();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Stage 01 -> Stage 02: drive smooth RTL stroke formation while App loads,
+  // then illuminate pure crisp white fill and await the user's click.
+  useEffect(() => {
+    if (phase !== 'loading') return;
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let rafId = 0;
+
+    const step = () => {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const elapsedMs = Math.max(0, now - mountTimeRef.current);
+      const nextProgress = computeStrokeFormationProgress({
+        elapsedMs,
+        isLoadingProjects: isStudioLoading,
+        loadCompletedAtMs: loadCompletedAtRef.current,
+        initialProgress: initialStrokeRef.current,
+        prefersReducedMotion,
+      });
+
+      setStrokeProgress(nextProgress);
+
+      if (!isStudioLoading && nextProgress >= 1) {
+        setPhase('awaiting-click');
+        return;
+      }
+
+      rafId = window.requestAnimationFrame(step);
+    };
+
+    rafId = window.requestAnimationFrame(step);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [isStudioLoading, phase]);
+
+  const handleEnter = useCallback(() => {
+    if (!canEnterWelcomeContainers(phase) || !LoadedApp) return;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setPhase(prefersReducedMotion ? 'ready' : 'exiting');
+  }, [LoadedApp, phase]);
+
+  // Stage 03: dissolve wordmark stage cleanly over 420ms while Welcome containers stagger in
+  useEffect(() => {
+    if (phase !== 'exiting') return;
+    const timer = window.setTimeout(() => {
+      setPhase('ready');
+    }, 420);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
+
+  const showApp = shouldRenderWelcomeContainers(phase) && LoadedApp !== null;
+
+  return (
+    <>
+      {showApp && LoadedApp && <LoadedApp skipBootPreloader />}
+
+      {phase !== 'ready' && (
+        <>
+          {/* Own the live Pixels backdrop until App mounts its own WelcomeScreen */}
+          {!showApp && (
+            <div
+              aria-hidden="true"
+              className="fixed inset-0 z-40 bg-surface-canvas overflow-hidden pointer-events-none"
+            >
+              <Pixels
+                angle={-90}
+                contrast={1.3}
+                gap={0}
+                glow={0}
+                intensity={0.44}
+                interactive={false}
+                levels={6}
+                scale={1}
+                seed={0}
+                shimmer={0.35}
+                shape="round"
+                size={7}
+                speed={0.55}
+              />
+              <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_28%,rgba(7,9,12,0.72)_100%)]" />
+              <svg className="absolute inset-0 w-full h-full opacity-[0.14]">
+                <line
+                  x1="0"
+                  y1="22%"
+                  x2="100%"
+                  y2="22%"
+                  stroke="var(--color-accent-primary)"
+                  strokeOpacity="0.22"
+                  strokeDasharray="4 8"
+                />
+                <line
+                  x1="0"
+                  y1="78%"
+                  x2="100%"
+                  y2="78%"
+                  stroke="var(--color-accent-primary)"
+                  strokeOpacity="0.16"
+                  strokeDasharray="4 8"
+                />
+              </svg>
+            </div>
+          )}
+
+          <WelcomeBootStage
+            phase={phase}
+            strokeProgress={strokeProgress}
+            onEnter={handleEnter}
+            loadingLabel={
+              locale === 'ar'
+                ? 'جارٍ تحميل استوديو محارف…'
+                : 'Loading MAHARIF studio…'
+            }
+            enterLabel={
+              locale === 'ar'
+                ? 'الدخول إلى استوديو محارف'
+                : 'Enter MAHARIF Studio'
+            }
+          />
+
+          {loadError && (
+            <div className="fixed inset-x-0 bottom-12 z-50 flex flex-col items-center gap-3 px-6">
+              <p className="text-xs text-ink-secondary">
+                {locale === 'ar'
+                  ? 'تعذر تحميل وحدات الاستوديو — أعد المحاولة'
+                  : 'Unable to load studio modules — please retry'}
+              </p>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="px-4 py-2 bg-accent-primary text-accent-ink text-xs font-semibold border border-white/15 cursor-pointer"
+              >
+                {locale === 'ar' ? 'إعادة تحميل' : 'Reload'}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </>
+  );
+}

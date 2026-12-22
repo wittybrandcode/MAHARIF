@@ -21,7 +21,15 @@ function generateId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${random}`;
 }
 
-export function createFontProject(rawInput: NewProjectInput): FontProject {
+export interface CreateProjectDefaults {
+  defaultShowGrid?: boolean;
+  defaultGridSpacing?: number;
+}
+
+export function createFontProject(
+  rawInput: NewProjectInput,
+  defaults?: CreateProjectDefaults,
+): FontProject {
   const input = NewProjectInputSchema.parse(rawInput);
   const now = new Date().toISOString();
   const metrics = input.templateId
@@ -31,6 +39,16 @@ export function createFontProject(rawInput: NewProjectInput): FontProject {
       : createDefaultFontMetrics(input.unitsPerEm);
   const resolvedUnitsPerEm = metrics.unitsPerEm;
   const glyphs = generateArabicGlyphInventory(input.coverage, metrics, now);
+  const baseSnap = createDefaultSnapPreferences(resolvedUnitsPerEm);
+  const snapPreferences = {
+    ...baseSnap,
+    ...(typeof defaults?.defaultShowGrid === 'boolean'
+      ? { showGrid: defaults.defaultShowGrid }
+      : {}),
+    ...(typeof defaults?.defaultGridSpacing === 'number' && defaults.defaultGridSpacing > 0
+      ? { gridSpacing: defaults.defaultGridSpacing }
+      : {}),
+  };
 
   return {
     id: generateId('proj'),
@@ -52,7 +70,7 @@ export function createFontProject(rawInput: NewProjectInput): FontProject {
     coverage: input.coverage,
     glyphs,
     userGuides: [],
-    snapPreferences: createDefaultSnapPreferences(resolvedUnitsPerEm),
+    snapPreferences,
     shapingConfig: {
       preset:
         input.coverage.diacritics && input.coverage.ligatures
@@ -72,6 +90,7 @@ export function createFontProject(rawInput: NewProjectInput): FontProject {
     },
     exportConfig: {
       removeOverlapsOnExport: true,
+      enableScreenHinting: true,
     },
     kerningPairs: [],
     kerningClasses: [],

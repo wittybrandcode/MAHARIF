@@ -12,11 +12,31 @@
   <strong>v1.0.0</strong> &nbsp;·&nbsp; <strong>AR / EN</strong> &nbsp;·&nbsp; <strong>OTF · TTF · WOFF · WOFF2</strong> &nbsp;·&nbsp; <strong>PWA</strong>
 </p>
 
+<p align="center">
+  <strong>English</strong> &nbsp;|&nbsp; <a href="README.ar.md">العربية</a>
+</p>
+
 ---
 
 ## Overview
 
 **MAHARIF (محارف)** is a dedicated Arabic font engineering studio that runs directly in the browser. It brings vector drawing, Arabic calligraphic spines, OpenType shaping, HarfBuzz proofing, and binary font compilation into a single, distraction-free workspace—with no cloud lock-in and full offline support.
+
+---
+
+## Interface Preview
+
+### Welcome Screen
+
+<p align="center">
+  <img src="docs/screenshots/welcome-splash.png" alt="MAHARIF Welcome Splash Screen" width="100%" />
+</p>
+
+### Quick Launch Shortcuts
+
+<p align="center">
+  <img src="docs/screenshots/welcome-shortcuts-en.png" alt="MAHARIF Quick Launch Shortcuts Screen" width="100%" />
+</p>
 
 ---
 

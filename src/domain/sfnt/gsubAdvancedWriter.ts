@@ -47,12 +47,18 @@ export interface GsubContextualRuleInput {
   feature: string;
   /** Logical stream order of preceding glyph IDs (writer reverses per OpenType spec). */
   backtrack: number[];
-  /** Target glyph ID to be substituted at sequenceIndex = 0. */
+  /** Optional class-level backtrack coverages (each position is an array of glyph IDs). */
+  backtrackSets?: number[][];
+  /** Target glyph ID to be substituted (or ignored when `ignore: true`) at sequenceIndex = 0. */
   target: number;
   /** Logical stream order of following glyph IDs. */
   lookahead: number[];
-  /** Replacement glyph ID applied via helper LookupType 1. */
+  /** Optional class-level lookahead coverages (each position is an array of glyph IDs). */
+  lookaheadSets?: number[][];
+  /** Replacement glyph ID applied via helper LookupType 1 (ignored when `ignore: true`). */
   replacement: number;
+  /** When true, emits a LookupType 6 Format 3 subtable with substCount = 0 (`ignore sub`). */
+  ignore?: boolean;
 }
 
 export interface BuildAdvancedGsubInput {
@@ -175,25 +181,28 @@ function buildLigatureSubstFormat1Subtable(
 }
 
 function buildChainContextSubstFormat3Subtable(params: {
-  backtrackLogical: number[];
+  backtrackSetsLogical: number[][];
   targetGid: number;
-  lookaheadLogical: number[];
-  helperLookupIndex: number;
+  lookaheadSetsLogical: number[][];
+  helperLookupIndex: number | null;
 }): Uint8Array {
   // OpenType ChainContextSubstFormat3 requires backtrack coverages in reverse order
-  // so index 0 is the glyph immediately preceding the input sequence.
-  const backtrackCoverages = [...params.backtrackLogical]
+  // so index 0 is the glyph/class immediately preceding the input sequence.
+  const toSortedUnique = (gids: number[]): number[] =>
+    Array.from(new Set(gids.filter((g) => g > 0))).sort((a, b) => a - b);
+
+  const backtrackCoverages = [...params.backtrackSetsLogical]
     .reverse()
-    .map((gid) => buildCoverageFormat1([gid]));
+    .map((gids) => buildCoverageFormat1(toSortedUnique(gids)));
   const inputCoverages = [buildCoverageFormat1([params.targetGid])];
-  const lookaheadCoverages = params.lookaheadLogical.map((gid) =>
-    buildCoverageFormat1([gid]),
+  const lookaheadCoverages = params.lookaheadSetsLogical.map((gids) =>
+    buildCoverageFormat1(toSortedUnique(gids)),
   );
 
   const bCount = backtrackCoverages.length;
   const iCount = inputCoverages.length;
   const lCount = lookaheadCoverages.length;
-  const substCount = 1;
+  const substCount = params.helperLookupIndex === null ? 0 : 1;
 
   const headerLen =
     2 + // substFormat
@@ -233,8 +242,10 @@ function buildChainContextSubstFormat3Subtable(params: {
   }
 
   w.writeUint16(substCount);
-  w.writeUint16(0); // SequenceIndex = 0
-  w.writeUint16(params.helperLookupIndex);
+  if (params.helperLookupIndex !== null) {
+    w.writeUint16(0); // SequenceIndex = 0
+    w.writeUint16(params.helperLookupIndex);
+  }
 
   for (const cov of allCoverages) {
     w.writeBytes(cov);
@@ -392,17 +403,20 @@ export function buildAdvancedGsubTable(
   }
 
   for (const c of input.contextual ?? []) {
+    const bSets = c.backtrackSets ?? c.backtrack.map((gid) => [gid]);
+    const lSets = c.lookaheadSets ?? c.lookahead.map((gid) => [gid]);
+    const isIgnore = Boolean(c.ignore);
     if (
       c.feature.length !== 4 ||
       c.target <= 0 ||
-      c.replacement <= 0 ||
-      c.backtrack.some((gid) => gid <= 0) ||
-      c.lookahead.some((gid) => gid <= 0)
+      (!isIgnore && c.replacement <= 0) ||
+      bSets.some((set) => set.length === 0 || set.some((gid) => gid <= 0)) ||
+      lSets.some((set) => set.length === 0 || set.some((gid) => gid <= 0))
     ) {
       continue;
     }
-    // Rules with empty backtrack and empty lookahead compile directly to LookupType 1
-    if (c.backtrack.length === 0 && c.lookahead.length === 0) {
+    // Non-ignore rules with empty backtrack and empty lookahead compile directly to LookupType 1
+    if (!isIgnore && bSets.length === 0 && lSets.length === 0) {
       const list = singlesByFeature.get(c.feature);
       if (list) list.push({ sub: c.target, by: c.replacement });
       else singlesByFeature.set(c.feature, [{ sub: c.target, by: c.replacement }]);
@@ -443,13 +457,19 @@ export function buildAdvancedGsubTable(
 
     const ctxRules = contextualByFeature.get(tag);
     if (ctxRules && ctxRules.length > 0) {
-      // Sort more specific contextual matches (more context glyphs) before shorter ones
-      const sortedCtx = [...ctxRules].sort(
-        (a, b) =>
-          b.backtrack.length +
-          b.lookahead.length -
-          (a.backtrack.length + a.lookahead.length),
-      );
+      // Place `ignore sub` guards first, then more specific contextual matches before shorter ones
+      const sortedCtx = [...ctxRules].sort((a, b) => {
+        const aIgnore = a.ignore ? 1 : 0;
+        const bIgnore = b.ignore ? 1 : 0;
+        if (aIgnore !== bIgnore) return bIgnore - aIgnore;
+        const aSpec =
+          (a.backtrackSets?.length ?? a.backtrack.length) +
+          (a.lookaheadSets?.length ?? a.lookahead.length);
+        const bSpec =
+          (b.backtrackSets?.length ?? b.backtrack.length) +
+          (b.lookaheadSets?.length ?? b.lookahead.length);
+        return bSpec - aSpec;
+      });
       const lookupSlot = mainLookups.length;
       mainLookups.push({
         lookupType: 6,
@@ -522,14 +542,17 @@ export function buildAdvancedGsubTable(
 
   for (const pending of pendingContextualLookups) {
     const subtables = pending.rules.map((rule) => {
-      const helperLookupIndex = getOrCreateHelperLookupIndex(
-        rule.target,
-        rule.replacement,
-      );
+      const backtrackSetsLogical =
+        rule.backtrackSets ?? rule.backtrack.map((gid) => [gid]);
+      const lookaheadSetsLogical =
+        rule.lookaheadSets ?? rule.lookahead.map((gid) => [gid]);
+      const helperLookupIndex = rule.ignore
+        ? null
+        : getOrCreateHelperLookupIndex(rule.target, rule.replacement);
       return buildChainContextSubstFormat3Subtable({
-        backtrackLogical: rule.backtrack,
+        backtrackSetsLogical,
         targetGid: rule.target,
-        lookaheadLogical: rule.lookahead,
+        lookaheadSetsLogical,
         helperLookupIndex,
       });
     });

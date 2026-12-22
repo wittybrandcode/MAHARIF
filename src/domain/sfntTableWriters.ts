@@ -23,6 +23,20 @@ export {
 } from './sfnt/gdefWriter';
 
 export {
+  DEFAULT_GASP_RANGES,
+  GASP_DOGRAY,
+  GASP_GRIDFIT,
+  GASP_SYMMETRIC_GRIDFIT,
+  GASP_SYMMETRIC_SMOOTHING,
+  buildGaspTable,
+  computeCffHintMetrics,
+  inspectGaspTableBinary,
+  type CffHintMetrics,
+  type GaspRangeRecord,
+  type InspectedGaspTable,
+} from './sfnt/gaspWriter';
+
+export {
   VALUE_FORMAT_X_ADVANCE,
   VALUE_FORMAT_X_ADVANCE_WITH_DEVICE,
   VALUE_FORMAT_X_ADV_DEVICE,
@@ -76,6 +90,7 @@ export {
 
 export {
   inspectNameTableBinary,
+  patchCommercialMetadataInNameTable,
   patchNameTableForVariations,
   type InspectedNameTable,
   type PatchedVariableNameTableResult,

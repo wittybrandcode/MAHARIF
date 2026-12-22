@@ -1,3 +1,5 @@
+import { ALL_ORNAMENT_TEMPLATES } from './arabicOrnaments/ornamentTemplateCatalog';
+import type { OrnamentTemplateSpec } from './arabicOrnaments/ornamentTypesAndBuilders';
 import { createDefaultGlyphMetrics } from './fontUnits';
 import type {
   CoverageConfig,
@@ -454,6 +456,52 @@ function expandAlternateSpec(
   };
 }
 
+function expandOrnamentTemplateEmptySlot(
+  tpl: OrnamentTemplateSpec,
+  fontMetrics: FontMetrics,
+  timestamp: string,
+): GlyphDefinition {
+  const scale = fontMetrics.unitsPerEm / 1000;
+  const advanceWidth = Math.max(100, Math.round(tpl.advanceWidth1000 * scale));
+  return {
+    id: `glyph_tpl_${tpl.productionName}`,
+    productionName: tpl.productionName,
+    category: tpl.category,
+    baseChar: tpl.baseChar,
+    referenceDisplay: tpl.referenceDisplay,
+    unicode: tpl.unicode,
+    baseUnicode: tpl.unicode,
+    ...(tpl.ligatureRuleComponents
+      ? { ligatureComponents: [...tpl.ligatureRuleComponents] }
+      : {}),
+    arabicName: tpl.arabicName,
+    transliteration: tpl.transliteration,
+    joiningType: tpl.form === 'ligature' ? 'ligature' : 'non_joining',
+    form: tpl.form,
+    openTypeFeature: tpl.openTypeFeature,
+    required: false,
+    status: 'empty',
+    asset: null,
+    components: [],
+    metrics: {
+      advanceWidth,
+      leftSideBearing: fontMetrics.defaultSideBearing,
+      rightSideBearing: fontMetrics.defaultSideBearing,
+      offsetX: 0,
+      offsetY: 0,
+      scaleX: 1,
+      scaleY: 1,
+      lockAspectRatio: true,
+    },
+    anchors: [],
+    guides: [],
+    pinnedRulers: [],
+    validationIssues: [],
+    notes: '',
+    updatedAt: timestamp,
+  };
+}
+
 /**
  * Generates the complete joining-aware Arabic glyph inventory for a given coverage configuration.
  */
@@ -504,6 +552,22 @@ export function generateArabicGlyphInventory(
     }
   }
 
+  if (coverage.ornaments) {
+    for (const tpl of ALL_ORNAMENT_TEMPLATES) {
+      if (tpl.category === 'ornaments') {
+        glyphs.push(expandOrnamentTemplateEmptySlot(tpl, fontMetrics, timestamp));
+      }
+    }
+  }
+
+  if (coverage.symbols) {
+    for (const tpl of ALL_ORNAMENT_TEMPLATES) {
+      if (tpl.category === 'symbols') {
+        glyphs.push(expandOrnamentTemplateEmptySlot(tpl, fontMetrics, timestamp));
+      }
+    }
+  }
+
   return glyphs;
 }
 
@@ -521,14 +585,21 @@ export function reconcileGlyphInventory(
   const existingByName = new Map(existingGlyphs.map((g) => [g.productionName, g]));
   const targetGlyphs = generateArabicGlyphInventory(nextCoverage, fontMetrics, timestamp);
   const generatedNames = new Set(targetGlyphs.map((g) => g.productionName));
-  const preservedExtraSlots = existingGlyphs.filter(
-    (g) =>
-      !generatedNames.has(g.productionName) &&
-      (g.id.startsWith('glyph_custom_') ||
-        g.id.startsWith('glyph_tpl_') ||
-        g.category === 'ornaments' ||
-        g.category === 'symbols'),
-  );
+  const preservedExtraSlots = existingGlyphs.filter((g) => {
+    if (generatedNames.has(g.productionName)) return false;
+    if (g.id.startsWith('glyph_custom_')) return true;
+    const isOrnamentOrSymbol =
+      g.id.startsWith('glyph_tpl_') ||
+      g.category === 'ornaments' ||
+      g.category === 'symbols';
+    if (!isOrnamentOrSymbol) return false;
+    // Never discard ornament/symbol slots that already contain artwork or components
+    return (
+      g.status !== 'empty' ||
+      (g.asset !== null && g.asset.normalizedPathData.length > 0) ||
+      (g.components && g.components.length > 0)
+    );
+  });
 
   return [
     ...targetGlyphs.map((generated) => {

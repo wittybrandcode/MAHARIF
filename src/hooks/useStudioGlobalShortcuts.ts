@@ -21,6 +21,8 @@ interface UseStudioGlobalShortcutsParams {
   setGlyphPickerOpen: Dispatch<SetStateAction<boolean>>;
   shortcutsModalOpen: boolean;
   setShortcutsModalOpen: Dispatch<SetStateAction<boolean>>;
+  preferencesModalOpen: boolean;
+  setPreferencesModalOpen: Dispatch<SetStateAction<boolean>>;
   openFontImportModal: (initialFile?: File | null, mode?: 'new_project' | 'merge_latin') => void;
 }
 
@@ -36,6 +38,8 @@ export function useStudioGlobalShortcuts({
   setGlyphPickerOpen,
   shortcutsModalOpen,
   setShortcutsModalOpen,
+  preferencesModalOpen,
+  setPreferencesModalOpen,
   openFontImportModal,
 }: UseStudioGlobalShortcutsParams) {
   useEffect(() => {
@@ -46,7 +50,7 @@ export function useStudioGlobalShortcuts({
       if (route === 'mft') {
         try {
           const buf = await first.arrayBuffer();
-          const res = await storeRef.current.importProjectArchive(buf);
+          const res = await storeRef.current.importProjectArchive(buf, first.name);
           const ar = getActiveUiLocale() === 'ar';
           if (res.ok) {
             storeRef.current.notify(
@@ -71,18 +75,24 @@ export function useStudioGlobalShortcuts({
     });
   }, [openFontImportModal, storeRef]);
 
-  // Global "?" keyboard shortcut reference toggle (available across all studio screens)
+  // Global "?" keyboard shortcut reference & Ctrl/Cmd+, Studio Preferences toggles
   useEffect(() => {
-    const onGlobalHelpKey = (e: KeyboardEvent) => {
+    const onGlobalModalKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === ',' || e.code === 'Comma')) {
+        if (!preferencesModalOpen && hasOpenModalDialog()) return;
+        e.preventDefault();
+        setPreferencesModalOpen((prev) => !prev);
+        return;
+      }
       if (isTypingTarget(e.target)) return;
       if (!isShortcutsHelpKey(e)) return;
       if (!shortcutsModalOpen && hasOpenModalDialog()) return;
       e.preventDefault();
       setShortcutsModalOpen((prev) => !prev);
     };
-    window.addEventListener('keydown', onGlobalHelpKey);
-    return () => window.removeEventListener('keydown', onGlobalHelpKey);
-  }, [setShortcutsModalOpen, shortcutsModalOpen]);
+    window.addEventListener('keydown', onGlobalModalKey);
+    return () => window.removeEventListener('keydown', onGlobalModalKey);
+  }, [preferencesModalOpen, setPreferencesModalOpen, setShortcutsModalOpen, shortcutsModalOpen]);
 
   useEffect(() => {
     if (!hasActiveStudioProject) return;

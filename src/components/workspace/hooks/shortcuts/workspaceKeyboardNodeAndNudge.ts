@@ -10,6 +10,8 @@ import {
   moveSelectedNodes,
   retractSingleHandle,
 } from '../../../../domain/nodeToolEngine';
+import { resolveNudgeStep } from '../../../../domain/studioPreferences';
+import { getCurrentStudioPreferences } from '../../../../state/StudioPreferencesContext';
 import {
   buildSerializedGraphGlyphPatch,
   type WorkspaceKeyboardEventLike,
@@ -236,7 +238,6 @@ export function handleArrowNudgeKey(
     !glyph?.asset ||
     e.ctrlKey ||
     e.metaKey ||
-    e.altKey ||
     (e.key !== 'ArrowLeft' &&
       e.key !== 'ArrowRight' &&
       e.key !== 'ArrowUp' &&
@@ -246,7 +247,10 @@ export function handleArrowNudgeKey(
   }
 
   e.preventDefault();
-  const step = e.shiftKey ? 10 : 1;
+  const step = resolveNudgeStep(getCurrentStudioPreferences().canvas, {
+    shiftKey: e.shiftKey,
+    altKey: e.altKey,
+  });
   const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
   const dy = e.key === 'ArrowUp' ? step : e.key === 'ArrowDown' ? -step : 0;
 

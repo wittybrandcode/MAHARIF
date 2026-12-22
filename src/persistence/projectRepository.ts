@@ -5,6 +5,11 @@ import {
 } from '../domain/projectSnapshots';
 import { validateStoredProject } from '../domain/serialization';
 import type { FontProject, ProjectSnapshot } from '../domain/types';
+import {
+  computeWorkspaceStorageBreakdown,
+  type WorkspaceRestorePlan,
+  type WorkspaceStorageBreakdown,
+} from '../domain/workspaceBackup';
 
 const DB_NAME = 'arabic_font_studio_db';
 const DB_VERSION = 2;
@@ -27,15 +32,50 @@ export interface ProjectLoadResult {
   storageBackend: 'indexeddb' | 'localstorage' | 'memory';
 }
 
+export interface SnapshotPruneSummary {
+  deletedCount: number;
+  remainingCount: number;
+}
+
 export interface ProjectRepository {
   loadAll(): Promise<ProjectLoadResult>;
   saveProject(project: FontProject): Promise<void>;
   deleteProject(projectId: string): Promise<void>;
   saveMeta(meta: RepositoryMeta): Promise<void>;
   listSnapshots(projectId: string): Promise<ProjectSnapshot[]>;
+  listAllSnapshots(): Promise<ProjectSnapshot[]>;
   saveSnapshot(snapshot: ProjectSnapshot, maxPerProject?: number): Promise<ProjectSnapshot[]>;
   deleteSnapshot(snapshotId: string): Promise<void>;
   deleteSnapshotsForProject(projectId: string): Promise<void>;
+  getStorageBreakdown(): Promise<WorkspaceStorageBreakdown>;
+  pruneAllSnapshots(keepLatestPerProject: number): Promise<SnapshotPruneSummary>;
+  applyWorkspaceRestorePlan(plan: WorkspaceRestorePlan): Promise<void>;
+}
+
+function selectSnapshotsToPrune(
+  allSnapshots: readonly ProjectSnapshot[],
+  keepLatestPerProject: number,
+): { kept: ProjectSnapshot[]; deletedIds: string[] } {
+  const limit = Math.max(0, Math.floor(keepLatestPerProject));
+  const grouped = new Map<string, ProjectSnapshot[]>();
+  for (const snap of allSnapshots) {
+    const bucket = grouped.get(snap.projectId) ?? [];
+    bucket.push(snap);
+    grouped.set(snap.projectId, bucket);
+  }
+  const kept: ProjectSnapshot[] = [];
+  const deletedIds: string[] = [];
+  for (const list of grouped.values()) {
+    const pruned = limit === 0 ? [] : pruneSnapshotsForProject(list, limit);
+    const keptSet = new Set(pruned.map((s) => s.id));
+    kept.push(...pruned);
+    for (const snap of list) {
+      if (!keptSet.has(snap.id)) {
+        deletedIds.push(snap.id);
+      }
+    }
+  }
+  return { kept, deletedIds };
 }
 
 function hasIndexedDB(): boolean {
@@ -306,6 +346,80 @@ export class IndexedDbProjectRepository implements ProjectRepository {
       tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
     });
   }
+
+  async listAllSnapshots(): Promise<ProjectSnapshot[]> {
+    const db = await openDatabase();
+    const rawSnapshots = await new Promise<unknown[]>((resolve, reject) => {
+      const tx = db.transaction(STORE_SNAPSHOTS, 'readonly');
+      const req = tx.objectStore(STORE_SNAPSHOTS).getAll();
+      req.onsuccess = () => resolve(req.result ?? []);
+      req.onerror = () => reject(req.error);
+      tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+    });
+
+    const valid: ProjectSnapshot[] = [];
+    for (const raw of rawSnapshots) {
+      const snap = validateStoredSnapshot(raw);
+      if (snap) valid.push(snap);
+    }
+    return valid.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async getStorageBreakdown(): Promise<WorkspaceStorageBreakdown> {
+    const [{ projects }, snapshots] = await Promise.all([
+      this.loadAll(),
+      this.listAllSnapshots(),
+    ]);
+    return computeWorkspaceStorageBreakdown(projects, snapshots);
+  }
+
+  async pruneAllSnapshots(keepLatestPerProject: number): Promise<SnapshotPruneSummary> {
+    const db = await openDatabase();
+    const all = await this.listAllSnapshots();
+    const { kept, deletedIds } = selectSnapshotsToPrune(all, keepLatestPerProject);
+    if (deletedIds.length > 0) {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_SNAPSHOTS, 'readwrite');
+        const store = tx.objectStore(STORE_SNAPSHOTS);
+        for (const id of deletedIds) {
+          store.delete(id);
+        }
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+      });
+    }
+    return { deletedCount: deletedIds.length, remainingCount: kept.length };
+  }
+
+  async applyWorkspaceRestorePlan(plan: WorkspaceRestorePlan): Promise<void> {
+    const db = await openDatabase();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction([STORE_PROJECTS, STORE_SNAPSHOTS], 'readwrite');
+        const projStore = tx.objectStore(STORE_PROJECTS);
+        const snapStore = tx.objectStore(STORE_SNAPSHOTS);
+        if (plan.replaceAllExisting) {
+          projStore.clear();
+          snapStore.clear();
+        }
+        for (const project of plan.projectsToSave) {
+          projStore.put(project);
+        }
+        for (const snap of plan.snapshotsToSave) {
+          snapStore.put(snap);
+        }
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+      });
+    } catch (error) {
+      if (isQuotaExceededError(error)) {
+        throw new Error(QUOTA_EXCEEDED_USER_MESSAGE);
+      }
+      throw error;
+    }
+  }
 }
 
 export class LocalStorageFallbackRepository implements ProjectRepository {
@@ -455,6 +569,50 @@ export class LocalStorageFallbackRepository implements ProjectRepository {
     const next = this.loadAllRawSnapshots().filter((s) => s.projectId !== projectId);
     this.saveAllRawSnapshots(next);
   }
+
+  async listAllSnapshots(): Promise<ProjectSnapshot[]> {
+    return this.loadAllRawSnapshots().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async getStorageBreakdown(): Promise<WorkspaceStorageBreakdown> {
+    const [{ projects }, snapshots] = await Promise.all([
+      this.loadAll(),
+      this.listAllSnapshots(),
+    ]);
+    return computeWorkspaceStorageBreakdown(projects, snapshots);
+  }
+
+  async pruneAllSnapshots(keepLatestPerProject: number): Promise<SnapshotPruneSummary> {
+    const all = await this.listAllSnapshots();
+    const { kept, deletedIds } = selectSnapshotsToPrune(all, keepLatestPerProject);
+    if (deletedIds.length > 0) {
+      this.saveAllRawSnapshots(kept);
+    }
+    return { deletedCount: deletedIds.length, remainingCount: kept.length };
+  }
+
+  async applyWorkspaceRestorePlan(plan: WorkspaceRestorePlan): Promise<void> {
+    if (plan.replaceAllExisting) {
+      this.writeItem(LOCAL_FALLBACK_KEY, JSON.stringify(plan.projectsToSave), false);
+      this.saveAllRawSnapshots(plan.snapshotsToSave);
+      return;
+    }
+    const existingProjects = this.readRawProjectEntries();
+    const incomingIds = new Set(plan.projectsToSave.map((p) => p.id));
+    const mergedProjects = [
+      ...plan.projectsToSave,
+      ...existingProjects.filter((p) => !incomingIds.has(String(p.id ?? ''))),
+    ];
+    this.writeItem(LOCAL_FALLBACK_KEY, JSON.stringify(mergedProjects), true);
+
+    const existingSnaps = this.loadAllRawSnapshots();
+    const incomingSnapIds = new Set(plan.snapshotsToSave.map((s) => s.id));
+    const mergedSnaps = [
+      ...plan.snapshotsToSave,
+      ...existingSnaps.filter((s) => !incomingSnapIds.has(s.id)),
+    ];
+    this.saveAllRawSnapshots(mergedSnaps);
+  }
 }
 
 export class MemoryProjectRepository implements ProjectRepository {
@@ -522,6 +680,42 @@ export class MemoryProjectRepository implements ProjectRepository {
       }
     }
   }
+
+  async listAllSnapshots(): Promise<ProjectSnapshot[]> {
+    return Array.from(this.snapshots.values())
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((s) => structuredClone(s));
+  }
+
+  async getStorageBreakdown(): Promise<WorkspaceStorageBreakdown> {
+    const [{ projects }, snapshots] = await Promise.all([
+      this.loadAll(),
+      this.listAllSnapshots(),
+    ]);
+    return computeWorkspaceStorageBreakdown(projects, snapshots);
+  }
+
+  async pruneAllSnapshots(keepLatestPerProject: number): Promise<SnapshotPruneSummary> {
+    const all = await this.listAllSnapshots();
+    const { kept, deletedIds } = selectSnapshotsToPrune(all, keepLatestPerProject);
+    for (const id of deletedIds) {
+      this.snapshots.delete(id);
+    }
+    return { deletedCount: deletedIds.length, remainingCount: kept.length };
+  }
+
+  async applyWorkspaceRestorePlan(plan: WorkspaceRestorePlan): Promise<void> {
+    if (plan.replaceAllExisting) {
+      this.projects.clear();
+      this.snapshots.clear();
+    }
+    for (const project of plan.projectsToSave) {
+      this.projects.set(project.id, structuredClone(project));
+    }
+    for (const snap of plan.snapshotsToSave) {
+      this.snapshots.set(snap.id, structuredClone(snap));
+    }
+  }
 }
 
 export function createProjectRepository(): ProjectRepository {
@@ -533,3 +727,15 @@ export function createProjectRepository(): ProjectRepository {
   }
   return new MemoryProjectRepository();
 }
+
+export {
+  LocalOnlySyncAdapter,
+  getProjectSyncAdapter,
+  resolveProjectSyncConflict,
+  setProjectSyncAdapter,
+  type ProjectSyncAdapter,
+  type ProjectSyncMode,
+  type SyncAdapterStatus,
+  type SyncConflictResolution,
+  type SyncConflictWinner,
+} from './syncAdapter';

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
 import {
   ArrowLeft,
@@ -28,6 +28,16 @@ import { StudioSpinner } from './ui/StudioSpinner';
 import { MaharifWordmark } from './MaharifWordmark';
 import { StudioTooltip } from './StudioTooltip';
 import { StudioCheckbox } from './ui/StudioCheckbox';
+import { Pixels } from './ui/Pixels';
+import { WelcomeDecorativeIcon } from './welcome/WelcomeDecorativeIcons';
+import { WelcomeBootStage } from './welcome/WelcomeBootStage';
+import {
+  canEnterWelcomeContainers,
+  computeStrokeFormationProgress,
+  getInitialBootStagePhase,
+  shouldRenderWelcomeContainers,
+  type WelcomeBootStagePhase,
+} from '../domain/welcomeBootState';
 
 const SHORTCUT_ICONS: Record<WelcomeShortcutActionId, typeof PenNib> = {
   workspace: PenNib,
@@ -42,6 +52,7 @@ interface WelcomeScreenProps {
   targetProject: FontProject | null;
   projectCount: number;
   isLoadingProjects: boolean;
+  skipBootPreloader?: boolean;
   showOnStartup: boolean;
   onToggleShowOnStartup: (next: boolean) => void;
   onDismiss: () => void;
@@ -55,8 +66,8 @@ interface WelcomeScreenProps {
 
 export function WelcomeScreen({
   targetProject,
-  projectCount,
   isLoadingProjects,
+  skipBootPreloader = false,
   showOnStartup,
   onToggleShowOnStartup,
   onDismiss,
@@ -71,15 +82,113 @@ export function WelcomeScreen({
   const isRtl = locale === 'ar';
   const DirectionalArrow = isRtl ? ArrowLeft : ArrowRight;
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const mountTimeRef = useRef<number>(
+    typeof performance !== 'undefined' ? performance.now() : Date.now(),
+  );
+  const initialStrokeRef = useRef<number>(
+    typeof window !== 'undefined'
+      ? Math.max(
+          0.08,
+          Math.min(
+            0.55,
+            Number(
+              (window as Window & { __MAHARIF_BOOT_STROKE__?: number })
+                .__MAHARIF_BOOT_STROKE__ ?? 0.08,
+            ),
+          ),
+        )
+      : 0.08,
+  );
+  const loadCompletedAtRef = useRef<number | null>(
+    skipBootPreloader || !isLoadingProjects ? 0 : null,
+  );
+  const [stagePhase, setStagePhase] = useState<WelcomeBootStagePhase>(() =>
+    skipBootPreloader ? 'ready' : getInitialBootStagePhase(isLoadingProjects),
+  );
+  const [strokeProgress, setStrokeProgress] = useState<number>(() =>
+    skipBootPreloader || !isLoadingProjects ? 1 : initialStrokeRef.current,
+  );
 
-  useModalFocusTrap(dialogRef, true);
+  useModalFocusTrap(dialogRef, true, dialogRef);
+
+  useEffect(() => {
+    if (!isLoadingProjects && loadCompletedAtRef.current === null) {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      loadCompletedAtRef.current = Math.max(0, now - mountTimeRef.current);
+    }
+  }, [isLoadingProjects]);
+
+  // Stage 01 -> Stage 02: progressively form the full `محارف` stroke right-to-left
+  // while loading, then fill pure crisp white and await the user's click.
+  useEffect(() => {
+    if (stagePhase !== 'loading') return;
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let rafId = 0;
+
+    const step = () => {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const elapsedMs = Math.max(0, now - mountTimeRef.current);
+      const nextProgress = computeStrokeFormationProgress({
+        elapsedMs,
+        isLoadingProjects,
+        loadCompletedAtMs: loadCompletedAtRef.current,
+        initialProgress: initialStrokeRef.current,
+        prefersReducedMotion,
+      });
+
+      setStrokeProgress(nextProgress);
+
+      if (!isLoadingProjects && nextProgress >= 1) {
+        setStagePhase('awaiting-click');
+        return;
+      }
+
+      rafId = window.requestAnimationFrame(step);
+    };
+
+    rafId = window.requestAnimationFrame(step);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [isLoadingProjects, stagePhase]);
+
+  const handleEnterFromBootStage = () => {
+    if (!canEnterWelcomeContainers(stagePhase)) return;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setStagePhase(prefersReducedMotion ? 'ready' : 'exiting');
+  };
+
+  // Stage 03: dissolve the wordmark stage cleanly while Liquid Glass containers stagger in
+  useEffect(() => {
+    if (stagePhase !== 'exiting') return;
+    const finishExitTimer = window.setTimeout(() => {
+      setStagePhase('ready');
+    }, 420);
+    return () => {
+      window.clearTimeout(finishExitTimer);
+    };
+  }, [stagePhase]);
+
+  const showBoxes = shouldRenderWelcomeContainers(stagePhase);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onDismiss();
+      if (e.key !== 'Escape') return;
+      const openDialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+      if (openDialogs.length > 1) {
+        const topDialog = openDialogs[openDialogs.length - 1];
+        if (topDialog !== dialogRef.current) return;
       }
+      e.preventDefault();
+      onDismiss();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -101,159 +210,277 @@ export function WelcomeScreen({
   return (
     <div
       ref={dialogRef}
+      tabIndex={-1}
       dir={isRtl ? 'rtl' : 'ltr'}
       role="dialog"
       aria-modal="true"
       aria-labelledby="maharif-welcome-heading"
       data-testid="welcome-screen"
-      className="fixed inset-0 z-40 flex flex-col bg-surface-canvas text-ink-primary overflow-y-auto"
+      className="fixed inset-0 z-40 flex flex-col bg-[#090B0E] text-ink-primary overflow-y-auto focus:outline-none"
     >
-      {/* Subtle architectural CAD baseline grid matching the glyph canvas */}
-      <svg
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 w-full h-full opacity-[0.09]"
-      >
-        <defs>
-          <pattern
-            id="maharif-welcome-grid"
-            width="44"
-            height="44"
-            patternUnits="userSpaceOnUse"
-          >
-            <path
-              d="M 44 0 L 0 0 0 44"
-              fill="none"
-              stroke="rgba(255,255,255,0.28)"
-              strokeWidth="0.75"
-            />
-          </pattern>
-        </defs>
-        <rect width="100%" height="100%" fill="url(#maharif-welcome-grid)" />
-        <line x1="0" y1="22%" x2="100%" y2="22%" stroke="#8CC63F" strokeOpacity="0.22" strokeDasharray="4 8" />
-        <line x1="0" y1="78%" x2="100%" y2="78%" stroke="#8CC63F" strokeOpacity="0.16" strokeDasharray="4 8" />
-      </svg>
+      {/* Animated Pixels Wave Background tailored to MAHARIF #8CC63F palette */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
+        <Pixels
+          angle={-90}
+          colors={['#223E0E', '#5A9622', '#8CC63F']}
+          contrast={1.3}
+          gap={0}
+          glow={0}
+          intensity={0.44}
+          interactive={false}
+          levels={6}
+          scale={1}
+          seed={0}
+          shimmer={0.35}
+          shape="round"
+          size={7}
+          speed={0.55}
+        />
+        {/* Subtle depth vignette & CAD baseline hairlines */}
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_28%,rgba(7,9,12,0.72)_100%)]" />
+        <svg className="absolute inset-0 w-full h-full opacity-[0.14]">
+          <line
+            x1="0"
+            y1="22%"
+            x2="100%"
+            y2="22%"
+            stroke="var(--color-accent-primary)"
+            strokeOpacity="0.22"
+            strokeDasharray="4 8"
+          />
+          <line
+            x1="0"
+            y1="78%"
+            x2="100%"
+            y2="78%"
+            stroke="var(--color-accent-primary)"
+            strokeOpacity="0.16"
+            strokeDasharray="4 8"
+          />
+        </svg>
+      </div>
 
-      {/* Top Studio Launch Strip */}
-      <header className="relative z-10 h-[44px] shrink-0 px-5 sm:px-7 border-b border-white/[0.07] bg-surface-base/90 backdrop-blur-md flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-[11.5px] text-ink-muted min-w-0">
-          <span className="font-semibold text-ink-bright whitespace-nowrap">
-            {tr(APP_RELEASE_INFO.brandEn, APP_RELEASE_INFO.brandAr)}
-          </span>
-          <span aria-hidden="true" className="text-white/20">·</span>
-          <span className="truncate hidden sm:inline">
-            {tr(APP_RELEASE_INFO.editionEn, APP_RELEASE_INFO.editionAr)}
-          </span>
-          <span aria-hidden="true" className="text-white/20 hidden sm:inline">·</span>
-          <button
-            type="button"
-            data-testid="welcome-about-btn"
-            onClick={onOpenAbout}
-            dir="ltr"
-            title={tr('About MAHARIF & Release Notes', 'حول محارف وملاحظات الإصدار')}
-            className="font-mono tabular-nums text-ink-secondary hover:text-ink-bright whitespace-nowrap cursor-pointer transition-colors"
-          >
-            {APP_RELEASE_INFO.releaseTag}
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {onOpenShortcuts && (
-            <StudioTooltip label={tr('Keyboard Shortcuts', 'اختصارات لوحة المفاتيح')} shortcut="?" side="bottom">
-              <button
-                type="button"
-                data-testid="welcome-shortcuts-btn"
-                onClick={onOpenShortcuts}
-                aria-label={tr('Keyboard Shortcuts', 'اختصارات لوحة المفاتيح')}
-                className="h-7 px-2 inline-flex items-center gap-1.5 text-[11px] text-ink-secondary hover:text-ink-bright hover:bg-white/[0.06] rounded-none transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Keyboard weight="regular" className="w-3.5 h-3.5" />
-                <span dir="ltr" className="font-mono text-[10.5px]">?</span>
-              </button>
-            </StudioTooltip>
+      {/* Cinematic 3-Stage Boot Preloader: RTL Stroke Formation -> White Fill -> Click to Enter */}
+      {stagePhase !== 'ready' && (
+        <WelcomeBootStage
+          phase={stagePhase}
+          strokeProgress={strokeProgress}
+          onEnter={handleEnterFromBootStage}
+          loadingLabel={tr(
+            'Loading MAHARIF studio…',
+            'جارٍ تحميل استوديو محارف…',
           )}
-          <div
-            role="group"
-            dir="ltr"
-            aria-label={tr('Interface language', 'لغة الواجهة')}
-            className="inline-flex items-center p-0.5 h-7 rounded-none bg-surface-input border border-white/[0.08]"
-          >
-            <button
-              type="button"
-              data-testid="welcome-locale-en"
-              aria-pressed={locale === 'en'}
-              onClick={() => setLocale('en')}
-              className={`h-full px-2 text-[10.5px] font-mono rounded-none cursor-pointer transition-colors ${
-                locale === 'en'
-                  ? 'bg-surface-elevated text-ink-bright font-semibold shadow-sm'
-                  : 'text-ink-muted hover:text-ink-primary'
-              }`}
-            >
-              EN
-            </button>
-            <button
-              type="button"
-              data-testid="welcome-locale-ar"
-              aria-pressed={locale === 'ar'}
-              onClick={() => setLocale('ar')}
-              className={`h-full px-2 text-[10.5px] font-mono rounded-none cursor-pointer transition-colors ${
-                locale === 'ar'
-                  ? 'bg-surface-elevated text-ink-bright font-semibold shadow-sm'
-                  : 'text-ink-muted hover:text-ink-primary'
-              }`}
-            >
-              AR
-            </button>
-          </div>
+          enterLabel={tr(
+            'Enter MAHARIF Studio',
+            'الدخول إلى استوديو محارف',
+          )}
+        />
+      )}
 
-          <button
-            type="button"
-            data-testid="welcome-dismiss-btn"
-            onClick={onDismiss}
-            aria-label={tr('Enter Studio', 'الدخول إلى الاستوديو')}
-            className="h-7 px-2.5 inline-flex items-center gap-1.5 text-[11px] studio-btn rounded-none whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <X weight="bold" className="w-3 h-3 text-ink-secondary" />
-            <span className="hidden sm:inline">{tr('Close', 'إغلاق')}</span>
-          </button>
-        </div>
-      </header>
+      {/* Main Precision-Aligned 2-Column Stage — staggered reveal once interfaces load */}
+      {showBoxes && (
+      <main className="relative z-10 flex-1 flex items-center justify-center px-5 sm:px-8 py-6 sm:py-10">
+        <div className="w-full max-w-[1160px]">
 
-      {/* Main Asymmetric 2-Column Stage */}
-      <main className="relative z-10 flex-1 flex items-center justify-center px-5 sm:px-8 py-8 sm:py-12">
-        <div className="w-full max-w-[1160px] grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-          {/* Left/Start Brand Hero & Direct Actions */}
-          <section className="lg:col-span-6 flex flex-col justify-between gap-7">
-            <div className="space-y-6">
-              {/* Iconic Kufi Wordmark + Bilingual Lockup */}
-              <div className="space-y-3.5">
-                <div className="flex items-end gap-4 flex-wrap">
-                  <MaharifWordmark className="text-[62px] sm:text-[76px]" />
-                  <div className="pb-2">
-                    <div
-                      dir="ltr"
-                      className="text-[11px] font-mono tracking-[0.22em] text-accent-soft font-semibold"
-                    >
-                      MAHARIF STUDIO
-                    </div>
-                    <div className="text-xs text-ink-muted mt-0.5">
-                      {tr(APP_RELEASE_INFO.editionEn, APP_RELEASE_INFO.editionAr)}
-                    </div>
+          {/* Synchronized Container Grid — top edges & bottom edges aligned to 0px tolerance */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
+            {/* Start Column: Stacked Liquid Glass Brand Identity Card + Active Project Launch Card */}
+            <section
+              data-testid="welcome-hero-column"
+              className="lg:col-span-6 flex flex-col gap-3"
+            >
+              {/* Brand Identity Container: Replaceable Release Cover + Cropped محارف Stroke + Liquid Glass */}
+              <div
+                data-testid="welcome-brand-card"
+                className="group flex-1 welcome-liquid-glass-brand welcome-border-sweep welcome-card-enter welcome-stagger-0 rounded-none p-6 sm:p-7 flex flex-col justify-center"
+              >
+                {/* Layer 1: Replaceable per-version cover artwork (swap path in APP_RELEASE_INFO.releaseCoverImage) */}
+                {APP_RELEASE_INFO.releaseCoverImage && (
+                  <img
+                    src={APP_RELEASE_INFO.releaseCoverImage}
+                    alt=""
+                    aria-hidden="true"
+                    data-testid="welcome-release-cover"
+                    className={`pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-85 transition-transform duration-300 ${
+                      isRtl ? '' : '-scale-x-100'
+                    }`}
+                  />
+                )}
+
+                {/* Layer 2: Contrast-safe Liquid Glass specular sheen & directional readability scrim */}
+                <div
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute inset-0 ${
+                    isRtl
+                      ? 'bg-[linear-gradient(250deg,rgba(10,13,17,0.74)_0%,rgba(10,13,17,0.36)_46%,rgba(140,198,63,0.05)_100%)]'
+                      : 'bg-[linear-gradient(110deg,rgba(10,13,17,0.74)_0%,rgba(10,13,17,0.36)_46%,rgba(140,198,63,0.05)_100%)]'
+                  }`}
+                />
+
+                {/* Layer 3: Oversized cropped `محارف` unified outer-contour gradient stroke */}
+                {APP_RELEASE_INFO.releaseCoverStrokeWatermark && (
+                  <svg
+                    aria-hidden="true"
+                    data-testid="welcome-brand-stroke-watermark"
+                    viewBox="0 0 560 280"
+                    preserveAspectRatio="xMidYMid slice"
+                    className="pointer-events-none select-none absolute inset-0 w-full h-full"
+                  >
+                    <defs>
+                      <filter
+                        id="maharif-unified-stroke-filter"
+                        x="-10%"
+                        y="-10%"
+                        width="120%"
+                        height="120%"
+                        colorInterpolationFilters="sRGB"
+                      >
+                        <feMorphology
+                          in="SourceAlpha"
+                          operator="dilate"
+                          radius="1.25"
+                          result="expanded"
+                        />
+                        <feComposite
+                          in="expanded"
+                          in2="SourceAlpha"
+                          operator="out"
+                          result="ring"
+                        />
+                        <feFlood floodColor="#FFFFFF" floodOpacity="1" result="white" />
+                        <feComposite in="white" in2="ring" operator="in" />
+                      </filter>
+
+                      <mask
+                        id="maharif-crop-stroke-mask"
+                        maskUnits="userSpaceOnUse"
+                        x="0"
+                        y="0"
+                        width="560"
+                        height="280"
+                      >
+                        <text
+                          x={isRtl ? 250 : 305}
+                          y="162"
+                          direction="rtl"
+                          lang="ar"
+                          textAnchor={isRtl ? 'start' : 'end'}
+                          fontFamily='"Reem Kufi Fun", "Cairo", sans-serif'
+                          fontSize="216"
+                          fontWeight="700"
+                          fill="#FFFFFF"
+                          filter="url(#maharif-unified-stroke-filter)"
+                        >
+                          محارف
+                        </text>
+                      </mask>
+
+                      <linearGradient
+                        id="maharif-crop-stroke-grad"
+                        x1={isRtl ? '0%' : '100%'}
+                        y1="0%"
+                        x2={isRtl ? '60%' : '40%'}
+                        y2="92%"
+                      >
+                        <stop offset="0%" stopColor="#E4FCBE" stopOpacity="0.68" />
+                        <stop offset="46%" stopColor="#8CC63F" stopOpacity="0.34" />
+                        <stop offset="82%" stopColor="#8CC63F" stopOpacity="0.10" />
+                        <stop offset="100%" stopColor="#8CC63F" stopOpacity="0" />
+                      </linearGradient>
+                    </defs>
+
+                    <g className="welcome-stroke-glow-hover">
+                      <g mask="url(#maharif-crop-stroke-mask)">
+                        <rect
+                          width="560"
+                          height="280"
+                          fill="url(#maharif-crop-stroke-grad)"
+                        />
+                        <rect
+                          width="560"
+                          height="280"
+                          fill="#F3FFE0"
+                          className="welcome-stroke-sweep-layer"
+                        />
+                      </g>
+                    </g>
+                  </svg>
+                )}
+
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-white/[0.06] to-transparent"
+                />
+
+                {/* Layer 4: Foreground Brand Lockup (clicking the logo opens About & Release Notes) */}
+                <div className="relative z-10">
+                  <div className="flex flex-col items-start">
+                    {onOpenAbout ? (
+                      <StudioTooltip
+                        label={tr('Release Notes', 'ملاحظات الإصدار')}
+                        side="top"
+                      >
+                        <button
+                          type="button"
+                          data-testid="welcome-about-btn"
+                          onClick={onOpenAbout}
+                          aria-label={tr('About MAHARIF & Release Notes', 'حول محارف وملاحظات الإصدار')}
+                          className="group/logo flex flex-col items-start text-start rounded-none cursor-pointer transition-opacity hover:opacity-95 focus-visible:outline-1 focus-visible:outline-accent-primary"
+                        >
+                          <MaharifWordmark className="text-[64px] sm:text-[74px] leading-[1.08]" />
+                          <div
+                            dir="ltr"
+                            data-testid="welcome-brand-version"
+                            className="mt-1.5 inline-flex items-baseline gap-2.5 text-[13px] font-mono font-semibold tracking-[0.34em] text-accent-soft group-hover/logo:text-accent-bright uppercase transition-colors"
+                          >
+                            <span>{APP_RELEASE_INFO.brandEn}</span>
+                            <span className="tracking-[0.16em] text-ink-secondary/85 group-hover/logo:text-ink-bright transition-colors">
+                              V{APP_RELEASE_INFO.version.split('.').slice(0, 2).join('.')}
+                            </span>
+                          </div>
+                        </button>
+                      </StudioTooltip>
+                    ) : (
+                      <>
+                        <MaharifWordmark className="text-[64px] sm:text-[74px] leading-[1.08]" />
+                        <div
+                          dir="ltr"
+                          data-testid="welcome-brand-version"
+                          className="mt-1.5 inline-flex items-baseline gap-2.5 text-[13px] font-mono font-semibold tracking-[0.34em] text-accent-soft uppercase"
+                        >
+                          <span>{APP_RELEASE_INFO.brandEn}</span>
+                          <span className="tracking-[0.16em] text-ink-secondary/85">
+                            V{APP_RELEASE_INFO.version.split('.').slice(0, 2).join('.')}
+                          </span>
+                        </div>
+                      </>
+                    )}
                   </div>
+
+                  <div className="h-px w-full bg-white/[0.12] my-4" />
+
+                  <h1
+                    id="maharif-welcome-heading"
+                    data-testid="welcome-slogan"
+                    className="text-lg sm:text-[22px] font-semibold text-ink-bright leading-[1.35] tracking-[-0.01em]"
+                  >
+                    {tr(
+                      'Arabic Type Design & Engineering',
+                      'محارف لتصميم وهندسة الخطوط العربية',
+                    )}
+                  </h1>
+
+                  <p className="mt-2.5 text-[13px] text-ink-secondary/85 leading-relaxed">
+                    {tr(APP_RELEASE_INFO.sloganEn, APP_RELEASE_INFO.sloganAr)}
+                  </p>
                 </div>
-                <div className="h-px w-full bg-white/[0.07]" />
               </div>
 
-              {/* Slogan */}
-              <h1
-                id="maharif-welcome-heading"
-                data-testid="welcome-slogan"
-                className="text-xl sm:text-[26px] font-semibold text-ink-bright leading-[1.42] tracking-[-0.015em] max-w-xl [text-wrap:balance]"
+              {/* Active Project Entry & Direct Creation Card — Liquid Glass */}
+              <div
+                data-testid="welcome-project-card"
+                className="welcome-liquid-glass welcome-border-sweep welcome-card-enter welcome-stagger-1 overflow-hidden rounded-none p-5 space-y-4"
               >
-                {tr(APP_RELEASE_INFO.sloganEn, APP_RELEASE_INFO.sloganAr)}
-              </h1>
-
-              {/* Active Project Entry Strip + Single Dominant Primary CTA */}
-              <div className="bg-surface-panel border border-white/[0.08] rounded-none p-5 space-y-4 shadow-[0_18px_48px_rgba(0,0,0,0.35)]">
                 {targetProject && targetProjectStats ? (
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0">
@@ -273,14 +500,6 @@ export function WelcomeScreen({
                         <span>{tr('glyphs', 'حرف')}</span>
                         <span aria-hidden="true" className="text-white/20">·</span>
                         <span dir="ltr">{targetProjectStats.upm} UPM</span>
-                        {projectCount > 1 && (
-                          <>
-                            <span aria-hidden="true" className="text-white/20">·</span>
-                            <span>
-                              {tr(`${projectCount} projects`, `${projectCount} مشاريع`)}
-                            </span>
-                          </>
-                        )}
                       </div>
                     </div>
 
@@ -323,27 +542,31 @@ export function WelcomeScreen({
                   </div>
                 )}
 
-                <div className="pt-3.5 border-t border-white/[0.07] flex flex-wrap items-center gap-2">
+                <div
+                  className={`pt-3.5 border-t border-white/[0.07] grid grid-cols-1 ${
+                    onOpenSampleProject ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+                  } gap-2`}
+                >
                   <button
                     type="button"
                     data-testid="welcome-new-project-btn"
                     onClick={onCreateNewProject}
-                    className="h-[34px] px-3 inline-flex items-center gap-1.5 text-xs studio-btn rounded-none whitespace-nowrap cursor-pointer"
+                    className="h-[34px] px-3 inline-flex items-center justify-center gap-1.5 text-xs studio-btn rounded-none whitespace-nowrap cursor-pointer"
                   >
-                    <Plus weight="bold" className="w-3.5 h-3.5 text-ink-secondary" />
-                    <span>{tr('New Font Project', 'مشروع خط جديد')}</span>
+                    <Plus weight="bold" className="w-3.5 h-3.5 text-ink-secondary shrink-0" />
+                    <span className="truncate">{tr('New Font Project', 'مشروع خط جديد')}</span>
                   </button>
 
                   <button
                     type="button"
                     data-testid="welcome-import-font-btn"
                     onClick={onImportFont}
-                    className="h-[34px] px-3 inline-flex items-center gap-1.5 text-xs studio-btn rounded-none whitespace-nowrap cursor-pointer"
+                    className="h-[34px] px-3 inline-flex items-center justify-center gap-1.5 text-xs studio-btn rounded-none whitespace-nowrap cursor-pointer"
                   >
-                    <FileArrowUp weight="regular" className="w-3.5 h-3.5 text-ink-secondary" />
-                    <span>{tr('Import Font', 'استيراد خط')}</span>
-                    <span dir="ltr" className="font-mono text-[11px] text-ink-subtle">
-                      (.otf / .ttf)
+                    <FileArrowUp weight="regular" className="w-3.5 h-3.5 text-ink-secondary shrink-0" />
+                    <span className="truncate">{tr('Import Font', 'استيراد خط')}</span>
+                    <span dir="ltr" className="font-mono text-[10.5px] text-ink-subtle shrink-0">
+                      .otf/.ttf
                     </span>
                   </button>
 
@@ -352,158 +575,199 @@ export function WelcomeScreen({
                       type="button"
                       data-testid="welcome-sample-project-btn"
                       onClick={onOpenSampleProject}
-                      className="h-[34px] px-3 inline-flex items-center gap-1.5 text-xs studio-btn-elevated rounded-none whitespace-nowrap cursor-pointer"
+                      className="h-[34px] px-3 inline-flex items-center justify-center gap-1.5 text-xs studio-btn-elevated rounded-none whitespace-nowrap cursor-pointer"
                     >
-                      <Sparkle weight="fill" className="w-3.5 h-3.5 text-accent-soft" />
-                      <span>{tr('Try Sample Font', 'جرّب الخط النموذجي')}</span>
+                      <Sparkle weight="fill" className="w-3.5 h-3.5 text-accent-soft shrink-0" />
+                      <span className="truncate">{tr('Try Sample Font', 'جرّب الخط النموذجي')}</span>
                     </button>
                   )}
                 </div>
               </div>
-            </div>
+            </section>
 
-            {/* Startup Preference Toggle */}
-            <label className="inline-flex items-center gap-2 text-xs text-ink-muted hover:text-ink-primary cursor-pointer select-none w-fit transition-colors">
-              <StudioCheckbox
-                data-testid="welcome-startup-toggle"
-                checked={showOnStartup}
-                onChange={(e) => onToggleShowOnStartup(e.target.checked)}
-              />
-              <span>
-                {tr(
-                  'Show welcome screen when opening MAHARIF',
-                  'عرض الشاشة الترحيبية عند فتح التطبيق',
-                )}
-              </span>
-            </label>
-          </section>
+            {/* End Column: Equal-Height 3×2 Quick Launch Grid */}
+            <section
+              data-testid="welcome-shortcuts-column"
+              className="lg:col-span-6 flex flex-col"
+            >
+              <div
+                data-testid="welcome-shortcuts-grid"
+                className="flex-1 grid grid-cols-1 sm:grid-cols-2 sm:grid-rows-3 gap-3"
+              >
+                {WELCOME_SHORTCUT_ITEMS.map((item, idx) => {
+                  const Icon = SHORTCUT_ICONS[item.id];
+                  const disabled = item.requiresProject && !targetProject;
+                  const staggerClass = `welcome-stagger-${Math.min(7, idx + 2)}`;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      data-testid={`welcome-shortcut-${item.id}`}
+                      disabled={disabled}
+                      onClick={() => onLaunchSection(item.section)}
+                      className={`group relative overflow-hidden h-full text-start p-4 rounded-none flex flex-col justify-between gap-3 focus-visible:outline-1 focus-visible:outline-accent-primary welcome-card-enter ${staggerClass} ${
+                        disabled
+                          ? 'welcome-liquid-glass-disabled text-ink-subtle/60 cursor-not-allowed'
+                          : 'welcome-liquid-glass welcome-liquid-glass-interactive welcome-border-sweep text-ink-primary cursor-pointer'
+                      }`}
+                    >
+                      {/* Top-End Emerald Sheen (mirrors the Brand Card corner glow) */}
+                      <div
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute inset-0 welcome-card-corner-bloom transition-opacity duration-200 ${
+                          disabled
+                            ? 'opacity-25'
+                            : 'opacity-70 group-hover:opacity-100'
+                        }`}
+                      />
 
-          {/* Right/End Quick Launch Shortcuts Grid */}
-          <section className="lg:col-span-6 flex flex-col justify-center">
-            <div className="flex items-baseline justify-between gap-2 mb-3.5">
-              <h2 className="text-[13px] font-semibold text-ink-bright">
-                {tr('Quick Launch', 'اختصارات الدخول السريع')}
-              </h2>
-              <span className="text-[11px] text-ink-subtle truncate">
-                {targetProject
-                  ? tr(
-                      `Jump directly into ${targetProject.metadata.familyName}`,
-                      `انتقال مباشر داخل ${targetProject.metadata.familyName}`,
-                    )
-                  : tr('Direct studio modules', 'الانتقال المباشر إلى التبويبات')}
-              </span>
-            </div>
+                      {/* Oversized 2× 1px Cropped Stroke-Drawn Icon Watermark (176px, rotated 5°) with Slow Hover Light Sweep + Glow */}
+                      <div
+                        aria-hidden="true"
+                        className={`pointer-events-none select-none absolute -top-9 -end-9 rotate-[5deg] welcome-card-corner-stroke welcome-stroke-glow-hover ${
+                          disabled
+                            ? 'opacity-30'
+                            : 'opacity-70 group-hover:opacity-100 group-hover:scale-[1.03]'
+                        }`}
+                      >
+                        <div className="relative w-[176px] h-[176px]">
+                          <WelcomeDecorativeIcon
+                            id={item.id}
+                            className="w-full h-full text-[#C8F08D]"
+                          />
+                          {!disabled && (
+                            <WelcomeDecorativeIcon
+                              id={item.id}
+                              className="absolute inset-0 w-full h-full text-[#F6FFE8] welcome-stroke-sweep-layer"
+                            />
+                          )}
+                        </div>
+                      </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {WELCOME_SHORTCUT_ITEMS.map((item) => {
-                const Icon = SHORTCUT_ICONS[item.id];
-                const disabled = item.requiresProject && !targetProject;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    data-testid={`welcome-shortcut-${item.id}`}
-                    disabled={disabled}
-                    onClick={() => onLaunchSection(item.section)}
-                    className={`group text-start p-4 rounded-none border flex flex-col justify-between gap-3 transition-colors duration-150 focus-visible:outline-1 focus-visible:outline-accent-primary ${
-                      disabled
-                        ? 'bg-surface-base/70 border-white/[0.04] text-[#5C6473] cursor-not-allowed'
-                        : 'bg-surface-well border-white/[0.07] hover:bg-surface-panel hover:border-white/[0.14] text-ink-primary cursor-pointer'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
+                      {/* Card Foreground Header with Enlarged Leading Icon */}
+                      <div className="relative z-10 flex items-center gap-2.5 min-w-0 pe-12">
                         <Icon
                           weight="regular"
-                          className={`w-4 h-4 shrink-0 transition-colors ${
+                          className={`w-6 h-6 shrink-0 transition-colors ${
                             disabled
-                              ? 'text-[#4E5664]'
+                              ? 'text-ink-subtle/50'
                               : 'text-ink-secondary group-hover:text-accent-soft'
                           }`}
                         />
-                        <span className="text-[13px] font-semibold truncate group-hover:text-white">
+                        <span className="text-[13.5px] font-semibold truncate group-hover:text-ink-bright">
                           {tr(item.titleEn, item.titleAr)}
                         </span>
                       </div>
-                      <span
-                        dir="ltr"
-                        className="text-[10px] font-mono text-[#727B8A] group-hover:text-ink-secondary whitespace-nowrap shrink-0 pt-0.5"
-                      >
-                        {item.shortcutHint}
-                      </span>
-                    </div>
 
-                    <div className="flex items-end justify-between gap-2">
                       <p
-                        className={`text-[11.5px] leading-relaxed ${
+                        className={`relative z-10 text-[11.5px] leading-relaxed ${
                           disabled
-                            ? 'text-[#5C6473]'
-                            : 'text-ink-muted group-hover:text-[#C5CBD6]'
+                            ? 'text-ink-subtle/60'
+                            : 'text-ink-secondary/80 group-hover:text-ink-primary'
                         }`}
                       >
                         {tr(item.descriptionEn, item.descriptionAr)}
                       </p>
-                      <DirectionalArrow
-                        weight="bold"
-                        className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
-                          disabled
-                            ? 'text-[#434A57]'
-                            : isRtl
-                              ? 'text-[#6B7382] group-hover:text-accent-soft group-hover:-translate-x-0.5'
-                              : 'text-[#6B7382] group-hover:text-accent-soft group-hover:translate-x-0.5'
-                        }`}
-                      />
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
         </div>
       </main>
+      )}
 
-      {/* Bottom Version Metadata & GitHub Repository Footer */}
-      <footer className="relative z-10 shrink-0 px-5 sm:px-8 py-3 border-t border-white/[0.06] bg-surface-input/90 flex flex-wrap items-center justify-between gap-3 text-[11.5px] text-ink-subtle">
-        <div
-          data-testid="welcome-version-info"
-          className="flex flex-wrap items-center gap-x-2.5 gap-y-1"
-        >
-          <span className="text-ink-secondary font-medium">
-            {tr(APP_RELEASE_INFO.brandEn, APP_RELEASE_INFO.brandAr)}
-          </span>
-          <span aria-hidden="true" className="text-white/20">·</span>
-          <span className="inline-flex items-center gap-1">
-            <span>{tr('Version', 'الإصدار')}</span>
-            <span dir="ltr" className="font-mono tabular-nums text-ink-secondary">
-              {APP_RELEASE_INFO.releaseTag}
-            </span>
-          </span>
-          <span aria-hidden="true" className="text-white/20">·</span>
-          <span>
-            {tr('OpenType & HarfBuzz Engine', 'محرك OpenType و HarfBuzz')}
-          </span>
-          <span aria-hidden="true" className="text-white/20 hidden md:inline">·</span>
-          <span className="hidden md:inline">
-            {tr('Local-First Offline Studio', 'يعمل محلياً دون إنترنت')}
-          </span>
-        </div>
-
-        <StudioTooltip label={APP_RELEASE_INFO.githubRepoLabel} side="top">
-          <a
-            href={APP_RELEASE_INFO.githubUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-testid="welcome-github-link"
-            aria-label={tr(
-              `GitHub Repository (${APP_RELEASE_INFO.githubRepoLabel})`,
-              `مستودع GitHub (${APP_RELEASE_INFO.githubRepoLabel})`,
+      {/* Bottom Utility Footer — direction-locked Liquid Glass bar */}
+      {showBoxes && (
+      <footer
+        dir="ltr"
+        className="relative z-10 shrink-0 px-5 sm:px-7 py-2.5 welcome-liquid-glass-footer welcome-footer-enter flex flex-wrap items-center justify-between gap-3 text-[11.5px] text-ink-subtle"
+      >
+        <label className="inline-flex items-center gap-2 text-[11.5px] text-ink-muted hover:text-ink-primary cursor-pointer select-none transition-colors">
+          <StudioCheckbox
+            data-testid="welcome-startup-toggle"
+            checked={showOnStartup}
+            onChange={(e) => onToggleShowOnStartup(e.target.checked)}
+          />
+          <span dir={isRtl ? 'rtl' : 'ltr'}>
+            {tr(
+              'Show welcome screen when opening MAHARIF',
+              'عرض الشاشة الترحيبية عند فتح التطبيق',
             )}
-            className="w-8 h-8 inline-flex items-center justify-center rounded-none text-ink-muted hover:text-ink-bright hover:bg-white/[0.06] transition-colors shrink-0 focus-visible:outline-1 focus-visible:outline-accent-primary"
+          </span>
+        </label>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <StudioTooltip label={APP_RELEASE_INFO.githubRepoLabel} side="top">
+            <a
+              href={APP_RELEASE_INFO.githubUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="welcome-github-link"
+              aria-label={tr(
+                `GitHub Repository (${APP_RELEASE_INFO.githubRepoLabel})`,
+                `مستودع GitHub (${APP_RELEASE_INFO.githubRepoLabel})`,
+              )}
+              className="w-7 h-7 inline-flex items-center justify-center rounded-none text-ink-muted hover:text-ink-bright hover:bg-white/[0.06] transition-colors shrink-0 focus-visible:outline-1 focus-visible:outline-accent-primary"
+            >
+              <GithubLogo weight="fill" className="w-4 h-4" />
+            </a>
+          </StudioTooltip>
+
+          {onOpenShortcuts && (
+            <StudioTooltip
+              label={tr('Keyboard Shortcuts', 'اختصارات لوحة المفاتيح')}
+              shortcut="?"
+              side="top"
+            >
+              <button
+                type="button"
+                data-testid="welcome-shortcuts-btn"
+                onClick={onOpenShortcuts}
+                aria-label={tr('Keyboard Shortcuts', 'اختصارات لوحة المفاتيح')}
+                className="w-7 h-7 inline-flex items-center justify-center rounded-none text-ink-muted hover:text-ink-bright hover:bg-white/[0.06] transition-colors shrink-0 cursor-pointer focus-visible:outline-1 focus-visible:outline-accent-primary"
+              >
+                <Keyboard weight="regular" className="w-4 h-4" />
+              </button>
+            </StudioTooltip>
+          )}
+
+          <StudioTooltip
+            label={
+              locale === 'ar'
+                ? 'Switch to English (EN)'
+                : 'التبديل إلى العربية (AR)'
+            }
+            side="top"
           >
-            <GithubLogo weight="fill" className="w-4.5 h-4.5" />
-          </a>
-        </StudioTooltip>
+            <button
+              type="button"
+              data-testid="welcome-locale-toggle"
+              onClick={() => setLocale(locale === 'ar' ? 'en' : 'ar')}
+              aria-label={tr('Switch to Arabic', 'التبديل إلى الإنجليزية')}
+              className="w-7 h-7 inline-flex items-center justify-center rounded-none text-ink-muted hover:text-ink-bright hover:bg-white/[0.06] transition-colors shrink-0 cursor-pointer focus-visible:outline-1 focus-visible:outline-accent-primary"
+            >
+              <Translate weight="regular" className="w-4 h-4" />
+            </button>
+          </StudioTooltip>
+
+          <span aria-hidden="true" className="w-px h-4 bg-white/[0.08] mx-1" />
+
+          <StudioTooltip label={tr('Close', 'إغلاق')} shortcut="Esc" side="top">
+            <button
+              type="button"
+              data-testid="welcome-dismiss-btn"
+              onClick={onDismiss}
+              aria-label={tr('Close', 'إغلاق')}
+              className="w-7 h-7 inline-flex items-center justify-center rounded-none studio-btn text-ink-secondary hover:text-ink-bright shrink-0 cursor-pointer focus-visible:outline-1 focus-visible:outline-accent-primary"
+            >
+              <X weight="bold" className="w-3.5 h-3.5" />
+            </button>
+          </StudioTooltip>
+        </div>
       </footer>
+      )}
     </div>
   );
 }

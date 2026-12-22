@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { LocalFontCompileOptions } from '../domain/localFontCompiler';
-import type { FontProject, NavigationSection } from '../domain/types';
+import type { FontProject, NavigationSection, ProjectSnapshotReason } from '../domain/types';
 import type { VariableFontCompileOptions } from '../domain/variable/variableFontCompiler';
 import type { WebfontKitOptions } from '../domain/webfontKit';
 import { getActiveUiLocale } from '../i18n/uiLocale';
@@ -8,12 +8,18 @@ import type {
   LocalFontProofState,
   VariableFontProofState,
 } from '../services/localFontProof';
+import { getCurrentStudioPreferences } from '../state/StudioPreferencesContext';
 import type { StudioToast } from '../state/storeUtils';
 
 interface UseStudioProofControllerParams {
   activeProject: FontProject | null;
   setActiveSection: (section: NavigationSection) => void;
   notify: (tone: StudioToast['tone'], message: string) => void;
+  createSnapshot?: (
+    label: string,
+    projectIdOverride?: string,
+    reason?: ProjectSnapshotReason,
+  ) => Promise<unknown>;
 }
 
 /**
@@ -24,6 +30,7 @@ export function useStudioProofController({
   activeProject,
   setActiveSection,
   notify,
+  createSnapshot,
 }: UseStudioProofControllerParams) {
   const [localFontProof, setLocalFontProof] = useState<LocalFontProofState | null>(null);
   const [buildingLocalFont, setBuildingLocalFont] = useState(false);
@@ -68,6 +75,14 @@ export function useStudioProofController({
           options?.compileOptions,
         );
         setLocalFontProof(next);
+        if (options?.download && createSnapshot && getCurrentStudioPreferences().persistence.autoSnapshotBeforeExport) {
+          const ar = getActiveUiLocale() === 'ar';
+          void createSnapshot(
+            ar ? `قبل تصدير ${next.result.filename}` : `Before exporting ${next.result.filename}`,
+            activeProject.id,
+            'auto_before_batch',
+          ).catch(() => {});
+        }
         if (options?.download) {
           downloadCompiledFont(next.result);
         }
@@ -111,7 +126,7 @@ export function useStudioProofController({
         setBuildingLocalFont(false);
       }
     },
-    [activeProject, buildingLocalFont, notify, setActiveSection],
+    [activeProject, buildingLocalFont, createSnapshot, notify, setActiveSection],
   );
 
   const handleBuildVariableProof = useCallback(
@@ -132,6 +147,14 @@ export function useStudioProofController({
           options?.compileOptions,
         );
         setVariableFontProof(next);
+        if (options?.download && createSnapshot && getCurrentStudioPreferences().persistence.autoSnapshotBeforeExport) {
+          const ar = getActiveUiLocale() === 'ar';
+          void createSnapshot(
+            ar ? `قبل تصدير ${next.result.filename}` : `Before exporting ${next.result.filename}`,
+            activeProject.id,
+            'auto_before_batch',
+          ).catch(() => {});
+        }
         if (options?.download) {
           downloadVariableFont(next.result);
         }
@@ -177,7 +200,7 @@ export function useStudioProofController({
         setBuildingVariableFont(false);
       }
     },
-    [activeProject, buildingVariableFont, notify, setActiveSection],
+    [activeProject, buildingVariableFont, createSnapshot, notify, setActiveSection],
   );
 
   const handleExportWebfontKit = useCallback(
@@ -190,6 +213,14 @@ export function useStudioProofController({
           import('../services/localFontProof'),
         ]);
         const kit = await buildWebfontKitInWorker(activeProject, options);
+        if (createSnapshot && getCurrentStudioPreferences().persistence.autoSnapshotBeforeExport) {
+          const ar = getActiveUiLocale() === 'ar';
+          void createSnapshot(
+            ar ? `قبل تصدير حزمة ${kit.filename}` : `Before exporting ${kit.filename}`,
+            activeProject.id,
+            'auto_before_batch',
+          ).catch(() => {});
+        }
         downloadWebfontKit(kit.zipBytes, kit.filename);
         const ar = getActiveUiLocale() === 'ar';
         notify(
@@ -212,7 +243,7 @@ export function useStudioProofController({
         setBuildingLocalFont(false);
       }
     },
-    [activeProject, buildingLocalFont, notify],
+    [activeProject, buildingLocalFont, createSnapshot, notify],
   );
 
   return {

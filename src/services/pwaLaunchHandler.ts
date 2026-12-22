@@ -14,7 +14,13 @@ export interface LaunchQueueLike {
 
 export function classifyLaunchedFileKind(filename: string): LaunchedFileRoute {
   const lower = filename.trim().toLowerCase();
-  if (lower.endsWith('.mft') || lower.endsWith('.maharif') || lower.endsWith('.json')) {
+  if (
+    lower.endsWith('.mft') ||
+    lower.endsWith('.maharif') ||
+    lower.endsWith('.json') ||
+    lower.endsWith('.ufo.zip') ||
+    lower.endsWith('.zip')
+  ) {
     return 'mft';
   }
   if (

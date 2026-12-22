@@ -39,6 +39,8 @@ export interface LocalFontCompileOptions {
   includeEmptySlots?: boolean;
   /** Run non-destructive evenodd->nonzero & Boolean Union overlap removal on transient export paths (default: project.exportConfig?.removeOverlapsOnExport ?? true). */
   removeOverlapsOnExport?: boolean;
+  /** Emit OpenType `gasp` v1 ClearType symmetric smoothing table (default: project.exportConfig?.enableScreenHinting ?? true). */
+  enableScreenHinting?: boolean;
   /** Internal optimization for Variable Font compilation: build cmap/GSUB/name/OS2/kern skeleton without CFF outline serialization (since VF replaces outlines with synchronized TrueType glyf/gvar). */
   skipOutlinePaths?: boolean;
 }
@@ -97,6 +99,8 @@ export function compileLocalFont(
   const includeEmptySlots = options.includeEmptySlots ?? false;
   const removeOverlapsOnExport =
     options.removeOverlapsOnExport ?? project.exportConfig?.removeOverlapsOnExport ?? true;
+  const enableScreenHinting =
+    options.enableScreenHinting ?? project.exportConfig?.enableScreenHinting ?? true;
   const skipOutlinePaths = options.skipOutlinePaths ?? false;
   const needsTrueTypeContours =
     !skipOutlinePaths && (format === 'ttf' || (format === 'woff' && woffFlavor === 'ttf'));
@@ -156,6 +160,7 @@ export function compileLocalFont(
     includeGdef,
     includeGpos,
     includeLegacyKern,
+    enableScreenHinting,
     exportedEntries: prepared.exportedEntries,
     glyphIndexByName: prepared.glyphIndexByName,
     seenCodePoints: prepared.seenCodePoints,

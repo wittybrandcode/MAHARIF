@@ -60,6 +60,8 @@ interface StudioShellProps {
   onOpenCommandPalette?: () => void;
   onOpenWelcome?: () => void;
   onOpenShortcuts?: () => void;
+  onOpenPreferences?: () => void;
+  onOpenStorageManager?: () => void;
   onOpenAbout?: () => void;
   topTabsBar?: ReactNode;
   children: ReactNode;
@@ -77,6 +79,8 @@ export function StudioShell({
   onOpenCommandPalette,
   onOpenWelcome,
   onOpenShortcuts,
+  onOpenPreferences,
+  onOpenStorageManager,
   onOpenAbout,
   topTabsBar,
   children,
@@ -566,6 +570,8 @@ export function StudioShell({
         saveState={saveState}
         onOpenCommandPalette={onOpenCommandPalette}
         onOpenShortcuts={onOpenShortcuts}
+        onOpenPreferences={onOpenPreferences}
+        onOpenStorageManager={onOpenStorageManager}
         onOpenAbout={onOpenAbout}
       />
     </div>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import { Check } from '@phosphor-icons/react';
 import {
   SHAPING_PRESETS,
@@ -6,6 +6,7 @@ import {
   computeShapingReadinessSummary,
   localizeShapingPreset,
 } from '../domain/arabicShapingEngine';
+import { parseCustomFea } from '../domain/shaping/customFeaParser';
 import type { FontProject, OpenTypeFeatureTag, ShapingConfig } from '../domain/types';
 import { computeArabicShapingMatrix } from '../domain/validation';
 import {
@@ -14,6 +15,7 @@ import {
   localizeJoiningType,
   useUiLocale,
 } from '../i18n/uiLocale';
+import { lazyWithRetry } from '../services/lazyWithRetry';
 import {
   PreviewAdvancedOpenTypePanel,
   type AddCustomGlyphSlotFn,
@@ -21,6 +23,12 @@ import {
 import { StudioTooltip } from './StudioTooltip';
 import { StudioCheckbox } from './ui/StudioCheckbox';
 import { StudioSearchInput } from './ui/StudioSearchInput';
+
+const CustomFeaEditorPanel = lazyWithRetry(() =>
+  import('./preview/CustomFeaEditorPanel').then((m) => ({
+    default: m.CustomFeaEditorPanel,
+  })),
+);
 
 interface ArabicShapingPanelProps {
   project: FontProject;
@@ -30,10 +38,12 @@ interface ArabicShapingPanelProps {
   onAddCustomGlyphSlot?: AddCustomGlyphSlotFn;
   onApplySampleText?: (text: string) => void;
   onEnablePreviewFeature?: (tag: OpenTypeFeatureTag) => void;
+  onBuildLocalFontProof?: () => Promise<void>;
+  buildingLocalFont?: boolean;
 }
 
 type MatrixFilter = 'all' | 'missing_required' | 'dual' | 'right' | 'non_joining';
-type ShapingPanelTab = 'overview' | 'advanced' | 'matrix';
+type ShapingPanelTab = 'overview' | 'advanced' | 'fea' | 'matrix';
 
 export function ArabicShapingPanel({
   project,
@@ -43,6 +53,8 @@ export function ArabicShapingPanel({
   onAddCustomGlyphSlot,
   onApplySampleText,
   onEnablePreviewFeature,
+  onBuildLocalFontProof,
+  buildingLocalFont = false,
 }: ArabicShapingPanelProps) {
   const { locale, tr } = useUiLocale();
   const [activeTab, setActiveTab] = useState<ShapingPanelTab>('overview');
@@ -86,11 +98,19 @@ export function ArabicShapingPanel({
   const advancedRuleCount =
     (sc.customLigatures?.length ?? 0) + (sc.contextualRules?.length ?? 0);
 
+  const customFeaSummary = useMemo(() => {
+    const code = sc.customFeaCode?.trim();
+    if (!code) return { rules: 0, errors: 0 };
+    const names = new Set(project.glyphs.map((g) => g.productionName));
+    const parsed = parseCustomFea(code, names);
+    return { rules: parsed.stats.totalRules, errors: parsed.errorCount };
+  }, [project.glyphs, sc.customFeaCode]);
+
   return (
     <div dir={locale === 'ar' ? 'rtl' : 'ltr'} className="@container space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-line-default">
         <div
-          className="studio-segmented h-6"
+          className="studio-segmented flex-wrap h-auto"
           role="tablist"
           aria-label={tr('Shaping configuration sections', 'أقسام إعدادات الربط')}
         >
@@ -100,7 +120,7 @@ export function ArabicShapingPanel({
             aria-selected={activeTab === 'overview'}
             data-testid="shaping-tab-overview"
             onClick={() => setActiveTab('overview')}
-            className={`h-full px-2.5 text-[11px] font-medium cursor-pointer whitespace-nowrap transition-colors ${
+            className={`px-2 py-1 text-[11px] font-medium cursor-pointer whitespace-nowrap transition-colors ${
               activeTab === 'overview'
                 ? 'bg-accent-primary/20 text-accent-primary font-semibold'
                 : 'text-ink-secondary hover:bg-surface-elevated hover:text-white'
@@ -114,7 +134,7 @@ export function ArabicShapingPanel({
             aria-selected={activeTab === 'advanced'}
             data-testid="shaping-tab-advanced"
             onClick={() => setActiveTab('advanced')}
-            className={`h-full px-2.5 text-[11px] font-medium cursor-pointer whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
+            className={`px-2 py-1 text-[11px] font-medium cursor-pointer whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
               activeTab === 'advanced'
                 ? 'bg-accent-primary/20 text-accent-primary font-semibold'
                 : 'text-ink-secondary hover:bg-surface-elevated hover:text-white'
@@ -133,10 +153,39 @@ export function ArabicShapingPanel({
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === 'fea'}
+            data-testid="shaping-tab-fea"
+            onClick={() => setActiveTab('fea')}
+            className={`px-2 py-1 text-[11px] font-medium cursor-pointer whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
+              activeTab === 'fea'
+                ? 'bg-accent-primary/20 text-accent-primary font-semibold'
+                : 'text-ink-secondary hover:bg-surface-elevated hover:text-white'
+            }`}
+          >
+            <span>{tr('Custom FEA', 'كود FEA')}</span>
+            {customFeaSummary.errors > 0 ? (
+              <span
+                dir="ltr"
+                className="font-mono text-[10px] tabular-nums text-status-danger-soft"
+              >
+                !{customFeaSummary.errors}
+              </span>
+            ) : customFeaSummary.rules > 0 ? (
+              <span
+                dir="ltr"
+                className="font-mono text-[10px] tabular-nums text-accent-primary"
+              >
+                {customFeaSummary.rules}
+              </span>
+            ) : null}
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === 'matrix'}
             data-testid="shaping-tab-matrix"
             onClick={() => setActiveTab('matrix')}
-            className={`h-full px-2.5 text-[11px] font-medium cursor-pointer whitespace-nowrap transition-colors ${
+            className={`px-2 py-1 text-[11px] font-medium cursor-pointer whitespace-nowrap transition-colors ${
               activeTab === 'matrix'
                 ? 'bg-accent-primary/20 text-accent-primary font-semibold'
                 : 'text-ink-secondary hover:bg-surface-elevated hover:text-white'
@@ -157,6 +206,22 @@ export function ArabicShapingPanel({
           onApplySampleText={onApplySampleText}
           onEnablePreviewFeature={onEnablePreviewFeature}
         />
+      ) : activeTab === 'fea' ? (
+        <Suspense
+          fallback={
+            <div className="p-4 text-xs text-ink-muted font-mono">
+              {tr('Loading FEA editor…', 'جارٍ تحميل محرر FEA…')}
+            </div>
+          }
+        >
+          <CustomFeaEditorPanel
+            project={project}
+            onUpdateShaping={onUpdateShaping}
+            onEnablePreviewFeature={onEnablePreviewFeature}
+            onBuildLocalFontProof={onBuildLocalFontProof}
+            buildingLocalFont={buildingLocalFont}
+          />
+        </Suspense>
       ) : activeTab === 'matrix' ? (
         <section className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">

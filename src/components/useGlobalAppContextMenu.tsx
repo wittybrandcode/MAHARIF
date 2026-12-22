@@ -13,6 +13,7 @@ import {
   PenNib,
   Plus,
   Ruler,
+  SlidersHorizontal,
   SquaresFour,
   Stack,
   Translate,
@@ -44,6 +45,7 @@ interface UseGlobalAppContextMenuParams {
   onExportArchive: () => void;
   onOpenNewProject: () => void;
   onOpenWelcome?: () => void;
+  onOpenPreferences?: () => void;
   onToggleLocale: () => void;
 }
 
@@ -70,6 +72,7 @@ export function useGlobalAppContextMenu({
   onExportArchive,
   onOpenNewProject,
   onOpenWelcome,
+  onOpenPreferences,
   onToggleLocale,
 }: UseGlobalAppContextMenuParams) {
   const { locale, tr } = useUiLocale();
@@ -339,6 +342,18 @@ export function useGlobalAppContextMenu({
             },
           ]
         : []),
+      ...(onOpenPreferences
+        ? [
+            {
+              type: 'item' as const,
+              id: 'app-open-preferences',
+              label: tr('Studio Preferences…', 'تفضيلات التطبيق…'),
+              icon: <SlidersHorizontal weight="fill" className="w-3.5 h-3.5" />,
+              shortcut: 'Ctrl+,',
+              onSelect: onOpenPreferences,
+            },
+          ]
+        : []),
       { type: 'separator' },
       {
         type: 'item',
@@ -362,6 +377,7 @@ export function useGlobalAppContextMenu({
     onOpenCommandPalette,
     onOpenExportModal,
     onOpenNewProject,
+    onOpenPreferences,
     onOpenWelcome,
     onOpenWorkspaceGlyph,
     onReopenLastClosedTab,

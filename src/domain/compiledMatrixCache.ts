@@ -8,7 +8,8 @@ export interface CompiledLocalFormatMatrix {
   woff2: LocalFontCompileResult;
 }
 
-const compiledMatrixCache = new WeakMap<FontProject, Map<string, CompiledLocalFormatMatrix>>();
+let compiledMatrixCache = new WeakMap<FontProject, Map<string, CompiledLocalFormatMatrix>>();
+let compiledMatrixEntryCount = 0;
 
 function buildCompileOptionsCacheKey(
   project: FontProject,
@@ -16,12 +17,15 @@ function buildCompileOptionsCacheKey(
 ): string {
   const removeOverlaps =
     options.removeOverlapsOnExport ?? project.exportConfig?.removeOverlapsOnExport ?? true;
+  const enableScreenHinting =
+    options.enableScreenHinting ?? project.exportConfig?.enableScreenHinting ?? true;
   return [
     options.includeGdef ?? true ? 1 : 0,
     options.includeGpos ?? true ? 1 : 0,
     options.includeLegacyKern ?? true ? 1 : 0,
     options.includeEmptySlots ?? false ? 1 : 0,
     removeOverlaps ? 1 : 0,
+    enableScreenHinting ? 1 : 0,
     options.woffFlavor ?? 'ttf',
   ].join(':');
 }
@@ -45,11 +49,30 @@ export function setCachedCompiledLocalFormats(
     byOpts = new Map();
     compiledMatrixCache.set(project, byOpts);
   }
-  byOpts.set(buildCompileOptionsCacheKey(project, options), matrix);
+  const key = buildCompileOptionsCacheKey(project, options);
+  if (!byOpts.has(key)) {
+    compiledMatrixEntryCount += 1;
+  }
+  byOpts.set(key, matrix);
 }
 
 export function invalidateCachedCompiledLocalFormats(project: FontProject | null | undefined): void {
   if (!project) return;
-  compiledMatrixCache.delete(project);
+  const existing = compiledMatrixCache.get(project);
+  if (existing) {
+    compiledMatrixEntryCount = Math.max(0, compiledMatrixEntryCount - existing.size);
+    compiledMatrixCache.delete(project);
+  }
+}
+
+export function getCompiledMatrixCacheEntryCount(): number {
+  return compiledMatrixEntryCount;
+}
+
+export function clearAllCompiledLocalFormatCaches(): number {
+  const cleared = compiledMatrixEntryCount;
+  compiledMatrixCache = new WeakMap<FontProject, Map<string, CompiledLocalFormatMatrix>>();
+  compiledMatrixEntryCount = 0;
+  return cleared;
 }
 

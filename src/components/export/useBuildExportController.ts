@@ -12,6 +12,7 @@ import type {
 import { computeProjectProgress } from '../../domain/projectFactory';
 import type { BuildArtifact, BuildJob, FontProject } from '../../domain/types';
 import { useUiLocale } from '../../i18n/uiLocale';
+import { downloadCommercialSpecimenHtml } from '../../services/commercialSpecimenDownload';
 import {
   compileFormatMatrixInWorker,
   isAbortError,
@@ -50,7 +51,7 @@ export function useBuildExportController({
   onUpsertBuildJob,
   onNotify,
 }: UseBuildExportControllerParams) {
-  const { tr } = useUiLocale();
+  const { locale, tr } = useUiLocale();
 
   const [serviceStatus, setServiceStatus] = useState<FontEngineServiceStatus | null>(null);
   const [checkingStatus, setCheckingStatus] = useState(false);
@@ -64,6 +65,7 @@ export function useBuildExportController({
     'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ، لا إله إلا الله',
   );
   const removeOverlapsOnExport = project.exportConfig?.removeOverlapsOnExport ?? true;
+  const enableScreenHinting = project.exportConfig?.enableScreenHinting ?? true;
 
   const [formatOtf, setFormatOtf] = useState(true);
   const [formatTtf, setFormatTtf] = useState(true);
@@ -90,8 +92,9 @@ export function useBuildExportController({
       includeLegacyKern,
       includeEmptySlots,
       removeOverlapsOnExport,
+      enableScreenHinting,
     }),
-    [localFormat, includeGpos, includeLegacyKern, includeEmptySlots, removeOverlapsOnExport],
+    [localFormat, includeGpos, includeLegacyKern, includeEmptySlots, removeOverlapsOnExport, enableScreenHinting],
   );
 
   const matrixBaseOptions = useMemo(
@@ -101,8 +104,9 @@ export function useBuildExportController({
       includeLegacyKern,
       includeEmptySlots,
       removeOverlapsOnExport,
+      enableScreenHinting,
     }),
-    [includeEmptySlots, includeGpos, includeLegacyKern, removeOverlapsOnExport],
+    [includeEmptySlots, includeGpos, includeLegacyKern, removeOverlapsOnExport, enableScreenHinting],
   );
 
   const [formatMatrix, setFormatMatrix] = useState<{
@@ -360,6 +364,21 @@ export function useBuildExportController({
     }
   }, [selectedArtifactId, shapeTestText, tr]);
 
+  const handleDownloadCommercialSpecimen = useCallback(() => {
+    const filename = downloadCommercialSpecimenHtml(project, {
+      locale,
+      woff2Bytes: formatMatrix.woff2?.bytes,
+      ttfBytes: formatMatrix.ttf?.bytes,
+    });
+    onNotify(
+      'success',
+      tr(
+        `Exported print-ready commercial specimen (${filename}). Open & print to save PDF.`,
+        `تم تصدير العينة الطباعية التجارية (${filename}). افتحها واختر طباعة لحفظها بصيغة PDF.`,
+      ),
+    );
+  }, [formatMatrix.ttf?.bytes, formatMatrix.woff2?.bytes, locale, onNotify, project, tr]);
+
   const serviceAvailable = serviceStatus?.available === true;
   const isMockMode = serviceStatus?.mode === 'mock_ui_dev';
   const isConnected = serviceStatus?.mode === 'connected';
@@ -375,6 +394,7 @@ export function useBuildExportController({
     includeEmptySlots,
     setIncludeEmptySlots,
     removeOverlapsOnExport,
+    enableScreenHinting,
     inlineProofText,
     setInlineProofText,
     localCompileOptions,
@@ -417,5 +437,6 @@ export function useBuildExportController({
     handleRunRemoteValidation,
     handleSubmitBuild,
     handleRunShapeTest,
+    handleDownloadCommercialSpecimen,
   };
 }

@@ -1,5 +1,9 @@
 import { strToU8, zipSync, type Zippable } from 'fflate';
 import {
+  buildCommercialSpecimenHtml,
+  bytesToBase64,
+} from './commercialSpecimenBuilder';
+import {
   getCachedCompiledLocalFormats,
   setCachedCompiledLocalFormats,
   type CompiledLocalFormatMatrix,
@@ -33,6 +37,7 @@ export interface WebfontKitOptions {
   includeLegacyKern?: boolean;
   includeEmptySlots?: boolean;
   removeOverlapsOnExport?: boolean;
+  enableScreenHinting?: boolean;
   specimenText?: string;
   /** Include compiled Variable Font (.woff2 + .ttf) and variable @font-face when enabled on project (default: true). */
   includeVariableFont?: boolean;
@@ -116,6 +121,8 @@ export function compileAllLocalFormats(
     includeEmptySlots: options.includeEmptySlots ?? false,
     removeOverlapsOnExport:
       options.removeOverlapsOnExport ?? project.exportConfig?.removeOverlapsOnExport ?? true,
+    enableScreenHinting:
+      options.enableScreenHinting ?? project.exportConfig?.enableScreenHinting ?? true,
     woffFlavor: options.woffFlavor ?? 'ttf',
   };
 
@@ -140,6 +147,8 @@ export async function compileAllLocalFormatsAsync(
     includeEmptySlots: options.includeEmptySlots ?? false,
     removeOverlapsOnExport:
       options.removeOverlapsOnExport ?? project.exportConfig?.removeOverlapsOnExport ?? true,
+    enableScreenHinting:
+      options.enableScreenHinting ?? project.exportConfig?.enableScreenHinting ?? true,
     woffFlavor: options.woffFlavor ?? 'ttf',
   };
 
@@ -514,6 +523,8 @@ export function buildWebfontKit(
     includeEmptySlots: options.includeEmptySlots ?? false,
     removeOverlapsOnExport:
       options.removeOverlapsOnExport ?? project.exportConfig?.removeOverlapsOnExport ?? true,
+    enableScreenHinting:
+      options.enableScreenHinting ?? project.exportConfig?.enableScreenHinting ?? true,
   });
 
   const woffRelPath = `fonts/${compiled.woff.filename}`;
@@ -540,6 +551,10 @@ export function buildWebfontKit(
     specimenText: options.specimenText,
   });
 
+  const printSpecimenHtml = buildCommercialSpecimenHtml(project, {
+    embeddedTtfBase64: bytesToBase64(compiled.ttf.bytes),
+  });
+
   const readmeTxt = [
     `MAHARIF | محارف — Webfont & Desktop Font Kit`,
     `==============================================`,
@@ -555,6 +570,7 @@ export function buildWebfontKit(
     `  - ${otfRelPath} (${formatByteSize(compiled.otf.bytes.byteLength)}) — OpenType CFF`,
     `  - stylesheet.css — Ready-to-use @font-face rule`,
     `  - specimen.html — Interactive RTL Arabic OpenType specimen`,
+    `  - print-specimen.html — Print-ready A4 PDF commercial specimen & Glyph Map`,
     ``,
     `OpenType Summary:`,
     `  - Outlined Glyphs: ${compiled.ttf.outlinedCount} / ${compiled.ttf.glyphCount} total`,
@@ -570,6 +586,7 @@ export function buildWebfontKit(
     [otfRelPath]: [compiled.otf.bytes, { level: 6 }],
     'stylesheet.css': [strToU8(stylesheetCss), { level: 6 }],
     'specimen.html': [strToU8(specimenHtml), { level: 6 }],
+    'print-specimen.html': [strToU8(printSpecimenHtml), { level: 6 }],
     'README.txt': [strToU8(readmeTxt), { level: 6 }],
   };
 
@@ -610,6 +627,8 @@ export async function buildWebfontKitAsync(
     includeEmptySlots: options.includeEmptySlots ?? false,
     removeOverlapsOnExport:
       options.removeOverlapsOnExport ?? project.exportConfig?.removeOverlapsOnExport ?? true,
+    enableScreenHinting:
+      options.enableScreenHinting ?? project.exportConfig?.enableScreenHinting ?? true,
   });
 
   const shouldIncludeVf =
@@ -698,6 +717,10 @@ export async function buildWebfontKitAsync(
     specimenText: options.specimenText,
   });
 
+  const printSpecimenHtml = buildCommercialSpecimenHtml(project, {
+    embeddedWoff2Base64: bytesToBase64(compiled.woff2.bytes),
+  });
+
   const vfAxesReadme = vfAxesSpec?.map((a) => `${a.tag} (${a.minValue}–${a.maxValue})`).join(', ');
   const readmeTxt = [
     `MAHARIF | محارف — Webfont & Desktop Font Kit`,
@@ -721,6 +744,7 @@ export async function buildWebfontKitAsync(
     `  - ${otfRelPath} (${formatByteSize(compiled.otf.bytes.byteLength)}) — OpenType CFF`,
     `  - stylesheet.css — Ready-to-use @font-face rule${vfWoff2Result ? ' (including Variable Font woff2-variations)' : ''}`,
     `  - specimen.html — Interactive RTL Arabic OpenType specimen${vfWoff2Result ? ` with live sliders (${vfAxesReadme || 'wght'})` : ''}`,
+    `  - print-specimen.html — Print-ready A4 PDF commercial specimen & Glyph Map`,
     ``,
     `OpenType Summary:`,
     `  - Outlined Glyphs: ${compiled.ttf.outlinedCount} / ${compiled.ttf.glyphCount} total`,
@@ -740,6 +764,7 @@ export async function buildWebfontKitAsync(
     [otfRelPath]: [compiled.otf.bytes, { level: 6 }],
     'stylesheet.css': [strToU8(stylesheetCss), { level: 6 }],
     'specimen.html': [strToU8(specimenHtml), { level: 6 }],
+    'print-specimen.html': [strToU8(printSpecimenHtml), { level: 6 }],
     'README.txt': [strToU8(readmeTxt), { level: 6 }],
   };
 

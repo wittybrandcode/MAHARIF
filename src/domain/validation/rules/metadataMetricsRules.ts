@@ -1,6 +1,8 @@
+import { isValidOptionalHttpUrl } from '../../commercialMetadata';
 import { computeCompositeBounds, glyphHasResolvedArtwork } from '../../componentResolver';
 import { hasMetricLinkCycle } from '../../metricsLinking';
 import { FontMetadataSchema, FontMetricsSchema } from '../../schemas';
+import { inferWeightClassFromStyleName } from '../../sfnt/os2AndHeadPatcher';
 import type { ValidationIssue } from '../../types';
 import type { ValidationRuleContext } from '../types';
 
@@ -73,6 +75,93 @@ export function runMetadataAndMetricsRules(ctx: ValidationRuleContext): Validati
         'استخدم اسماً لاتينياً مختصراً بأحرف ASCII للعائلة والنمط في إعدادات المشروع لضمان توافق جداول CFF و name.',
       ),
     });
+  }
+
+  // Commercial foundry metadata checks (elevated in Strict Foundry profile)
+  if (!project.metadata.copyright.trim()) {
+    issues.push({
+      id: 'meta_copyright_empty',
+      severity: 'info',
+      category: 'metadata',
+      code: 'META_COPYRIGHT_EMPTY',
+      muteKey: 'META_COPYRIGHT_EMPTY',
+      message: tr(
+        'Copyright notice (NameID 0) is empty in font metadata.',
+        'بيان حقوق الملكية (NameID 0) فارغ في بيانات الخط.',
+      ),
+      remediation: tr(
+        'Open Project Settings → Legal & Licensing and generate or enter a copyright notice before commercial release.',
+        'افتح إعدادات المشروع ← الحقوق والترخيص وأضف بيان حقوق الملكية قبل الإصدار التجاري.',
+      ),
+    });
+  }
+
+  const vendorIdTrimmed = (project.metadata.vendorId ?? '').trim();
+  if (!vendorIdTrimmed) {
+    issues.push({
+      id: 'meta_vendor_id_missing',
+      severity: 'info',
+      category: 'metadata',
+      code: 'META_VENDOR_ID_MISSING',
+      muteKey: 'META_VENDOR_ID_MISSING',
+      message: tr(
+        'OpenType Vendor ID (OS/2.achVendID) is unset and will fall back to "MHRF".',
+        'معرّف المسبك (OS/2.achVendID) غير محدد وسيتم استخدام القيمة الافتراضية "MHRF".',
+      ),
+      remediation: tr(
+        'Set a 4-character ASCII Vendor ID in Project Settings to identify your foundry in OS/2.',
+        'عيّن معرّف مسبك من 4 أحرف لاتينية في إعدادات المشروع لتعريف مسبكك داخل جدول OS/2.',
+      ),
+    });
+  }
+
+  const urlChecks: Array<{ key: string; value: string | undefined; labelEn: string; labelAr: string }> = [
+    { key: 'licenseUrl', value: project.metadata.licenseUrl, labelEn: 'License URL', labelAr: 'رابط الترخيص' },
+    { key: 'manufacturerUrl', value: project.metadata.manufacturerUrl, labelEn: 'Foundry URL', labelAr: 'رابط المسبك' },
+    { key: 'designerUrl', value: project.metadata.designerUrl, labelEn: 'Designer URL', labelAr: 'رابط المصمم' },
+  ];
+  for (const check of urlChecks) {
+    if (check.value && !isValidOptionalHttpUrl(check.value)) {
+      issues.push({
+        id: `meta_url_invalid_${check.key}`,
+        severity: 'warning',
+        category: 'metadata',
+        code: 'META_LICENSE_URL_INVALID',
+        muteKey: `META_LICENSE_URL_INVALID:${check.key}`,
+        message: tr(
+          `${check.labelEn} ("${check.value.slice(0, 48)}") is not a valid http(s) URL.`,
+          `${check.labelAr} ("${check.value.slice(0, 48)}") ليس رابط http(s) صالحاً.`,
+        ),
+        remediation: tr(
+          'Use a full https:// URL or leave the field empty in Project Settings.',
+          'أدخل رابطاً كاملاً يبدأ بـ https:// أو اترك الحقل فارغاً في إعدادات المشروع.',
+        ),
+      });
+    }
+  }
+
+  if (
+    typeof project.metadata.weightClassOverride === 'number' &&
+    Number.isFinite(project.metadata.weightClassOverride)
+  ) {
+    const inferredWeight = inferWeightClassFromStyleName(project.metadata.styleName);
+    if (Math.abs(project.metadata.weightClassOverride - inferredWeight) >= 200) {
+      issues.push({
+        id: 'meta_weight_style_mismatch',
+        severity: 'warning',
+        category: 'metadata',
+        code: 'META_WEIGHT_STYLE_MISMATCH',
+        muteKey: 'META_WEIGHT_STYLE_MISMATCH',
+        message: tr(
+          `Explicit OS/2 weightClass (${project.metadata.weightClassOverride}) conflicts with style name "${project.metadata.styleName}" (inferred ${inferredWeight}).`,
+          `قيمة الوزن الصريحة (${project.metadata.weightClassOverride}) تتعارض مع اسم النمط "${project.metadata.styleName}" (المُستنتج ${inferredWeight}).`,
+        ),
+        remediation: tr(
+          'Align styleName and OS/2 Weight Class in Project Settings so OS font pickers group weights accurately.',
+          'طابق بين اسم النمط وفئة الوزن في إعدادات المشروع لتصنيف الأوزان بدقة في أنظمة التشغيل.',
+        ),
+      });
+    }
   }
 
   // 2. Global font metrics schema

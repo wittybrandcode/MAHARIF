@@ -78,6 +78,7 @@ interface StudioAppModalsProps {
   onSyncVariableMasters?: () => void;
   onExportWebfontKit: (options?: WebfontKitOptions) => Promise<void>;
   onExportProjectArchive: () => void;
+  onExportUfoPackage?: () => void;
   onOpenBuildWorkspace: () => void;
   toast: StudioToast | null;
   toasts?: readonly StudioToast[];
@@ -118,6 +119,7 @@ export function StudioAppModals({
   onSyncVariableMasters,
   onExportWebfontKit,
   onExportProjectArchive,
+  onExportUfoPackage,
   onOpenBuildWorkspace,
   toast,
   toasts,
@@ -219,6 +221,7 @@ export function StudioAppModals({
             onSyncVariableMasters={onSyncVariableMasters}
             onExportWebfontKit={onExportWebfontKit}
             onExportProjectArchive={onExportProjectArchive}
+            onExportUfoPackage={onExportUfoPackage}
             onOpenBuildWorkspace={onOpenBuildWorkspace}
           />
         </Suspense>

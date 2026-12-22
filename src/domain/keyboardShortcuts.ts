@@ -302,6 +302,15 @@ export const KEYBOARD_SHORTCUTS: readonly KeyboardShortcutEntry[] = [
     descriptionAr: 'الانتقال المباشر إلى الحرف السابق أو التالي في مخزون الخط.',
   },
   {
+    id: 'nav-preferences',
+    category: 'navigation',
+    keys: ['Ctrl', ','],
+    labelEn: 'Studio Preferences',
+    labelAr: 'تفضيلات الاستوديو العامة',
+    descriptionEn: 'Open global MAHARIF preferences (canvas nudge, handles, autosave, shortcuts).',
+    descriptionAr: 'فتح مركز تفضيلات التطبيق العامة (التحريك الدقيق، حجم النقاط، الحفظ التلقائي، الاختصارات).',
+  },
+  {
     id: 'nav-shortcuts-help',
     category: 'navigation',
     keys: ['?'],

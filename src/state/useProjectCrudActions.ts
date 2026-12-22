@@ -27,6 +27,7 @@ import type {
   CommitProjectMutationFn,
 } from './projectTransaction';
 import { resolveFallbackActiveProjectAfterDelete } from './storeStateDecisions';
+import { getCurrentStudioPreferences } from './StudioPreferencesContext';
 import { trStore, type StudioToast } from './storeUtils';
 
 interface UseProjectCrudActionsParams {
@@ -138,7 +139,8 @@ export function useProjectCrudActions({
   const createProject = useCallback(
     async (input: NewProjectInput): Promise<FontProject> => {
       await flushPendingAutosave();
-      const created = createFontProject(input);
+      const { defaultShowGrid, defaultGridSpacing } = getCurrentStudioPreferences().canvas;
+      const created = createFontProject(input, { defaultShowGrid, defaultGridSpacing });
       deletedProjectIdsRef.current.delete(created.id);
       await persistProjectImmediate(created);
       await syncMetaSafe(created.id);
@@ -366,17 +368,88 @@ export function useProjectCrudActions({
     [activeProjectIdRef, notify, projectsRef],
   );
 
+  const exportProjectUfo = useCallback(
+    async (projectToExport?: FontProject) => {
+      const currentActive = projectsRef.current.find((p) => p.id === activeProjectIdRef.current) ?? null;
+      const target = projectToExport ?? currentActive;
+      if (!target) return;
+      try {
+        const { exportProjectToUfoZip } = await import('../domain/interop/ufoV3Codec');
+        const encoded = exportProjectToUfoZip(target);
+        const bufferCopy = new Uint8Array(encoded.bytes).buffer;
+        const blob = new Blob([bufferCopy], { type: 'application/zip' });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = encoded.filename;
+        document.body.appendChild(anchor);
+        anchor.click();
+        document.body.removeChild(anchor);
+        URL.revokeObjectURL(url);
+        notify(
+          'success',
+          trStore(
+            `Exported UFO v3 "${encoded.filename}" (${encoded.glyphCount} glyphs · ${(encoded.bytes.byteLength / 1024).toFixed(1)} KB).`,
+            `تم تصدير مصدر UFO v3 "${encoded.filename}" (${encoded.glyphCount} محرفاً · ${(encoded.bytes.byteLength / 1024).toFixed(1)} KB).`,
+          ),
+        );
+      } catch {
+        notify(
+          'error',
+          trStore(
+            'Unable to export UFO v3 source package (.ufo.zip).',
+            'تعذر تصدير حزمة مصدر UFO v3 (.ufo.zip).',
+          ),
+        );
+      }
+    },
+    [activeProjectIdRef, notify, projectsRef],
+  );
+
   const importProjectArchive = useCallback(
-    async (input: ArrayBuffer | Uint8Array | string): Promise<{ ok: boolean; error?: string }> => {
-      const { parseAnyProjectFile } = await import('../domain/mftPackage');
-      const parsed = parseAnyProjectFile(input);
-      if (!parsed.ok) {
-        notify('error', parsed.error);
-        return { ok: false, error: parsed.error };
+    async (
+      input: ArrayBuffer | Uint8Array | string,
+      filename?: string,
+    ): Promise<{ ok: boolean; error?: string }> => {
+      let imported: FontProject;
+      let formatLabelEn: string;
+      let formatLabelAr: string;
+
+      if (typeof input !== 'string') {
+        const { isUfoZipArchive, importUfoZipToProject } = await import('../domain/interop/ufoV3Codec');
+        if (isUfoZipArchive(input)) {
+          const ufoResult = importUfoZipToProject(input, filename);
+          if (!ufoResult.ok) {
+            notify('error', ufoResult.error);
+            return { ok: false, error: ufoResult.error };
+          }
+          imported = ufoResult.project;
+          formatLabelEn = `UFO v${ufoResult.stats.ufoFormatVersion} · ${ufoResult.stats.outlinedGlyphs} outlined`;
+          formatLabelAr = `UFO v${ufoResult.stats.ufoFormatVersion} · ${ufoResult.stats.outlinedGlyphs} مرسوم`;
+        } else {
+          const { parseAnyProjectFile } = await import('../domain/mftPackage');
+          const parsed = parseAnyProjectFile(input);
+          if (!parsed.ok) {
+            notify('error', parsed.error);
+            return { ok: false, error: parsed.error };
+          }
+          imported = parsed.project;
+          formatLabelEn = parsed.sourceFormat === 'mft' ? '.mft' : '.afstudio.json';
+          formatLabelAr = formatLabelEn;
+        }
+      } else {
+        const { parseAnyProjectFile } = await import('../domain/mftPackage');
+        const parsed = parseAnyProjectFile(input);
+        if (!parsed.ok) {
+          notify('error', parsed.error);
+          return { ok: false, error: parsed.error };
+        }
+        imported = parsed.project;
+        formatLabelEn = parsed.sourceFormat === 'mft' ? '.mft' : '.afstudio.json';
+        formatLabelAr = formatLabelEn;
       }
 
       await flushPendingAutosave();
-      const imported = parsed.project;
       const existingSameId = projectsRef.current.some((p) => p.id === imported.id);
       const projectToStore: FontProject = existingSameId
         ? duplicateFontProject(
@@ -391,13 +464,17 @@ export function useProjectCrudActions({
 
       commitProjects((prev) => [projectToStore, ...prev]);
       commitActiveProjectId(projectToStore.id);
-      setSelectedGlyphId(projectToStore.glyphs[0]?.id ?? null);
+      const firstDrawn =
+        projectToStore.glyphs.find((g) => g.asset !== null && g.productionName !== 'space') ??
+        projectToStore.glyphs[0] ??
+        null;
+      setSelectedGlyphId(firstDrawn?.id ?? null);
       setActiveSection('inventory');
       notify(
         'success',
         trStore(
-          `Imported "${projectToStore.metadata.familyName} ${projectToStore.metadata.styleName}" (${projectToStore.glyphs.length} slots · ${parsed.sourceFormat === 'mft' ? '.mft' : '.afstudio.json'}).`,
-          `تم استيراد "${projectToStore.metadata.familyName} ${projectToStore.metadata.styleName}" (${projectToStore.glyphs.length} خانة · ${parsed.sourceFormat === 'mft' ? '.mft' : '.afstudio.json'}).`,
+          `Imported "${projectToStore.metadata.familyName} ${projectToStore.metadata.styleName}" (${projectToStore.glyphs.length} slots · ${formatLabelEn}).`,
+          `تم استيراد "${projectToStore.metadata.familyName} ${projectToStore.metadata.styleName}" (${projectToStore.glyphs.length} خانة · ${formatLabelAr}).`,
         ),
       );
       return { ok: true };
@@ -628,6 +705,7 @@ export function useProjectCrudActions({
     toggleArchiveProject,
     deleteProject,
     exportProjectArchive,
+    exportProjectUfo,
     importProjectArchive,
     importCompiledFontProject,
     upsertBuildJob,

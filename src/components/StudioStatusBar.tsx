@@ -1,10 +1,19 @@
-import { useMemo } from 'react';
-import { GridFour, HardDrive, Keyboard, Magnet, WifiSlash } from '@phosphor-icons/react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  GridFour,
+  HardDrive,
+  Keyboard,
+  Magnet,
+  SlidersHorizontal,
+  Warning,
+  WifiSlash,
+} from '@phosphor-icons/react';
 import { buildGlyphLookupMap, glyphHasResolvedArtwork } from '../domain/componentResolver';
 import type { FontProject, NavigationSection, SaveState } from '../domain/types';
 import { APP_RELEASE_INFO } from '../domain/welcomeScreenModel';
 import { formatStatusSaveTime } from '../i18n/arabicFormatting';
 import { useUiLocale } from '../i18n/uiLocale';
+import { readStorageQuotaStatus, type StorageQuotaStatus } from '../services/storageQuotaService';
 import { useOnlineStatus } from '../services/useOnlineStatus';
 import { useStudioStatus } from '../state/StudioStatusContext';
 import { StudioInlineStatus } from './ui/StudioInlineStatus';
@@ -15,6 +24,8 @@ interface StudioStatusBarProps {
   saveState: SaveState;
   onOpenCommandPalette?: () => void;
   onOpenShortcuts?: () => void;
+  onOpenPreferences?: () => void;
+  onOpenStorageManager?: () => void;
   onOpenAbout?: () => void;
 }
 
@@ -24,11 +35,29 @@ export function StudioStatusBar({
   saveState,
   onOpenCommandPalette,
   onOpenShortcuts,
+  onOpenPreferences,
+  onOpenStorageManager,
   onOpenAbout,
 }: StudioStatusBarProps) {
   const { locale, tr } = useUiLocale();
   const isOnline = useOnlineStatus();
   const { workspaceStatus } = useStudioStatus();
+  const [quotaStatus, setQuotaStatus] = useState<StorageQuotaStatus | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const poll = () => {
+      void readStorageQuotaStatus().then((next) => {
+        if (active) setQuotaStatus(next);
+      });
+    };
+    poll();
+    const timer = window.setInterval(poll, 300_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [saveState.lastSavedAt]);
 
   const inWorkspace = activeSection === 'workspace' && activeProject !== null;
   const outlinedCount = useMemo(() => {
@@ -87,6 +116,32 @@ export function StudioStatusBar({
               <WifiSlash weight="regular" className="w-3 h-3" />
               <span>{tr('Offline', 'دون اتصال')}</span>
             </span>
+          </>
+        )}
+
+        {quotaStatus?.warningActive && (
+          <>
+            <span className="text-white/[0.12]" aria-hidden="true">
+              |
+            </span>
+            <button
+              type="button"
+              data-testid="status-bar-storage-warning"
+              onClick={onOpenStorageManager ?? onOpenPreferences}
+              title={tr(
+                'Browser storage usage exceeded 80%. Open Storage & Backup Manager.',
+                'تجاوز استهلاك التخزين المحلي 80%. افتح مدير التخزين والنسخ الاحتياطي.',
+              )}
+              className="inline-flex items-center gap-1 h-[18px] px-1.5 rounded-none bg-status-warn-surface border border-status-warn/40 text-status-warn text-[10px] font-medium whitespace-nowrap cursor-pointer hover:brightness-110 transition-all"
+            >
+              <Warning weight="fill" className="w-3 h-3 shrink-0" />
+              <span>
+                {tr(
+                  `Storage ${Math.round(quotaStatus.usagePercent ?? 80)}%`,
+                  `التخزين ${Math.round(quotaStatus.usagePercent ?? 80)}%`,
+                )}
+              </span>
+            </button>
           </>
         )}
 
@@ -220,6 +275,20 @@ export function StudioStatusBar({
             className="hidden md:inline-flex items-center gap-1 h-[18px] px-1.5 rounded-none text-[10px] font-mono text-ink-muted hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
           >
             <span>Ctrl+K</span>
+          </button>
+        )}
+
+        {onOpenPreferences && (
+          <button
+            type="button"
+            data-testid="status-bar-preferences-btn"
+            onClick={onOpenPreferences}
+            title={tr('Studio Preferences (Ctrl+,)', 'تفضيلات التطبيق العامة (Ctrl+,)')}
+            aria-label={tr('Studio Preferences', 'تفضيلات التطبيق العامة')}
+            className="inline-flex items-center gap-1 h-[18px] px-1.5 rounded-none text-[10px] text-ink-muted hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+          >
+            <SlidersHorizontal weight="regular" className="w-2.5 h-2.5 text-ink-subtle" />
+            <span className="hidden lg:inline">{tr('Preferences', 'التفضيلات')}</span>
           </button>
         )}
 

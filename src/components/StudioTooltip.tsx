@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { getActiveUiLocale } from '../i18n/uiLocale';
+import { useStudioPreferences } from '../state/StudioPreferencesContext';
 
 export type TooltipSide = 'top' | 'bottom' | 'left' | 'right';
 
@@ -34,6 +35,8 @@ export function StudioTooltip({
   disabled = false,
   children,
 }: StudioTooltipProps) {
+  const { preferences } = useStudioPreferences();
+  const effectiveDisabled = disabled || !preferences.general.showTooltips;
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState<TooltipCoords>({ top: 0, left: 0 });
   const triggerRef = useRef<HTMLElement | null>(null);
@@ -77,7 +80,7 @@ export function StudioTooltip({
 
   const handleOpen = useCallback(
     (immediate = false) => {
-      if (disabled || !label) return;
+      if (effectiveDisabled || !label) return;
       clearTimer();
       const show = () => {
         updatePosition();
@@ -89,7 +92,7 @@ export function StudioTooltip({
         timerRef.current = window.setTimeout(show, delayMs);
       }
     },
-    [clearTimer, delayMs, disabled, label, updatePosition],
+    [clearTimer, delayMs, effectiveDisabled, label, updatePosition],
   );
 
   const handleClose = useCallback(() => {
@@ -98,8 +101,8 @@ export function StudioTooltip({
   }, [clearTimer]);
 
   useEffect(() => {
-    if (disabled) handleClose();
-  }, [disabled, handleClose]);
+    if (effectiveDisabled) handleClose();
+  }, [effectiveDisabled, handleClose]);
 
   useEffect(() => {
     return () => clearTimer();

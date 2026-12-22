@@ -1,8 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   ArrowRight,
   ClockCounterClockwise,
   FloppyDisk,
+  IdentificationCard,
   Plus,
   Ruler,
   Stack,
@@ -11,8 +12,12 @@ import {
   generateArabicGlyphInventory,
   getCoveragePresetConfig,
 } from '../domain/arabicInventory';
+import { DEFAULT_VENDOR_ID } from '../domain/commercialMetadata';
 import { FontMetadataSchema } from '../domain/schemas';
 import { useUiLocale } from '../i18n/uiLocale';
+import { useStudioPreferences } from '../state/StudioPreferencesContext';
+import { ProjectMetadataLegalCard } from './settings/ProjectMetadataLegalCard';
+import { ProjectOpenTypeClassCard } from './settings/ProjectOpenTypeClassCard';
 import { StudioCheckbox } from './ui/StudioCheckbox';
 import { STUDIO_TEXT_INPUT_CLASS, STUDIO_TEXTAREA_CLASS } from './ui/studioFieldClasses';
 import type {
@@ -35,6 +40,8 @@ interface ProjectSettingsViewProps {
   onOpenSnapshots: () => void;
 }
 
+type ToggleableCoverageKey = keyof Omit<CoverageConfig, 'preset' | 'arabicLetters'>;
+
 export function ProjectSettingsView({
   project,
   snapshots,
@@ -46,6 +53,7 @@ export function ProjectSettingsView({
   onOpenSnapshots,
 }: ProjectSettingsViewProps) {
   const { locale, tr } = useUiLocale();
+  const { preferences } = useStudioPreferences();
   const [metadata, setMetadata] = useState<FontMetadata>(project.metadata);
   const [coverage, setCoverage] = useState<CoverageConfig>(project.coverage);
   const [metaErrors, setMetaErrors] = useState<Record<string, string>>({});
@@ -56,11 +64,20 @@ export function ProjectSettingsView({
     setMetaErrors({});
   }, [project.id, project.metadata, project.coverage]);
 
-  const projectedSlotCount = generateArabicGlyphInventory(
-    coverage,
-    project.metrics,
-    '2026-01-01T00:00:00.000Z',
-  ).length;
+  const projectedSlotCount = useMemo(
+    () =>
+      generateArabicGlyphInventory(
+        coverage,
+        project.metrics,
+        '2026-01-01T00:00:00.000Z',
+      ).length,
+    [coverage, project.metrics],
+  );
+
+  const isMetaDirty = useMemo(
+    () => JSON.stringify(metadata) !== JSON.stringify(project.metadata),
+    [metadata, project.metadata],
+  );
 
   const handleMetadataSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -82,37 +99,76 @@ export function ProjectSettingsView({
     onSaveCoverage(coverage);
   };
 
+  const coverageOptions: Array<[ToggleableCoverageKey, string]> = [
+    ['hamzaForms', tr('Hamza Variants', 'أشكال الهمزة')],
+    ['diacritics', tr('Diacritics', 'الحركات والتشكيل')],
+    ['numerals', tr('Numerals', 'الأرقام')],
+    ['punctuation', tr('Punctuation', 'علامات الترقيم')],
+    ['ligatures', tr('Lam-Alef Ligatures', 'رباط لام ألف')],
+    ['alternates', tr('Alternates', 'البدائل')],
+    ['ornaments', tr('Ornaments & Borders', 'الزخارف والفواصل')],
+    ['symbols', tr('Arabic Symbols', 'الرموز العربية')],
+  ];
+
+  const maxSnapshots = preferences.persistence.maxSnapshotsPerProject;
+
   return (
-    <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-surface-base" dir={locale === 'ar' ? 'rtl' : 'ltr'}>
-      <div className="shrink-0 px-4 py-2 bg-surface-hover border-b border-line-default flex items-center justify-between gap-4">
-        <h1 className="text-sm font-semibold text-ink-primary whitespace-nowrap">
-          {tr('Project Settings', 'إعدادات المشروع')}
-        </h1>
-        <span dir="ltr" className="text-[11px] font-mono tabular-nums text-ink-muted">
-          {project.metadata.familyName} · {project.glyphs.length} {tr('slots', 'خانة')}
-        </span>
+    <div
+      className="flex-1 min-h-0 flex flex-col overflow-hidden bg-surface-base"
+      dir={locale === 'ar' ? 'rtl' : 'ltr'}
+    >
+      <div className="shrink-0 px-4 py-2 bg-surface-hover border-b border-line-default flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <h1 className="text-sm font-semibold text-ink-primary whitespace-nowrap">
+            {tr('Project Settings', 'إعدادات المشروع')}
+          </h1>
+          <span dir="ltr" className="text-[11px] font-mono tabular-nums text-ink-muted truncate">
+            {project.metadata.familyName} · {project.glyphs.length} {tr('slots', 'خانة')}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {isMetaDirty && (
+            <span className="text-[11px] text-status-warn font-medium whitespace-nowrap">
+              {tr('Unsaved changes', 'تعديلات غير محفوظة')}
+            </span>
+          )}
+          <button
+            type="submit"
+            form="project-metadata-form"
+            data-testid="settings-save-metadata-btn"
+            className="studio-btn-primary h-[26px] inline-flex items-center gap-1.5 px-3 text-[11px] font-medium rounded-none transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <FloppyDisk weight="fill" className="w-3.5 h-3.5" />
+            <span>{tr('Save Metadata', 'حفظ البيانات')}</span>
+          </button>
+        </div>
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto p-4 bg-surface-panel">
-        <div className="w-full grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
-          {/* Primary Column: Font Metadata + Export Hygiene */}
+        <form
+          id="project-metadata-form"
+          onSubmit={handleMetadataSubmit}
+          noValidate
+          className="w-full grid grid-cols-1 xl:grid-cols-2 gap-4 items-start"
+        >
+          {/* Primary Column: Identity & Naming + Legal & Licensing */}
           <div className="space-y-4 min-w-0">
-            {/* 1. Font Metadata */}
-            <form
-              onSubmit={handleMetadataSubmit}
+            {/* 1. Identity & Naming */}
+            <section
+              data-testid="settings-identity-card"
               className="bg-surface-raised border border-line-default rounded-none overflow-hidden"
             >
               <div className="px-3.5 py-2 border-b border-line-default bg-surface-hover flex items-center justify-between gap-3">
-                <h2 className="text-xs font-semibold text-ink-primary">
-                  {tr('Metadata', 'البيانات الأساسية')}
-                </h2>
-                <button
-                  type="submit"
-                  className="studio-btn-primary h-[24px] inline-flex items-center gap-1.5 px-2.5 text-[11px] rounded-none transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <FloppyDisk weight="fill" className="w-3 h-3" />
-                  {tr('Save', 'حفظ')}
-                </button>
+                <div className="flex items-center gap-2 min-w-0">
+                  <IdentificationCard weight="fill" className="w-3.5 h-3.5 text-accent-primary shrink-0" />
+                  <h2 className="text-xs font-semibold text-ink-primary truncate">
+                    {tr('Identity & Naming', 'الهوية والتسمية')}
+                  </h2>
+                </div>
+                <span dir="ltr" className="text-[10px] font-mono text-ink-muted shrink-0">
+                  name &amp; achVendID
+                </span>
               </div>
 
               <div className="p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -122,6 +178,7 @@ export function ProjectSettingsView({
                   </label>
                   <input
                     id="settings-family"
+                    data-testid="settings-family"
                     type="text"
                     dir="auto"
                     value={metadata.familyName}
@@ -129,7 +186,7 @@ export function ProjectSettingsView({
                     className={STUDIO_TEXT_INPUT_CLASS}
                   />
                   {metaErrors.familyName && (
-                    <p className="text-xs text-red-400 mt-1">{metaErrors.familyName}</p>
+                    <p className="text-[11px] text-status-danger mt-1">{metaErrors.familyName}</p>
                   )}
                 </div>
 
@@ -139,6 +196,7 @@ export function ProjectSettingsView({
                   </label>
                   <input
                     id="settings-style"
+                    data-testid="settings-style"
                     type="text"
                     dir="auto"
                     value={metadata.styleName}
@@ -146,16 +204,49 @@ export function ProjectSettingsView({
                     className={STUDIO_TEXT_INPUT_CLASS}
                   />
                   {metaErrors.styleName && (
-                    <p className="text-xs text-red-400 mt-1">{metaErrors.styleName}</p>
+                    <p className="text-[11px] text-status-danger mt-1">{metaErrors.styleName}</p>
                   )}
                 </div>
 
                 <div>
+                  <label htmlFor="settings-preferred-family" className="block text-[11px] text-ink-secondary mb-1">
+                    {tr('Preferred Family (NameID 16)', 'العائلة الطباعية (NameID 16)')}
+                  </label>
+                  <input
+                    id="settings-preferred-family"
+                    data-testid="settings-preferred-family"
+                    type="text"
+                    dir="auto"
+                    placeholder={tr('Optional for multi-weight families', 'اختياري للعائلات متعددة الأوزان')}
+                    value={metadata.preferredFamily ?? ''}
+                    onChange={(e) => setMetadata({ ...metadata, preferredFamily: e.target.value })}
+                    className={STUDIO_TEXT_INPUT_CLASS}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="settings-preferred-subfamily" className="block text-[11px] text-ink-secondary mb-1">
+                    {tr('Preferred Subfamily (NameID 17)', 'النمط الطباعي (NameID 17)')}
+                  </label>
+                  <input
+                    id="settings-preferred-subfamily"
+                    data-testid="settings-preferred-subfamily"
+                    type="text"
+                    dir="auto"
+                    placeholder={tr('e.g. SemiBold, Display Light', 'مثال: SemiBold أو خفيف')}
+                    value={metadata.preferredSubfamily ?? ''}
+                    onChange={(e) => setMetadata({ ...metadata, preferredSubfamily: e.target.value })}
+                    className={STUDIO_TEXT_INPUT_CLASS}
+                  />
+                </div>
+
+                <div>
                   <label htmlFor="settings-designer" className="block text-[11px] text-ink-secondary mb-1">
-                    {tr('Designer', 'المصمم')}
+                    {tr('Designer (NameID 9)', 'المصمم (NameID 9)')}
                   </label>
                   <input
                     id="settings-designer"
+                    data-testid="settings-designer"
                     type="text"
                     dir="auto"
                     value={metadata.designer}
@@ -164,44 +255,85 @@ export function ProjectSettingsView({
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label htmlFor="settings-foundry" className="block text-[11px] text-ink-secondary mb-1">
-                      {tr('Foundry', 'المسبك')}
-                    </label>
-                    <input
-                      id="settings-foundry"
-                      type="text"
-                      dir="auto"
-                      value={metadata.foundry}
-                      onChange={(e) => setMetadata({ ...metadata, foundry: e.target.value })}
-                      className={STUDIO_TEXT_INPUT_CLASS}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="settings-version" className="block text-[11px] text-ink-secondary mb-1">
-                      {tr('Version', 'الإصدار')}
-                    </label>
-                    <input
-                      id="settings-version"
-                      type="text"
-                      dir="ltr"
-                      value={metadata.version}
-                      onChange={(e) => setMetadata({ ...metadata, version: e.target.value })}
-                      className={`${STUDIO_TEXT_INPUT_CLASS} font-mono tabular-nums`}
-                    />
-                    {metaErrors.version && (
-                      <p className="text-xs text-red-400 mt-1">{metaErrors.version}</p>
+                <div>
+                  <label htmlFor="settings-foundry" className="block text-[11px] text-ink-secondary mb-1">
+                    {tr('Foundry (NameID 8)', 'المسبك (NameID 8)')}
+                  </label>
+                  <input
+                    id="settings-foundry"
+                    data-testid="settings-foundry"
+                    type="text"
+                    dir="auto"
+                    value={metadata.foundry}
+                    onChange={(e) => setMetadata({ ...metadata, foundry: e.target.value })}
+                    className={STUDIO_TEXT_INPUT_CLASS}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="settings-version" className="block text-[11px] text-ink-secondary mb-1">
+                    {tr('Version (NameID 5)', 'الإصدار (NameID 5)')}
+                  </label>
+                  <input
+                    id="settings-version"
+                    data-testid="settings-version"
+                    type="text"
+                    dir="ltr"
+                    value={metadata.version}
+                    onChange={(e) => setMetadata({ ...metadata, version: e.target.value })}
+                    className={`${STUDIO_TEXT_INPUT_CLASS} font-mono tabular-nums`}
+                  />
+                  {metaErrors.version && (
+                    <p className="text-[11px] text-status-danger mt-1">{metaErrors.version}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label htmlFor="settings-vendor-id" className="block text-[11px] text-ink-secondary mb-1">
+                    {tr('Vendor ID (4 ASCII chars)', 'معرّف المسبك (4 أحرف ASCII)')}
+                  </label>
+                  <input
+                    id="settings-vendor-id"
+                    data-testid="settings-vendor-id"
+                    type="text"
+                    dir="ltr"
+                    maxLength={4}
+                    placeholder={DEFAULT_VENDOR_ID}
+                    value={metadata.vendorId ?? ''}
+                    onChange={(e) => setMetadata({ ...metadata, vendorId: e.target.value })}
+                    className={`${STUDIO_TEXT_INPUT_CLASS} font-mono uppercase tracking-wider`}
+                  />
+                  {metaErrors.vendorId && (
+                    <p className="text-[11px] text-status-danger mt-1">{metaErrors.vendorId}</p>
+                  )}
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label htmlFor="settings-sample-text" className="block text-[11px] text-ink-secondary mb-1">
+                    {tr('Sample Text (NameID 19)', 'نص العينة الافتراضي (NameID 19)')}
+                  </label>
+                  <input
+                    id="settings-sample-text"
+                    data-testid="settings-sample-text"
+                    type="text"
+                    dir="auto"
+                    placeholder={tr(
+                      'Arabic specimen sentence for OS font managers (e.g. أبجد هوز حطي كلمن)',
+                      'جملة معاينة عربية لمديري الخطوط في النظام (مثال: أبجد هوز حطي كلمن)',
                     )}
-                  </div>
+                    value={metadata.sampleText ?? ''}
+                    onChange={(e) => setMetadata({ ...metadata, sampleText: e.target.value })}
+                    className={STUDIO_TEXT_INPUT_CLASS}
+                  />
                 </div>
 
                 <div className="sm:col-span-2">
                   <label htmlFor="settings-desc" className="block text-[11px] text-ink-secondary mb-1">
-                    {tr('Notes', 'ملاحظات')}
+                    {tr('Description & Notes (NameID 10)', 'الوصف والملاحظات (NameID 10)')}
                   </label>
                   <textarea
                     id="settings-desc"
+                    data-testid="settings-desc"
                     rows={2}
                     dir="auto"
                     value={metadata.description}
@@ -210,9 +342,94 @@ export function ProjectSettingsView({
                   />
                 </div>
               </div>
-            </form>
+            </section>
 
-            {/* Export Hygiene */}
+            {/* 2. Legal & Commercial Licensing */}
+            <ProjectMetadataLegalCard
+              metadata={metadata}
+              onChange={setMetadata}
+              errors={metaErrors}
+            />
+          </div>
+
+          {/* Secondary Column: OpenType Classification, Coverage, Export Hygiene, Metrics & Snapshots */}
+          <div className="space-y-4 min-w-0">
+            {/* 3. OpenType Classification */}
+            <ProjectOpenTypeClassCard
+              metadata={metadata}
+              onChange={setMetadata}
+              errors={metaErrors}
+            />
+
+            {/* 4. Arabic Coverage Reconciliation */}
+            <section
+              data-testid="settings-coverage-card"
+              className="bg-surface-raised border border-line-default rounded-none overflow-hidden"
+            >
+              <div className="px-3.5 py-2 border-b border-line-default bg-surface-hover flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-xs font-semibold text-ink-primary">
+                  {tr('Coverage', 'التغطية')}
+                </h2>
+                <button
+                  type="button"
+                  data-testid="settings-apply-coverage-btn"
+                  onClick={handleCoverageSave}
+                  className="studio-btn-primary h-[24px] inline-flex items-center gap-1.5 px-2.5 text-[11px] rounded-none transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <FloppyDisk weight="fill" className="w-3 h-3" />
+                  <span>{tr(`Apply (${projectedSlotCount})`, `تطبيق (${projectedSlotCount})`)}</span>
+                </button>
+              </div>
+
+              <div className="p-3.5 space-y-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      ['standard_arabic', tr('Standard Arabic', 'العربية الأساسية')],
+                      ['arabic_extended', tr('Arabic Extended', 'العربية الموسعة')],
+                      ['full_arabic_editorial', tr('Full Editorial', 'التحرير الكامل')],
+                    ] as Array<[Exclude<CoveragePreset, 'custom'>, string]>
+                  ).map(([presetId, label]) => (
+                    <button
+                      key={presetId}
+                      type="button"
+                      onClick={() => setCoverage(getCoveragePresetConfig(presetId))}
+                      className={`px-2.5 py-1 text-[11px] font-medium rounded-none transition-colors cursor-pointer ${
+                        coverage.preset === presetId
+                          ? 'studio-btn-active'
+                          : 'studio-btn text-ink-secondary'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 pt-2.5 border-t border-line-default">
+                  {coverageOptions.map(([key, label]) => (
+                    <label
+                      key={key}
+                      className="flex items-center gap-2 text-xs text-ink-primary py-0.5 cursor-pointer"
+                    >
+                      <StudioCheckbox
+                        data-testid={`settings-coverage-${key}`}
+                        checked={Boolean(coverage[key])}
+                        onChange={() =>
+                          setCoverage((prev) => ({
+                            ...prev,
+                            preset: 'custom',
+                            [key]: !prev[key],
+                          }))
+                        }
+                      />
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            {/* 5. Export Hygiene */}
             <section
               data-testid="settings-export-overlap-card"
               className="bg-surface-raised border border-line-default rounded-none p-3.5 space-y-2.5"
@@ -243,83 +460,8 @@ export function ProjectSettingsView({
                 <span>{tr('Remove overlaps on export', 'دمج التداخلات تلقائياً عند التصدير')}</span>
               </label>
             </section>
-          </div>
 
-          {/* Secondary Column: Coverage, Metrics Link & Snapshots */}
-          <div className="space-y-4 min-w-0">
-            {/* Arabic Coverage Reconciliation */}
-            <section className="bg-surface-raised border border-line-default rounded-none overflow-hidden">
-              <div className="px-3.5 py-2 border-b border-line-default bg-surface-hover flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-xs font-semibold text-ink-primary">
-                  {tr('Coverage', 'التغطية')}
-                </h2>
-                <button
-                  type="button"
-                  onClick={handleCoverageSave}
-                  className="studio-btn-primary h-[24px] inline-flex items-center gap-1.5 px-2.5 text-[11px] rounded-none transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <FloppyDisk weight="fill" className="w-3 h-3" />
-                  {tr(`Apply (${projectedSlotCount})`, `تطبيق (${projectedSlotCount})`)}
-                </button>
-              </div>
-
-              <div className="p-3.5 space-y-3">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {(
-                    [
-                      ['standard_arabic', tr('Standard Arabic', 'العربية الأساسية')],
-                      ['arabic_extended', tr('Arabic Extended', 'العربية الموسعة')],
-                      ['full_arabic_editorial', tr('Full Editorial', 'التحرير الكامل')],
-                    ] as Array<[Exclude<CoveragePreset, 'custom'>, string]>
-                  ).map(([presetId, label]) => (
-                    <button
-                      key={presetId}
-                      type="button"
-                      onClick={() => setCoverage(getCoveragePresetConfig(presetId))}
-                      className={`px-2.5 py-1 text-[11px] font-medium rounded-none transition-colors cursor-pointer ${
-                        coverage.preset === presetId
-                          ? 'studio-btn-active'
-                          : 'studio-btn text-ink-secondary'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 pt-2.5 border-t border-line-default">
-                  {(
-                    [
-                      ['hamzaForms', tr('Hamza Variants', 'أشكال الهمزة')],
-                      ['diacritics', tr('Diacritics', 'الحركات والتشكيل')],
-                      ['numerals', tr('Numerals', 'الأرقام')],
-                      ['punctuation', tr('Punctuation', 'علامات الترقيم')],
-                      ['ligatures', tr('Lam-Alef Ligatures', 'رباط لام ألف')],
-                      ['alternates', tr('Alternates', 'البدائل')],
-                    ] as Array<[keyof Omit<CoverageConfig, 'preset' | 'arabicLetters'>, string]>
-                  ).map(([key, label]) => (
-                    <label
-                      key={key}
-                      className="flex items-center gap-2 text-xs text-ink-primary py-0.5 cursor-pointer"
-                    >
-                      <StudioCheckbox
-                        checked={coverage[key]}
-                        onChange={() =>
-                          setCoverage((prev) => ({
-                            ...prev,
-                            preset: 'custom',
-                            [key]: !prev[key],
-                          }))
-                        }
-                      />
-                      <span>{label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            </section>
-
-            {/* Metrics Link & Snapshots */}
+            {/* 6. Metrics Link & Snapshots */}
             <div className="bg-surface-raised border border-line-default rounded-none divide-y divide-line-default min-w-0">
               <section
                 data-testid="settings-metrics-link-card"
@@ -360,7 +502,7 @@ export function ProjectSettingsView({
                       {tr('Snapshots', 'نقاط الاسترجاع')}
                     </h2>
                     <div className="text-[11px] text-ink-muted font-mono tabular-nums truncate">
-                      {snapshots.length}/10
+                      {snapshots.length}/{maxSnapshots}
                       {snapshots[0] ? ` · ${snapshots[0].label}` : ''}
                     </div>
                   </div>
@@ -396,7 +538,7 @@ export function ProjectSettingsView({
               </section>
             </div>
           </div>
-        </div>
+        </form>
       </div>
     </div>
   );

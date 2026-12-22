@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 560" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <!-- Deep obsidian studio base gradient -->
+    <linearGradient id="bg-base" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#132010" />
+      <stop offset="38%" stop-color="#11171B" />
+      <stop offset="76%" stop-color="#0E1217" />
+      <stop offset="100%" stop-color="#0B0E13" />
+    </linearGradient>
+
+    <!-- Primary editorial MAHARIF lime-emerald bloom -->
+    <radialGradient id="bloom-primary" cx="14%" cy="18%" r="64%">
+      <stop offset="0%" stop-color="#8CC63F" stop-opacity="0.34" />
+      <stop offset="32%" stop-color="#5E9424" stop-opacity="0.16" />
+      <stop offset="68%" stop-color="#223815" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#0E1217" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Secondary deep teal-slate harmonic glow for liquid depth -->
+    <radialGradient id="bloom-secondary" cx="84%" cy="86%" r="58%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.10" />
+      <stop offset="48%" stop-color="#1E3440" stop-opacity="0.05" />
+      <stop offset="100%" stop-color="#0B0E13" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Subtle top-edge specular light sheen -->
+    <linearGradient id="specular-sweep" x1="0%" y1="0%" x2="88%" y2="72%">
+      <stop offset="0%" stop-color="#C8F08D" stop-opacity="0.14" />
+      <stop offset="28%" stop-color="#8CC63F" stop-opacity="0.05" />
+      <stop offset="62%" stop-color="#FFFFFF" stop-opacity="0.015" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Calligraphic Bezier arc stroke gradient -->
+    <linearGradient id="bezier-stroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#C8F08D" stop-opacity="0.45" />
+      <stop offset="45%" stop-color="#8CC63F" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#8CC63F" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Subtle CAD precision grid pattern -->
+    <pattern id="cad-micro-grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#FFFFFF" stroke-opacity="0.032" stroke-width="0.75" />
+    </pattern>
+
+    <!-- Radial mask to fade grid cleanly toward the text area -->
+    <radialGradient id="grid-fade" cx="20%" cy="22%" r="72%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="1" />
+      <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </radialGradient>
+    <mask id="grid-mask">
+      <rect width="1120" height="560" fill="url(#grid-fade)" />
+    </mask>
+  </defs>
+
+  <!-- Base editorial gradients -->
+  <rect width="1120" height="560" fill="url(#bg-base)" />
+  <rect width="1120" height="560" fill="url(#bloom-primary)" />
+  <rect width="1120" height="560" fill="url(#bloom-secondary)" />
+  <rect width="1120" height="560" fill="url(#specular-sweep)" />
+
+  <!-- Masked architectural micro-grid -->
+  <rect width="1120" height="560" fill="url(#cad-micro-grid)" mask="url(#grid-mask)" />
+
+  <!-- Typographic metric reference hairlines -->
+  <g stroke="#8CC63F" stroke-opacity="0.11" stroke-width="1" stroke-dasharray="4 7">
+    <line x1="0" y1="112" x2="720" y2="112" />
+    <line x1="0" y1="308" x2="640" y2="308" />
+  </g>
+
+  <!-- Sculptural Arabic calligraphic Bezier guide arc with anchor & tangent handles -->
+  <g fill="none">
+    <path
+      d="M -30 330 C 90 330, 172 252, 246 154 C 314 64, 422 28, 560 44"
+      stroke="url(#bezier-stroke)"
+      stroke-width="1.35"
+    />
+    <!-- Tangent handle lines -->
+    <line x1="172" y1="252" x2="246" y2="154" stroke="#A8DC63" stroke-opacity="0.28" stroke-width="1" />
+    <line x1="246" y1="154" x2="314" y2="64" stroke="#A8DC63" stroke-opacity="0.24" stroke-width="1" />
+    <!-- On-curve anchor square -->
+    <rect x="242" y="150" width="8" height="8" fill="#0F1412" stroke="#C8F08D" stroke-opacity="0.65" stroke-width="1.25" />
+    <!-- Off-curve control handles -->
+    <circle cx="172" cy="252" r="3.2" fill="#8CC63F" fill-opacity="0.45" stroke="#C8F08D" stroke-opacity="0.6" stroke-width="1" />
+    <circle cx="314" cy="64" r="3.2" fill="#8CC63F" fill-opacity="0.38" stroke="#C8F08D" stroke-opacity="0.5" stroke-width="1" />
+  </g>
+</svg>

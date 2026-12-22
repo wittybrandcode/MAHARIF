@@ -22,6 +22,8 @@ import { useGlyphSlotActions } from './useGlyphSlotActions';
 import { useGlyphTabActions } from './useGlyphTabActions';
 import { useProjectCrudActions } from './useProjectCrudActions';
 import { useSnapshotActions } from './useSnapshotActions';
+import { useStudioPreferences } from './StudioPreferencesContext';
+import { useWorkspaceStorageActions } from './useWorkspaceStorageActions';
 
 export type { StudioToast } from './storeUtils';
 
@@ -216,6 +218,37 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     return () => registerSafetySnapshotListener(null);
   }, [registerSafetySnapshotListener, setSnapshotsByProject]);
 
+  const { preferences } = useStudioPreferences();
+  const lastAutoCheckpointRef = useRef<{ projectId: string; updatedAt: string } | null>(null);
+
+  useEffect(() => {
+    const minutes = preferences.persistence.autoSnapshotIntervalMinutes;
+    if (!minutes || minutes <= 0 || !activeProjectId) return;
+
+    const intervalMs = minutes * 60_000;
+    const timer = setInterval(() => {
+      const current = projectsRef.current.find((p) => p.id === activeProjectIdRef.current);
+      if (!current) return;
+      const last = lastAutoCheckpointRef.current;
+      if (last && last.projectId === current.id && last.updatedAt === current.updatedAt) {
+        return;
+      }
+      lastAutoCheckpointRef.current = { projectId: current.id, updatedAt: current.updatedAt };
+      const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      void snapshotActions.createSnapshot(
+        trStore(`Auto Checkpoint · ${stamp}`, `حفظ تلقائي · ${stamp}`),
+        current.id,
+        'auto_before_batch',
+      );
+    }, intervalMs);
+
+    return () => clearInterval(timer);
+  }, [
+    activeProjectId,
+    preferences.persistence.autoSnapshotIntervalMinutes,
+    snapshotActions,
+  ]);
+
   const slotActions = useGlyphSlotActions({
     projectsRef,
     activeProjectIdRef,
@@ -261,6 +294,18 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     setOpenTabsByProject,
     setSelectedGlyphId,
     setActiveSection,
+  });
+
+  const storageActions = useWorkspaceStorageActions({
+    repoRef,
+    activeProjectIdRef,
+    flushPendingAutosave,
+    commitProjects,
+    commitActiveProjectId,
+    setSelectedGlyphId,
+    setSnapshotsByProject,
+    loadSnapshotsForProject,
+    notify,
   });
 
   const applyBridgeSync = useCallback(
@@ -452,6 +497,7 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     setGlyphStatus: slotActions.setGlyphStatus,
     upsertBuildJob: crudActions.upsertBuildJob,
     exportProjectArchive: crudActions.exportProjectArchive,
+    exportProjectUfo: crudActions.exportProjectUfo,
     importProjectArchive: crudActions.importProjectArchive,
     importCompiledFontProject: crudActions.importCompiledFontProject,
     openGlyphInSection: tabActions.openGlyphInSection,
@@ -465,5 +511,6 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     reopenLastClosedTab: tabActions.reopenLastClosedTab,
     reorderGlyphTabs: tabActions.reorderGlyphTabs,
     moveGlyphTab: tabActions.moveGlyphTab,
+    storageActions,
   };
 }

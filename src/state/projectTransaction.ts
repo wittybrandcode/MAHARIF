@@ -29,6 +29,7 @@ import {
   type ProjectCacheInvalidationScope,
   type ProjectHistoryStack,
 } from './storeStateDecisions';
+import { getCurrentStudioPreferences } from './StudioPreferencesContext';
 import { trStore, type StudioToast } from './storeUtils';
 
 export interface ProjectMutationOptions {
@@ -158,11 +159,13 @@ export function useProjectTransactionGateway({
       cancelAutosave();
       pendingAutosaveProjectRef.current = project;
       setSaveState((prev) => ({ status: 'saving', lastSavedAt: prev.lastSavedAt }));
+      const debounceMs =
+        getCurrentStudioPreferences().persistence.autosaveDebounceMs || AUTOSAVE_DEBOUNCE_MS;
       autosaveTimerRef.current = setTimeout(() => {
         autosaveTimerRef.current = null;
         pendingAutosaveProjectRef.current = null;
         void persistProjectImmediate(project);
-      }, AUTOSAVE_DEBOUNCE_MS);
+      }, debounceMs);
     },
     [cancelAutosave, persistProjectImmediate],
   );
@@ -225,8 +228,11 @@ export function useProjectTransactionGateway({
           options.safetySnapshot.label,
           options.safetySnapshot.reason ?? 'auto_before_batch',
         );
+        const maxSnapshots =
+          getCurrentStudioPreferences().persistence.maxSnapshotsPerProject ||
+          MAX_SNAPSHOTS_PER_PROJECT;
         void repoRef.current
-          .saveSnapshot(safetySnap, MAX_SNAPSHOTS_PER_PROJECT)
+          .saveSnapshot(safetySnap, maxSnapshots)
           .then((kept) => {
             onSafetySnapshotSavedRef.current?.(current.id, kept);
           })
