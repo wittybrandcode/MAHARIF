@@ -22,9 +22,12 @@ import {
   glyphHasResolvedArtwork,
 } from '../domain/componentResolver';
 import { computeProjectProgress } from '../domain/projectFactory';
+import {
+  getInventoryCategoryTab,
+  type InventoryCategoryTab,
+} from '../domain/stylisticAlternates';
 import type {
   FontProject,
-  GlyphCategory,
   GlyphDefinition,
   GlyphStatus,
 } from '../domain/types';
@@ -34,6 +37,10 @@ import type {
   InsertTemplatePackResult,
   TemplateInsertMode,
 } from '../domain/arabicOrnamentTemplates';
+import {
+  AddAlternateModal,
+  type AddAlternateSubmission,
+} from './inventory/AddAlternateModal';
 import { InventoryFilterBar } from './inventory/InventoryFilterBar';
 import { InventoryGlyphGrid } from './inventory/InventoryGlyphGrid';
 import { InventoryGlyphTable } from './inventory/InventoryGlyphTable';
@@ -63,6 +70,8 @@ interface GlyphInventoryViewProps {
     templateIds: readonly string[],
     mode: TemplateInsertMode,
   ) => InsertTemplatePackResult | null;
+  onAddCustomGlyphSlot?: (input: AddAlternateSubmission) => GlyphDefinition | null;
+  onRemoveCustomGlyphSlot?: (glyphId: string) => boolean;
 }
 
 export function GlyphInventoryView({
@@ -80,15 +89,21 @@ export function GlyphInventoryView({
   onBatchAutoFix,
   onOpenMergeLatinModal,
   onInsertOrnamentTemplates,
+  onAddCustomGlyphSlot,
+  onRemoveCustomGlyphSlot,
 }: GlyphInventoryViewProps) {
   const { locale, tr } = useUiLocale();
   const isDesktopLg = useMediaQuery('(min-width: 1024px)');
-  const [categoryFilter, setCategoryFilter] = useState<'all' | GlyphCategory>('all');
+  const [categoryFilter, setCategoryFilter] = useState<InventoryCategoryTab>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | GlyphStatus>('all');
   const [rootsOnlyFilter, setRootsOnlyFilter] = useState(false);
   const [search, setSearch] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [templatePacksOpen, setTemplatePacksOpen] = useState(false);
+  const [addAlternateModal, setAddAlternateModal] = useState<{
+    open: boolean;
+    baseGlyphId: string | null;
+  }>({ open: false, baseGlyphId: null });
   const inventoryScrollRef = useRef<HTMLDivElement | null>(null);
   const [inspectorDrawerOpen, setInspectorDrawerOpen] = useState(false);
   const [dragOverGlyphId, setDragOverGlyphId] = useState<string | null>(null);
@@ -113,7 +128,8 @@ export function GlyphInventoryView({
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = { all: project.glyphs.length };
     for (const g of project.glyphs) {
-      counts[g.category] = (counts[g.category] ?? 0) + 1;
+      const tab = getInventoryCategoryTab(g);
+      counts[tab] = (counts[tab] ?? 0) + 1;
     }
     return counts;
   }, [project.glyphs]);
@@ -122,7 +138,9 @@ export function GlyphInventoryView({
     const q = search.trim().toLowerCase();
     return project.glyphs.filter((glyph) => {
       if (rootsOnlyFilter && !isCoreArabicRootGlyph(glyph)) return false;
-      if (categoryFilter !== 'all' && glyph.category !== categoryFilter) return false;
+      if (categoryFilter !== 'all' && getInventoryCategoryTab(glyph) !== categoryFilter) {
+        return false;
+      }
       if (statusFilter !== 'all' && glyph.status !== statusFilter) return false;
       if (!q) return true;
       return (
@@ -275,6 +293,18 @@ export function GlyphInventoryView({
           onOpenTemplatePacksModal={
             onInsertOrnamentTemplates ? () => setTemplatePacksOpen(true) : undefined
           }
+          onOpenAddAlternateModal={
+            onAddCustomGlyphSlot
+              ? () =>
+                  setAddAlternateModal({
+                    open: true,
+                    baseGlyphId:
+                      selectedGlyph && selectedGlyph.category !== 'alternates'
+                        ? selectedGlyph.id
+                        : null,
+                  })
+              : undefined
+          }
           selectedGlyph={selectedGlyph}
           inspectorDrawerOpen={inspectorDrawerOpen}
           onToggleInspectorDrawer={() => setInspectorDrawerOpen((prev) => !prev)}
@@ -401,12 +431,19 @@ export function GlyphInventoryView({
               onSetConfirmRemoveId={setConfirmRemoveId}
               onCloseDrawer={() => setInspectorDrawerOpen(false)}
               onOpenWorkspace={onOpenWorkspace}
+              onSelectGlyph={onSelectGlyph}
               onOpenImportModal={onOpenImportModal}
               onOpenBatchImportModal={onOpenBatchImportModal}
               onRemoveArtwork={onRemoveArtwork}
               onSetGlyphStatus={onSetGlyphStatus}
               onUpdateGlyph={onUpdateGlyph}
               onNumericMetricChange={handleNumericMetricChange}
+              onOpenAddAlternateModal={
+                onAddCustomGlyphSlot
+                  ? (baseGlyphId) => setAddAlternateModal({ open: true, baseGlyphId })
+                  : undefined
+              }
+              onRemoveCustomGlyphSlot={onRemoveCustomGlyphSlot}
             />
           }
         />
@@ -422,12 +459,19 @@ export function GlyphInventoryView({
               onSetConfirmRemoveId={setConfirmRemoveId}
               onCloseDrawer={() => setInspectorDrawerOpen(false)}
               onOpenWorkspace={onOpenWorkspace}
+              onSelectGlyph={onSelectGlyph}
               onOpenImportModal={onOpenImportModal}
               onOpenBatchImportModal={onOpenBatchImportModal}
               onRemoveArtwork={onRemoveArtwork}
               onSetGlyphStatus={onSetGlyphStatus}
               onUpdateGlyph={onUpdateGlyph}
               onNumericMetricChange={handleNumericMetricChange}
+              onOpenAddAlternateModal={
+                onAddCustomGlyphSlot
+                  ? (baseGlyphId) => setAddAlternateModal({ open: true, baseGlyphId })
+                  : undefined
+              }
+              onRemoveCustomGlyphSlot={onRemoveCustomGlyphSlot}
             />
           )}
         </>
@@ -441,6 +485,29 @@ export function GlyphInventoryView({
         onClose={() => setCardContextMenu(null)}
         testId="inventory-context-menu"
       />
+
+      {onAddCustomGlyphSlot && (
+        <AddAlternateModal
+          open={addAlternateModal.open}
+          project={project}
+          initialBaseGlyphId={addAlternateModal.baseGlyphId}
+          onClose={() => setAddAlternateModal({ open: false, baseGlyphId: null })}
+          onCreateAlternate={(input, openInWorkspace) => {
+            const created = onAddCustomGlyphSlot(input);
+            if (!created) return null;
+            setRootsOnlyFilter(false);
+            setStatusFilter('all');
+            setSearch('');
+            setCategoryFilter('alternates');
+            inventoryScrollRef.current?.scrollTo({ top: 0 });
+            onSelectGlyph(created.id);
+            if (openInWorkspace) {
+              onOpenWorkspace(created.id);
+            }
+            return created;
+          }}
+        />
+      )}
 
       {onInsertOrnamentTemplates && (
         <TemplatePacksModal

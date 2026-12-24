@@ -8,6 +8,7 @@ import type {
   GlyphCategory,
   GlyphForm,
   KerningPair,
+  OpenTypeFeatureTag,
   UnitsPerEm,
 } from '../types';
 
@@ -45,7 +46,8 @@ export type FontGlyphMatchMethod =
   | 'gsub_ligature'
   | 'gsub_alternate'
   | 'presentation_form'
-  | 'glyph_name';
+  | 'glyph_name'
+  | 'harfbuzz_probe';
 
 export interface MatchedFontGlyph {
   productionName: string;
@@ -53,6 +55,12 @@ export interface MatchedFontGlyph {
   category: GlyphCategory;
   form: GlyphForm;
   unicode: string | null;
+  openTypeFeature?: OpenTypeFeatureTag | null;
+  arabicName?: string;
+  transliteration?: string;
+  referenceDisplay?: string;
+  baseUnicode?: string | null;
+  isDynamicAlternate?: boolean;
   sourceGlyphIndex: number;
   sourceGlyphName: string;
   matchMethod: FontGlyphMatchMethod;
@@ -67,6 +75,54 @@ export interface MatchedFontGlyph {
   hasWindingIssues: boolean;
   windingFixedFromTrueType: boolean;
   warnings: string[];
+}
+
+export type MissingStudioSlotReason =
+  | 'not_in_font'
+  | 'no_gsub_positional'
+  | 'no_ligature_rule'
+  | 'no_salt_alternate'
+  | 'empty_outline';
+
+export interface MissingStudioSlot {
+  productionName: string;
+  arabicName: string;
+  transliteration: string;
+  baseChar: string;
+  referenceDisplay: string;
+  category: GlyphCategory;
+  form: GlyphForm;
+  unicode: string | null;
+  required: boolean;
+  reason: MissingStudioSlotReason;
+  sourceGlyphName: string | null;
+}
+
+export type SkippedGlyphCategory =
+  | 'arabic_extended'
+  | 'arabic_alternates'
+  | 'arabic_ligatures'
+  | 'latin_and_symbols'
+  | 'helper_or_empty'
+  | 'other_unmapped';
+
+export interface SkippedSourceGlyphSample {
+  glyphIndex: number;
+  name: string;
+  unicode: string | null;
+  contourCount: number;
+}
+
+export interface SkippedSourceGlyphGroup {
+  category: SkippedGlyphCategory;
+  count: number;
+  sampleGlyphs: SkippedSourceGlyphSample[];
+}
+
+export interface FontImportAudit {
+  masterTemplateSlotCount: number;
+  missingStudioSlots: MissingStudioSlot[];
+  skippedSourceCategories: SkippedSourceGlyphGroup[];
 }
 
 export interface FontBinaryInspection {
@@ -88,6 +144,8 @@ export interface FontBinaryInspection {
   kerningPairs: KerningPair[];
   counts: {
     totalMatched: number;
+    arabicMatched: number;
+    latinMatched: number;
     nominal: number;
     positional: number;
     ligatures: number;
@@ -101,6 +159,7 @@ export interface FontBinaryInspection {
   };
   unmappedSourceGlyphsCount: number;
   sampleUnmappedNames: string[];
+  importAudit: FontImportAudit;
 }
 
 export interface FontImportProjectOptions {
@@ -150,6 +209,8 @@ export function createFailedFontInspection(
     kerningPairs: [],
     counts: {
       totalMatched: 0,
+      arabicMatched: 0,
+      latinMatched: 0,
       nominal: 0,
       positional: 0,
       ligatures: 0,
@@ -163,5 +224,10 @@ export function createFailedFontInspection(
     },
     unmappedSourceGlyphsCount: 0,
     sampleUnmappedNames: [],
+    importAudit: {
+      masterTemplateSlotCount: 0,
+      missingStudioSlots: [],
+      skippedSourceCategories: [],
+    },
   };
 }

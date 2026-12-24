@@ -226,6 +226,8 @@ function fmtNum(n: number): string {
 export function extractGlyphContours(
   otGlyph: opentypeNamespace.Glyph,
   coordScale: number,
+  offsetX = 0,
+  offsetY = 0,
 ): {
   pathData: string[];
   openContours: number;
@@ -235,7 +237,8 @@ export function extractGlyphContours(
     return { pathData: [], openContours: 0 };
   }
 
-  const s = (n: number) => fmtNum(n * coordScale);
+  const sx = (n: number) => fmtNum((n + offsetX) * coordScale);
+  const sy = (n: number) => fmtNum((n + offsetY) * coordScale);
   const contours: string[] = [];
   let parts: string[] = [];
   let hasSegments = false;
@@ -257,27 +260,27 @@ export function extractGlyphContours(
   for (const cmd of cmds) {
     if (cmd.type === 'M') {
       flushContour();
-      parts.push(`M ${s(cmd.x)} ${s(cmd.y)}`);
+      parts.push(`M ${sx(cmd.x)} ${sy(cmd.y)}`);
     } else if (cmd.type === 'L') {
       if (parts.length === 0) {
-        parts.push(`M ${s(cmd.x)} ${s(cmd.y)}`);
+        parts.push(`M ${sx(cmd.x)} ${sy(cmd.y)}`);
       } else {
-        parts.push(`L ${s(cmd.x)} ${s(cmd.y)}`);
+        parts.push(`L ${sx(cmd.x)} ${sy(cmd.y)}`);
         hasSegments = true;
       }
     } else if (cmd.type === 'Q') {
       if (parts.length === 0) {
-        parts.push(`M ${s(cmd.x)} ${s(cmd.y)}`);
+        parts.push(`M ${sx(cmd.x)} ${sy(cmd.y)}`);
       } else {
-        parts.push(`Q ${s(cmd.x1)} ${s(cmd.y1)} ${s(cmd.x)} ${s(cmd.y)}`);
+        parts.push(`Q ${sx(cmd.x1)} ${sy(cmd.y1)} ${sx(cmd.x)} ${sy(cmd.y)}`);
         hasSegments = true;
       }
     } else if (cmd.type === 'C') {
       if (parts.length === 0) {
-        parts.push(`M ${s(cmd.x)} ${s(cmd.y)}`);
+        parts.push(`M ${sx(cmd.x)} ${sy(cmd.y)}`);
       } else {
         parts.push(
-          `C ${s(cmd.x1)} ${s(cmd.y1)} ${s(cmd.x2)} ${s(cmd.y2)} ${s(cmd.x)} ${s(cmd.y)}`,
+          `C ${sx(cmd.x1)} ${sy(cmd.y1)} ${sx(cmd.x2)} ${sy(cmd.y2)} ${sx(cmd.x)} ${sy(cmd.y)}`,
         );
         hasSegments = true;
       }
@@ -331,6 +334,127 @@ export function enumerateGsubScriptLanguages(
   return pairs;
 }
 
+const PRODUCTION_NAME_TO_PRESENTATION_HEX = new Map<string, string>(
+  Object.entries(PRESENTATION_FORM_TO_PRODUCTION_NAME).map(([cpStr, prodName]) => [
+    prodName,
+    Number(cpStr).toString(16).toUpperCase().padStart(4, '0'),
+  ]),
+);
+
+const EXTRA_PRODUCTION_NAME_ALIASES: Record<string, readonly string[]> = {
+  lam_alef: [
+    'lam_alef-ar',
+    'lam-ar_alef-ar',
+    'lam_alef_ar',
+    'lamalef',
+    'lamalef-ar',
+    'lamalef.isol',
+    'lam_alef.isol',
+    'lam_alef-ar.isol',
+    'lam.init_alef.fina',
+    'lam-ar.init_alef-ar.fina',
+    'lam_init_alef_fina',
+    'uni0644_uni0627',
+    'uni0644.init_uni0627.fina',
+    'uni0644_uni0627.isol',
+    'unifefb',
+    'unifefb.isol',
+    'la-ar',
+    'la.isol',
+  ],
+  'lam_alef.fina': [
+    'lam_alef-ar.fina',
+    'lam-ar_alef-ar.fina',
+    'lam_alef.fina-ar',
+    'lam_alef_ar.fina',
+    'lam_alef_fina',
+    'lamalef.fina',
+    'lamalef-ar.fina',
+    'lamalef_fina',
+    'lam.medi_alef.fina',
+    'lam-ar.medi_alef-ar.fina',
+    'lam_medi_alef_fina',
+    'uni0644_uni0627.fina',
+    'uni0644_uni0627_fina',
+    'uni0644.medi_uni0627.fina',
+    'uni06440627.fina',
+    'uni06440627_fina',
+    'unifefc',
+    'unifefc.fina',
+    'la-ar.fina',
+    'la.fina',
+  ],
+  lam_alefMadda: [
+    'lam_alefmadda-ar',
+    'lam-ar_alefmadda-ar',
+    'lam_alefmadda.isol',
+    'lam.init_alefmadda.fina',
+    'lam-ar.init_alefmadda-ar.fina',
+    'uni0644_uni0622',
+    'uni0644.init_uni0622.fina',
+    'unifef5',
+    'unifef5.isol',
+  ],
+  'lam_alefMadda.fina': [
+    'lam_alefmadda-ar.fina',
+    'lam-ar_alefmadda-ar.fina',
+    'lam_alefmadda.fina-ar',
+    'lam.medi_alefmadda.fina',
+    'lam-ar.medi_alefmadda-ar.fina',
+    'uni0644_uni0622.fina',
+    'uni0644.medi_uni0622.fina',
+    'uni06440622.fina',
+    'unifef6',
+    'unifef6.fina',
+  ],
+  lam_alefHamzaAbove: [
+    'lam_alefhamzaabove-ar',
+    'lam-ar_alefhamzaabove-ar',
+    'lam_alefhamzaabove.isol',
+    'lam.init_alefhamzaabove.fina',
+    'lam-ar.init_alefhamzaabove-ar.fina',
+    'uni0644_uni0623',
+    'uni0644.init_uni0623.fina',
+    'unifef7',
+    'unifef7.isol',
+  ],
+  'lam_alefHamzaAbove.fina': [
+    'lam_alefhamzaabove-ar.fina',
+    'lam-ar_alefhamzaabove-ar.fina',
+    'lam_alefhamzaabove.fina-ar',
+    'lam.medi_alefhamzaabove.fina',
+    'lam-ar.medi_alefhamzaabove-ar.fina',
+    'uni0644_uni0623.fina',
+    'uni0644.medi_uni0623.fina',
+    'uni06440623.fina',
+    'unifef8',
+    'unifef8.fina',
+  ],
+  lam_alefHamzaBelow: [
+    'lam_alefhamzabelow-ar',
+    'lam-ar_alefhamzabelow-ar',
+    'lam_alefhamzabelow.isol',
+    'lam.init_alefhamzabelow.fina',
+    'lam-ar.init_alefhamzabelow-ar.fina',
+    'uni0644_uni0625',
+    'uni0644.init_uni0625.fina',
+    'unifef9',
+    'unifef9.isol',
+  ],
+  'lam_alefHamzaBelow.fina': [
+    'lam_alefhamzabelow-ar.fina',
+    'lam-ar_alefhamzabelow-ar.fina',
+    'lam_alefhamzabelow.fina-ar',
+    'lam.medi_alefhamzabelow.fina',
+    'lam-ar.medi_alefhamzabelow-ar.fina',
+    'uni0644_uni0625.fina',
+    'uni0644.medi_uni0625.fina',
+    'uni06440625.fina',
+    'unifefa',
+    'unifefa.fina',
+  ],
+};
+
 export function collectFontNameAliasesForSlot(slot: GlyphDefinition): string[] {
   const prod = slot.productionName;
   const aliases = new Set<string>([prod.toLowerCase()]);
@@ -338,11 +462,24 @@ export function collectFontNameAliasesForSlot(slot: GlyphDefinition): string[] {
   const dotIdx = prod.indexOf('.');
   const base = dotIdx === -1 ? prod : prod.slice(0, dotIdx);
   const suffix = dotIdx === -1 ? '' : prod.slice(dotIdx);
+  const bareSuffix = suffix ? suffix.slice(1) : '';
 
   aliases.add(`${base}-ar${suffix}`.toLowerCase());
   if (suffix) {
-    aliases.add(`${base}_${suffix.slice(1)}`.toLowerCase());
-    aliases.add(`${base}-ar_${suffix.slice(1)}`.toLowerCase());
+    aliases.add(`${base}${suffix}-ar`.toLowerCase());
+    aliases.add(`${base}_${bareSuffix}`.toLowerCase());
+    aliases.add(`${base}-ar_${bareSuffix}`.toLowerCase());
+  }
+
+  // Presentation Forms-B glyph name aliases (e.g. `uniFEFC`, `uFEFC`, `uniFE91`) for modern
+  // professional fonts that drop U+FE80..U+FEFC from `cmap` while keeping AGL/FontForge names.
+  const presHex = PRODUCTION_NAME_TO_PRESENTATION_HEX.get(prod);
+  if (presHex) {
+    aliases.add(`uni${presHex}`.toLowerCase());
+    aliases.add(`u${presHex}`.toLowerCase());
+    if (suffix) {
+      aliases.add(`uni${presHex}${suffix}`.toLowerCase());
+    }
   }
 
   const hexSource = slot.unicode ?? slot.baseUnicode;
@@ -351,6 +488,10 @@ export function collectFontNameAliasesForSlot(slot: GlyphDefinition): string[] {
     const hex4 = cp.toString(16).toUpperCase().padStart(4, '0');
     aliases.add(`uni${hex4}${suffix}`.toLowerCase());
     aliases.add(`u${hex4}${suffix}`.toLowerCase());
+    if (bareSuffix) {
+      aliases.add(`uni${hex4}_${bareSuffix}`.toLowerCase());
+      aliases.add(`u${hex4}_${bareSuffix}`.toLowerCase());
+    }
   }
 
   if (slot.ligatureComponents && slot.ligatureComponents.length === 2) {
@@ -360,6 +501,18 @@ export function collectFontNameAliasesForSlot(slot: GlyphDefinition): string[] {
       const h1 = c1.toString(16).toUpperCase().padStart(4, '0');
       const h2 = c2.toString(16).toUpperCase().padStart(4, '0');
       aliases.add(`uni${h1}${h2}${suffix}`.toLowerCase());
+      aliases.add(`uni${h1}_uni${h2}${suffix}`.toLowerCase());
+      if (bareSuffix) {
+        aliases.add(`uni${h1}${h2}_${bareSuffix}`.toLowerCase());
+        aliases.add(`uni${h1}_uni${h2}_${bareSuffix}`.toLowerCase());
+      }
+    }
+  }
+
+  const extra = EXTRA_PRODUCTION_NAME_ALIASES[prod];
+  if (extra) {
+    for (const item of extra) {
+      aliases.add(item.toLowerCase());
     }
   }
 

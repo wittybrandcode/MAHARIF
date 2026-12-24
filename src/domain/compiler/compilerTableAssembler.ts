@@ -146,6 +146,9 @@ export function assembleAndFinalizeSfnt(params: {
   const upsertTables: Record<string, Uint8Array> = {};
   const advancedGsub = buildAdvancedGsubTable({
     singles: gsubRules.gsubSingles,
+    localizedSingles: gsubRules.gsubLocalizedSingles,
+    multiples: gsubRules.gsubMultiples,
+    alternates: gsubRules.gsubAlternates,
     ligatures: gsubRules.gsubLigatures,
     contextual: gsubRules.gsubContextual,
   });

@@ -2,7 +2,8 @@ import { buildGlyphLookupMap, glyphHasResolvedArtwork } from './componentResolve
 import { resolvePreviewDisplayLayersForComposite } from './previewPathResolver';
 import { computeCffHintMetrics } from './sfnt/gaspWriter';
 import { inferWeightClassFromStyleName } from './sfnt/os2AndHeadPatcher';
-import type { FontProject, GlyphDefinition } from './types';
+import { getActiveStylisticSetTags } from './stylisticAlternates';
+import type { FontProject, GlyphDefinition, StylisticSetTag } from './types';
 
 export const COMMERCIAL_WATERFALL_PT_SIZES = [8, 10, 12, 14, 18, 24, 36, 48, 72, 96] as const;
 
@@ -122,6 +123,10 @@ interface FeatureShowcaseRow {
 
 function buildFeatureShowcaseRows(project: FontProject): FeatureShowcaseRow[] {
   const ssLabels = project.shapingConfig.stylisticSetLabels ?? {};
+  const activeSs = getActiveStylisticSetTags(project);
+  const specimenSsTags: StylisticSetTag[] = Array.from(
+    new Set<StylisticSetTag>(['ss01', 'ss02', 'ss03', 'ss04', 'ss05', ...activeSs]),
+  );
   return [
     {
       tag: 'calt',
@@ -158,7 +163,7 @@ function buildFeatureShowcaseRows(project: FontProject): FeatureShowcaseRow[] {
       sample: 'دار رادار وادي أدوار أرزاق 2026',
       defaultOn: true,
     },
-    ...(['ss01', 'ss02', 'ss03', 'ss04', 'ss05'] as const).map((tag) => ({
+    ...specimenSsTags.map((tag) => ({
       tag,
       labelEn: ssLabels[tag]?.trim() || `Stylistic Set ${tag.slice(2)}`,
       labelAr: ssLabels[tag]?.trim() || `المجموعة الأسلوبية ${tag.slice(2)}`,
@@ -607,7 +612,7 @@ export function buildCommercialSpecimenHtml(
     </section>
 
     <section class="section page-break">
-      <h2 class="section-title">${locale === 'ar' ? 'استعراض ميزات OpenType (calt / rlig / liga / dlig / kern / ss01–ss05)' : 'OpenType Feature Showcase'}</h2>
+      <h2 class="section-title">${locale === 'ar' ? 'استعراض ميزات OpenType العربية الكاملة (locl / ccmp / calt / clig / swsh / jalt / ss01–ss20 / cv01–cv99)' : 'Full Arabic OpenType Feature Showcase'}</h2>
       <div class="features-grid">
         ${featureProofCardsHtml}
       </div>

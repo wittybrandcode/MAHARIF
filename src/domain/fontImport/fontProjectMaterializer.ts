@@ -59,8 +59,13 @@ export function summarizeFontInspectionCoverageAndCounts(
     alternates: hasAlternates,
   };
 
+  const latinMatched = matchedGlyphs.filter((g) => LATIN_COMPANION_BY_NAME.has(g.productionName)).length;
+  const arabicMatched = Math.max(0, matchedGlyphs.length - latinMatched);
+
   const counts: FontBinaryInspection['counts'] = {
     totalMatched: matchedGlyphs.length,
+    arabicMatched,
+    latinMatched,
     nominal: matchedGlyphs.filter(
       (g) => g.unicode !== null && (g.category === 'arabic_letters' || g.category === 'hamza_forms'),
     ).length,
@@ -114,7 +119,11 @@ export function buildProjectFromFontInspection(
       ? inspection.detectedCoverage
       : getCoveragePresetConfig(coverageMode);
 
-  const inventory = generateArabicGlyphInventory(coverage, inspection.metrics, now);
+  const inventory = generateArabicGlyphInventory(
+    { ...coverage, alternates: false },
+    inspection.metrics,
+    now,
+  );
   const matchedByName = new Map(
     inspection.matchedGlyphs.map((item) => [item.productionName, item]),
   );
@@ -194,8 +203,116 @@ export function buildProjectFromFontInspection(
     return populatedSlot;
   });
 
-  // Preserve merged Latin companion glyphs (A-Z, a-z, 0-9, ASCII punctuation) on round-trip
+  // Materialize all discovered Arabic stylistic alternates (`salt`, `ss01`..`ss20`, and `aalt`) dynamically,
+  // without forcing empty optional alternate slots that do not exist in the source font.
   const existingProductionNames = new Set(glyphs.map((g) => g.productionName));
+  let materializedAlternatesCount = 0;
+
+  if (coverage.alternates) {
+    const baseByCharAndForm = new Map<string, GlyphDefinition>();
+    for (const g of glyphs) {
+      if (g.category !== 'alternates') {
+        baseByCharAndForm.set(`${g.baseChar}|${g.form}`, g);
+      }
+    }
+
+    for (const imported of inspection.matchedGlyphs) {
+      if (existingProductionNames.has(imported.productionName)) continue;
+      if (imported.category !== 'alternates' || imported.unicode !== null) continue;
+      if (imported.normalizedPathData.length === 0) continue;
+
+      const status: GlyphStatus =
+        imported.warnings.length > 0
+          ? 'needs_review'
+          : markCleanAsReady
+            ? 'ready'
+            : 'imported';
+      const viewBoxWidth = Math.max(
+        100,
+        imported.advanceWidth,
+        Math.round(imported.boundsInFontUnits.maxX),
+      );
+      const rawSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${viewBoxWidth} ${upm}">${imported.normalizedPathData
+        .map((d) => `<path d="${d}" fill-rule="nonzero" />`)
+        .join('')}</svg>`;
+
+      const slug = imported.productionName.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+      const glyphId = `glyph_alt_${slug}_${imported.sourceGlyphIndex}`;
+      const baseGlyph = baseByCharAndForm.get(`${imported.baseChar}|${imported.form}`);
+      const featureTag = imported.openTypeFeature ?? 'salt';
+      const validationIssues: ValidationIssue[] = imported.warnings.map((msg, idx) => ({
+        id: `font_warn_${glyphId}_${idx}`,
+        severity: 'warning',
+        category: 'outline',
+        code: 'FONT_BINARY_IMPORT_WARNING',
+        message: msg,
+        remediation: 'Inspect the imported outline in Glyph Workspace and verify contour closure/winding.',
+        glyphId,
+        productionName: imported.productionName,
+      }));
+
+      const altSlot: GlyphDefinition = {
+        id: glyphId,
+        productionName: imported.productionName,
+        category: 'alternates',
+        baseChar: imported.baseChar,
+        referenceDisplay: imported.referenceDisplay ?? baseGlyph?.referenceDisplay ?? imported.baseChar,
+        unicode: null,
+        baseUnicode: imported.baseUnicode ?? baseGlyph?.baseUnicode ?? baseGlyph?.unicode ?? null,
+        arabicName: imported.arabicName ?? `بديل ${imported.productionName}`,
+        transliteration: imported.transliteration ?? imported.productionName,
+        joiningType: baseGlyph?.joiningType ?? 'dual',
+        form: imported.form,
+        openTypeFeature: featureTag,
+        required: false,
+        status,
+        asset: {
+          id: `asset_${Date.now().toString(36)}_${imported.sourceGlyphIndex}_${Math.random()
+            .toString(36)
+            .slice(2, 6)}`,
+          originalFilename: `${inspection.filename}#${imported.sourceGlyphName}`,
+          importedAt: now,
+          rawSvg,
+          normalizedPathData: imported.normalizedPathData,
+          fillRule: 'nonzero',
+          viewBox: {
+            x: 0,
+            y: 0,
+            width: viewBoxWidth,
+            height: upm,
+          },
+          boundsInFontUnits: imported.boundsInFontUnits,
+          warnings: imported.warnings,
+        },
+        components: [],
+        metrics: {
+          advanceWidth: imported.advanceWidth,
+          leftSideBearing: imported.leftSideBearing,
+          rightSideBearing: imported.rightSideBearing,
+          offsetX: 0,
+          offsetY: 0,
+          scaleX: 1,
+          scaleY: 1,
+          lockAspectRatio: true,
+        },
+        anchors: [],
+        guides: [],
+        validationIssues,
+        notes: `Imported ${featureTag} alternate from ${inspection.filename} (${imported.sourceGlyphName}, ${imported.matchMethod}).`,
+        updatedAt: now,
+      };
+
+      if (autoGenerateAnchors && altSlot.asset) {
+        altSlot.anchors = buildMissingRecommendedAnchors(altSlot, inspection.metrics);
+      }
+
+      glyphs.push(altSlot);
+      existingProductionNames.add(imported.productionName);
+      materializedAlternatesCount += 1;
+    }
+  }
+
+  // Preserve merged Latin companion glyphs (A-Z, a-z, 0-9, ASCII punctuation) on round-trip
   for (const imported of inspection.matchedGlyphs) {
     if (existingProductionNames.has(imported.productionName)) continue;
     const latinSpec = LATIN_COMPANION_BY_NAME.get(imported.productionName);
@@ -297,7 +414,11 @@ export function buildProjectFromFontInspection(
       `Imported from ${inspection.filename} (${inspection.outlineFormat.toUpperCase()}, ${inspection.rawUnitsPerEm} UPM, ${inspection.counts.totalMatched} mapped Arabic slots).`,
   };
 
-  const hasAlternatesInInventory = coverage.alternates;
+  const hasAlternatesInInventory = materializedAlternatesCount > 0;
+  const finalCoverage: CoverageConfig = {
+    ...coverage,
+    alternates: hasAlternatesInInventory,
+  };
   const project: FontProject = {
     id: generateProjectId(),
     schemaVersion: PROJECT_SCHEMA_VERSION,
@@ -306,21 +427,22 @@ export function buildProjectFromFontInspection(
     archived: false,
     metadata,
     metrics: inspection.metrics,
-    coverage,
+    coverage: finalCoverage,
     glyphs,
     userGuides: [],
     snapPreferences: createDefaultSnapPreferences(inspection.metrics.unitsPerEm),
     shapingConfig: {
       preset:
-        coverage.diacritics && coverage.ligatures
+        finalCoverage.diacritics && finalCoverage.ligatures
           ? 'editorial_arabic'
           : 'standard_arabic',
       enablePositionalForms: true,
-      enableMandatoryLamAlef: coverage.ligatures,
-      enableMarkToBase: coverage.diacritics,
-      enableMarkToMark: coverage.diacritics,
+      enableMandatoryLamAlef: finalCoverage.ligatures,
+      enableMarkToBase: finalCoverage.diacritics,
+      enableMarkToMark: finalCoverage.diacritics,
       enableCursiveAttachment: false,
       enableStylisticAlternates: hasAlternatesInInventory,
+      enableAccessAllAlternates: true,
     },
     kerningPairs: importKerningPairs ? inspection.kerningPairs : [],
     kerningClasses: [],

@@ -1,10 +1,18 @@
 import { glyphHasResolvedArtwork } from '../componentResolver';
 import type {
+  GsubAlternateRuleInput,
   GsubContextualRuleInput,
   GsubLigatureRuleInput,
+  GsubLocalizedSingleRuleInput,
+  GsubMultipleRuleInput,
   GsubSingleRuleInput,
 } from '../sfntTableWriters';
 import { parseCustomFea } from '../shaping/customFeaParser';
+import {
+  isCharacterVariantTag,
+  isDecorativeAlternateTag,
+  isStylisticSetTag,
+} from '../stylisticAlternates';
 import type { FontProject, GlyphDefinition } from '../types';
 
 const LIGATURE_BASE_PAIRS: Array<{
@@ -21,6 +29,9 @@ const LIGATURE_BASE_PAIRS: Array<{
 
 export interface CollectedGsubRules {
   gsubSingles: GsubSingleRuleInput[];
+  gsubLocalizedSingles: GsubLocalizedSingleRuleInput[];
+  gsubMultiples: GsubMultipleRuleInput[];
+  gsubAlternates: GsubAlternateRuleInput[];
   gsubLigatures: GsubLigatureRuleInput[];
   gsubContextual: GsubContextualRuleInput[];
   gsubRulesCount: number;
@@ -46,9 +57,14 @@ export function collectGsubRules(params: {
   let gsubRulesCount = 0;
   const sc = project.shapingConfig;
   const seenSingles = new Set<string>();
+  const seenLocalized = new Set<string>();
+  const seenMultiples = new Set<string>();
   const seenLigatures = new Set<string>();
   const seenContextual = new Set<string>();
   const gsubSingles: GsubSingleRuleInput[] = [];
+  const gsubLocalizedSingles: GsubLocalizedSingleRuleInput[] = [];
+  const gsubMultiples: GsubMultipleRuleInput[] = [];
+  const gsubAlternates: GsubAlternateRuleInput[] = [];
   const gsubLigatures: GsubLigatureRuleInput[] = [];
   const gsubContextual: GsubContextualRuleInput[] = [];
 
@@ -58,6 +74,45 @@ export function collectGsubRules(params: {
     if (seenSingles.has(key)) return;
     seenSingles.add(key);
     gsubSingles.push({ feature, sub, by });
+    gsubRulesCount += 1;
+  };
+
+  const addLocalizedSingleRule = (
+    languageTag: string,
+    sub: number | undefined,
+    by: number | undefined,
+  ) => {
+    if (!sub || !by || sub <= 0 || by <= 0 || sub === by) return;
+    const key = `${languageTag}:${sub}:${by}`;
+    if (seenLocalized.has(key)) return;
+    seenLocalized.add(key);
+    gsubLocalizedSingles.push({ languageTag, sub, by });
+    gsubRulesCount += 1;
+  };
+
+  const addMultipleRule = (
+    feature: string,
+    sub: number | undefined,
+    by: number[],
+  ) => {
+    if (!sub || sub <= 0 || by.length < 2 || by.some((gid) => !gid || gid <= 0)) return;
+    const key = `${feature}:${sub}:${by.join(',')}`;
+    if (seenMultiples.has(key)) return;
+    seenMultiples.add(key);
+    gsubMultiples.push({ feature, sub, by: [...by] });
+    gsubRulesCount += 1;
+  };
+
+  const addAlternateRule = (feature: string, sub: number | undefined, by: number[]) => {
+    if (!sub || sub <= 0) return;
+    const uniqueAlts: number[] = [];
+    for (const gid of by) {
+      if (gid > 0 && gid !== sub && !uniqueAlts.includes(gid)) {
+        uniqueAlts.push(gid);
+      }
+    }
+    if (uniqueAlts.length === 0) return;
+    gsubAlternates.push({ feature, sub, by: uniqueAlts });
     gsubRulesCount += 1;
   };
 
@@ -93,6 +148,46 @@ export function collectGsubRules(params: {
     gsubContextual.push({ feature, backtrack, target, lookahead, replacement });
     gsubRulesCount += 1;
   };
+
+  // Phase 2: Localization (`locl` with `dflt`, `ARA `, `FAR `, `URD `, `SND `, `KSH `)
+  if (sc.enableLocalization !== false) {
+    for (const loc of sc.localizationRules ?? []) {
+      if (!loc.enabled) continue;
+      addLocalizedSingleRule(
+        loc.languageTag,
+        glyphIndexByName.get(loc.targetGlyphName),
+        glyphIndexByName.get(loc.replacementGlyphName),
+      );
+    }
+  }
+
+  // Phase 2: Glyph Composition / Decomposition (`ccmp` — LookupType 4 compose, LookupType 2 decompose, LookupType 1 single)
+  if (sc.enableGlyphComposition !== false) {
+    for (const comp of sc.compositionRules ?? []) {
+      if (!comp.enabled) continue;
+      const inIds = comp.inputGlyphNames
+        .map((name) => glyphIndexByName.get(name))
+        .filter((gid): gid is number => gid !== undefined && gid > 0);
+      const outIds = comp.outputGlyphNames
+        .map((name) => glyphIndexByName.get(name))
+        .filter((gid): gid is number => gid !== undefined && gid > 0);
+      if (
+        inIds.length !== comp.inputGlyphNames.length ||
+        outIds.length !== comp.outputGlyphNames.length
+      ) {
+        continue;
+      }
+      if (comp.mode === 'compose') {
+        if (inIds.length >= 2 && outIds.length === 1) {
+          addLigatureRule('ccmp', inIds, outIds[0]);
+        } else if (inIds.length === 1 && outIds.length === 1) {
+          addSingleRule('ccmp', inIds[0], outIds[0]);
+        }
+      } else if (comp.mode === 'decompose' && inIds.length === 1 && outIds.length >= 2) {
+        addMultipleRule('ccmp', inIds[0], outIds);
+      }
+    }
+  }
 
   if (sc.enablePositionalForms) {
     for (const slot of exportedSlots) {
@@ -167,7 +262,7 @@ export function collectGsubRules(params: {
     }
   }
 
-  // Custom 2–4 glyph ligatures (rlig, liga, dlig)
+  // Custom 2–4 glyph ligatures (`rlig`, `liga`, `dlig`, `clig`)
   const allowDlig = sc.enableDiscretionaryLigatures ?? true;
   for (const lig of sc.customLigatures ?? []) {
     if (!lig.enabled) continue;
@@ -180,8 +275,19 @@ export function collectGsubRules(params: {
     addLigatureRule(lig.featureTag, compIds, byId);
   }
 
-  // Contextual alternates & stylistic sets (`calt`, `ss01`..`ss05`) via LookupType 6 Format 3
+  // Contextual alternates, swashes & stylistic/variant sets (`calt`, `cswh`, `ss01`..`ss20`, `cv01`..`cv99`)
   const allowCalt = sc.enableContextualAlternates ?? true;
+  const aaltByTarget = new Map<number, number[]>();
+  const recordAaltCandidate = (targetIdx: number | undefined, altIdx: number | undefined) => {
+    if (!targetIdx || !altIdx || targetIdx <= 0 || altIdx <= 0 || targetIdx === altIdx) return;
+    const bucket = aaltByTarget.get(targetIdx);
+    if (bucket) {
+      if (!bucket.includes(altIdx)) bucket.push(altIdx);
+    } else {
+      aaltByTarget.set(targetIdx, [altIdx]);
+    }
+  };
+
   for (const ctx of sc.contextualRules ?? []) {
     if (!ctx.enabled) continue;
     if (ctx.featureTag === 'calt' && !allowCalt) continue;
@@ -200,31 +306,40 @@ export function collectGsubRules(params: {
     const targetId = glyphIndexByName.get(ctx.targetGlyphName);
     const replId = glyphIndexByName.get(ctx.replacementGlyphName);
     addContextualRule(ctx.featureTag, backtrackIds, targetId, lookaheadIds, replId);
+    recordAaltCandidate(targetId, replId);
   }
 
-  // Alternate slots (`salt` and standalone `ss01`..`ss05` alternate slots)
-  // Exclude `calt` alternates and `ss01..ss05` alternates that are driven by contextual rules
-  const contextualSsReplacements = new Set<string>();
+  // Alternate slots (`salt`, `swsh`, `jalt`, `titl`, `ornm`, `rand`, `ss01`..`ss20`, `cv01`..`cv99`)
+  // Multiple alternates under the same (featureTag, targetGlyph) emit LookupType 3 Format 1;
+  // `rand` always emits LookupType 3 Format 1 per OpenType spec; single alternates emit LookupType 1 Format 2.
+  const contextualFeatureReplacements = new Set<string>();
   for (const ctx of sc.contextualRules ?? []) {
-    if (ctx.enabled && ctx.featureTag.startsWith('ss')) {
-      contextualSsReplacements.add(`${ctx.featureTag}|${ctx.replacementGlyphName}`);
+    if (
+      ctx.enabled &&
+      (isStylisticSetTag(ctx.featureTag) || isCharacterVariantTag(ctx.featureTag))
+    ) {
+      contextualFeatureReplacements.add(`${ctx.featureTag}|${ctx.replacementGlyphName}`);
     }
   }
+
+  const standaloneAlternates = new Map<
+    string,
+    { featureTag: string; targetIdx: number; altGids: number[] }
+  >();
+
   for (const slot of exportedSlots) {
     if (slot.category !== 'alternates' || slot.unicode !== null) continue;
-    const isStylisticSet =
-      slot.openTypeFeature === 'ss01' ||
-      slot.openTypeFeature === 'ss02' ||
-      slot.openTypeFeature === 'ss03' ||
-      slot.openTypeFeature === 'ss04' ||
-      slot.openTypeFeature === 'ss05';
-    const isSaltAlternate = !slot.openTypeFeature || slot.openTypeFeature === 'salt';
-    if (!isStylisticSet && !isSaltAlternate) continue;
+    const f = slot.openTypeFeature;
+    const isStylisticSet = isStylisticSetTag(f);
+    const isCharVariant = isCharacterVariantTag(f);
+    const isDecorative = isDecorativeAlternateTag(f);
+    const isSaltAlternate = !f || f === 'salt';
+    if (!isStylisticSet && !isCharVariant && !isDecorative && !isSaltAlternate) continue;
     if (isSaltAlternate && !sc.enableStylisticAlternates) continue;
     if (
-      isStylisticSet &&
-      slot.openTypeFeature &&
-      contextualSsReplacements.has(`${slot.openTypeFeature}|${slot.productionName}`)
+      (isStylisticSet || isCharVariant) &&
+      f &&
+      contextualFeatureReplacements.has(`${f}|${slot.productionName}`)
     ) {
       continue;
     }
@@ -238,8 +353,39 @@ export function collectGsubRules(params: {
     );
     if (!targetSlot) continue;
     const targetIdx = glyphIndexByName.get(targetSlot.productionName);
-    const featureTag = isStylisticSet && slot.openTypeFeature ? slot.openTypeFeature : 'salt';
-    addSingleRule(featureTag, targetIdx, altIdx);
+    if (!targetIdx || !altIdx || targetIdx <= 0 || altIdx <= 0 || targetIdx === altIdx) continue;
+
+    const featureTag =
+      (isStylisticSet || isCharVariant || isDecorative) && f ? f : 'salt';
+    const groupKey = `${featureTag}:${targetIdx}`;
+    const existingGroup = standaloneAlternates.get(groupKey);
+    if (existingGroup) {
+      if (!existingGroup.altGids.includes(altIdx)) {
+        existingGroup.altGids.push(altIdx);
+      }
+    } else {
+      standaloneAlternates.set(groupKey, {
+        featureTag,
+        targetIdx,
+        altGids: [altIdx],
+      });
+    }
+    recordAaltCandidate(targetIdx, altIdx);
+  }
+
+  for (const group of standaloneAlternates.values()) {
+    if (group.featureTag === 'rand' || group.altGids.length > 1) {
+      addAlternateRule(group.featureTag, group.targetIdx, group.altGids);
+    } else if (group.altGids.length === 1) {
+      addSingleRule(group.featureTag, group.targetIdx, group.altGids[0]);
+    }
+  }
+
+  // Automatic OpenType `aalt` (Access All Alternates, LookupType 3 Format 1)
+  if (sc.enableAccessAllAlternates !== false && aaltByTarget.size > 0) {
+    for (const [targetIdx, altGids] of aaltByTarget.entries()) {
+      addAlternateRule('aalt', targetIdx, altGids);
+    }
   }
 
   // Wave 4: Custom OpenType FEA source rules (`single`, `ligature`, `contextual`, `ignore sub`)
@@ -312,5 +458,13 @@ export function collectGsubRules(params: {
     }
   }
 
-  return { gsubSingles, gsubLigatures, gsubContextual, gsubRulesCount };
+  return {
+    gsubSingles,
+    gsubLocalizedSingles,
+    gsubMultiples,
+    gsubAlternates,
+    gsubLigatures,
+    gsubContextual,
+    gsubRulesCount,
+  };
 }

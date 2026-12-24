@@ -472,6 +472,34 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     updateKerningClasses: slotActions.updateKerningClasses,
     updateGlyphSlot: slotActions.updateGlyphSlot,
     addCustomGlyphSlot: slotActions.addCustomGlyphSlot,
+    removeCustomGlyphSlot: (glyphId: string) => {
+      const current = projectsRef.current.find((p) => p.id === activeProjectIdRef.current) ?? null;
+      const target = current?.glyphs.find((g) => g.id === glyphId) ?? null;
+      const removed = slotActions.removeCustomGlyphSlot(glyphId);
+      if (removed && current) {
+        const projId = current.id;
+        setOpenTabsByProject((prev) => ({
+          ...prev,
+          [projId]: (prev[projId] ?? []).filter((id) => id !== glyphId),
+        }));
+        if (selectedGlyphId === glyphId) {
+          const fallback =
+            (target
+              ? current.glyphs.find(
+                  (g) =>
+                    g.id !== glyphId &&
+                    g.category !== 'alternates' &&
+                    g.baseChar === target.baseChar &&
+                    g.form === target.form,
+                )
+              : null) ??
+            current.glyphs.find((g) => g.id !== glyphId) ??
+            null;
+          setSelectedGlyphId(fallback?.id ?? null);
+        }
+      }
+      return removed;
+    },
     insertOrnamentTemplates: slotActions.insertOrnamentTemplates,
     applySmartDotComponents: slotActions.applySmartDotComponents,
     updateUserGuides: slotActions.updateUserGuides,

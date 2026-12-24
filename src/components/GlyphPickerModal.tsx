@@ -20,7 +20,11 @@ import {
 } from '@phosphor-icons/react';
 import { GLYPH_FORM_LABELS } from '../domain/arabicInventory';
 import { buildGlyphLookupMap, glyphHasResolvedArtwork } from '../domain/componentResolver';
-import type { FontProject, GlyphCategory, GlyphDefinition, NavigationSection } from '../domain/types';
+import {
+  getInventoryCategoryTab,
+  type InventoryCategoryTab,
+} from '../domain/stylisticAlternates';
+import type { FontProject, GlyphDefinition, NavigationSection } from '../domain/types';
 import {
   localizeGlyphCategory,
   localizeGlyphForm,
@@ -58,7 +62,7 @@ interface StudioCommandItem {
   run: () => void;
 }
 
-const CATEGORIES: Array<'all' | GlyphCategory> = [
+const CATEGORIES: InventoryCategoryTab[] = [
   'all',
   'arabic_letters',
   'hamza_forms',
@@ -67,6 +71,7 @@ const CATEGORIES: Array<'all' | GlyphCategory> = [
   'punctuation',
   'ligatures',
   'alternates',
+  'latin_letters',
   'ornaments',
   'symbols',
 ];
@@ -87,7 +92,7 @@ export function GlyphPickerModal({
 }: GlyphPickerModalProps) {
   const { locale, tr } = useUiLocale();
   const [query, setQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState<'all' | GlyphCategory>('all');
+  const [categoryFilter, setCategoryFilter] = useState<InventoryCategoryTab>('all');
   const [activeCommandIdx, setActiveCommandIdx] = useState(0);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -305,7 +310,8 @@ export function GlyphPickerModal({
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = { all: project.glyphs.length };
     for (const g of project.glyphs) {
-      counts[g.category] = (counts[g.category] ?? 0) + 1;
+      const tab = getInventoryCategoryTab(g);
+      counts[tab] = (counts[tab] ?? 0) + 1;
     }
     return counts;
   }, [project.glyphs]);
@@ -314,7 +320,7 @@ export function GlyphPickerModal({
     if (isCommandMode) return [];
     const q = query.trim().toLowerCase();
     return project.glyphs.filter((g) => {
-      if (categoryFilter !== 'all' && g.category !== categoryFilter) return false;
+      if (categoryFilter !== 'all' && getInventoryCategoryTab(g) !== categoryFilter) return false;
       if (!q) return true;
       return (
         g.productionName.toLowerCase().includes(q) ||
@@ -426,7 +432,7 @@ export function GlyphPickerModal({
 
           {!isCommandMode && (
             <div
-              className="flex items-center gap-1 overflow-x-auto pb-0.5"
+              className="flex flex-wrap items-center gap-1"
               role="tablist"
               aria-label={tr('Filter glyph categories', 'تصفية تصنيفات الحروف')}
             >

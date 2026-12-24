@@ -1,8 +1,10 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle, Warning } from '@phosphor-icons/react';
-import type {
-  FontBinaryInspection,
-  FontImportProjectOptions,
-  MatchedFontGlyph,
+import {
+  computeCoverageTemplateAudit,
+  type FontBinaryInspection,
+  type FontImportProjectOptions,
+  type MatchedFontGlyph,
 } from '../../domain/fontBinaryImporter';
 import type { FontMetrics } from '../../domain/types';
 import { useUiLocale } from '../../i18n/uiLocale';
@@ -10,6 +12,7 @@ import { GlyphVectorPreview } from '../preview/primitives';
 import { StudioCheckbox } from '../ui/StudioCheckbox';
 import { StudioSelect } from '../ui/StudioSelect';
 import { STUDIO_TEXT_INPUT_COMPACT_CLASS } from '../ui/studioFieldClasses';
+import { FontImportAuditPanel, type ImportAuditTab } from './FontImportAuditPanel';
 
 function ImportedGlyphPreviewThumb({
   glyph,
@@ -45,8 +48,8 @@ function ImportedGlyphPreviewThumb({
   );
 }
 
-function matchLabel(method: MatchedFontGlyph['matchMethod']): string {
-  switch (method) {
+function matchLabel(glyph: MatchedFontGlyph): string {
+  switch (glyph.matchMethod) {
     case 'cmap':
       return 'cmap';
     case 'gsub_single':
@@ -54,13 +57,17 @@ function matchLabel(method: MatchedFontGlyph['matchMethod']): string {
     case 'gsub_ligature':
       return 'rlig';
     case 'gsub_alternate':
-      return 'salt';
+      return glyph.openTypeFeature ?? 'salt';
     case 'presentation_form':
       return 'FE80';
     case 'glyph_name':
       return 'name';
+    case 'harfbuzz_probe':
+      return 'HB';
   }
 }
+
+export type ImportPreviewFilter = 'all' | 'positional' | 'ligatures' | 'marks' | 'alternates';
 
 interface FontImportSummaryStepProps {
   inspection: FontBinaryInspection;
@@ -70,7 +77,7 @@ interface FontImportSummaryStepProps {
   markCleanAsReady: boolean;
   autoGenerateAnchors: boolean;
   importKerningPairs: boolean;
-  previewFilter: 'all' | 'positional' | 'ligatures' | 'marks';
+  previewFilter: ImportPreviewFilter;
   filteredPreviewGlyphs: MatchedFontGlyph[];
   onSetFamilyName: (val: string) => void;
   onSetStyleName: (val: string) => void;
@@ -78,7 +85,7 @@ interface FontImportSummaryStepProps {
   onSetMarkCleanAsReady: (val: boolean) => void;
   onSetAutoGenerateAnchors: (val: boolean) => void;
   onSetImportKerningPairs: (val: boolean) => void;
-  onSetPreviewFilter: (filter: 'all' | 'positional' | 'ligatures' | 'marks') => void;
+  onSetPreviewFilter: (filter: ImportPreviewFilter) => void;
 }
 
 export function FontImportSummaryStep({
@@ -101,33 +108,130 @@ export function FontImportSummaryStep({
 }: FontImportSummaryStepProps) {
   const { tr } = useUiLocale();
 
+  const templateAudit = useMemo(
+    () => computeCoverageTemplateAudit(inspection, coverageMode),
+    [inspection, coverageMode],
+  );
+
+  const [auditTab, setAuditTab] = useState<ImportAuditTab>(() =>
+    templateAudit.remainingTemplateCount > 0 ? 'missing' : 'skipped',
+  );
+  const [auditExpanded, setAuditExpanded] = useState<boolean>(
+    () => templateAudit.remainingTemplateCount > 0,
+  );
+  const [auditHighlighted, setAuditHighlighted] = useState(false);
+  const [forceOpenSlotName, setForceOpenSlotName] = useState<string | null>(null);
+  const auditPanelRef = useRef<HTMLElement | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  const openAuditTab = (tab: ImportAuditTab) => {
+    setAuditTab(tab);
+    setAuditExpanded(true);
+    if (tab === 'missing' && templateAudit.missingSlots.length > 0) {
+      setForceOpenSlotName(templateAudit.missingSlots[0].productionName);
+    }
+    setAuditHighlighted(true);
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setAuditHighlighted(false);
+    }, 900);
+    window.requestAnimationFrame(() => {
+      auditPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  };
+
+  const isMissingAlreadyOpen = auditExpanded && auditTab === 'missing';
+
   return (
     <>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-line-default border border-line-default rounded-none overflow-hidden">
-        <div className="bg-surface-raised px-3.5 py-2.5">
+        <div className="bg-surface-raised px-3.5 py-2.5" data-testid="font-import-stat-coverage">
           <div className="text-[11px] text-ink-muted">
-            {tr('Mapped Arabic Slots', 'المحارف العربية المطابقة')}
+            {tr('Template Coverage', 'تغطية القالب العربي')}
           </div>
-          <div className="text-base font-mono font-semibold text-ink-primary tabular-nums mt-0.5">
-            {inspection.counts.totalMatched}
+          <div dir="ltr" className="text-base font-mono font-semibold text-ink-primary tabular-nums mt-0.5 text-start">
+            {templateAudit.importedTemplateCount}
+            <span className="text-xs font-normal text-ink-muted">
+              /{templateAudit.templateSlotCount}
+            </span>
           </div>
+          {templateAudit.alternatesImportedCount > 0 && (
+            <div
+              className="text-[10.5px] font-mono text-accent-soft tabular-nums mt-0.5 truncate"
+              data-testid="font-import-stat-alternates"
+            >
+              +{templateAudit.alternatesImportedCount} {tr('alternates', 'بديل')}{' '}
+              {templateAudit.alternateFeatureTags.length > 0 && (
+                <span dir="ltr" className="text-ink-muted">
+                  ({templateAudit.alternateFeatureTags.join(', ')})
+                </span>
+              )}
+            </div>
+          )}
+          {templateAudit.latinImportedCount > 0 && (
+            <div className="text-[10.5px] font-mono text-ink-secondary tabular-nums mt-0.5">
+              +{templateAudit.latinImportedCount} {tr('Latin & digits', 'لاتيني وأرقام')}
+            </div>
+          )}
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (isMissingAlreadyOpen && templateAudit.remainingTemplateCount > 0) {
+              setAuditExpanded(false);
+            } else {
+              openAuditTab('missing');
+            }
+          }}
+          data-testid="font-import-stat-remaining"
+          className="bg-surface-raised hover:bg-surface-hover px-3.5 py-2.5 text-start transition-colors cursor-pointer"
+        >
+          <div className="text-[11px] text-ink-muted">
+            {tr('Remaining Unimported', 'متبقي غير مستورد')}
+          </div>
+          <div
+            className={`text-base font-mono font-semibold tabular-nums mt-0.5 ${
+              templateAudit.remainingTemplateCount > 0
+                ? 'text-status-warn-soft'
+                : 'text-accent-primary'
+            }`}
+          >
+            {templateAudit.remainingTemplateCount}
+          </div>
+          <div className="text-[10.5px] text-ink-secondary mt-0.5 truncate">
+            {templateAudit.remainingTemplateCount === 0
+              ? tr('100% template complete', 'مكتمل بالكامل')
+              : isMissingAlreadyOpen
+                ? tr('Shown below · click to hide', 'معروض أدناه · اضغط للإخفاء')
+                : tr('Click to inspect reasons', 'اضغط لعرض الأسباب')}
+          </div>
+        </button>
+
         <div className="bg-surface-raised px-3.5 py-2.5">
           <div className="text-[11px] text-ink-muted">
-            {tr('Positional (init/medi/fina)', 'الأشكال المتصلة')}
+            {tr('Positional · Ligatures', 'المتصلة · لام ألف والتشكيل')}
           </div>
           <div className="text-base font-mono font-semibold text-accent-primary tabular-nums mt-0.5">
             {inspection.counts.positional}
           </div>
-        </div>
-        <div className="bg-surface-raised px-3.5 py-2.5">
-          <div className="text-[11px] text-ink-muted">
-            {tr('Ligatures & Marks', 'اللام ألف والتشكيل')}
-          </div>
-          <div className="text-base font-mono font-semibold text-ink-primary tabular-nums mt-0.5">
-            {inspection.counts.ligatures + inspection.counts.diacritics}
+          <div className="text-[10.5px] font-mono text-ink-secondary tabular-nums mt-0.5">
+            {inspection.counts.ligatures} {tr('lig', 'لام ألف')} · {inspection.counts.diacritics}{' '}
+            {tr('marks', 'تشكيل')}
           </div>
         </div>
+
         <div className="bg-surface-raised px-3.5 py-2.5">
           <div className="text-[11px] text-ink-muted">
             {tr('Metrics · Kerning', 'المقاييس · Kerning')}
@@ -136,33 +240,50 @@ export function FontImportSummaryStep({
             {inspection.metrics.unitsPerEm} UPM · {inspection.kerningPairs.length}{' '}
             {tr('pairs', 'زوج')}
           </div>
+          <div dir="ltr" className="text-[10.5px] font-mono text-ink-subtle tabular-nums mt-0.5 text-start">
+            Asc {inspection.metrics.ascender} / Desc {inspection.metrics.descender}
+          </div>
         </div>
       </div>
 
-      <div
-        dir="ltr"
-        className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-secondary border-b border-line-default pb-3 font-mono tabular-nums"
-      >
-        <span>
-          Asc {inspection.metrics.ascender} / Desc {inspection.metrics.descender}
-        </span>
-        <span aria-hidden="true">·</span>
-        <span>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-[11px] text-ink-secondary border-b border-line-default pb-3">
+        <span dir="ltr" className="font-mono tabular-nums">
           GSUB:{' '}
           {inspection.detectedFeatures.length > 0
             ? inspection.detectedFeatures.join(', ')
             : tr('None detected (Presentation/Cmap fallback)', 'غير موجودة')}
         </span>
         {inspection.unmappedSourceGlyphsCount > 0 && (
-          <>
-            <span aria-hidden="true">·</span>
+          <button
+            type="button"
+            onClick={() => openAuditTab('skipped')}
+            data-testid="font-import-skipped-trigger"
+            className="inline-flex items-center gap-1.5 text-[11px] text-ink-secondary hover:text-ink-bright underline decoration-line-default underline-offset-4 transition-colors cursor-pointer tabular-nums"
+          >
             <span>
-              {inspection.unmappedSourceGlyphsCount}{' '}
-              {tr('non-Arabic glyphs skipped', 'محارف غير عربية تم تجاهلها')}
+              {tr(
+                `${inspection.unmappedSourceGlyphsCount} extra source glyphs outside template`,
+                `${inspection.unmappedSourceGlyphsCount} محرفاً إضافياً في الملف خارج القالب`,
+              )}
             </span>
-          </>
+            <span className="text-accent-primary no-underline font-medium">
+              ({tr('Why?', 'لماذا؟')})
+            </span>
+          </button>
         )}
       </div>
+
+      <FontImportAuditPanel
+        ref={auditPanelRef}
+        inspection={inspection}
+        templateAudit={templateAudit}
+        activeTab={auditTab}
+        expanded={auditExpanded}
+        highlighted={auditHighlighted}
+        forceOpenSlotName={forceOpenSlotName}
+        onSelectTab={setAuditTab}
+        onToggleExpanded={() => setAuditExpanded((prev) => !prev)}
+      />
 
       {inspection.warnings.length > 0 && (
         <div className="bg-status-warn-surface border border-status-warn-border rounded-none p-3 space-y-1">
@@ -285,13 +406,22 @@ export function FontImportSummaryStep({
                 ['positional', tr('Positional', 'المتصلة')],
                 ['ligatures', tr('Ligatures', 'لام ألف')],
                 ['marks', tr('Marks', 'التشكيل')],
-              ] as const
+                ...(inspection.counts.alternates > 0
+                  ? ([
+                      [
+                        'alternates',
+                        `${tr('Alternates', 'البدائل')} (${inspection.counts.alternates})`,
+                      ],
+                    ] as const)
+                  : []),
+              ] as ReadonlyArray<readonly [ImportPreviewFilter, string]>
             ).map(([key, label]) => (
               <button
                 key={key}
                 type="button"
+                data-testid={`font-import-preview-tab-${key}`}
                 onClick={() => onSetPreviewFilter(key)}
-                className={`px-2.5 py-1 text-[11px] rounded-none transition-colors cursor-pointer ${
+                className={`px-2.5 py-1 text-[11px] rounded-none transition-colors cursor-pointer tabular-nums ${
                   previewFilter === key
                     ? 'studio-btn-active'
                     : 'studio-btn text-ink-secondary'
@@ -321,7 +451,7 @@ export function FontImportSummaryStep({
                   {glyph.productionName}
                 </span>
                 <span className="text-ink-muted shrink-0">
-                  {matchLabel(glyph.matchMethod)}
+                  {matchLabel(glyph)}
                 </span>
               </div>
               <div className="flex items-center justify-between text-[10px] font-mono text-ink-muted tabular-nums">

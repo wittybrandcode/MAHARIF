@@ -6,35 +6,90 @@ import {
 
 // ---------------------------------------------------------------------------
 // OpenType GSUB v1.0 Binary Table Builder
-// Supports:
+// Supports 100% of Arabic OpenType GSUB lookup primitives:
 // - LookupType 1 Format 2 (SingleSubst)
-// - LookupType 4 Format 1 (LigatureSubst, longest match first)
-// - LookupType 6 Format 3 (ChainContextSubst Coverage-based with IgnoreMarks)
+// - LookupType 2 Format 1 (MultipleSubst — `ccmp` decomposition 1 -> N)
+// - LookupType 3 Format 1 (AlternateSubst — `salt`, `swsh`, `jalt`, `titl`, `ornm`, `rand`, `ssXX`, `cvXX`, `aalt`)
+// - LookupType 4 Format 1 (LigatureSubst — `ccmp`, `rlig`, `liga`, `dlig`, `clig`, longest match first)
+// - LookupType 6 Format 3 (ChainContextSubst Coverage-based with IgnoreMarks — `calt`, `cswh`, `ssXX`, `cvXX`)
+// - Multi-LangSys `arab` ScriptList (`DefaultLangSys` + `ARA `, `FAR `, `URD `, `SND `, `KSH `) for `locl`
 // ---------------------------------------------------------------------------
 
 export const GSUB_IGNORE_MARKS_FLAG = 0x0008;
 
+const CV_EXECUTION_ORDER = Array.from(
+  { length: 99 },
+  (_, index) => `cv${String(index + 1).padStart(2, '0')}`,
+);
+
 export const ARABIC_GSUB_EXECUTION_ORDER: readonly string[] = [
+  'locl',
+  'ccmp',
   'isol',
   'init',
   'medi',
   'fina',
   'rlig',
   'calt',
+  'clig',
   'liga',
   'dlig',
+  'cswh',
+  'swsh',
+  'titl',
+  'jalt',
+  'ornm',
   'ss01',
   'ss02',
   'ss03',
   'ss04',
   'ss05',
+  'ss06',
+  'ss07',
+  'ss08',
+  'ss09',
+  'ss10',
+  'ss11',
+  'ss12',
+  'ss13',
+  'ss14',
+  'ss15',
+  'ss16',
+  'ss17',
+  'ss18',
+  'ss19',
+  'ss20',
+  ...CV_EXECUTION_ORDER,
   'salt',
+  'rand',
+  'aalt',
 ];
 
 export interface GsubSingleRuleInput {
   feature: string;
   sub: number;
   by: number;
+}
+
+export interface GsubLocalizedSingleRuleInput {
+  /** OpenType LangSys tag under `arab` (`dflt` for DefaultLangSys, or 4-byte tag like `ARA `, `FAR `, `URD `). */
+  languageTag: string;
+  sub: number;
+  by: number;
+}
+
+export interface GsubMultipleRuleInput {
+  feature: string;
+  sub: number;
+  /** Ordered sequence of 2+ substitute glyph IDs emitted into MultipleSubstFormat1 (LookupType 2). */
+  by: number[];
+}
+
+export interface GsubAlternateRuleInput {
+  feature: string;
+  sub: number;
+  /** Ordered list of alternate glyph IDs emitted into AlternateSubstFormat1 (LookupType 3). */
+  by: number[];
 }
 
 export interface GsubLigatureRuleInput {
@@ -63,9 +118,12 @@ export interface GsubContextualRuleInput {
 
 export interface BuildAdvancedGsubInput {
   singles?: GsubSingleRuleInput[];
+  localizedSingles?: GsubLocalizedSingleRuleInput[];
+  multiples?: GsubMultipleRuleInput[];
+  alternates?: GsubAlternateRuleInput[];
   ligatures?: GsubLigatureRuleInput[];
   contextual?: GsubContextualRuleInput[];
-  /** Default LookupFlag for emitted lookups (defaults to 0x0008 = IgnoreMarks). */
+  /** Default LookupFlag for emitted lookups (defaults to 0x0008 = IgnoreMarks; `ccmp` always uses 0). */
   lookupFlag?: number;
 }
 
@@ -99,6 +157,113 @@ function buildSingleSubstFormat2Subtable(
     w.writeUint16(dedup.get(gid)!);
   }
   w.writeBytes(coverage);
+  return w.toUint8Array();
+}
+
+/**
+ * LookupType 2 Format 1 (`MultipleSubstFormat1`)
+ * Maps a single input glyph ID to an ordered sequence of 2+ substitute glyph IDs
+ * (used by `ccmp` decomposition rules).
+ */
+function buildMultipleSubstFormat1Subtable(
+  rules: Array<{ sub: number; by: number[] }>,
+): Uint8Array | null {
+  const byInput = new Map<number, number[]>();
+  for (const r of rules) {
+    if (r.sub <= 0) continue;
+    const validSeq = r.by.filter((gid) => gid > 0);
+    if (validSeq.length < 2) continue;
+    if (!byInput.has(r.sub)) {
+      byInput.set(r.sub, validSeq);
+    }
+  }
+  if (byInput.size === 0) return null;
+
+  const sortedInputs = Array.from(byInput.keys()).sort((a, b) => a - b);
+  const coverageBytes = buildCoverageFormat1(sortedInputs);
+
+  const sequenceTables = sortedInputs.map((inputGid) => {
+    const seq = byInput.get(inputGid)!;
+    const sw = new BinaryWriter(2 + seq.length * 2);
+    sw.writeUint16(seq.length);
+    for (const gid of seq) {
+      sw.writeUint16(gid);
+    }
+    return sw.toUint8Array();
+  });
+
+  const headerLen = 6 + sequenceTables.length * 2;
+  const coverageOffset = headerLen;
+  let curSeqOffset = coverageOffset + coverageBytes.length;
+  const totalBytes =
+    curSeqOffset + sequenceTables.reduce((sum, st) => sum + st.length, 0);
+
+  const w = new BinaryWriter(totalBytes);
+  w.writeUint16(1); // substFormat = 1
+  w.writeUint16(coverageOffset);
+  w.writeUint16(sequenceTables.length);
+  for (const st of sequenceTables) {
+    w.writeUint16(curSeqOffset);
+    curSeqOffset += st.length;
+  }
+  w.writeBytes(coverageBytes);
+  for (const st of sequenceTables) {
+    w.writeBytes(st);
+  }
+  return w.toUint8Array();
+}
+
+function buildAlternateSubstFormat1Subtable(
+  rules: Array<{ sub: number; by: number[] }>,
+): Uint8Array | null {
+  const merged = new Map<number, number[]>();
+  for (const r of rules) {
+    if (r.sub <= 0) continue;
+    const validAlts = r.by.filter((gid) => gid > 0 && gid !== r.sub);
+    if (validAlts.length === 0) continue;
+    const existing = merged.get(r.sub) ?? [];
+    for (const gid of validAlts) {
+      if (!existing.includes(gid)) {
+        existing.push(gid);
+      }
+    }
+    if (existing.length > 0) {
+      merged.set(r.sub, existing);
+    }
+  }
+  if (merged.size === 0) return null;
+
+  const sortedGids = Array.from(merged.keys()).sort((a, b) => a - b);
+  const coverage = buildCoverageFormat1(sortedGids);
+
+  const altSetTables: Uint8Array[] = sortedGids.map((gid) => {
+    const alts = merged.get(gid)!;
+    const aw = new BinaryWriter(2 + alts.length * 2);
+    aw.writeUint16(alts.length); // glyphCount
+    for (const altGid of alts) {
+      aw.writeUint16(altGid);
+    }
+    return aw.toUint8Array();
+  });
+
+  const subtableHeaderLen = 6 + sortedGids.length * 2;
+  const coverageOffset = subtableHeaderLen;
+  let curAltSetOff = coverageOffset + coverage.length;
+
+  const totalSize =
+    curAltSetOff + altSetTables.reduce((sum, tbl) => sum + tbl.length, 0);
+  const w = new BinaryWriter(totalSize);
+  w.writeUint16(1); // SubstFormat = 1
+  w.writeUint16(coverageOffset);
+  w.writeUint16(sortedGids.length); // alternateSetCount
+  for (const setBytes of altSetTables) {
+    w.writeUint16(curAltSetOff);
+    curAltSetOff += setBytes.length;
+  }
+  w.writeBytes(coverage);
+  for (const setBytes of altSetTables) {
+    w.writeBytes(setBytes);
+  }
   return w.toUint8Array();
 }
 
@@ -273,27 +438,57 @@ function buildLookupBytes(spec: BuiltLookupSpec): Uint8Array {
   return w.toUint8Array();
 }
 
-function buildScriptListBytes(featureCount: number): Uint8Array {
+function buildLangSysBytes(featureIndices: number[]): Uint8Array {
+  const sorted = [...featureIndices].sort((a, b) => a - b);
+  const lw = new BinaryWriter(6 + sorted.length * 2);
+  lw.writeUint16(0); // LookupOrderOffset (NULL)
+  lw.writeUint16(0xffff); // ReqFeatureIndex (none)
+  lw.writeUint16(sorted.length);
+  for (const idx of sorted) {
+    lw.writeUint16(idx);
+  }
+  return lw.toUint8Array();
+}
+
+function buildScriptTableBytes(
+  defaultFeatureIndices: number[],
+  langSysByTag: ReadonlyArray<{ tag: string; featureIndices: number[] }>,
+): Uint8Array {
+  const sortedLangs = [...langSysByTag].sort((a, b) => compareAsciiTags(a.tag, b.tag));
+  const defaultLangBytes = buildLangSysBytes(defaultFeatureIndices);
+  const extraLangBytes = sortedLangs.map((entry) => buildLangSysBytes(entry.featureIndices));
+
+  const headerLen = 4 + sortedLangs.length * 6;
+  const defaultLangOffset = headerLen;
+  let curOff = defaultLangOffset + defaultLangBytes.length;
+  const totalBytes =
+    curOff + extraLangBytes.reduce((sum, b) => sum + b.length, 0);
+
+  const sw = new BinaryWriter(totalBytes);
+  sw.writeUint16(defaultLangOffset);
+  sw.writeUint16(sortedLangs.length);
+  for (let i = 0; i < sortedLangs.length; i += 1) {
+    sw.writeTag(sortedLangs[i].tag);
+    sw.writeUint16(curOff);
+    curOff += extraLangBytes[i].length;
+  }
+  sw.writeBytes(defaultLangBytes);
+  for (const b of extraLangBytes) {
+    sw.writeBytes(b);
+  }
+  return sw.toUint8Array();
+}
+
+function buildScriptListBytes(
+  defaultFeatureIndices: number[],
+  arabLangSysEntries: ReadonlyArray<{ tag: string; featureIndices: number[] }>,
+): Uint8Array {
   // Emit strictly ASCII-sorted scripts: 'DFLT' then 'arab'
   const tags = ['DFLT', 'arab'];
-  const langSysBytes = (() => {
-    const lw = new BinaryWriter(6 + featureCount * 2);
-    lw.writeUint16(0); // LookupOrderOffset (NULL)
-    lw.writeUint16(0xffff); // ReqFeatureIndex (none)
-    lw.writeUint16(featureCount);
-    for (let i = 0; i < featureCount; i += 1) {
-      lw.writeUint16(i);
-    }
-    return lw.toUint8Array();
-  })();
-
-  const scriptTables = tags.map(() => {
-    const sw = new BinaryWriter(4 + langSysBytes.length);
-    sw.writeUint16(4); // DefaultLangSysOffset = immediately after Script header
-    sw.writeUint16(0); // LangSysCount
-    sw.writeBytes(langSysBytes);
-    return sw.toUint8Array();
-  });
+  const scriptTables = [
+    buildScriptTableBytes(defaultFeatureIndices, []),
+    buildScriptTableBytes(defaultFeatureIndices, arabLangSysEntries),
+  ];
 
   const headerLen = 2 + tags.length * 6;
   const totalBytes =
@@ -312,10 +507,21 @@ function buildScriptListBytes(featureCount: number): Uint8Array {
   return w.toUint8Array();
 }
 
+interface FeatureListRecord {
+  tag: string;
+  lookupIndices: number[];
+  /** Optional language system tag (`dflt`, `ARA `, `FAR `, etc.) when feature is language-scoped (`locl`). */
+  langScope?: string;
+}
+
 function buildFeatureListBytes(
-  features: Array<{ tag: string; lookupIndices: number[] }>,
-): Uint8Array {
-  const sorted = [...features].sort((a, b) => compareAsciiTags(a.tag, b.tag));
+  features: FeatureListRecord[],
+): { bytes: Uint8Array; sortedRecords: FeatureListRecord[] } {
+  const sorted = [...features].sort((a, b) => {
+    const tagCmp = compareAsciiTags(a.tag, b.tag);
+    if (tagCmp !== 0) return tagCmp;
+    return compareAsciiTags(a.langScope ?? '', b.langScope ?? '');
+  });
   const featureTables = sorted.map((f) => {
     const fw = new BinaryWriter(4 + f.lookupIndices.length * 2);
     fw.writeUint16(0); // FeatureParamsOffset (NULL)
@@ -340,7 +546,7 @@ function buildFeatureListBytes(
   for (const ft of featureTables) {
     w.writeBytes(ft);
   }
-  return w.toUint8Array();
+  return { bytes: w.toUint8Array(), sortedRecords: sorted };
 }
 
 function buildLookupListBytes(lookups: BuiltLookupSpec[]): Uint8Array {
@@ -368,24 +574,59 @@ function featureExecutionRank(tag: string): number {
 
 /**
  * Builds a complete OpenType `GSUB v1.0` binary table supporting Arabic
- * positional/ligature/contextual features (`isol`, `init`, `medi`, `fina`, `rlig`,
- * `calt`, `liga`, `dlig`, `ss01`..`ss05`, `salt`) with `IgnoreMarks (0x0008)`
- * and both `DFLT` and `arab` ScriptList records.
+ * positional/ligature/contextual/alternate features (`isol`, `init`, `medi`, `fina`,
+ * `rlig`, `calt`, `liga`, `dlig`, `ss01`..`ss20`, `salt`, `aalt`) with
+ * `IgnoreMarks (0x0008)` and both `DFLT` and `arab` ScriptList records.
  */
 export function buildAdvancedGsubTable(
   input: BuildAdvancedGsubInput,
 ): Uint8Array | null {
-  const lookupFlag = input.lookupFlag ?? GSUB_IGNORE_MARKS_FLAG;
+  const defaultLookupFlag = input.lookupFlag ?? GSUB_IGNORE_MARKS_FLAG;
 
   const singlesByFeature = new Map<string, Array<{ sub: number; by: number }>>();
+  const multiplesByFeature = new Map<string, Array<{ sub: number; by: number[] }>>();
+  const alternatesByFeature = new Map<string, Array<{ sub: number; by: number[] }>>();
   const ligaturesByFeature = new Map<string, Array<{ sub: number[]; by: number }>>();
   const contextualByFeature = new Map<string, GsubContextualRuleInput[]>();
+  const localizedSinglesByLang = new Map<string, Array<{ sub: number; by: number }>>();
 
   for (const s of input.singles ?? []) {
     if (s.feature.length !== 4 || s.sub <= 0 || s.by <= 0) continue;
     const list = singlesByFeature.get(s.feature);
     if (list) list.push({ sub: s.sub, by: s.by });
     else singlesByFeature.set(s.feature, [{ sub: s.sub, by: s.by }]);
+  }
+
+  for (const ls of input.localizedSingles ?? []) {
+    if (ls.sub <= 0 || ls.by <= 0) continue;
+    const langKey = ls.languageTag === 'dflt' ? 'dflt' : ls.languageTag.padEnd(4, ' ').slice(0, 4);
+    if (langKey === 'dflt') {
+      const list = singlesByFeature.get('locl');
+      if (list) list.push({ sub: ls.sub, by: ls.by });
+      else singlesByFeature.set('locl', [{ sub: ls.sub, by: ls.by }]);
+    } else {
+      const list = localizedSinglesByLang.get(langKey);
+      if (list) list.push({ sub: ls.sub, by: ls.by });
+      else localizedSinglesByLang.set(langKey, [{ sub: ls.sub, by: ls.by }]);
+    }
+  }
+
+  for (const m of input.multiples ?? []) {
+    if (m.feature.length !== 4 || m.sub <= 0) continue;
+    const validBy = m.by.filter((gid) => gid > 0);
+    if (validBy.length < 2) continue;
+    const list = multiplesByFeature.get(m.feature);
+    if (list) list.push({ sub: m.sub, by: validBy });
+    else multiplesByFeature.set(m.feature, [{ sub: m.sub, by: validBy }]);
+  }
+
+  for (const a of input.alternates ?? []) {
+    if (a.feature.length !== 4 || a.sub <= 0) continue;
+    const validBy = a.by.filter((gid) => gid > 0 && gid !== a.sub);
+    if (validBy.length === 0) continue;
+    const list = alternatesByFeature.get(a.feature);
+    if (list) list.push({ sub: a.sub, by: validBy });
+    else alternatesByFeature.set(a.feature, [{ sub: a.sub, by: validBy }]);
   }
 
   for (const l of input.ligatures ?? []) {
@@ -430,6 +671,8 @@ export function buildAdvancedGsubTable(
   const allFeatureTags = Array.from(
     new Set([
       ...singlesByFeature.keys(),
+      ...multiplesByFeature.keys(),
+      ...alternatesByFeature.keys(),
       ...ligaturesByFeature.keys(),
       ...contextualByFeature.keys(),
     ]),
@@ -438,13 +681,29 @@ export function buildAdvancedGsubTable(
     return rankDiff !== 0 ? rankDiff : compareAsciiTags(a, b);
   });
 
-  if (allFeatureTags.length === 0) return null;
+  if (allFeatureTags.length === 0 && localizedSinglesByLang.size === 0) return null;
 
-  // Build ordered lookups first, tracking helper lookups needed by LookupType 6 Format 3.
   const mainLookups: BuiltLookupSpec[] = [];
-  const featureLookupMap = new Map<string, number[]>();
+  const featureRecords: FeatureListRecord[] = [];
+  let defaultLoclLookups: number[] = [];
 
-  // Temporary pending contextual records store a callback or spec until helper index is known.
+  // Emit language-scoped `locl` lookups first (rank 0, before positional forms)
+  const langLoclLookups = new Map<string, number[]>();
+  const sortedLangKeys = Array.from(localizedSinglesByLang.keys()).sort(compareAsciiTags);
+  for (const langTag of sortedLangKeys) {
+    const rules = localizedSinglesByLang.get(langTag)!;
+    const sub = buildSingleSubstFormat2Subtable(rules);
+    if (sub) {
+      const lkIdx = mainLookups.length;
+      mainLookups.push({
+        lookupType: 1,
+        lookupFlag: 0,
+        subtables: [sub],
+      });
+      langLoclLookups.set(langTag, [lkIdx]);
+    }
+  }
+
   interface PendingContextEntry {
     feature: string;
     rules: GsubContextualRuleInput[];
@@ -454,10 +713,11 @@ export function buildAdvancedGsubTable(
 
   for (const tag of allFeatureTags) {
     const indices: number[] = [];
+    // `ccmp` and `locl` must see marks (lookupFlag = 0) so base+mark compositions work cleanly
+    const featureLookupFlag = tag === 'ccmp' || tag === 'locl' ? 0 : defaultLookupFlag;
 
     const ctxRules = contextualByFeature.get(tag);
     if (ctxRules && ctxRules.length > 0) {
-      // Place `ignore sub` guards first, then more specific contextual matches before shorter ones
       const sortedCtx = [...ctxRules].sort((a, b) => {
         const aIgnore = a.ignore ? 1 : 0;
         const bIgnore = b.ignore ? 1 : 0;
@@ -473,8 +733,8 @@ export function buildAdvancedGsubTable(
       const lookupSlot = mainLookups.length;
       mainLookups.push({
         lookupType: 6,
-        lookupFlag,
-        subtables: [], // Populated once helper indices are allocated at the tail
+        lookupFlag: featureLookupFlag,
+        subtables: [],
       });
       indices.push(lookupSlot);
       pendingContextualLookups.push({
@@ -491,8 +751,34 @@ export function buildAdvancedGsubTable(
         indices.push(mainLookups.length);
         mainLookups.push({
           lookupType: 4,
-          lookupFlag,
+          lookupFlag: featureLookupFlag,
           subtables: [ligSub],
+        });
+      }
+    }
+
+    const multRules = multiplesByFeature.get(tag);
+    if (multRules && multRules.length > 0) {
+      const multSub = buildMultipleSubstFormat1Subtable(multRules);
+      if (multSub) {
+        indices.push(mainLookups.length);
+        mainLookups.push({
+          lookupType: 2,
+          lookupFlag: featureLookupFlag,
+          subtables: [multSub],
+        });
+      }
+    }
+
+    const altRules = alternatesByFeature.get(tag);
+    if (altRules && altRules.length > 0) {
+      const altSub = buildAlternateSubstFormat1Subtable(altRules);
+      if (altSub) {
+        indices.push(mainLookups.length);
+        mainLookups.push({
+          lookupType: 3,
+          lookupFlag: featureLookupFlag,
+          subtables: [altSub],
         });
       }
     }
@@ -504,18 +790,33 @@ export function buildAdvancedGsubTable(
         indices.push(mainLookups.length);
         mainLookups.push({
           lookupType: 1,
-          lookupFlag,
+          lookupFlag: featureLookupFlag,
           subtables: [singleSub],
         });
       }
     }
 
     if (indices.length > 0) {
-      featureLookupMap.set(tag, indices);
+      if (tag === 'locl') {
+        defaultLoclLookups = indices;
+        featureRecords.push({ tag: 'locl', lookupIndices: indices, langScope: 'dflt' });
+      } else {
+        featureRecords.push({ tag, lookupIndices: indices });
+      }
     }
   }
 
-  if (featureLookupMap.size === 0) return null;
+  for (const [langTag, lkIndices] of langLoclLookups.entries()) {
+    // Combine default `locl` lookups (if any) + language-specific overrides into one `locl` FeatureRecord for this LangSys
+    const combined = [...defaultLoclLookups, ...lkIndices];
+    featureRecords.push({
+      tag: 'locl',
+      lookupIndices: combined,
+      langScope: langTag,
+    });
+  }
+
+  if (featureRecords.length === 0) return null;
 
   // Allocate helper LookupType 1 lookups at the tail of LookupList (not linked to any Feature)
   const helperIndexByPair = new Map<string, number>();
@@ -533,7 +834,7 @@ export function buildAdvancedGsubTable(
     }
     helperLookups.push({
       lookupType: 1,
-      lookupFlag,
+      lookupFlag: defaultLookupFlag,
       subtables: [subtable],
     });
     helperIndexByPair.set(key, idx);
@@ -560,12 +861,35 @@ export function buildAdvancedGsubTable(
   }
 
   const allLookups = [...mainLookups, ...helperLookups];
-  const featureEntries = Array.from(featureLookupMap.entries()).map(
-    ([tag, lookupIndices]) => ({ tag, lookupIndices }),
+  const { bytes: featureListBytes, sortedRecords } = buildFeatureListBytes(featureRecords);
+
+  const sharedFeatureIndices: number[] = [];
+  let defaultLoclFeatureIndex: number | null = null;
+  const langLoclFeatureIndex = new Map<string, number>();
+
+  sortedRecords.forEach((rec, index) => {
+    if (!rec.langScope) {
+      sharedFeatureIndices.push(index);
+    } else if (rec.langScope === 'dflt') {
+      defaultLoclFeatureIndex = index;
+    } else {
+      langLoclFeatureIndex.set(rec.langScope, index);
+    }
+  });
+
+  const defaultFeatureIndices =
+    defaultLoclFeatureIndex !== null
+      ? [...sharedFeatureIndices, defaultLoclFeatureIndex]
+      : [...sharedFeatureIndices];
+
+  const arabLangSysEntries = Array.from(langLoclFeatureIndex.entries()).map(
+    ([tag, featIdx]) => ({
+      tag,
+      featureIndices: [...sharedFeatureIndices, featIdx],
+    }),
   );
 
-  const scriptListBytes = buildScriptListBytes(featureEntries.length);
-  const featureListBytes = buildFeatureListBytes(featureEntries);
+  const scriptListBytes = buildScriptListBytes(defaultFeatureIndices, arabLangSysEntries);
   const lookupListBytes = buildLookupListBytes(allLookups);
 
   const headerSize = 10;

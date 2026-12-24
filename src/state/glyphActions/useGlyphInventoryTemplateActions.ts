@@ -12,11 +12,16 @@ import {
   buildGlyphLookupMap,
   glyphHasResolvedArtwork,
 } from '../../domain/componentResolver';
+import {
+  isDeletableCustomGlyphSlot,
+  isStylisticAlternateSlot,
+} from '../../domain/stylisticAlternates';
 import { createDefaultGlyphMetrics } from '../../domain/fontUnits';
 import type {
   GlyphComponentRef,
   GlyphDefinition,
   GlyphForm,
+  JoiningType,
   OpenTypeFeatureTag,
   ValidationFixActionId,
 } from '../../domain/types';
@@ -39,10 +44,14 @@ export function useGlyphInventoryTemplateActions({
       kind: 'ligature' | 'alternate';
       openTypeFeature: OpenTypeFeatureTag;
       baseChar?: string;
+      baseUnicode?: string | null;
+      referenceDisplay?: string;
       arabicName?: string;
       transliteration?: string;
+      joiningType?: JoiningType;
       form?: GlyphForm;
       componentSourceNames?: string[];
+      duplicateFromGlyphId?: string;
     }): GlyphDefinition | null => {
       const active = projectsRef.current.find((p) => p.id === activeProjectIdRef.current) ?? null;
       if (!active) return null;
@@ -78,8 +87,14 @@ export function useGlyphInventoryTemplateActions({
       const baseSlug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '_');
       const newId = `glyph_custom_${baseSlug}_${Date.now().toString(36)}`;
       const isLigature = input.kind === 'ligature';
-      const defaultForm: GlyphForm = input.form ?? (isLigature ? 'ligature' : 'isolated');
-      const defaultMetrics = createDefaultGlyphMetrics(active.metrics, false);
+      const sourceGlyph = input.duplicateFromGlyphId
+        ? active.glyphs.find((g) => g.id === input.duplicateFromGlyphId) ?? null
+        : null;
+      const defaultForm: GlyphForm =
+        input.form ?? sourceGlyph?.form ?? (isLigature ? 'ligature' : 'isolated');
+      const defaultMetrics = sourceGlyph
+        ? { ...sourceGlyph.metrics }
+        : createDefaultGlyphMetrics(active.metrics, false);
 
       const byName = new Map(active.glyphs.map((g) => [g.productionName, g]));
       const components: GlyphComponentRef[] = [];
@@ -105,49 +120,96 @@ export function useGlyphInventoryTemplateActions({
 
       if (compSources.length > 0 && totalWidth > 0) {
         defaultMetrics.advanceWidth = Math.round(totalWidth);
+      } else if (sourceGlyph && components.length === 0 && sourceGlyph.components?.length) {
+        sourceGlyph.components.forEach((comp, idx) => {
+          components.push({
+            ...comp,
+            id: `comp_dup_${idx}_${Date.now().toString(36)}`,
+          });
+        });
       }
+
+      const clonedAsset = sourceGlyph?.asset
+        ? {
+            ...sourceGlyph.asset,
+            id: `asset_dup_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+            importedAt: now,
+            normalizedPathData: [...sourceGlyph.asset.normalizedPathData],
+            viewBox: { ...sourceGlyph.asset.viewBox },
+            boundsInFontUnits: { ...sourceGlyph.asset.boundsInFontUnits },
+            warnings: [...sourceGlyph.asset.warnings],
+          }
+        : null;
+
+      const clonedAnchors = sourceGlyph?.anchors.length
+        ? sourceGlyph.anchors.map((a, idx) => ({
+            ...a,
+            id: `anchor_dup_${idx}_${Date.now().toString(36)}`,
+          }))
+        : [];
 
       const glyphsById = buildGlyphLookupMap(active.glyphs);
       const hasAnyCompArtwork = components.some((c) => {
         const src = glyphsById.get(c.sourceGlyphId);
         return src ? glyphHasResolvedArtwork(src, glyphsById) : false;
       });
+      const hasArtwork =
+        Boolean(clonedAsset && clonedAsset.normalizedPathData.length > 0) || hasAnyCompArtwork;
+
+      const resolvedBaseChar = input.baseChar?.trim() || sourceGlyph?.baseChar || cleanName;
+      const resolvedReferenceDisplay =
+        input.referenceDisplay?.trim() || sourceGlyph?.referenceDisplay || resolvedBaseChar;
 
       const created: GlyphDefinition = {
         id: newId,
         productionName: cleanName,
         category: isLigature ? 'ligatures' : 'alternates',
-        baseChar: input.baseChar?.trim() || cleanName,
-        referenceDisplay: input.baseChar?.trim() || cleanName,
+        baseChar: resolvedBaseChar,
+        referenceDisplay: resolvedReferenceDisplay,
         unicode: null,
-        baseUnicode: null,
+        baseUnicode:
+          input.baseUnicode !== undefined
+            ? input.baseUnicode
+            : (sourceGlyph?.baseUnicode ?? sourceGlyph?.unicode ?? null),
         arabicName:
           input.arabicName?.trim() ||
           (isLigature ? `رباط ${cleanName}` : `بديل ${cleanName}`),
         transliteration: input.transliteration?.trim() || cleanName,
-        joiningType: isLigature ? 'ligature' : 'dual',
+        joiningType:
+          input.joiningType ?? sourceGlyph?.joiningType ?? (isLigature ? 'ligature' : 'dual'),
         form: defaultForm,
         openTypeFeature: input.openTypeFeature,
         required: false,
-        status: hasAnyCompArtwork ? 'imported' : 'empty',
-        asset: null,
+        status: hasArtwork ? 'imported' : 'empty',
+        asset: clonedAsset,
         components,
         metrics: defaultMetrics,
-        anchors: [],
+        anchors: clonedAnchors,
         guides: [],
         validationIssues: [],
-        notes: '',
+        notes: sourceGlyph
+          ? `Stylistic alternate (${input.openTypeFeature}) created from ${sourceGlyph.productionName}.`
+          : '',
         updatedAt: now,
       };
 
       commitProjectMutation(
         (project) => ({
           ...project,
+          coverage:
+            input.kind === 'alternate'
+              ? { ...project.coverage, alternates: true }
+              : project.coverage,
+          shapingConfig:
+            input.kind === 'alternate' && input.openTypeFeature === 'salt'
+              ? { ...project.shapingConfig, enableStylisticAlternates: true }
+              : project.shapingConfig,
           glyphs: [...project.glyphs, created],
         }),
         {
           label: trStore(`Add custom glyph "${cleanName}"`, `إضافة المحرف "${cleanName}"`),
           immediate: true,
+          invalidateCache: 'all',
         },
       );
       notify(
@@ -158,6 +220,71 @@ export function useGlyphInventoryTemplateActions({
         ),
       );
       return created;
+    },
+    [activeProjectIdRef, commitProjectMutation, notify, projectsRef],
+  );
+
+  const removeCustomGlyphSlot = useCallback(
+    (glyphId: string): boolean => {
+      const active = projectsRef.current.find((p) => p.id === activeProjectIdRef.current) ?? null;
+      if (!active) return false;
+      const target = active.glyphs.find((g) => g.id === glyphId);
+      if (!target) return false;
+
+      if (!isDeletableCustomGlyphSlot(target)) {
+        notify(
+          'warning',
+          trStore(
+            `Slot "${target.productionName}" is a core Unicode or required glyph and cannot be deleted.`,
+            `الخانة "${target.productionName}" أساسية أو مطلوبة ولا يمكن حذفها.`,
+          ),
+        );
+        return false;
+      }
+
+      commitProjectMutation(
+        (project) => {
+          const nextGlyphs = project.glyphs.filter((g) => g.id !== glyphId);
+          const hasRemainingAlternates = nextGlyphs.some((g) => isStylisticAlternateSlot(g));
+          const nextContextualRules = (project.shapingConfig.contextualRules ?? []).filter(
+            (r) =>
+              r.targetGlyphName !== target.productionName &&
+              r.replacementGlyphName !== target.productionName,
+          );
+          const nextCustomLigatures = (project.shapingConfig.customLigatures ?? []).filter(
+            (l) => l.replacementGlyphName !== target.productionName,
+          );
+          return {
+            ...project,
+            coverage: {
+              ...project.coverage,
+              alternates: hasRemainingAlternates,
+            },
+            shapingConfig: {
+              ...project.shapingConfig,
+              contextualRules: nextContextualRules,
+              customLigatures: nextCustomLigatures,
+            },
+            glyphs: nextGlyphs,
+          };
+        },
+        {
+          label: trStore(
+            `Delete custom slot "${target.productionName}"`,
+            `حذف الخانة المخصصة "${target.productionName}"`,
+          ),
+          immediate: true,
+          invalidateCache: 'all',
+        },
+      );
+      notify(
+        'neutral',
+        trStore(
+          `Removed custom slot "${target.productionName}".`,
+          `تم حذف خانة البديل "${target.productionName}".`,
+        ),
+      );
+      return true;
     },
     [activeProjectIdRef, commitProjectMutation, notify, projectsRef],
   );
@@ -311,6 +438,7 @@ export function useGlyphInventoryTemplateActions({
 
   return {
     addCustomGlyphSlot,
+    removeCustomGlyphSlot,
     insertOrnamentTemplates,
     batchAutoFixProject,
     applyTargetedValidationFix,

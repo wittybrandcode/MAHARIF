@@ -83,8 +83,11 @@ export {
   GSUB_IGNORE_MARKS_FLAG,
   buildAdvancedGsubTable,
   type BuildAdvancedGsubInput,
+  type GsubAlternateRuleInput,
   type GsubContextualRuleInput,
   type GsubLigatureRuleInput,
+  type GsubLocalizedSingleRuleInput,
+  type GsubMultipleRuleInput,
   type GsubSingleRuleInput,
 } from './sfnt/gsubAdvancedWriter';
 

@@ -150,6 +150,7 @@ export function applyCustomFeaFeaturePass(
           targetForm: 'ligature',
           baseChar: replGlyph.baseChar || span[0].baseChar,
           glyph: replGlyph,
+          baseGlyph: replGlyph,
           runIndex: tok.runIndex,
           runDirection: tok.runDirection,
           marks: span.flatMap((s) => s.marks),

@@ -1,7 +1,11 @@
-import { useMemo, useState, type DragEvent } from 'react';
+import { useEffect, useMemo, useState, type DragEvent } from 'react';
 import {
+  ArrowLeft,
+  ArrowRight,
   ArrowsClockwise,
   PenNib,
+  Plus,
+  Sparkle,
   Stack,
   Trash,
   UploadSimple,
@@ -9,6 +13,13 @@ import {
   X,
 } from '@phosphor-icons/react';
 import { buildGlyphLookupMap, glyphHasResolvedArtwork } from '../../domain/componentResolver';
+import {
+  findAlternatesForBaseGlyph,
+  findBaseGlyphForAlternate,
+  getInventoryCategoryTab,
+  isDeletableCustomGlyphSlot,
+  isStylisticAlternateSlot,
+} from '../../domain/stylisticAlternates';
 import type { FontProject, GlyphDefinition, GlyphStatus } from '../../domain/types';
 import {
   localizeGlyphCategory,
@@ -32,6 +43,7 @@ interface InventorySlotInspectorProps {
   onSetConfirmRemoveId: (id: string | null) => void;
   onCloseDrawer: () => void;
   onOpenWorkspace: (glyphId: string) => void;
+  onSelectGlyph: (glyphId: string) => void;
   onOpenImportModal: (glyphId: string, initialFile?: File | null) => void;
   onOpenBatchImportModal: (initialFiles?: File[]) => void;
   onRemoveArtwork: (glyphId: string) => void;
@@ -42,6 +54,8 @@ interface InventorySlotInspectorProps {
     field: 'advanceWidth' | 'leftSideBearing' | 'rightSideBearing',
     rawValue: string,
   ) => void;
+  onOpenAddAlternateModal?: (baseGlyphId: string) => void;
+  onRemoveCustomGlyphSlot?: (glyphId: string) => boolean;
 }
 
 export function InventorySlotInspector({
@@ -53,15 +67,23 @@ export function InventorySlotInspector({
   onSetConfirmRemoveId,
   onCloseDrawer,
   onOpenWorkspace,
+  onSelectGlyph,
   onOpenImportModal,
   onOpenBatchImportModal,
   onRemoveArtwork,
   onSetGlyphStatus,
   onUpdateGlyph,
   onNumericMetricChange,
+  onOpenAddAlternateModal,
+  onRemoveCustomGlyphSlot,
 }: InventorySlotInspectorProps) {
   const { locale, tr, t } = useUiLocale();
   const [inspectorDragOver, setInspectorDragOver] = useState(false);
+  const [confirmDeleteSlot, setConfirmDeleteSlot] = useState(false);
+
+  useEffect(() => {
+    setConfirmDeleteSlot(false);
+  }, [selectedGlyph.id]);
 
   const glyphsById = useMemo(
     () => buildGlyphLookupMap(project.glyphs),
@@ -70,13 +92,33 @@ export function InventorySlotInspector({
   const hasResolvedArtwork = glyphHasResolvedArtwork(selectedGlyph, glyphsById);
   const compCount = selectedGlyph.components?.length ?? 0;
 
+  const isAlternateSlot = isStylisticAlternateSlot(selectedGlyph);
+  const canDeleteSlot = Boolean(onRemoveCustomGlyphSlot && isDeletableCustomGlyphSlot(selectedGlyph));
+  const linkedAlternates = useMemo(
+    () => findAlternatesForBaseGlyph(project, selectedGlyph),
+    [project, selectedGlyph],
+  );
+  const linkedBaseGlyph = useMemo(
+    () => findBaseGlyphForAlternate(project, selectedGlyph),
+    [project, selectedGlyph],
+  );
+  const canCreateAlternateForSelected =
+    Boolean(onOpenAddAlternateModal) &&
+    !isAlternateSlot &&
+    selectedGlyph.category !== 'alternates' &&
+    selectedGlyph.category !== 'diacritics' &&
+    selectedGlyph.category !== 'ornaments' &&
+    selectedGlyph.category !== 'symbols' &&
+    selectedGlyph.productionName !== 'space' &&
+    selectedGlyph.productionName !== 'kashida';
+
   const renderInspectorBody = (isDrawer: boolean) => (
     <>
       <div className="p-3.5 border-b border-white/[0.07] bg-surface-well flex items-start justify-between gap-2.5">
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <div className="text-[10.5px] text-ink-muted">
-              {localizeGlyphCategory(selectedGlyph.category, locale)} ·{' '}
+              {localizeGlyphCategory(getInventoryCategoryTab(selectedGlyph), locale)} ·{' '}
               {localizeGlyphForm(selectedGlyph.form, locale)}
             </div>
             {isDrawer && (
@@ -408,6 +450,143 @@ export function InventorySlotInspector({
             </div>
           </dl>
         </div>
+
+        {(canCreateAlternateForSelected || isAlternateSlot || canDeleteSlot) && (
+          <div
+            className="space-y-2.5 pt-3.5 border-t border-white/[0.06]"
+            data-testid="inspector-alternates-section"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[11px] font-semibold text-ink-secondary inline-flex items-center gap-1.5">
+                <Sparkle weight="fill" className="w-3 h-3 text-accent-soft" />
+                <span>{tr('Stylistic Alternates', 'البدائل الأسلوبية')}</span>
+              </h3>
+              {canCreateAlternateForSelected && onOpenAddAlternateModal && (
+                <button
+                  type="button"
+                  data-testid="inspector-add-alternate-btn"
+                  onClick={() => onOpenAddAlternateModal(selectedGlyph.id)}
+                  className="h-6 inline-flex items-center gap-1 px-2 text-[10.5px] font-medium studio-btn-elevated rounded-none cursor-pointer"
+                >
+                  <Plus weight="bold" className="w-3 h-3 text-accent-soft" />
+                  <span>{tr('Add', 'إضافة بديل')}</span>
+                </button>
+              )}
+            </div>
+
+            {isAlternateSlot ? (
+              <div className="space-y-2">
+                {linkedBaseGlyph && (
+                  <button
+                    type="button"
+                    data-testid="inspector-jump-base-glyph-btn"
+                    onClick={() => onSelectGlyph(linkedBaseGlyph.id)}
+                    className="w-full flex items-center justify-between gap-2 px-2.5 py-2 bg-surface-base hover:bg-surface-hover border border-white/[0.07] rounded-none text-[11px] transition-colors cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-1.5 text-ink-secondary min-w-0">
+                      {locale === 'ar' ? (
+                        <ArrowRight weight="bold" className="w-3 h-3 text-accent-soft shrink-0" />
+                      ) : (
+                        <ArrowLeft weight="bold" className="w-3 h-3 text-accent-soft shrink-0" />
+                      )}
+                      <span className="truncate">
+                        {tr('Base glyph:', 'الحرف الأساسي:')}{' '}
+                        <strong className="text-ink-bright font-medium">
+                          {locale === 'ar'
+                            ? linkedBaseGlyph.arabicName
+                            : linkedBaseGlyph.transliteration}
+                        </strong>
+                      </span>
+                    </span>
+                    <span dir="ltr" className="font-mono text-[10px] text-accent-soft shrink-0">
+                      {linkedBaseGlyph.productionName}
+                    </span>
+                  </button>
+                )}
+
+                {canDeleteSlot && onRemoveCustomGlyphSlot && (
+                  confirmDeleteSlot ? (
+                    <div className="bg-status-danger-surface/80 border border-status-danger-border rounded-none p-2.5 space-y-2 text-[11px]">
+                      <p className="text-status-danger-soft">
+                        {tr('Delete alternate slot', 'حذف خانة البديل')}{' '}
+                        <span dir="ltr" className="font-mono">
+                          {selectedGlyph.productionName}
+                        </span>
+                        {tr(' permanently?', ' نهائياً؟')}
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteSlot(false)}
+                          className="flex-1 py-1 text-[11px] studio-btn rounded-none cursor-pointer"
+                        >
+                          {t('common.cancel')}
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="inspector-confirm-delete-alternate-btn"
+                          onClick={() => {
+                            onRemoveCustomGlyphSlot(selectedGlyph.id);
+                            setConfirmDeleteSlot(false);
+                          }}
+                          className="flex-1 py-1 text-[11px] font-medium studio-btn-danger rounded-none cursor-pointer"
+                        >
+                          {tr('Confirm Delete', 'تأكيد الحذف')}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      data-testid="inspector-delete-alternate-btn"
+                      onClick={() => setConfirmDeleteSlot(true)}
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium studio-btn-danger rounded-none cursor-pointer"
+                    >
+                      <Trash weight="regular" className="w-3.5 h-3.5" />
+                      <span>{tr('Delete Alternate Slot', 'حذف خانة البديل')}</span>
+                    </button>
+                  )
+                )}
+              </div>
+            ) : linkedAlternates.length > 0 ? (
+              <div className="space-y-1.5" data-testid="inspector-linked-alternates-list">
+                {linkedAlternates.map((alt) => {
+                  const altHasArt = glyphHasResolvedArtwork(alt, glyphsById);
+                  return (
+                    <button
+                      key={alt.id}
+                      type="button"
+                      data-testid={`inspector-linked-alt-${alt.productionName}`}
+                      onClick={() => onSelectGlyph(alt.id)}
+                      className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 bg-surface-base hover:bg-surface-hover border border-white/[0.07] rounded-none text-[11px] transition-colors cursor-pointer"
+                    >
+                      <span dir="ltr" className="font-mono text-ink-primary truncate">
+                        {alt.productionName}
+                      </span>
+                      <span dir="ltr" className="inline-flex items-center gap-1.5 shrink-0">
+                        <span className="px-1.5 py-0.5 bg-surface-raised border border-white/[0.08] font-mono text-[9.5px] text-accent-soft">
+                          {alt.openTypeFeature ?? 'salt'}
+                        </span>
+                        <span
+                          className={`w-1.5 h-1.5 ${
+                            altHasArt ? 'bg-accent-primary' : 'bg-white/25'
+                          }`}
+                        />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-[11px] text-ink-muted leading-snug">
+                {tr(
+                  'No stylistic alternates yet for this form.',
+                  'لا توجد بدائل أسلوبية مضافة لهذا الشكل بعد.',
+                )}
+              </p>
+            )}
+          </div>
+        )}
 
         <div className="space-y-2 pt-3.5 border-t border-white/[0.06]">
           <h3 className="text-[11px] font-semibold text-ink-secondary">

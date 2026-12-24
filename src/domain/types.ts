@@ -76,21 +76,57 @@ export type GlyphForm =
   | 'ligature'
   | 'symbol';
 
-export type StylisticSetTag = 'ss01' | 'ss02' | 'ss03' | 'ss04' | 'ss05';
+export type StylisticSetTag =
+  | 'ss01'
+  | 'ss02'
+  | 'ss03'
+  | 'ss04'
+  | 'ss05'
+  | 'ss06'
+  | 'ss07'
+  | 'ss08'
+  | 'ss09'
+  | 'ss10'
+  | 'ss11'
+  | 'ss12'
+  | 'ss13'
+  | 'ss14'
+  | 'ss15'
+  | 'ss16'
+  | 'ss17'
+  | 'ss18'
+  | 'ss19'
+  | 'ss20';
+
+type Digit1To9 = '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
+type Digit0To9 = '0' | Digit1To9;
+
+export type CharacterVariantTag = `cv0${Digit1To9}` | `cv${Digit1To9}${Digit0To9}`;
+
+export type DecorativeAlternateTag = 'swsh' | 'jalt' | 'titl' | 'ornm' | 'rand';
+
+export type ArabicLanguageSystemTag = 'dflt' | 'ARA ' | 'FAR ' | 'URD ' | 'SND ' | 'KSH ';
 
 export type OpenTypeFeatureTag =
+  | 'locl'
+  | 'ccmp'
+  | 'aalt'
   | 'isol'
   | 'init'
   | 'medi'
   | 'fina'
   | 'calt'
+  | 'cswh'
   | 'rlig'
   | 'liga'
   | 'dlig'
+  | 'clig'
   | 'mark'
   | 'mkmk'
   | 'salt'
-  | StylisticSetTag;
+  | DecorativeAlternateTag
+  | StylisticSetTag
+  | CharacterVariantTag;
 
 export type GlyphStatus =
   | 'empty'
@@ -401,7 +437,7 @@ export interface SnapPreferences {
 
 export interface CustomLigatureRule {
   id: string;
-  featureTag: 'rlig' | 'liga' | 'dlig';
+  featureTag: 'rlig' | 'liga' | 'dlig' | 'clig';
   /** Ordered logical sequence of 2 to 4 component glyph production names (matched longest-first). */
   components: string[];
   /** Target ligature glyph productionName in the project. */
@@ -412,7 +448,7 @@ export interface CustomLigatureRule {
 
 export interface ContextualShapingRule {
   id: string;
-  featureTag: 'calt' | StylisticSetTag;
+  featureTag: 'calt' | 'cswh' | StylisticSetTag | CharacterVariantTag;
   /** Preceding glyphs in logical stream order (empty = any). */
   backtrack: string[];
   /** Target glyph productionName to substitute. */
@@ -425,6 +461,28 @@ export interface ContextualShapingRule {
   label?: string;
 }
 
+export interface LocalizationRule {
+  id: string;
+  /** OpenType LangSys tag under `arab` (`dflt` = Default Arabic, `ARA ` = Arabic, `FAR ` = Persian, `URD ` = Urdu, etc.). */
+  languageTag: ArabicLanguageSystemTag;
+  targetGlyphName: string;
+  replacementGlyphName: string;
+  enabled: boolean;
+  label?: string;
+}
+
+export interface CompositionRule {
+  id: string;
+  /** `compose` emits LookupType 4 (or 1 for 1->1); `decompose` emits LookupType 2 (MultipleSubstFormat1). */
+  mode: 'compose' | 'decompose';
+  /** Logical input glyph productionNames (2-4 for compose, 1 for decompose). */
+  inputGlyphNames: string[];
+  /** Logical output glyph productionNames (1 for compose, 2-4 for decompose). */
+  outputGlyphNames: string[];
+  enabled: boolean;
+  label?: string;
+}
+
 export interface ShapingConfig {
   preset: 'standard_arabic' | 'editorial_arabic' | 'minimal_joining';
   enablePositionalForms: boolean;
@@ -433,11 +491,18 @@ export interface ShapingConfig {
   enableMarkToMark: boolean;
   enableCursiveAttachment: boolean;
   enableStylisticAlternates: boolean;
+  /** Automatically emit OpenType `aalt` (Access All Alternates, GSUB LookupType 3) aggregating all alternates per base glyph (default: true). */
+  enableAccessAllAlternates?: boolean;
   enableContextualAlternates?: boolean;
   enableDiscretionaryLigatures?: boolean;
+  enableLocalization?: boolean;
+  enableGlyphComposition?: boolean;
   customLigatures?: CustomLigatureRule[];
   contextualRules?: ContextualShapingRule[];
+  localizationRules?: LocalizationRule[];
+  compositionRules?: CompositionRule[];
   stylisticSetLabels?: Partial<Record<StylisticSetTag, string>>;
+  characterVariantLabels?: Partial<Record<CharacterVariantTag, string>>;
   /** Optional custom Adobe OpenType FEA source compiled into GSUB. */
   customFeaCode?: string;
   /** Enables or disables compiling customFeaCode without erasing it. */

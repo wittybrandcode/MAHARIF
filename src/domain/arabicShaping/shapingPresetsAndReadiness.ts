@@ -1,4 +1,5 @@
 import { buildGlyphLookupMap, glyphHasResolvedArtwork } from '../componentResolver';
+import { isStylisticAlternateSlot } from '../stylisticAlternates';
 import type { CoverageConfig, FontProject, ShapingConfig } from '../types';
 
 export interface ShapingPresetDefinition {
@@ -58,9 +59,15 @@ export function buildShapingConfigForPreset(
   existing?: ShapingConfig,
 ): ShapingConfig {
   const preservedAdvanced = {
+    enableAccessAllAlternates: existing?.enableAccessAllAlternates ?? true,
+    enableLocalization: existing?.enableLocalization ?? true,
+    enableGlyphComposition: existing?.enableGlyphComposition ?? true,
     customLigatures: existing?.customLigatures ?? [],
     contextualRules: existing?.contextualRules ?? [],
+    localizationRules: existing?.localizationRules ?? [],
+    compositionRules: existing?.compositionRules ?? [],
     stylisticSetLabels: existing?.stylisticSetLabels ?? {},
+    characterVariantLabels: existing?.characterVariantLabels ?? {},
     customFeaCode: existing?.customFeaCode ?? '',
     enableCustomFea: existing?.enableCustomFea ?? true,
   };
@@ -182,7 +189,7 @@ export function computeShapingReadinessSummary(
     g.anchors.some((a) => a.anchorClass === 'entry' || a.anchorClass === 'exit'),
   ).length;
 
-  const alternates = project.glyphs.filter((g) => g.category === 'alternates');
+  const alternates = project.glyphs.filter((g) => isStylisticAlternateSlot(g));
   const alternatesImported = alternates.filter((g) => glyphHasResolvedArtwork(g, glyphsById)).length;
   const alternatesReady = alternates.filter((g) => g.status === 'ready').length;
 

@@ -3,9 +3,20 @@ export {
   MAX_FONT_FILE_BYTES,
   type FontBinaryInspection,
   type FontGlyphMatchMethod,
+  type FontImportAudit,
   type FontImportProjectOptions,
   type MatchedFontGlyph,
+  type MissingStudioSlot,
+  type MissingStudioSlotReason,
+  type SkippedGlyphCategory,
+  type SkippedSourceGlyphGroup,
+  type SkippedSourceGlyphSample,
 } from './fontImport/fontImportTypes';
+
+export {
+  computeCoverageTemplateAudit,
+  type CoverageTemplateAuditSummary,
+} from './fontImport/importAudit';
 
 export { inspectFontBinary, inspectFontBinaryAsync } from './fontImport/inspectFontBinary';
 export { buildProjectFromFontInspection } from './fontImport/fontProjectMaterializer';

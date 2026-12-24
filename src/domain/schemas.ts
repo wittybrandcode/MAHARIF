@@ -391,24 +391,14 @@ export const GlyphDefinitionSchema = z.object({
   ]),
   form: z.enum(['isolated', 'initial', 'medial', 'final', 'mark', 'ligature', 'symbol']),
   openTypeFeature: z
-    .enum([
-      'isol',
-      'init',
-      'medi',
-      'fina',
-      'calt',
-      'rlig',
-      'liga',
-      'dlig',
-      'mark',
-      'mkmk',
-      'salt',
-      'ss01',
-      'ss02',
-      'ss03',
-      'ss04',
-      'ss05',
-    ])
+    .string()
+    .refine(
+      (v): v is import('./types').OpenTypeFeatureTag =>
+        /^(locl|ccmp|aalt|isol|init|medi|fina|calt|cswh|rlig|liga|dlig|clig|mark|mkmk|salt|swsh|jalt|titl|ornm|rand|ss(0[1-9]|1[0-9]|20)|cv(0[1-9]|[1-9][0-9]))$/.test(
+          v,
+        ),
+      { message: 'Unsupported OpenType feature tag' },
+    )
     .nullable(),
   required: z.boolean(),
   status: z.enum(['empty', 'imported', 'needs_review', 'invalid', 'ready']),
@@ -462,11 +452,31 @@ const StylisticSetLabelsSchema = z.object({
   ss03: z.string().max(48).optional(),
   ss04: z.string().max(48).optional(),
   ss05: z.string().max(48).optional(),
+  ss06: z.string().max(48).optional(),
+  ss07: z.string().max(48).optional(),
+  ss08: z.string().max(48).optional(),
+  ss09: z.string().max(48).optional(),
+  ss10: z.string().max(48).optional(),
+  ss11: z.string().max(48).optional(),
+  ss12: z.string().max(48).optional(),
+  ss13: z.string().max(48).optional(),
+  ss14: z.string().max(48).optional(),
+  ss15: z.string().max(48).optional(),
+  ss16: z.string().max(48).optional(),
+  ss17: z.string().max(48).optional(),
+  ss18: z.string().max(48).optional(),
+  ss19: z.string().max(48).optional(),
+  ss20: z.string().max(48).optional(),
 });
+
+const CharacterVariantLabelsSchema = z.record(
+  z.string().regex(/^cv(0[1-9]|[1-9][0-9])$/),
+  z.string().max(48).optional(),
+);
 
 export const CustomLigatureRuleSchema = z.object({
   id: z.string().min(1),
-  featureTag: z.enum(['rlig', 'liga', 'dlig']),
+  featureTag: z.enum(['rlig', 'liga', 'dlig', 'clig']),
   components: z.array(z.string().trim().min(1)).min(2).max(4),
   replacementGlyphName: z.string().trim().min(1),
   enabled: z.boolean(),
@@ -475,11 +485,41 @@ export const CustomLigatureRuleSchema = z.object({
 
 export const ContextualShapingRuleSchema = z.object({
   id: z.string().min(1),
-  featureTag: z.enum(['calt', 'ss01', 'ss02', 'ss03', 'ss04', 'ss05']),
+  featureTag: z
+    .string()
+    .refine(
+      (
+        v,
+      ): v is
+        | 'calt'
+        | 'cswh'
+        | import('./types').StylisticSetTag
+        | import('./types').CharacterVariantTag =>
+        /^(calt|cswh|ss(0[1-9]|1[0-9]|20)|cv(0[1-9]|[1-9][0-9]))$/.test(v),
+      { message: 'Unsupported contextual feature tag' },
+    ),
   backtrack: z.array(z.string().trim().min(1)).max(4),
   targetGlyphName: z.string().trim().min(1),
   lookahead: z.array(z.string().trim().min(1)).max(4),
   replacementGlyphName: z.string().trim().min(1),
+  enabled: z.boolean(),
+  label: z.string().max(80).optional(),
+});
+
+export const LocalizationRuleSchema = z.object({
+  id: z.string().min(1),
+  languageTag: z.enum(['dflt', 'ARA ', 'FAR ', 'URD ', 'SND ', 'KSH ']),
+  targetGlyphName: z.string().trim().min(1),
+  replacementGlyphName: z.string().trim().min(1),
+  enabled: z.boolean(),
+  label: z.string().max(80).optional(),
+});
+
+export const CompositionRuleSchema = z.object({
+  id: z.string().min(1),
+  mode: z.enum(['compose', 'decompose']),
+  inputGlyphNames: z.array(z.string().trim().min(1)).min(1).max(4),
+  outputGlyphNames: z.array(z.string().trim().min(1)).min(1).max(4),
   enabled: z.boolean(),
   label: z.string().max(80).optional(),
 });
@@ -492,11 +532,17 @@ const ShapingConfigSchema = z.object({
   enableMarkToMark: z.boolean(),
   enableCursiveAttachment: z.boolean(),
   enableStylisticAlternates: z.boolean(),
+  enableAccessAllAlternates: z.boolean().optional().default(true),
   enableContextualAlternates: z.boolean().optional().default(true),
   enableDiscretionaryLigatures: z.boolean().optional().default(true),
+  enableLocalization: z.boolean().optional().default(true),
+  enableGlyphComposition: z.boolean().optional().default(true),
   customLigatures: z.array(CustomLigatureRuleSchema).optional().default([]),
   contextualRules: z.array(ContextualShapingRuleSchema).optional().default([]),
+  localizationRules: z.array(LocalizationRuleSchema).optional().default([]),
+  compositionRules: z.array(CompositionRuleSchema).optional().default([]),
   stylisticSetLabels: StylisticSetLabelsSchema.optional().default({}),
+  characterVariantLabels: CharacterVariantLabelsSchema.optional().default({}),
   customFeaCode: z.string().max(64000).optional().default(''),
   enableCustomFea: z.boolean().optional().default(true),
 });

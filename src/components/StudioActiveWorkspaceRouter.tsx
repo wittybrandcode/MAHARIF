@@ -102,6 +102,8 @@ export function StudioActiveWorkspaceRouter({
             onBatchAutoFix={store.batchAutoFixProject}
             onOpenMergeLatinModal={() => modals.openFontImportModal(null, 'merge_latin')}
             onInsertOrnamentTemplates={store.insertOrnamentTemplates}
+            onAddCustomGlyphSlot={store.addCustomGlyphSlot}
+            onRemoveCustomGlyphSlot={store.removeCustomGlyphSlot}
           />
         );
       case 'workspace':

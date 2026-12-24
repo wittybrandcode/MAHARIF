@@ -82,6 +82,7 @@ export function createFontProject(
       enableMarkToMark: input.coverage.diacritics,
       enableCursiveAttachment: false,
       enableStylisticAlternates: input.coverage.alternates,
+      enableAccessAllAlternates: true,
       enableContextualAlternates: true,
       enableDiscretionaryLigatures: true,
       customLigatures: [],

@@ -1,5 +1,5 @@
-import { Suspense, useEffect, useMemo, useState } from 'react';
-import { Article, CheckSquareOffset, GridFour, TextAa } from '@phosphor-icons/react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { ArrowCounterClockwise, Article, CheckSquareOffset, GridFour, TextAa } from '@phosphor-icons/react';
 import {
   KASHIDA_CHAR,
   insertKashidaIntoArabicText,
@@ -8,7 +8,27 @@ import {
 } from '../domain/arabicShapingEngine';
 import { fontYToSvgY } from '../domain/fontUnits';
 import type { LocalFontCompileOptions } from '../domain/localFontCompiler';
-import type { FontProject, OpenTypeFeatureTag, ShapingConfig } from '../domain/types';
+import {
+  ARABIC_LANGUAGE_SYSTEMS,
+  CHARACTER_VARIANT_TAGS,
+  DECORATIVE_ALTERNATE_FEATURES,
+  getActiveDynamicPreviewFeatures,
+  getActiveLocalizationLanguages,
+  getFeatureDisplayName,
+  isCharacterVariantTag,
+  isStylisticSetTag,
+  STYLISTIC_SET_TAGS,
+} from '../domain/stylisticAlternates';
+import type {
+  ArabicLanguageSystemTag,
+  CharacterVariantTag,
+  DecorativeAlternateTag,
+  FontProject,
+  GlyphDefinition,
+  OpenTypeFeatureTag,
+  ShapingConfig,
+  StylisticSetTag,
+} from '../domain/types';
 import type { VariableFontCompileOptions } from '../domain/variable/variableFontCompiler';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useUiLocale } from '../i18n/uiLocale';
@@ -78,26 +98,62 @@ const TEST_SUITES: PreviewTestSuite[] = [
 
 type InteractiveFeatureTag =
   | 'calt'
+  | 'clig'
   | 'liga'
   | 'dlig'
-  | 'ss01'
-  | 'ss02'
-  | 'ss03'
-  | 'ss04'
-  | 'ss05'
+  | 'cswh'
+  | DecorativeAlternateTag
+  | StylisticSetTag
+  | CharacterVariantTag
   | 'salt';
+
+const CORE_ALWAYS_VISIBLE_FEATURES = new Set<string>(['calt', 'liga', 'dlig', 'salt']);
 
 const INTERACTIVE_FEATURES: readonly InteractiveFeatureTag[] = [
   'calt',
+  'clig',
   'liga',
   'dlig',
-  'ss01',
-  'ss02',
-  'ss03',
-  'ss04',
-  'ss05',
+  'cswh',
+  ...DECORATIVE_ALTERNATE_FEATURES,
+  ...STYLISTIC_SET_TAGS,
+  ...CHARACTER_VARIANT_TAGS,
   'salt',
 ];
+
+const HARFBUZZ_LANG_BY_OT_TAG: Record<ArabicLanguageSystemTag, string> = {
+  dflt: 'ar',
+  'ARA ': 'ar',
+  'FAR ': 'fa',
+  'URD ': 'ur',
+  'SND ': 'sd',
+  'KSH ': 'ks',
+};
+
+function createInitialFeatureToggles(
+  enableContextualAlternates: boolean,
+): Record<InteractiveFeatureTag, boolean> {
+  const toggles = {
+    calt: enableContextualAlternates,
+    clig: true,
+    liga: true,
+    dlig: false,
+    cswh: false,
+    swsh: false,
+    jalt: false,
+    titl: false,
+    ornm: false,
+    rand: false,
+    salt: false,
+  } as Record<InteractiveFeatureTag, boolean>;
+  for (const ssTag of STYLISTIC_SET_TAGS) {
+    toggles[ssTag] = false;
+  }
+  for (const cvTag of CHARACTER_VARIANT_TAGS) {
+    toggles[cvTag] = false;
+  }
+  return toggles;
+}
 
 export function TextPreviewView({
   project,
@@ -170,36 +226,88 @@ export function TextPreviewView({
   const [harfBuzzLoading, setHarfBuzzLoading] = useState(false);
   const [kashidaCount, setKashidaCount] = useState<1 | 2 | 3>(1);
 
-  const [featureToggles, setFeatureToggles] = useState<Record<InteractiveFeatureTag, boolean>>({
-    calt: project.shapingConfig.enableContextualAlternates ?? true,
-    liga: true,
-    dlig: false,
-    ss01: false,
-    ss02: false,
-    ss03: false,
-    ss04: false,
-    ss05: false,
-    salt: false,
-  });
+  const [featureToggles, setFeatureToggles] = useState<Record<InteractiveFeatureTag, boolean>>(() =>
+    createInitialFeatureToggles(project.shapingConfig.enableContextualAlternates ?? true),
+  );
+  const [previewLanguageTag, setPreviewLanguageTag] = useState<ArabicLanguageSystemTag>('dflt');
+  const [tokenAlternateOverrides, setTokenAlternateOverrides] = useState<Record<number, string>>({});
+
+  useEffect(() => {
+    setTokenAlternateOverrides({});
+  }, [sampleText, project.id]);
+
+  const activeOverrideCount = Object.keys(tokenAlternateOverrides).length;
+
+  const activeDynamicFeatures = useMemo(
+    () => new Set<string>(getActiveDynamicPreviewFeatures(project)),
+    [project],
+  );
+
+  const activeLocalizationLanguages = useMemo(
+    () => getActiveLocalizationLanguages(project),
+    [project],
+  );
+
+  const handleSelectTokenAlternate = useCallback(
+    (tokenIndex: number, chosenGlyph: GlyphDefinition, isBase: boolean) => {
+      setTokenAlternateOverrides((prev) => {
+        const anyGlobalAltActive =
+          featureToggles.salt ||
+          DECORATIVE_ALTERNATE_FEATURES.some((tag) => featureToggles[tag]) ||
+          STYLISTIC_SET_TAGS.some((tag) => featureToggles[tag]) ||
+          CHARACTER_VARIANT_TAGS.some((tag) => featureToggles[tag]);
+        if (isBase && !anyGlobalAltActive) {
+          if (!(tokenIndex in prev)) return prev;
+          const next = { ...prev };
+          delete next[tokenIndex];
+          return next;
+        }
+        return {
+          ...prev,
+          [tokenIndex]: chosenGlyph.productionName,
+        };
+      });
+    },
+    [featureToggles],
+  );
+
+  const visibleInteractiveFeatures = useMemo(
+    () =>
+      INTERACTIVE_FEATURES.filter((tag) => {
+        if (CORE_ALWAYS_VISIBLE_FEATURES.has(tag)) return true;
+        if (tag === 'clig') return activeDynamicFeatures.has('clig');
+        return activeDynamicFeatures.has(tag) || featureToggles[tag];
+      }),
+    [activeDynamicFeatures, featureToggles],
+  );
 
   const activeFeatureTags = useMemo(
-    () => INTERACTIVE_FEATURES.filter((tag) => featureToggles[tag]),
-    [featureToggles],
+    () =>
+      INTERACTIVE_FEATURES.filter((tag) => {
+        if (!featureToggles[tag]) return false;
+        if (tag === 'clig' && !activeDynamicFeatures.has('clig')) return false;
+        return true;
+      }),
+    [activeDynamicFeatures, featureToggles],
   );
 
   const disabledFeatureTags = useMemo(
     () =>
-      (['calt', 'liga'] as const).filter((tag) => !featureToggles[tag]),
-    [featureToggles],
+      (['calt', 'liga', 'clig'] as const).filter(
+        (tag) =>
+          !featureToggles[tag] &&
+          (tag !== 'clig' || activeDynamicFeatures.has('clig')),
+      ),
+    [activeDynamicFeatures, featureToggles],
   );
 
   const cssFontFeatureSettings = useMemo(() => {
-    const base = ['"rlig" 1', '"kern" 1', '"mark" 1', '"mkmk" 1'];
-    const dynamic = INTERACTIVE_FEATURES.map(
+    const base = ['"locl" 1', '"ccmp" 1', '"rlig" 1', '"kern" 1', '"mark" 1', '"mkmk" 1'];
+    const dynamic = visibleInteractiveFeatures.map(
       (tag) => `"${tag}" ${featureToggles[tag] ? 1 : 0}`,
     );
     return [...base, ...dynamic].join(', ');
-  }, [featureToggles]);
+  }, [featureToggles, visibleInteractiveFeatures]);
 
   const toggleFeatureTag = (tag: InteractiveFeatureTag) => {
     setFeatureToggles((prev) => ({ ...prev, [tag]: !prev[tag] }));
@@ -278,6 +386,7 @@ export function TextPreviewView({
         disabledFeatures: disabledFeatureTags,
         preferAlternates: featureToggles.salt,
         variations: isVfMode ? liveCoords : undefined,
+        language: HARFBUZZ_LANG_BY_OT_TAG[previewLanguageTag],
       })
         .then((res) => {
           if (!cancelled) {
@@ -306,6 +415,7 @@ export function TextPreviewView({
     isTransitionPlaying,
     isVfMode,
     liveCoords,
+    previewLanguageTag,
     sampleText,
   ]);
 
@@ -314,8 +424,19 @@ export function TextPreviewView({
       shapeArabicTextForPreview(sampleText, project, {
         preferAlternates: featureToggles.salt,
         activeFeatures: activeFeatureTags,
+        languageTag: previewLanguageTag,
+        tokenAlternateOverrides:
+          activeOverrideCount > 0 ? tokenAlternateOverrides : undefined,
       }),
-    [activeFeatureTags, featureToggles.salt, project, sampleText],
+    [
+      activeFeatureTags,
+      activeOverrideCount,
+      featureToggles.salt,
+      previewLanguageTag,
+      project,
+      sampleText,
+      tokenAlternateOverrides,
+    ],
   );
 
   const m = project.metrics;
@@ -422,17 +543,21 @@ export function TextPreviewView({
             <span className="text-[11px] font-medium text-ink-subtle me-1.5">
               {tr('OpenType', 'ميزات OpenType')}
             </span>
-            {INTERACTIVE_FEATURES.map((tag) => {
+            {visibleInteractiveFeatures.map((tag) => {
               const active = featureToggles[tag];
-              const ssLabel =
-                tag.startsWith('ss') ? stylisticSetLabels[tag as keyof typeof stylisticSetLabels] : undefined;
+              const customLabel = isStylisticSetTag(tag)
+                ? stylisticSetLabels[tag]
+                : isCharacterVariantTag(tag)
+                  ? project.shapingConfig.characterVariantLabels?.[tag]
+                  : undefined;
+              const tooltipLabel = customLabel || getFeatureDisplayName(tag, locale);
               return (
                 <button
                   key={tag}
                   type="button"
                   data-testid={`preview-feature-toggle-${tag}`}
                   aria-pressed={active}
-                  title={ssLabel || tag}
+                  title={tooltipLabel}
                   onClick={() => toggleFeatureTag(tag)}
                   className={`px-2 py-0.5 text-[11px] font-mono rounded-none border cursor-pointer transition-colors whitespace-nowrap ${
                     active
@@ -441,10 +566,47 @@ export function TextPreviewView({
                   }`}
                 >
                   {tag}
-                  {ssLabel ? ` · ${ssLabel}` : ''}
+                  {customLabel ? ` · ${customLabel}` : ''}
                 </button>
               );
             })}
+            {activeLocalizationLanguages.length > 0 && (
+              <select
+                aria-label={tr('OpenType localization language (locl)', 'لغة التوطين (locl)')}
+                data-testid="preview-locl-language-select"
+                value={previewLanguageTag}
+                onChange={(e) => setPreviewLanguageTag(e.target.value as ArabicLanguageSystemTag)}
+                className="px-2 py-0.5 text-[11px] font-mono bg-surface-input border border-white/[0.12] text-accent-soft rounded-none cursor-pointer ms-1"
+              >
+                <option value="dflt">locl: dflt</option>
+                {activeLocalizationLanguages
+                  .filter((tag) => tag !== 'dflt')
+                  .map((tag) => {
+                    const info = ARABIC_LANGUAGE_SYSTEMS.find((l) => l.tag === tag);
+                    return (
+                      <option key={tag} value={tag}>
+                        locl: {info ? (locale === 'ar' ? info.shortAr : info.shortEn) : tag.trim()}
+                      </option>
+                    );
+                  })}
+              </select>
+            )}
+            {activeOverrideCount > 0 && (
+              <button
+                type="button"
+                data-testid="preview-reset-alternate-swaps-btn"
+                onClick={() => setTokenAlternateOverrides({})}
+                className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded-none border border-accent-primary/50 bg-accent-primary/10 text-accent-bright hover:bg-accent-primary/20 cursor-pointer transition-colors whitespace-nowrap ms-1"
+              >
+                <ArrowCounterClockwise weight="bold" className="w-3 h-3" />
+                <span>
+                  {tr(
+                    `Reset Swaps (${activeOverrideCount})`,
+                    `إعادة ضبط البدائل (${activeOverrideCount})`,
+                  )}
+                </span>
+              </button>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
@@ -499,6 +661,7 @@ export function TextPreviewView({
           zoomHeightPx={zoomHeightPx}
           showMetricGuides={showMetricGuides}
           showAdvanceBoxes={showAdvanceBoxes}
+          onSelectTokenAlternate={handleSelectTokenAlternate}
           onOpenGlyph={onOpenGlyph}
         />
 

@@ -1,11 +1,12 @@
-import { FlowerLotus, FolderPlus, ListBullets, SidebarSimple, SquaresFour } from '@phosphor-icons/react';
-import type { GlyphCategory, GlyphDefinition, GlyphStatus } from '../../domain/types';
+import { FlowerLotus, FolderPlus, ListBullets, SidebarSimple, Sparkle, SquaresFour } from '@phosphor-icons/react';
+import type { InventoryCategoryTab } from '../../domain/stylisticAlternates';
+import type { GlyphDefinition, GlyphStatus } from '../../domain/types';
 import { localizeGlyphCategory, localizeGlyphStatus, useUiLocale } from '../../i18n/uiLocale';
 import { StudioTooltip } from '../StudioTooltip';
 import { StudioSearchInput } from '../ui/StudioSearchInput';
 import { StudioSelect } from '../ui/StudioSelect';
 
-const CATEGORIES: Array<'all' | GlyphCategory> = [
+const CATEGORIES: InventoryCategoryTab[] = [
   'all',
   'arabic_letters',
   'hamza_forms',
@@ -14,6 +15,7 @@ const CATEGORIES: Array<'all' | GlyphCategory> = [
   'punctuation',
   'ligatures',
   'alternates',
+  'latin_letters',
   'ornaments',
   'symbols',
 ];
@@ -36,13 +38,14 @@ interface InventoryFilterBarProps {
   onSearchChange: (val: string) => void;
   statusFilter: 'all' | GlyphStatus;
   onStatusFilterChange: (st: 'all' | GlyphStatus) => void;
-  categoryFilter: 'all' | GlyphCategory;
-  onCategoryFilterChange: (cat: 'all' | GlyphCategory) => void;
+  categoryFilter: InventoryCategoryTab;
+  onCategoryFilterChange: (cat: InventoryCategoryTab) => void;
   categoryCounts: Record<string, number>;
   viewMode: 'grid' | 'table';
   onViewModeChange: (mode: 'grid' | 'table') => void;
   onOpenBatchImportModal: (initialFiles?: File[]) => void;
   onOpenTemplatePacksModal?: () => void;
+  onOpenAddAlternateModal?: () => void;
   selectedGlyph: GlyphDefinition | null;
   inspectorDrawerOpen: boolean;
   onToggleInspectorDrawer: () => void;
@@ -61,6 +64,7 @@ export function InventoryFilterBar({
   onViewModeChange,
   onOpenBatchImportModal,
   onOpenTemplatePacksModal,
+  onOpenAddAlternateModal,
   selectedGlyph,
   inspectorDrawerOpen,
   onToggleInspectorDrawer,
@@ -167,6 +171,18 @@ export function InventoryFilterBar({
             </StudioTooltip>
           </div>
 
+          {onOpenAddAlternateModal && (
+            <button
+              type="button"
+              onClick={onOpenAddAlternateModal}
+              data-testid="inventory-add-alternate-btn"
+              className="h-6 inline-flex items-center gap-1.5 px-2.5 text-[11px] font-medium studio-btn-elevated rounded-none cursor-pointer whitespace-nowrap"
+            >
+              <Sparkle weight="fill" className="w-3.5 h-3.5 text-accent-soft" />
+              {tr('+ Alternate', '+ بديل أسلوبي')}
+            </button>
+          )}
+
           {onOpenTemplatePacksModal && (
             <button
               type="button"
@@ -206,34 +222,33 @@ export function InventoryFilterBar({
       </div>
 
       <div
-        className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex flex-wrap items-center p-0.5 bg-surface-input border border-white/[0.07] rounded-none gap-0.5"
         role="tablist"
         aria-label={tr('Glyph categories', 'فئات الحروف')}
       >
-        <div className="inline-flex items-center p-0.5 bg-surface-input border border-white/[0.07] rounded-none gap-0.5">
-          {CATEGORIES.map((cat) => {
-            const count = categoryCounts[cat] ?? 0;
-            if (cat !== 'all' && count === 0) return null;
-            const active = categoryFilter === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => onCategoryFilterChange(cat)}
-                className={`h-[22px] px-2.5 text-[10.5px] rounded-none transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
-                  active
-                    ? 'bg-surface-elevated text-ink-bright font-semibold'
-                    : 'text-ink-secondary hover:text-ink-primary'
-                }`}
-              >
-                {cat === 'all' ? t('common.all') : localizeGlyphCategory(cat, locale)}{' '}
-                <span className="font-mono text-[9.5px] opacity-70">{count}</span>
-              </button>
-            );
-          })}
-        </div>
+        {CATEGORIES.map((cat) => {
+          const count = categoryCounts[cat] ?? 0;
+          if (cat !== 'all' && count === 0) return null;
+          const active = categoryFilter === cat;
+          return (
+            <button
+              key={cat}
+              type="button"
+              role="tab"
+              data-testid={`inventory-category-tab-${cat}`}
+              aria-selected={active}
+              onClick={() => onCategoryFilterChange(cat)}
+              className={`h-[22px] px-2.5 text-[10.5px] rounded-none transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
+                active
+                  ? 'bg-surface-elevated text-ink-bright font-semibold'
+                  : 'text-ink-secondary hover:text-ink-primary'
+              }`}
+            >
+              {cat === 'all' ? t('common.all') : localizeGlyphCategory(cat, locale)}{' '}
+              <span className="font-mono text-[9.5px] opacity-70">{count}</span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

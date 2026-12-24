@@ -2,21 +2,52 @@
 // Shared Types & Tokenizer for Adobe OpenType FEA Subset Parser (Wave 4)
 // ---------------------------------------------------------------------------
 
+const CV_FEA_FEATURES = Array.from(
+  { length: 99 },
+  (_, index) => `cv${String(index + 1).padStart(2, '0')}`,
+) as ReadonlyArray<`cv${string}`>;
+
 export const SUPPORTED_CUSTOM_FEA_FEATURES = [
+  'locl',
+  'ccmp',
+  'aalt',
   'isol',
   'init',
   'medi',
   'fina',
   'rlig',
   'calt',
+  'clig',
   'liga',
   'dlig',
+  'cswh',
+  'swsh',
+  'titl',
+  'jalt',
+  'ornm',
   'ss01',
   'ss02',
   'ss03',
   'ss04',
   'ss05',
+  'ss06',
+  'ss07',
+  'ss08',
+  'ss09',
+  'ss10',
+  'ss11',
+  'ss12',
+  'ss13',
+  'ss14',
+  'ss15',
+  'ss16',
+  'ss17',
+  'ss18',
+  'ss19',
+  'ss20',
+  ...CV_FEA_FEATURES,
   'salt',
+  'rand',
 ] as const;
 
 export type SupportedCustomFeaFeature = (typeof SUPPORTED_CUSTOM_FEA_FEATURES)[number];

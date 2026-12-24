@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as opentypeNamespace from 'opentype.js';
-import { getCoveragePresetConfig } from './arabicInventory.ts';
-import { buildProjectFromFontInspection, inspectFontBinary } from './fontBinaryImporter.ts';
+import { generateArabicGlyphInventory, getCoveragePresetConfig } from './arabicInventory.ts';
+import { shapeArabicTextForPreview } from './arabicShapingEngine.ts';
+import {
+  buildProjectFromFontInspection,
+  inspectFontBinary,
+  inspectFontBinaryAsync,
+} from './fontBinaryImporter.ts';
+import { extractGsubFeatureRules } from './fontImport/gsubLookupExtractor.ts';
+import { resolveMissingArabicGlyphsViaHarfBuzz } from './fontImport/harfbuzzImportOracle.ts';
+import { createDefaultFontMetrics } from './fontUnits.ts';
 import { compileLocalFont } from './localFontCompiler.ts';
 import { buildEditableGraphFromGlyph } from './nodeToolEngine.ts';
 import { createFontProject } from './projectFactory.ts';
@@ -403,3 +411,253 @@ test('rejects empty, WOFF2, corrupted, and non-Arabic font binaries cleanly', ()
   assert.equal(latinRes.ok, false);
   assert.match(latinRes.errors[0], /No Arabic Unicode/i);
 });
+
+test('extractGsubFeatureRules unwraps LookupType 7 (Extension) and follows LookupType 6 (Chaining Contextual) lookups', () => {
+  const syntheticFont = {
+    tables: {
+      gsub: {
+        scripts: [
+          {
+            tag: 'arab',
+            script: {
+              defaultLangSys: {
+                reqFeatureIndex: 0xffff,
+                featureIndexes: [0, 1],
+              },
+              langSysRecords: [],
+            },
+          },
+        ],
+        features: [
+          { tag: 'medi', feature: { lookupListIndexes: [0] } },
+          { tag: 'rlig', feature: { lookupListIndexes: [1] } },
+        ],
+        lookups: [
+          // Lookup 0: LookupType 7 Extension wrapping LookupType 1 Single (lam -> lam.medi)
+          {
+            lookupType: 7,
+            subtables: [
+              {
+                substFormat: 1,
+                lookupType: 1,
+                extension: {
+                  substFormat: 2,
+                  coverage: { format: 1, glyphs: [10] },
+                  substitute: [11],
+                },
+              },
+            ],
+          },
+          // Lookup 1: LookupType 6 Chaining Contextual referencing Lookup 2 (Extension -> Ligature)
+          {
+            lookupType: 6,
+            subtables: [
+              {
+                substFormat: 3,
+                lookupRecords: [{ sequenceIndex: 0, lookupListIndex: 2 }],
+              },
+            ],
+          },
+          // Lookup 2: LookupType 7 Extension wrapping LookupType 4 Ligature ([lam.medi, alef.fina] -> lam_alef.fina)
+          {
+            lookupType: 7,
+            subtables: [
+              {
+                substFormat: 1,
+                lookupType: 4,
+                extension: {
+                  substFormat: 1,
+                  coverage: { format: 1, glyphs: [11] },
+                  ligatureSets: [[{ ligGlyph: 99, components: [22] }]],
+                },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  } as unknown as opentypeNamespace.Font;
+
+  const medi = extractGsubFeatureRules(syntheticFont, 'medi', [{ script: 'arab', language: 'dflt' }]);
+  assert.equal(medi.hasLookups, true);
+  assert.deepEqual(medi.singles, [{ sub: 10, by: 11 }]);
+
+  const rlig = extractGsubFeatureRules(syntheticFont, 'rlig', [{ script: 'arab', language: 'dflt' }]);
+  assert.equal(rlig.hasLookups, true);
+  assert.deepEqual(rlig.ligatures, [{ sub: [11, 22], by: 99 }]);
+});
+
+test('matches professional Arabic glyph names (uniFEFC, Glyphs lam-ar_alef-ar.fina, lam.medi_alef.fina) even when U+FE80..U+FEFC are omitted from cmap', () => {
+  const rect = (x: number, w: number, h: number) => {
+    const p = new opentype.Path();
+    p.moveTo(x, 0);
+    p.lineTo(x + w, 0);
+    p.lineTo(x + w, h);
+    p.lineTo(x, h);
+    p.close();
+    return p;
+  };
+
+  const glyphs = [
+    new opentype.Glyph({ name: '.notdef', advanceWidth: 500, path: new opentype.Path() }),
+    new opentype.Glyph({ name: 'alef-ar', unicode: 0x0627, advanceWidth: 240, path: rect(50, 120, 700) }),
+    new opentype.Glyph({ name: 'alefHamzaAbove-ar', unicode: 0x0623, advanceWidth: 240, path: rect(50, 120, 740) }),
+    new opentype.Glyph({ name: 'beh-ar', unicode: 0x0628, advanceWidth: 620, path: rect(50, 500, 260) }),
+    new opentype.Glyph({ name: 'lam-ar', unicode: 0x0644, advanceWidth: 480, path: rect(50, 380, 700) }),
+    // No Presentation Form unicodes in cmap; pure modern professional glyph names
+    new opentype.Glyph({ name: 'uniFE91', advanceWidth: 360, path: rect(30, 300, 240) }),
+    new opentype.Glyph({ name: 'uniFEFC', advanceWidth: 640, path: rect(40, 540, 700) }),
+    new opentype.Glyph({ name: 'lam-ar_alef-ar', advanceWidth: 610, path: rect(40, 520, 700) }),
+    new opentype.Glyph({ name: 'lam.medi_alefHamzaAbove.fina', advanceWidth: 650, path: rect(40, 550, 740) }),
+  ];
+
+  const font = new opentype.Font({
+    familyName: 'Modern Foundry Arabic',
+    styleName: 'Regular',
+    unitsPerEm: 1000,
+    ascender: 800,
+    descender: -200,
+    glyphs,
+  });
+
+  const inspection = inspectFontBinary(font.toArrayBuffer(), 'modern-foundry.otf');
+  assert.equal(inspection.ok, true);
+  const byProd = new Map(inspection.matchedGlyphs.map((g) => [g.productionName, g]));
+  assert.equal(byProd.get('beh.init')?.matchMethod, 'glyph_name');
+  assert.equal(byProd.get('lam_alef')?.matchMethod, 'glyph_name');
+  assert.equal(byProd.get('lam_alef.fina')?.matchMethod, 'glyph_name');
+  assert.equal(byProd.get('lam_alef.fina')?.advanceWidth, 640);
+  assert.equal(byProd.get('lam_alefHamzaAbove.fina')?.matchMethod, 'glyph_name');
+});
+
+test('HarfBuzz WASM import oracle resolves lam_alef, lam_alef.fina, and positional forms directly from compiled SFNT shaping', async () => {
+  const source = createFontProject({
+    familyName: 'Oracle Specimen',
+    styleName: 'Regular',
+    designer: 'MAHARIF QA',
+    foundry: 'MAHARIF',
+    version: '1.000',
+    unitsPerEm: 1000,
+    coverage: getCoveragePresetConfig('full_arabic_editorial'),
+  });
+
+  const patchMap: Record<string, ReturnType<typeof makeSquareGlyphPatch>> = {
+    alef: makeSquareGlyphPatch(120, 720, 60, 60),
+    'alef.fina': makeSquareGlyphPatch(160, 720, 40, 40),
+    beh: makeSquareGlyphPatch(500, 260, 60, 60),
+    'beh.init': makeSquareGlyphPatch(340, 240, 40, 20),
+    'beh.medi': makeSquareGlyphPatch(300, 240, 20, 20),
+    'beh.fina': makeSquareGlyphPatch(480, 260, 50, 20),
+    seen: makeSquareGlyphPatch(640, 260, 50, 50),
+    'seen.init': makeSquareGlyphPatch(520, 260, 30, 20),
+    meem: makeSquareGlyphPatch(420, 320, 50, 50),
+    lam: makeSquareGlyphPatch(420, 720, 50, 50),
+    'lam.init': makeSquareGlyphPatch(280, 700, 30, 20),
+    'lam.medi': makeSquareGlyphPatch(280, 700, 20, 20),
+    lam_alef: makeSquareGlyphPatch(540, 720, 60, 60),
+    'lam_alef.fina': makeSquareGlyphPatch(580, 720, 50, 30),
+  };
+
+  source.glyphs = source.glyphs.map((g) => (patchMap[g.productionName] ? { ...g, ...patchMap[g.productionName] } : g));
+
+  const built = compileLocalFont(source, { format: 'otf' });
+  const parsed = opentype.parse(built.arrayBuffer);
+  const unicodeToGid = new Map<number, number>();
+  const nameToGid = new Map<string, number>();
+  for (let i = 0; i < parsed.glyphs.length; i += 1) {
+    const g = parsed.glyphs.get(i);
+    if (g.name) nameToGid.set(g.name, i);
+    if (typeof g.unicode === 'number' && g.unicode > 0) {
+      unicodeToGid.set(g.unicode, i);
+    }
+  }
+
+  const inventory = generateArabicGlyphInventory(
+    getCoveragePresetConfig('full_arabic_editorial'),
+    createDefaultFontMetrics(1000),
+  );
+  const probeTargets = inventory.filter((slot) =>
+    ['lam_alef', 'lam_alef.fina', 'beh.init', 'beh.medi', 'beh.fina', 'seen.init', 'alef.fina'].includes(
+      slot.productionName,
+    ),
+  );
+
+  const hbResolved = await resolveMissingArabicGlyphsViaHarfBuzz(
+    built.bytes,
+    probeTargets,
+    unicodeToGid,
+    parsed.glyphs.length,
+  );
+
+  assert.equal(hbResolved.singleMatches.get('lam_alef'), nameToGid.get('lam_alef'));
+  assert.equal(hbResolved.singleMatches.get('lam_alef.fina'), nameToGid.get('lam_alef.fina'));
+  assert.equal(hbResolved.singleMatches.get('beh.init'), nameToGid.get('beh.init'));
+  assert.equal(hbResolved.singleMatches.get('beh.medi'), nameToGid.get('beh.medi'));
+  assert.equal(hbResolved.singleMatches.get('beh.fina'), nameToGid.get('beh.fina'));
+  assert.equal(hbResolved.singleMatches.get('seen.init'), nameToGid.get('seen.init'));
+  assert.equal(hbResolved.singleMatches.get('alef.fina'), nameToGid.get('alef.fina'));
+
+  // End-to-end async import + live specimen shaping of "سلام" renders `lam_alef.fina` with artwork
+  const asyncInspection = await inspectFontBinaryAsync(built.arrayBuffer, 'oracle-specimen.otf');
+  assert.equal(asyncInspection.ok, true);
+  const importedProject = buildProjectFromFontInspection(asyncInspection, {
+    coverageMode: 'full_arabic_editorial',
+  });
+  const shapedSalam = shapeArabicTextForPreview('سلام', importedProject);
+  const lamAlefFinaToken = shapedSalam.tokens.find(
+    (t) => t.expectedProductionName === 'lam_alef.fina',
+  );
+  assert.ok(lamAlefFinaToken, 'Expected lam_alef.fina token in shaped "سلام"');
+  assert.equal(lamAlefFinaToken.hasArtwork, true);
+});
+
+test('upgrades zero-contour placeholder Lam-Alef matches (e.g. empty U+FEFB/U+FEFC) to outlined glyphs via HarfBuzz/later tiers', async () => {
+  const rect = (x: number, w: number, h: number) => {
+    const p = new opentype.Path();
+    p.moveTo(x, 0);
+    p.lineTo(x + w, 0);
+    p.lineTo(x + w, h);
+    p.lineTo(x, h);
+    p.close();
+    return p;
+  };
+
+  const glyphs = [
+    new opentype.Glyph({ name: '.notdef', advanceWidth: 500, path: new opentype.Path() }),
+    new opentype.Glyph({ name: 'alef', unicode: 0x0627, advanceWidth: 240, path: rect(50, 120, 700) }),
+    new opentype.Glyph({ name: 'seen', unicode: 0x0633, advanceWidth: 620, path: rect(50, 520, 260) }),
+    new opentype.Glyph({ name: 'lam', unicode: 0x0644, advanceWidth: 480, path: rect(50, 380, 700) }),
+    new opentype.Glyph({ name: 'meem', unicode: 0x0645, advanceWidth: 460, path: rect(50, 360, 320) }),
+    // Empty zero-contour placeholder glyphs at Presentation Forms U+FEFB / U+FEFC (matching thmanyahsans-Bold.otf pattern)
+    new opentype.Glyph({ name: 'empty_fefb', unicode: 0xfefb, advanceWidth: 586, path: new opentype.Path() }),
+    new opentype.Glyph({ name: 'empty_fefc', unicode: 0xfefc, advanceWidth: 736, path: new opentype.Path() }),
+    // Real outlined glyphs later in the font named with modern Glyphs/AGL names
+    new opentype.Glyph({ name: 'lam_alef-ar', advanceWidth: 590, path: rect(40, 500, 700) }),
+    new opentype.Glyph({ name: 'lam_alef-ar.fina', advanceWidth: 740, path: rect(40, 620, 700) }),
+  ];
+
+  const font = new opentype.Font({
+    familyName: 'Empty Placeholder OTF',
+    styleName: 'Bold',
+    unitsPerEm: 1000,
+    ascender: 800,
+    descender: -200,
+    glyphs,
+  });
+
+  const inspection = await inspectFontBinaryAsync(font.toArrayBuffer(), 'empty-placeholder.otf');
+  assert.equal(inspection.ok, true);
+  const byProd = new Map(inspection.matchedGlyphs.map((g) => [g.productionName, g]));
+  assert.equal(byProd.get('lam_alef')?.contourCount, 1);
+  assert.equal(byProd.get('lam_alef.fina')?.contourCount, 1);
+  assert.equal(byProd.get('lam_alef.fina')?.advanceWidth, 740);
+
+  const project = buildProjectFromFontInspection(inspection, {
+    coverageMode: 'full_arabic_editorial',
+  });
+  const shaped = shapeArabicTextForPreview('سلام', project);
+  const lamAlefFina = shaped.tokens.find((t) => t.expectedProductionName === 'lam_alef.fina');
+  assert.equal(lamAlefFina?.hasArtwork, true);
+});
+
+

@@ -89,15 +89,19 @@ export function localizeSectionTitle(section: NavigationSection, locale: UiLocal
   return map[section][locale];
 }
 
-export function localizeGlyphCategory(category: GlyphCategory, locale: UiLocale): string {
-  const map: Record<GlyphCategory, { en: string; ar: string }> = {
+export function localizeGlyphCategory(
+  category: GlyphCategory | 'latin_letters',
+  locale: UiLocale,
+): string {
+  const map: Record<GlyphCategory | 'latin_letters', { en: string; ar: string }> = {
     arabic_letters: { en: 'Arabic Letters', ar: 'الحروف العربية' },
     hamza_forms: { en: 'Hamza & Variants', ar: 'الهمزات والأشكال' },
     diacritics: { en: 'Diacritics & Marks', ar: 'الحركات والتشكيل' },
     numerals: { en: 'Numerals', ar: 'الأرقام' },
     punctuation: { en: 'Punctuation', ar: 'علامات الترقيم' },
     ligatures: { en: 'Ligatures', ar: 'التراكيب (لام ألف)' },
-    alternates: { en: 'Optional Alternates', ar: 'البدائل الاختيارية' },
+    alternates: { en: 'Stylistic Alternates', ar: 'البدائل الأسلوبية' },
+    latin_letters: { en: 'Latin Letters', ar: 'الحروف اللاتينية' },
     ornaments: { en: 'Ornaments', ar: 'الزخارف' },
     symbols: { en: 'Symbols', ar: 'الرموز' },
   };

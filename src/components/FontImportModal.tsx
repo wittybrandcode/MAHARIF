@@ -80,7 +80,9 @@ export function FontImportModal({
   const [autoGenerateAnchors, setAutoGenerateAnchors] = useState(true);
   const [markCleanAsReady, setMarkCleanAsReady] = useState(true);
   const [importKerningPairs, setImportKerningPairs] = useState(true);
-  const [previewFilter, setPreviewFilter] = useState<'all' | 'positional' | 'ligatures' | 'marks'>('all');
+  const [previewFilter, setPreviewFilter] = useState<
+    'all' | 'positional' | 'ligatures' | 'marks' | 'alternates'
+  >('all');
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const inspectAbortRef = useRef<AbortController | null>(null);
@@ -196,6 +198,9 @@ export function FontImportModal({
     }
     if (previewFilter === 'marks') {
       return list.filter((g) => g.category === 'diacritics' || g.form === 'mark');
+    }
+    if (previewFilter === 'alternates') {
+      return list.filter((g) => g.category === 'alternates' && g.unicode === null);
     }
     return list;
   }, [inspection, previewFilter]);
@@ -648,6 +653,7 @@ export function FontImportModal({
           ) : (
             inspection?.ok && (
               <FontImportSummaryStep
+                key={`${inspection.filename}:${inspection.fileSizeBytes}`}
                 inspection={inspection}
                 familyName={familyName}
                 styleName={styleName}

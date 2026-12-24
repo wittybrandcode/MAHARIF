@@ -4,6 +4,7 @@ import {
 } from '../anchorEngine';
 import type { BidiDirection } from '../bidiRuns';
 import { glyphHasResolvedArtwork } from '../componentResolver';
+import { STYLISTIC_SET_TAGS } from '../stylisticAlternates';
 import type {
   ContextualShapingRule,
   CustomLigatureRule,
@@ -12,8 +13,9 @@ import type {
   GlyphForm,
   OpenTypeFeatureTag,
   ShapingConfig,
-  StylisticSetTag,
 } from '../types';
+
+export { STYLISTIC_SET_TAGS };
 
 export interface ShapedAttachedMark {
   char: string;
@@ -27,12 +29,20 @@ export interface ShapedAttachedMark {
 
 export interface ShapedPreviewToken {
   id: string;
+  /** Logical index in the shaped token sequence (stable key for per-token alternate overrides). */
+  tokenIndex: number;
   sourceText: string;
   codePoint: string;
   kind: 'glyph' | 'ligature' | 'whitespace' | 'uncovered';
   targetForm: GlyphForm | 'uncovered' | 'whitespace';
   expectedProductionName: string;
   glyph: GlyphDefinition | null;
+  /** Canonical non-alternate base glyph for this token (preserved even when swapped to an alternate). */
+  baseGlyph: GlyphDefinition | null;
+  /** True when the rendered glyph differs from its canonical base glyph (via salt/ssXX/popover swap). */
+  isAlternateSwapped: boolean;
+  /** True when explicitly chosen via per-token override in Preview. */
+  hasExplicitOverride: boolean;
   hasArtwork: boolean;
   isReady: boolean;
   advanceWidth: number;
@@ -65,10 +75,14 @@ export interface ArabicShapingPreviewResult {
 
 export interface ShapeArabicPreviewOptions {
   preferAlternates?: boolean;
-  /** Optional explicit set/list of active OpenType tags (e.g., `['calt', 'liga', 'dlig', 'ss01']`). */
+  /** Optional explicit set/list of active OpenType tags (e.g., `['calt', 'liga', 'dlig', 'ss01', 'swsh', 'jalt', 'cv01', 'rand']`). */
   activeFeatures?: readonly OpenTypeFeatureTag[] | ReadonlySet<string>;
+  /** Active OpenType Arabic language system for `locl` preview (`dflt`, `ARA `, `FAR `, `URD `, `SND `, `KSH `). */
+  languageTag?: import('../types').ArabicLanguageSystemTag;
   /** When true, skips custom ligature and contextual rules (used by ligature plan resolution). */
   ignoreCustomRules?: boolean;
+  /** Per-token alternate glyph overrides (`tokenIndex -> glyph.productionName`) from Preview popover. */
+  tokenAlternateOverrides?: Readonly<Record<number, string>>;
 }
 
 export interface WorkingToken {
@@ -78,18 +92,12 @@ export interface WorkingToken {
   targetForm: GlyphForm | 'uncovered' | 'whitespace';
   baseChar: string;
   glyph: GlyphDefinition | null;
+  baseGlyph: GlyphDefinition | null;
+  hasExplicitOverride?: boolean;
   runIndex: number;
   runDirection: BidiDirection;
   marks: Array<{ char: string; codePoint: string; glyph: GlyphDefinition | null }>;
 }
-
-export const STYLISTIC_SET_TAGS: readonly StylisticSetTag[] = [
-  'ss01',
-  'ss02',
-  'ss03',
-  'ss04',
-  'ss05',
-];
 
 /**
  * Applies LookupType 4 longest-first ligature rules for a given feature tag.
@@ -152,6 +160,7 @@ export function applyLigaturePass(
         targetForm: 'ligature',
         baseChar: replGlyph.baseChar || span[0].baseChar,
         glyph: replGlyph,
+        baseGlyph: replGlyph,
         runIndex: tok.runIndex,
         runDirection: tok.runDirection,
         marks: span.flatMap((s) => s.marks),
@@ -254,12 +263,16 @@ export function buildTokensFromWorkingSequence(
     if (item.kind === 'whitespace') {
       return {
         id: `tok_${idx}`,
+        tokenIndex: idx,
         sourceText: item.sourceText,
         codePoint: item.codePoint,
         kind: 'whitespace',
         targetForm: 'whitespace',
         expectedProductionName: 'whitespace',
         glyph: null,
+        baseGlyph: null,
+        isAlternateSwapped: false,
+        hasExplicitOverride: false,
         hasArtwork: false,
         isReady: false,
         advanceWidth: 0,
@@ -274,12 +287,16 @@ export function buildTokensFromWorkingSequence(
     if (item.kind === 'uncovered') {
       return {
         id: `tok_${idx}`,
+        tokenIndex: idx,
         sourceText: item.sourceText,
         codePoint: item.codePoint,
         kind: 'uncovered',
         targetForm: 'uncovered',
         expectedProductionName: item.codePoint,
         glyph: null,
+        baseGlyph: null,
+        isAlternateSwapped: false,
+        hasExplicitOverride: false,
         hasArtwork: false,
         isReady: false,
         advanceWidth: Math.round(project.metrics.defaultAdvanceWidth * 0.7),
@@ -292,6 +309,10 @@ export function buildTokensFromWorkingSequence(
     }
 
     const resolvedGlyph = item.glyph;
+    const baseGlyph = item.baseGlyph ?? resolvedGlyph;
+    const isAlternateSwapped = Boolean(
+      resolvedGlyph && baseGlyph && resolvedGlyph.id !== baseGlyph.id,
+    );
     const resolvedAttachments = computeCompoundMarkAttachments(
       resolvedGlyph,
       item.marks.map((m) => m.glyph),
@@ -323,12 +344,16 @@ export function buildTokensFromWorkingSequence(
 
     return {
       id: `tok_${idx}`,
+      tokenIndex: idx,
       sourceText: item.sourceText,
       codePoint: item.codePoint,
       kind: item.kind,
       targetForm: item.targetForm,
       expectedProductionName: resolvedGlyph?.productionName ?? item.codePoint,
       glyph: resolvedGlyph,
+      baseGlyph,
+      isAlternateSwapped,
+      hasExplicitOverride: Boolean(item.hasExplicitOverride),
       hasArtwork: hasGlyphArtwork,
       isReady: resolvedGlyph?.status === 'ready',
       advanceWidth: aw,
