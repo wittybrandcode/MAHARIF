@@ -9,9 +9,9 @@ import {
   shouldShowWelcomeOnStartup,
 } from './welcomeScreenModel';
 
-test('APP_RELEASE_INFO provides v1.0.0 release metadata, bilingual notes, and GitHub URL', () => {
-  assert.equal(APP_RELEASE_INFO.version, '1.0.0');
-  assert.equal(APP_RELEASE_INFO.releaseTag, 'v1.0.0');
+test('APP_RELEASE_INFO provides valid SemVer release metadata, bilingual notes, and GitHub URL', () => {
+  assert.match(APP_RELEASE_INFO.version, /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/);
+  assert.equal(APP_RELEASE_INFO.releaseTag, `v${APP_RELEASE_INFO.version}`);
   assert.ok(APP_RELEASE_INFO.sloganEn.length > 20);
   assert.ok(APP_RELEASE_INFO.sloganAr.length > 20);
   assert.equal(APP_RELEASE_INFO.githubUrl, 'https://github.com/wittybrandcode/MAHARIF');

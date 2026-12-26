@@ -169,12 +169,43 @@ export function StudioStatusBar({
             <span className="hidden md:inline text-white/[0.12]" aria-hidden="true">
               |
             </span>
-            <span className="hidden md:inline whitespace-nowrap">
-              <span dir="ltr" className="font-mono tabular-nums text-ink-primary font-medium">
-                {outlinedCount}/{activeProject.glyphs.length}
-              </span>{' '}
-              {tr('glyphs', 'حرف')}
-            </span>
+            {(() => {
+              const totalGlyphs = Math.max(1, activeProject.glyphs.length);
+              const completionPct = Math.round((outlinedCount / totalGlyphs) * 100);
+              const remaining = Math.max(0, activeProject.glyphs.length - outlinedCount);
+              return (
+                <span
+                  data-testid="status-bar-completion-meter"
+                  title={tr(
+                    `Font completion: ${completionPct}% (${remaining} glyphs remaining)`,
+                    `نسبة إنجاز الخط: ${completionPct}% (متبقٍ ${remaining} حرف)`,
+                  )}
+                  className="hidden md:inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <span>
+                    <span dir="ltr" className="font-mono tabular-nums text-ink-primary font-medium">
+                      {outlinedCount}/{activeProject.glyphs.length}
+                    </span>{' '}
+                    {tr('glyphs', 'حرف')}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="inline-block w-11 h-[4px] bg-white/[0.08] overflow-hidden align-middle"
+                  >
+                    <span
+                      className="block h-full bg-accent-primary transition-[width] duration-300"
+                      style={{ width: `${Math.min(100, Math.max(0, completionPct))}%` }}
+                    />
+                  </span>
+                  <span
+                    dir="ltr"
+                    className="font-mono tabular-nums text-[10px] text-accent-soft font-medium"
+                  >
+                    {completionPct}%
+                  </span>
+                </span>
+              );
+            })()}
           </>
         )}
 
