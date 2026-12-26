@@ -254,10 +254,11 @@ $BtnDev      = New-StudioButton 212 74 188 34 'معاينة نافذة ويند�
 $BtnGenKey   = New-StudioButton 410 74 188 34 '2. مفتاح التحديثات' $false
 $BtnPublish  = New-StudioButton 608 74 188 34 '3. نشر إصدار GitHub' $false
 
-# Row 3: Open Output, Refresh Status, Stop
-$BtnOpenOut  = New-StudioButton 14  114 252 28 'فتح مجلد ملف EXE (release-output)' $false
-$BtnRefresh  = New-StudioButton 276 114 252 28 'تحديث حالة البيئة' $false
-$BtnStop     = New-StudioButton 538 114 258 28 'إيقاف العملية الجارية' $false
+# Row 3: Open Output, Copy Log, Refresh Status, Stop
+$BtnOpenOut  = New-StudioButton 14  114 196 28 'فتح مجلد EXE' $false
+$BtnCopyLog  = New-StudioButton 218 114 188 28 'نسخ سجل البناء' $false
+$BtnRefresh  = New-StudioButton 414 114 186 28 'تحديث حالة البيئة' $false
+$BtnStop     = New-StudioButton 608 114 188 28 'إيقاف العملية الجارية' $false
 $BtnStop.ForeColor = $ColErr
 $BtnStop.Enabled = $false
 
@@ -321,34 +322,66 @@ function Set-BusyState([bool]$Busy, [string]$Message) {
     }
 }
 
-# Polling timer for async process output (100% reliable in PowerShell 5.1 WinForms)
-$script:LogBuffer = New-Object System.Collections.Concurrent.ConcurrentQueue[string]
-$PollTimer = New-Object System.Windows.Forms.Timer
-$PollTimer.Interval = 120
-$PollTimer.Add_Tick({
-    $msg = $null
-    $count = 0
-    while ($count -lt 40 -and $script:LogBuffer.TryDequeue([ref]$msg)) {
-        Append-Log $msg
-        $count++
+# Crash-proof UI-thread log-file tailer (avoids PowerShell 5.1 ThreadPool Runspace crashes & pipe deadlocks)
+$script:StepLogFile = Join-Path $ScriptDir 'last-build.log'
+$script:LogReadPos = [long]0
+$script:CurrentStepTitle = ''
+
+function Read-PendingStepLog {
+    if (-not (Test-Path $script:StepLogFile)) { return }
+    $fs = $null
+    try {
+        $fs = New-Object System.IO.FileStream(
+            $script:StepLogFile,
+            [System.IO.FileMode]::Open,
+            [System.IO.FileAccess]::Read,
+            [System.IO.FileShare]::ReadWrite
+        )
+        if ($fs.Length -le $script:LogReadPos) { return }
+        $null = $fs.Seek($script:LogReadPos, [System.IO.SeekOrigin]::Begin)
+        $toRead = [int]([Math]::Min(65536, ($fs.Length - $script:LogReadPos)))
+        $buf = New-Object byte[] $toRead
+        $read = $fs.Read($buf, 0, $toRead)
+        if ($read -gt 0) {
+            $script:LogReadPos += $read
+            $chunk = [System.Text.Encoding]::UTF8.GetString($buf, 0, $read)
+            # Strip ANSI escape codes for clean readable output
+            $chunk = [regex]::Replace($chunk, '\x1B\[[0-9;?]*[A-Za-z]', '')
+            $chunk = $chunk.Replace("`r`n", "`n").Replace("`r", "`n").Replace("`n", "`r`n")
+            if (-not $Form.IsDisposed) {
+                $LogBox.AppendText($chunk)
+                $LogBox.SelectionStart = $LogBox.TextLength
+                $LogBox.ScrollToCaret()
+            }
+        }
+    } catch {
+        # Retry on next tick if file is transiently busy
+    } finally {
+        if ($null -ne $fs) { $fs.Dispose() }
     }
+}
+
+$PollTimer = New-Object System.Windows.Forms.Timer
+$PollTimer.Interval = 200
+$PollTimer.Add_Tick({
+    Read-PendingStepLog
 
     if ($null -ne $script:CurrentProc -and $script:CurrentProc.HasExited) {
         $exitCode = $script:CurrentProc.ExitCode
         $script:CurrentProc.Dispose()
         $script:CurrentProc = $null
 
-        while ($script:LogBuffer.TryDequeue([ref]$msg)) {
-            Append-Log $msg
-        }
+        # Drain any remaining trailing bytes written right before exit
+        for ($i = 0; $i -lt 8; $i++) { Read-PendingStepLog }
 
         if ($exitCode -ne 0) {
             $script:StepQueue.Clear()
             $script:OnQueueComplete = $null
             $PollTimer.Stop()
             Append-Log "------------------------------------------------------------"
-            Append-Log "[FAILED] Step exited with code $exitCode."
-            Set-BusyState $false "توقفت العملية بسبب خطأ (كود $exitCode). راجع السجل أدناه."
+            Append-Log "[FAILED] Step '$($script:CurrentStepTitle)' exited with code $exitCode."
+            Append-Log "[TIP] Log saved to: $($script:StepLogFile)"
+            Set-BusyState $false "توقفت العملية بسبب خطأ (كود $exitCode). اضغط 'نسخ سجل البناء' لمراجعة السبب."
             $LblProgress.ForeColor = $ColErr
             Refresh-EnvironmentStatus
             return
@@ -371,49 +404,52 @@ $PollTimer.Add_Tick({
 function Start-NextQueuedStep {
     if ($script:StepQueue.Count -eq 0) { return }
     $step = $script:StepQueue.Dequeue()
+    $script:CurrentStepTitle = [string]$step.Title
     $LblProgress.ForeColor = $ColAccent
     $LblProgress.Text = $step.Title
     Append-Log ""
     Append-Log "=== $($step.Title) ==="
-    Append-Log "> $($step.File) $($step.Args)"
 
-    $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = $step.File
-    $psi.Arguments = $step.Args
-    $psi.WorkingDirectory = $RepoRoot
-    $psi.UseShellExecute = $false
-    $psi.CreateNoWindow = $true
-    $psi.RedirectStandardOutput = $true
-    $psi.RedirectStandardError = $true
-    $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
-    $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8
+    $rawCmd = if ($step.Cmd) { [string]$step.Cmd } else { "$($step.File) $($step.Args)" }
+    Append-Log "> $rawCmd"
 
-    if ($step.Env) {
-        foreach ($k in $step.Env.Keys) {
-            $psi.EnvironmentVariables[$k] = [string]$step.Env[$k]
+    try {
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = 'cmd.exe'
+        # Wrap command cleanly with UTF-8 codepage and append both stdout+stderr to last-build.log
+        $psi.Arguments = "/d /s /c `"chcp 65001 >nul && ($rawCmd) >> `"$($script:StepLogFile)`" 2>&1`""
+        $psi.WorkingDirectory = $RepoRoot
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+
+        if ($step.Env) {
+            foreach ($k in $step.Env.Keys) {
+                $psi.EnvironmentVariables[$k] = [string]$step.Env[$k]
+            }
         }
+
+        $proc = New-Object System.Diagnostics.Process
+        $proc.StartInfo = $psi
+        $null = $proc.Start()
+        $script:CurrentProc = $proc
+        $PollTimer.Start()
+    } catch {
+        $script:StepQueue.Clear()
+        $script:OnQueueComplete = $null
+        $PollTimer.Stop()
+        Append-Log "[ERROR] Failed to start command: $($_.Exception.Message)"
+        Set-BusyState $false 'تعذر بدء الأمر. راجع السجل أدناه.'
+        $LblProgress.ForeColor = $ColErr
     }
-
-    $proc = New-Object System.Diagnostics.Process
-    $proc.StartInfo = $psi
-
-    $outHandler = [System.Diagnostics.DataReceivedEventHandler]{
-        param($sender, $e)
-        if ($null -ne $e.Data) { $script:LogBuffer.Enqueue($e.Data) }
-    }
-    $proc.add_OutputDataReceived($outHandler)
-    $proc.add_ErrorDataReceived($outHandler)
-
-    $null = $proc.Start()
-    $proc.BeginOutputReadLine()
-    $proc.BeginErrorReadLine()
-    $script:CurrentProc = $proc
-    $PollTimer.Start()
 }
 
 function Run-StepPipeline([array]$Steps, [scriptblock]$OnComplete) {
     if ($script:IsBusy) { return }
     $LogBox.Clear()
+    $script:LogReadPos = [long]0
+    try {
+        [System.IO.File]::WriteAllText($script:StepLogFile, '', (New-Object System.Text.UTF8Encoding($false)))
+    } catch {}
     $script:StepQueue.Clear()
     foreach ($s in $Steps) { $script:StepQueue.Enqueue($s) }
     $script:OnQueueComplete = $OnComplete
@@ -499,11 +535,11 @@ $BtnBuildExe.Add_Click({
 
     $steps = @()
     if (-not (Test-Path (Join-Path $RepoRoot 'node_modules'))) {
-        $steps += @{ Title = '[1/3] تثبيت حزم المشروع (npm install)...'; File = 'cmd.exe'; Args = '/c npm install' }
+        $steps += @{ Title = '[1/3] تثبيت حزم المشروع (npm install)...'; Cmd = 'npm install' }
     }
-    $steps += @{ Title = '[2/3] فحص الكود (npm run lint)...'; File = 'cmd.exe'; Args = '/c npm run lint' }
+    $steps += @{ Title = '[2/3] فحص الكود (npm run lint)...'; Cmd = 'npm run lint' }
 
-    $tauriArgs = '/c npx --yes @tauri-apps/cli@2 build --bundles nsis --config windows-build/tauri.local-unsigned.json'
+    $tauriCmd = 'npx --yes @tauri-apps/cli@2 build --bundles nsis --config windows-build/tauri.local-unsigned.json'
     $envMap = $null
 
     if ((Test-SigningConfigured) -and (Test-Path $KeyPath)) {
@@ -516,7 +552,7 @@ $BtnBuildExe.Add_Click({
         if ($ask -eq 'Yes') {
             $pw = Show-InputDialog 'كلمة سر المفتاح' 'أدخل كلمة سر مفتاح التوقيع (اتركها فارغة إذا لم تضع كلمة سر):' '' $true
             if ($null -eq $pw) { return }
-            $tauriArgs = '/c npx --yes @tauri-apps/cli@2 build --bundles nsis'
+            $tauriCmd = 'npx --yes @tauri-apps/cli@2 build --bundles nsis'
             $envMap = @{
                 'TAURI_SIGNING_PRIVATE_KEY_PATH' = $KeyPath
                 'TAURI_SIGNING_PRIVATE_KEY_PASSWORD' = $pw
@@ -526,8 +562,7 @@ $BtnBuildExe.Add_Click({
 
     $steps += @{
         Title = '[3/3] بناء محارف وتوليد مثبّت ويندوز (.exe) — قد يستغرق البناء الأول 5-10 دقائق...'
-        File  = 'cmd.exe'
-        Args  = $tauriArgs
+        Cmd   = $tauriCmd
         Env   = $envMap
     }
 
@@ -560,17 +595,17 @@ $BtnBuildExe.Add_Click({
 $BtnSetup.Add_Click({
     $steps = @()
     if (-not (Test-CommandExists 'node')) {
-        $steps += @{ Title = 'تثبيت Node.js LTS عبر winget...'; File = 'winget'; Args = 'install -e --id OpenJS.NodeJS.LTS --accept-package-agreements --accept-source-agreements' }
+        $steps += @{ Title = 'تثبيت Node.js LTS عبر winget...'; Cmd = 'winget install -e --id OpenJS.NodeJS.LTS --accept-package-agreements --accept-source-agreements' }
     }
     if (-not (Test-CommandExists 'cargo')) {
-        $steps += @{ Title = 'تثبيت Rust (rustup) عبر winget...'; File = 'winget'; Args = 'install -e --id Rustlang.Rustup --accept-package-agreements --accept-source-agreements' }
+        $steps += @{ Title = 'تثبيت Rust (rustup) عبر winget...'; Cmd = 'winget install -e --id Rustlang.Rustup --accept-package-agreements --accept-source-agreements' }
     }
     if (-not (Test-MsvcInstalled)) {
-        $steps += @{ Title = 'تثبيت Visual Studio 2022 C++ Build Tools...'; File = 'winget'; Args = 'install -e --id Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended" --accept-package-agreements --accept-source-agreements' }
+        $steps += @{ Title = 'تثبيت Visual Studio 2022 C++ Build Tools...'; Cmd = 'winget install -e --id Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended" --accept-package-agreements --accept-source-agreements' }
     }
 
     if ($steps.Count -eq 0) {
-        $steps += @{ Title = 'تثبيت حزم المشروع (npm install)...'; File = 'cmd.exe'; Args = '/c npm install' }
+        $steps += @{ Title = 'تثبيت حزم المشروع (npm install)...'; Cmd = 'npm install' }
         Run-StepPipeline $steps {
             Append-Log '[OK] البيئة جاهزة تماماً للبناء!'
         }
@@ -590,9 +625,9 @@ $BtnSetup.Add_Click({
 $BtnDev.Add_Click({
     $steps = @()
     if (-not (Test-Path (Join-Path $RepoRoot 'node_modules'))) {
-        $steps += @{ Title = 'تثبيت حزم المشروع...'; File = 'cmd.exe'; Args = '/c npm install' }
+        $steps += @{ Title = 'تثبيت حزم المشروع...'; Cmd = 'npm install' }
     }
-    $steps += @{ Title = 'تشغيل محارف داخل نافذة ويندوز (وضع التطوير)...'; File = 'cmd.exe'; Args = '/c npm run tauri:dev' }
+    $steps += @{ Title = 'تشغيل محارف داخل نافذة ويندوز (وضع التطوير)...'; Cmd = 'npm run tauri:dev' }
     Run-StepPipeline $steps {}
 })
 
@@ -619,10 +654,11 @@ $BtnGenKey.Add_Click({
         }
         $pubKey = (Get-Content -Path $PubPath -Raw -Encoding UTF8).Trim()
         $cfg = Get-Content -Path $TauriConfPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $cfg.bundle.createUpdaterArtifacts = $true
         $cfg.plugins.updater.pubkey = $pubKey
         $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
         [System.IO.File]::WriteAllText($TauriConfPath, ($cfg | ConvertTo-Json -Depth 12) + "`n", $utf8NoBom)
-        Append-Log '[OK] تم زرع المفتاح العام تلقائياً في src-tauri\tauri.conf.json'
+        Append-Log '[OK] تم زرع المفتاح العام وتفعيل التحديثات في src-tauri\tauri.conf.json'
         Refresh-EnvironmentStatus
 
         $privKey = (Get-Content -Path $KeyPath -Raw -Encoding UTF8).Trim()
@@ -648,13 +684,13 @@ $BtnGenKey.Add_Click({
     $pw = Show-InputDialog 'إنشاء مفتاح التحديثات' 'أدخل كلمة سر قوية لمفتاح التوقيع (احفظها لإضافتها في GitHub Secrets):' '' $true
     if ($null -eq $pw) { return }
 
-    $cmdArgs = "/c npx --yes @tauri-apps/cli@2 signer generate --force -w `"$KeyPath`" -p `"$pw`""
+    $cmdLine = "npx --yes @tauri-apps/cli@2 signer generate --force -w `"$KeyPath`" -p `"$pw`""
     if ([string]::IsNullOrEmpty($pw)) {
-        $cmdArgs = "/c npx --yes @tauri-apps/cli@2 signer generate --force -w `"$KeyPath`" --ci"
+        $cmdLine = "npx --yes @tauri-apps/cli@2 signer generate --force -w `"$KeyPath`" --ci"
     }
 
     Run-StepPipeline @(
-        @{ Title = 'توليد مفتاح التوقيع Ed25519...'; File = 'cmd.exe'; Args = $cmdArgs }
+        @{ Title = 'توليد مفتاح التوقيع Ed25519...'; Cmd = $cmdLine }
     ) $syncPubAction
 })
 
@@ -675,11 +711,11 @@ $BtnPublish.Add_Click({
     }
 
     $steps = @(
-        @{ Title = "[1/5] توحيد رقم الإصدار إلى v$nextVer..."; File = 'cmd.exe'; Args = "/c npm run version:sync -- $nextVer" },
-        @{ Title = '[2/5] فحص TypeScript...'; File = 'cmd.exe'; Args = '/c npm run lint' },
-        @{ Title = '[3/5] تشغيل اختبارات الوحدة...'; File = 'cmd.exe'; Args = '/c npm run test:unit' },
-        @{ Title = "[4/5] حفظ التعديل وإنشاء الوسم v$nextVer..."; File = 'cmd.exe'; Args = "/c git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src/domain/welcomeScreenModel.ts && (git diff --cached --quiet || git commit -m `"release: v$nextVer`") && git tag v$nextVer" },
-        @{ Title = "[5/5] دفع الكود والوسم v$nextVer إلى GitHub..."; File = 'cmd.exe'; Args = "/c git push origin main && git push origin v$nextVer" }
+        @{ Title = "[1/5] توحيد رقم الإصدار إلى v$nextVer..."; Cmd = "npm run version:sync -- $nextVer" },
+        @{ Title = '[2/5] فحص TypeScript...'; Cmd = 'npm run lint' },
+        @{ Title = '[3/5] تشغيل اختبارات الوحدة...'; Cmd = 'npm run test:unit' },
+        @{ Title = "[4/5] حفظ التعديل وإنشاء الوسم v$nextVer..."; Cmd = "git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src/domain/welcomeScreenModel.ts && (git diff --cached --quiet || git commit -m `"release: v$nextVer`") && git tag v$nextVer" },
+        @{ Title = "[5/5] دفع الكود والوسم v$nextVer إلى GitHub..."; Cmd = "git push origin main && git push origin v$nextVer" }
     )
 
     Run-StepPipeline $steps {
@@ -696,6 +732,18 @@ $BtnPublish.Add_Click({
 $BtnOpenOut.Add_Click({
     if (-not (Test-Path $ReleaseOutDir)) { New-Item -ItemType Directory -Path $ReleaseOutDir | Out-Null }
     Start-Process 'explorer.exe' $ReleaseOutDir
+})
+
+$BtnCopyLog.Add_Click({
+    $text = $LogBox.Text
+    if ([string]::IsNullOrWhiteSpace($text) -and (Test-Path $script:StepLogFile)) {
+        $text = Get-Content -Path $script:StepLogFile -Raw -Encoding UTF8
+    }
+    if (-not [string]::IsNullOrWhiteSpace($text)) {
+        [System.Windows.Forms.Clipboard]::SetText($text)
+        $LblProgress.ForeColor = $ColOk
+        $LblProgress.Text = 'تم نسخ سجل البناء بالكامل إلى الحافظة (Clipboard).'
+    }
 })
 
 $BtnRefresh.Add_Click({

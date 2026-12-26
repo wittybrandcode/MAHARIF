@@ -92,4 +92,4 @@ jobs:
           releaseDraft: true
           prerelease: ${{ contains(inputs.tag_name || github.ref_name, '-') }}
           includeUpdaterJson: true
-          args: --bundles nsis
+          args: --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":true}}'

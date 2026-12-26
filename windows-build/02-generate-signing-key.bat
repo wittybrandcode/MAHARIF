@@ -49,7 +49,7 @@ if not exist "%PUB_PATH%" (
 
 echo.
 echo Writing public key into src-tauri\tauri.conf.json ...
-node -e "const fs=require('fs'); const pub=fs.readFileSync(process.env.PUB_PATH,'utf8').trim(); const p='src-tauri/tauri.conf.json'; const c=JSON.parse(fs.readFileSync(p,'utf8')); c.plugins=c.plugins||{}; c.plugins.updater=c.plugins.updater||{}; c.plugins.updater.pubkey=pub; fs.writeFileSync(p, JSON.stringify(c,null,2)+'\n','utf8'); console.log('[OK] Updated src-tauri/tauri.conf.json pubkey.');"
+node -e "const fs=require('fs'); const pub=fs.readFileSync(process.env.PUB_PATH,'utf8').trim(); const p='src-tauri/tauri.conf.json'; const c=JSON.parse(fs.readFileSync(p,'utf8')); c.bundle=c.bundle||{}; c.bundle.createUpdaterArtifacts=true; c.plugins=c.plugins||{}; c.plugins.updater=c.plugins.updater||{}; c.plugins.updater.pubkey=pub; fs.writeFileSync(p, JSON.stringify(c,null,2)+'\n','utf8'); console.log('[OK] Updated src-tauri/tauri.conf.json pubkey and enabled updater artifacts.');"
 if errorlevel 1 (
   echo [ERROR] Failed to update src-tauri\tauri.conf.json
   pause
