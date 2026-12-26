@@ -89,6 +89,12 @@ if "%MISSING%"=="1" (
   exit /b 1
 )
 
+where rustup >nul 2>&1
+if not errorlevel 1 (
+  echo Updating Rust stable toolchain ^(rustup update stable^)...
+  call rustup update stable
+)
+
 echo Installing npm dependencies...
 call npm install
 if errorlevel 1 (

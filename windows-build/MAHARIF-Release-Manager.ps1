@@ -179,7 +179,12 @@ function Refresh-EnvironmentStatus {
     }
 
     if ($hasRust) {
-        $StRust.Text = '[OK] Rust Cargo'
+        $rv = (& rustc --version 2>$null | Out-String).Trim()
+        if ($rv -match 'rustc\s+([0-9]+\.[0-9]+\.[0-9]+)') {
+            $StRust.Text = "[OK] Rust $($Matches[1])"
+        } else {
+            $StRust.Text = '[OK] Rust Cargo'
+        }
         $StRust.ForeColor = $ColOk
     } else {
         $StRust.Text = '[X] Rust'
@@ -535,9 +540,10 @@ $BtnBuildExe.Add_Click({
 
     $steps = @()
     if (-not (Test-Path (Join-Path $RepoRoot 'node_modules'))) {
-        $steps += @{ Title = '[1/3] تثبيت حزم المشروع (npm install)...'; Cmd = 'npm install' }
+        $steps += @{ Title = '[1/4] تثبيت حزم المشروع (npm install)...'; Cmd = 'npm install' }
     }
-    $steps += @{ Title = '[2/3] فحص الكود (npm run lint)...'; Cmd = 'npm run lint' }
+    $steps += @{ Title = '[2/4] تحديث مترجم Rust تلقائياً عند الحاجة (rustup update stable)...'; Cmd = 'where rustup >nul 2>&1 && rustup update stable || ver >nul' }
+    $steps += @{ Title = '[3/4] فحص الكود (npm run lint)...'; Cmd = 'npm run lint' }
 
     $tauriCmd = 'npx --yes @tauri-apps/cli@2 build --bundles nsis --config windows-build/tauri.local-unsigned.json'
     $envMap = $null
@@ -561,7 +567,7 @@ $BtnBuildExe.Add_Click({
     }
 
     $steps += @{
-        Title = '[3/3] بناء محارف وتوليد مثبّت ويندوز (.exe) — قد يستغرق البناء الأول 5-10 دقائق...'
+        Title = '[4/4] بناء محارف وتوليد مثبّت ويندوز (.exe) — قد يستغرق البناء الأول 5-10 دقائق...'
         Cmd   = $tauriCmd
         Env   = $envMap
     }
@@ -605,6 +611,7 @@ $BtnSetup.Add_Click({
     }
 
     if ($steps.Count -eq 0) {
+        $steps += @{ Title = 'تحديث مترجم Rust (rustup update stable)...'; Cmd = 'where rustup >nul 2>&1 && rustup update stable || ver >nul' }
         $steps += @{ Title = 'تثبيت حزم المشروع (npm install)...'; Cmd = 'npm install' }
         Run-StepPipeline $steps {
             Append-Log '[OK] البيئة جاهزة تماماً للبناء!'

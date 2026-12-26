@@ -1,0 +1,4 @@
+# Use Cargo's MSRV-aware dependency resolver (Rust 1.84+) so crates.io
+# automatically picks versions compatible with the locally installed rustc.
+[resolver]
+incompatible-rust-versions = "fallback"

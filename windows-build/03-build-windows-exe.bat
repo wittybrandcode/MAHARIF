@@ -38,6 +38,13 @@ if not exist "node_modules" (
   echo [1/4] node_modules already present.
 )
 
+where rustup >nul 2>&1
+if not errorlevel 1 (
+  echo.
+  echo Checking Rust toolchain updates ^(rustup update stable^)...
+  call rustup update stable
+)
+
 echo.
 echo [2/4] Running TypeScript check ^(npm run lint^)...
 call npm run lint
