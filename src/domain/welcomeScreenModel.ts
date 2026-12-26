@@ -5,8 +5,8 @@ export const WELCOME_SHOW_ON_STARTUP_KEY = 'maharif_welcome_show_on_startup';
 export const APP_RELEASE_INFO = {
   brandEn: 'MAHARIF',
   brandAr: 'محارف',
-  version: '1.0.0',
-  releaseTag: 'v1.0.0',
+  version: '1.0.1',
+  releaseTag: 'v1.0.1',
   releaseDate: '2026',
   license: 'Apache-2.0',
   editionEn: 'Arabic Type Design & Engineering',
@@ -39,6 +39,16 @@ export interface ReleaseNoteItem {
 }
 
 export const APP_RELEASE_NOTES: readonly ReleaseNoteItem[] = [
+  {
+    id: 'header-updates-shortcut',
+    tag: 'v1.0.1',
+    titleEn: 'Header Updates Shortcut & Live Download Progress',
+    titleAr: 'أيقونة التحديثات في الشريط العلوي وتتبع التحميل الحي',
+    summaryEn:
+      'Quick What’s New & Updates button in the top header with version badge, automatic startup update consent prompt, one-click opt-out, and real MB download progress.',
+    summaryAr:
+      'أيقونة جديدة في الشريط العلوي للوصول السريع إلى ما الجديد والتحديثات مع رقم الإصدار، نافذة موافقة تلقائية عند التشغيل، وتتبع حي لحجم التحميل بالميغابايت.',
+  },
   {
     id: 'desktop-completion-meter',
     tag: 'STUDIO',

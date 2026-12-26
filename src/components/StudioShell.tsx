@@ -11,10 +11,12 @@ import {
   Plus,
   Ruler,
   SlidersHorizontal,
+  Sparkle,
   SquaresFour,
   Translate,
 } from '@phosphor-icons/react';
 import type { FontProject, NavigationSection, SaveState } from '../domain/types';
+import { APP_RELEASE_INFO } from '../domain/welcomeScreenModel';
 import {
   STUDIO_BRAND,
   localizeSectionTitle,
@@ -334,6 +336,59 @@ export function StudioShell({
               AR
             </button>
           </div>
+
+          {(onOpenAbout || (desktopUpdateVersion && onOpenDesktopUpdate)) && (
+            <StudioTooltip
+              label={
+                desktopUpdateVersion
+                  ? tr(
+                      `Update v${desktopUpdateVersion} available — click to install`,
+                      `يتوفر التحديث v${desktopUpdateVersion} — اضغط للتثبيت`,
+                    )
+                  : tr(
+                      `What's New & Updates (${APP_RELEASE_INFO.releaseTag})`,
+                      `ما الجديد والتحديثات (${APP_RELEASE_INFO.releaseTag})`,
+                    )
+              }
+              side="bottom"
+            >
+              <button
+                type="button"
+                data-testid="header-whats-new-btn"
+                onClick={() => {
+                  if (desktopUpdateVersion && onOpenDesktopUpdate) {
+                    onOpenDesktopUpdate();
+                  } else {
+                    onOpenAbout?.();
+                  }
+                }}
+                aria-label={
+                  desktopUpdateVersion
+                    ? tr(`Install update v${desktopUpdateVersion}`, `تثبيت التحديث v${desktopUpdateVersion}`)
+                    : tr(`What's New & Updates ${APP_RELEASE_INFO.releaseTag}`, `ما الجديد والتحديثات ${APP_RELEASE_INFO.releaseTag}`)
+                }
+                className={`relative h-[34px] px-2.5 rounded-none inline-flex items-center gap-1.5 text-[11px] font-mono tabular-nums cursor-pointer shrink-0 transition-colors ${
+                  desktopUpdateVersion
+                    ? 'bg-accent-surface border border-accent-border text-accent-soft hover:bg-accent-primary/20'
+                    : 'studio-btn text-ink-secondary hover:text-ink-bright'
+                }`}
+              >
+                <Sparkle
+                  weight="duotone"
+                  className="w-[17px] h-[17px] text-accent-primary shrink-0"
+                />
+                <span dir="ltr" className="hidden xl:inline font-semibold">
+                  {desktopUpdateVersion ? `v${desktopUpdateVersion}` : APP_RELEASE_INFO.releaseTag}
+                </span>
+                {desktopUpdateVersion && (
+                  <span
+                    aria-hidden="true"
+                    className="w-1.5 h-1.5 bg-accent-primary shrink-0 animate-pulse"
+                  />
+                )}
+              </button>
+            </StudioTooltip>
+          )}
 
           {onOpenPreferences && preferences.general.showPreferencesInTopBar && (
             <StudioTooltip
