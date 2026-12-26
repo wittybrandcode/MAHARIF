@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  Compass,
+  DownloadSimple,
   GridFour,
   HardDrive,
   Keyboard,
@@ -22,8 +24,12 @@ interface StudioStatusBarProps {
   activeProject: FontProject | null;
   activeSection: NavigationSection;
   saveState: SaveState;
+  desktopUpdateVersion?: string | null;
+  desktopUpdateDownloading?: boolean;
+  onOpenDesktopUpdate?: () => void;
   onOpenCommandPalette?: () => void;
   onOpenShortcuts?: () => void;
+  onOpenWorkflowGuide?: () => void;
   onOpenPreferences?: () => void;
   onOpenStorageManager?: () => void;
   onOpenAbout?: () => void;
@@ -33,8 +39,12 @@ export function StudioStatusBar({
   activeProject,
   activeSection,
   saveState,
+  desktopUpdateVersion,
+  desktopUpdateDownloading,
+  onOpenDesktopUpdate,
   onOpenCommandPalette,
   onOpenShortcuts,
+  onOpenWorkflowGuide,
   onOpenPreferences,
   onOpenStorageManager,
   onOpenAbout,
@@ -278,6 +288,20 @@ export function StudioStatusBar({
           </button>
         )}
 
+        {onOpenWorkflowGuide && (
+          <button
+            type="button"
+            data-testid="status-bar-workflow-guide-btn"
+            onClick={onOpenWorkflowGuide}
+            title={tr('Font Design Workflow Guide', 'دليل مسار تصميم الخط')}
+            aria-label={tr('Font Design Workflow Guide', 'دليل مسار تصميم الخط')}
+            className="inline-flex items-center gap-1 h-[18px] px-1.5 rounded-none text-[10px] text-ink-muted hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+          >
+            <Compass weight="regular" className="w-2.5 h-2.5 text-accent-soft" />
+            <span className="hidden lg:inline">{tr('Guide', 'دليل المسار')}</span>
+          </button>
+        )}
+
         {onOpenPreferences && (
           <button
             type="button"
@@ -304,6 +328,26 @@ export function StudioStatusBar({
           >
             <Keyboard weight="regular" className="w-2.5 h-2.5 text-ink-subtle" />
             <span>?</span>
+          </button>
+        )}
+
+        {desktopUpdateVersion && onOpenDesktopUpdate && (
+          <button
+            type="button"
+            data-testid="status-bar-desktop-update-btn"
+            onClick={onOpenDesktopUpdate}
+            title={tr(
+              `Desktop update v${desktopUpdateVersion} is ready`,
+              `يتوفر تحديث سطح المكتب v${desktopUpdateVersion}`,
+            )}
+            className="inline-flex items-center gap-1 h-[18px] px-1.5 rounded-none bg-accent-surface border border-accent-border text-accent-soft text-[10px] font-medium hover:brightness-110 transition-all cursor-pointer"
+          >
+            <DownloadSimple weight="bold" className="w-2.5 h-2.5 shrink-0" />
+            <span>
+              {desktopUpdateDownloading
+                ? tr('Updating…', 'جارٍ التحديث…')
+                : tr(`Update v${desktopUpdateVersion}`, `تحديث v${desktopUpdateVersion}`)}
+            </span>
           </button>
         )}
 

@@ -2,7 +2,8 @@ import type { Anchor, AnchorClass, GlyphDefinition, KerningClass, KerningPair } 
 import {
   buildCursivePosSubtable,
   buildMarkToAnchorSubtable,
-  buildPairPosFormat1Subtable,
+  buildMarkToLigatureSubtable,
+  buildPairPosFormat1Subtables,
   buildPairPosFormat2Subtable,
   findAnchor,
   type CompiledVariableKernPair,
@@ -18,7 +19,13 @@ import { BinaryWriter } from './sfntContainer';
 
 // ---------------------------------------------------------------------------
 // GPOS Binary Table Writer (`kern`, `mark`, `mkmk`, `curs`) & Inspector
+// Supports LookupType 2 (PairPos), 3 (Cursive RTL), 4 (MarkToBase),
+// 5 (MarkToLigature), 6 (MarkToMark), and 9 (ExtensionPos overflow wrapper).
 // ---------------------------------------------------------------------------
+
+export const GPOS_LOOKUP_FLAG_RTL = 0x0001;
+export const GPOS_LOOKUP_FLAG_IGNORE_MARKS = 0x0008;
+export const GPOS_LOOKUP_FLAG_CURS_RTL = GPOS_LOOKUP_FLAG_RTL | GPOS_LOOKUP_FLAG_IGNORE_MARKS; // 0x0009
 
 export interface GposGlyphEntry {
   glyphId: number;
@@ -35,6 +42,8 @@ export interface BuildGposContext {
   enableCursiveAttachment: boolean;
   /** Optional Variable Font master variation context (emits Anchor Format 3 & PairPos XAdvDevice). */
   variableMasters?: GposVariableMasterData;
+  /** Optional test hook to force ExtensionPos (LookupType 9) wrapping below 65,535 bytes. */
+  extensionThresholdBytes?: number;
 }
 
 export interface GposBuildStats {
@@ -43,10 +52,12 @@ export interface GposBuildStats {
   kernPairCount: number;
   kernClassPairCount: number;
   markBaseCount: number;
+  markLigCount?: number;
   markMarkCount: number;
   mkmkCount: number;
   cursCount: number;
   lookupCount: number;
+  usedExtensionPos?: boolean;
   variableAnchorCount?: number;
   variableKernCount?: number;
 }
@@ -58,6 +69,214 @@ interface BuiltGposLookup {
   subtables: Uint8Array[];
 }
 
+function isLigatureGlyph(glyph: GlyphDefinition): boolean {
+  return glyph.category === 'ligatures' || glyph.form === 'ligature';
+}
+
+function getLigatureComponentCount(glyph: GlyphDefinition): number {
+  if (Array.isArray(glyph.ligatureComponents) && glyph.ligatureComponents.length >= 2) {
+    return glyph.ligatureComponents.length;
+  }
+  let maxExplicit = 0;
+  for (const a of glyph.anchors) {
+    if (typeof a.ligatureComponent === 'number' && a.ligatureComponent > maxExplicit) {
+      maxExplicit = a.ligatureComponent;
+    } else {
+      const m = /^(?:top|bottom)_(\d+)$/.exec(a.name);
+      if (m) {
+        const idx = Number.parseInt(m[1], 10);
+        if (idx > maxExplicit) maxExplicit = idx;
+      }
+    }
+  }
+  return Math.max(2, maxExplicit);
+}
+
+function estimateGlyphHorizontalSpan(glyph: GlyphDefinition): { minX: number; maxX: number } {
+  const assetBounds = glyph.asset?.boundsInFontUnits;
+  if (assetBounds && assetBounds.width > 10) {
+    const sx = glyph.metrics.scaleX || 1;
+    const ox = glyph.metrics.offsetX || 0;
+    const x1 = assetBounds.minX * sx + ox;
+    const x2 = assetBounds.maxX * sx + ox;
+    return { minX: Math.min(x1, x2), maxX: Math.max(x1, x2) };
+  }
+  const aw = Math.max(120, glyph.metrics.advanceWidth || 600);
+  const lsb = Math.max(0, Math.min(aw * 0.25, glyph.metrics.leftSideBearing || aw * 0.08));
+  const rsb = Math.max(0, Math.min(aw * 0.25, glyph.metrics.rightSideBearing || aw * 0.08));
+  return { minX: lsb, maxX: Math.max(lsb + 80, aw - rsb) };
+}
+
+function findExplicitLigatureComponentAnchor(
+  anchors: Anchor[],
+  baseClass: AnchorClass,
+  componentIndexZeroBased: number,
+): Anchor | undefined {
+  const oneBased = componentIndexZeroBased + 1;
+  return (
+    anchors.find((a) => a.anchorClass === baseClass && a.ligatureComponent === oneBased) ??
+    anchors.find((a) => a.anchorClass === baseClass && a.name === `${baseClass}_${oneBased}`)
+  );
+}
+
+function resolveLigatureComponentAnchor(
+  glyph: GlyphDefinition,
+  baseClass: AnchorClass,
+  componentIndexZeroBased: number,
+  componentCount: number,
+): Anchor | undefined {
+  const explicit = findExplicitLigatureComponentAnchor(
+    glyph.anchors,
+    baseClass,
+    componentIndexZeroBased,
+  );
+  if (explicit) return explicit;
+
+  const fallbackBase = glyph.anchors.find(
+    (a) => a.anchorClass === baseClass && a.ligatureComponent === undefined,
+  );
+  if (!fallbackBase) return undefined;
+
+  // Synthesize distinct per-component X positions in Arabic RTL order:
+  // component 0 (e.g. Lam in `lam_alef`) sits on the RIGHT side; last component (Alef) sits on the LEFT.
+  const { minX, maxX } = estimateGlyphHorizontalSpan(glyph);
+  const span = Math.max(80, maxX - minX);
+  const ratioFromLeft = (componentCount - 1 - componentIndexZeroBased + 0.5) / componentCount;
+  const synthesizedX = Math.round(minX + span * ratioFromLeft);
+
+  return {
+    ...fallbackBase,
+    id: `${fallbackBase.id}_comp_${componentIndexZeroBased + 1}`,
+    name: `${baseClass}_${componentIndexZeroBased + 1}`,
+    x: synthesizedX,
+    y: Math.round(fallbackBase.y),
+    ligatureComponent: componentIndexZeroBased + 1,
+  };
+}
+
+function serializeLookupList(
+  lookups: BuiltGposLookup[],
+  extensionThreshold = 0xffff,
+): { bytes: Uint8Array; usedExtensionPos: boolean } {
+  // First try compact direct encoding
+  let needsExtension = false;
+  const directLookupBuffers: Uint8Array[] = [];
+
+  for (const lk of lookups) {
+    const headerLen = 6 + lk.subtables.length * 2;
+    let pos = headerLen;
+    for (const sub of lk.subtables) {
+      if (pos > extensionThreshold) {
+        needsExtension = true;
+        break;
+      }
+      pos += sub.length;
+    }
+    if (needsExtension) break;
+  }
+
+  if (!needsExtension) {
+    const lookupListHeaderLen = 2 + lookups.length * 2;
+    let lookupPos = lookupListHeaderLen;
+    const lookupOffsets: number[] = [];
+
+    for (const lk of lookups) {
+      if (lookupPos > extensionThreshold) {
+        needsExtension = true;
+        break;
+      }
+      const headerLen = 6 + lk.subtables.length * 2;
+      let pos = headerLen;
+      const subOffsets: number[] = [];
+      for (const sub of lk.subtables) {
+        subOffsets.push(pos);
+        pos += sub.length;
+      }
+      const lw = new BinaryWriter(pos);
+      lw.writeUint16(lk.lookupType);
+      lw.writeUint16(lk.lookupFlag);
+      lw.writeUint16(lk.subtables.length);
+      for (const off of subOffsets) lw.writeUint16(off);
+      for (const sub of lk.subtables) lw.writeBytes(sub);
+      const buf = lw.toUint8Array();
+      lookupOffsets.push(lookupPos);
+      directLookupBuffers.push(buf);
+      lookupPos += buf.length;
+    }
+
+    if (!needsExtension) {
+      const lookupListW = new BinaryWriter(lookupPos);
+      lookupListW.writeUint16(directLookupBuffers.length);
+      for (const off of lookupOffsets) lookupListW.writeUint16(off);
+      for (const buf of directLookupBuffers) lookupListW.writeBytes(buf);
+      return { bytes: lookupListW.toUint8Array(), usedExtensionPos: false };
+    }
+  }
+
+  // ExtensionPos (LookupType 9) encoding:
+  // Place all Lookup headers + 8-byte ExtensionPosFormat1 records contiguously at the front
+  // so every 16-bit offset stays tiny, then place all actual subtable payloads right after,
+  // referenced by 32-bit `extensionOffset` from each 8-byte ExtensionPos record.
+  const lookupListHeaderLen = 2 + lookups.length * 2;
+  const lookupOffsets: number[] = [];
+  const extStubAbsOffsetsByLookup: number[][] = [];
+  let frontPos = lookupListHeaderLen;
+
+  for (const lk of lookups) {
+    lookupOffsets.push(frontPos);
+    const lkHeaderLen = 6 + lk.subtables.length * 2;
+    const stubOffsets: number[] = [];
+    for (let s = 0; s < lk.subtables.length; s += 1) {
+      stubOffsets.push(frontPos + lkHeaderLen + s * 8);
+    }
+    extStubAbsOffsetsByLookup.push(stubOffsets);
+    frontPos += lkHeaderLen + lk.subtables.length * 8;
+  }
+
+  let payloadPos = frontPos;
+  const payloadAbsOffsetsByLookup: number[][] = [];
+  for (const lk of lookups) {
+    const absOffsets: number[] = [];
+    for (const sub of lk.subtables) {
+      absOffsets.push(payloadPos);
+      payloadPos += sub.length;
+    }
+    payloadAbsOffsetsByLookup.push(absOffsets);
+  }
+
+  const w = new BinaryWriter(payloadPos);
+  w.writeUint16(lookups.length);
+  for (const off of lookupOffsets) {
+    w.writeUint16(off);
+  }
+
+  for (let i = 0; i < lookups.length; i += 1) {
+    const lk = lookups[i];
+    const lkHeaderLen = 6 + lk.subtables.length * 2;
+    w.writeUint16(9); // LookupType 9 = ExtensionPos
+    w.writeUint16(lk.lookupFlag);
+    w.writeUint16(lk.subtables.length);
+    for (let s = 0; s < lk.subtables.length; s += 1) {
+      w.writeUint16(lkHeaderLen + s * 8);
+    }
+    for (let s = 0; s < lk.subtables.length; s += 1) {
+      const stubAbs = extStubAbsOffsetsByLookup[i][s];
+      const payloadAbs = payloadAbsOffsetsByLookup[i][s];
+      w.writeUint16(1); // ExtensionPosFormat1
+      w.writeUint16(lk.lookupType); // real LookupType (2, 3, 4, 5, 6)
+      w.writeUint32(payloadAbs - stubAbs); // Offset32 from start of ExtensionPosFormat1
+    }
+  }
+
+  for (const lk of lookups) {
+    for (const sub of lk.subtables) {
+      w.writeBytes(sub);
+    }
+  }
+
+  return { bytes: w.toUint8Array(), usedExtensionPos: true };
+}
+
 export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
   const lookups: BuiltGposLookup[] = [];
 
@@ -66,7 +285,7 @@ export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
   //    Tier 2: exact + @class
   //    Tier 3: @class + exact
   //    Tier 4: @class + @class
-  //    Tiers 1..3 compile into Format 1 (Subtable 0) ahead of Tier 4 Format 2 (Subtable 1),
+  //    Tiers 1..3 compile into Format 1 (Subtable 0..k) ahead of Tier 4 Format 2,
   //    preserving explicit 0u overrides whenever a lower tier would otherwise apply.
   const classMembersByTag = new Map<string, number[]>();
   for (const cls of ctx.kerningClasses) {
@@ -142,6 +361,26 @@ export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
     format1Map.set(`${rId}:${lId}`, { rightGlyphId: rId, leftGlyphId: lId, value, variation });
   };
 
+  // If Tier 4 Format 2 overflowed 64KB and returned null, safely expand Tier 4 first into chunked Format 1
+  if (!format2Result && tier4ClassClass.length > 0) {
+    for (let i = tier4ClassClass.length - 1; i >= 0; i -= 1) {
+      const pair = tier4ClassClass[i];
+      const variation = resolveKerningVariationIndex(
+        ctx.variableMasters,
+        pair.rightGlyph,
+        pair.leftGlyph,
+        pair.value,
+      );
+      const rIds = classMembersByTag.get(pair.rightGlyph) ?? [];
+      const lIds = classMembersByTag.get(pair.leftGlyph) ?? [];
+      for (const rId of rIds) {
+        for (const lId of lIds) {
+          setFormat1(rId, lId, pair.value, variation);
+        }
+      }
+    }
+  }
+
   // Tier 3 (@class + exact): iterate in reverse so earlier rules win
   for (let i = tier3LeftExact.length - 1; i >= 0; i -= 1) {
     const pair = tier3LeftExact[i];
@@ -205,43 +444,46 @@ export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
     }
   }
 
-  const kernSubtables: Uint8Array[] = [];
-  const format1Sub = buildPairPosFormat1Subtable(exactPairs, { keepZeroValues: true });
-  if (format1Sub) kernSubtables.push(format1Sub);
+  const kernSubtables: Uint8Array[] = [
+    ...buildPairPosFormat1Subtables(exactPairs, { keepZeroValues: true }),
+  ];
   if (format2Result) kernSubtables.push(format2Result.subtable);
 
   if (kernSubtables.length > 0) {
     lookups.push({
       featureTag: 'kern',
       lookupType: 2,
-      lookupFlag: 0x0008, // IgnoreMarks
+      lookupFlag: GPOS_LOOKUP_FLAG_IGNORE_MARKS, // 0x0008
       subtables: kernSubtables,
     });
   }
 
   let variableAnchorCount = 0;
 
-  // 2. Mark-to-Base (`mark` LookupType 4)
+  // 2. Mark-to-Base (`mark` LookupType 4) & Mark-to-Ligature (`mark` LookupType 5)
   let markBaseCount = 0;
+  let markLigCount = 0;
   let markMarkCount = 0;
   if (ctx.enableMarkToBase) {
     const markGlyphs = ctx.glyphEntries.filter(
       (e) => e.glyph.category === 'diacritics' || e.glyph.form === 'mark',
     );
-    const baseGlyphs = ctx.glyphEntries.filter(
+    const nonMarkGlyphs = ctx.glyphEntries.filter(
       (e) =>
         e.glyphId > 0 &&
         e.glyph.category !== 'diacritics' &&
         e.glyph.form !== 'mark' &&
         e.glyph.productionName !== 'space',
     );
+    const baseGlyphs = nonMarkGlyphs.filter((e) => !isLigatureGlyph(e.glyph));
+    const ligatureGlyphs = nonMarkGlyphs.filter((e) => isLigatureGlyph(e.glyph));
 
     const hasTopPair =
       markGlyphs.some((m) => findAnchor(m.glyph.anchors, 'mark_top')) &&
-      baseGlyphs.some((b) => findAnchor(b.glyph.anchors, 'top'));
+      nonMarkGlyphs.some((b) => findAnchor(b.glyph.anchors, 'top'));
     const hasBottomPair =
       markGlyphs.some((m) => findAnchor(m.glyph.anchors, 'mark_bottom')) &&
-      baseGlyphs.some((b) => findAnchor(b.glyph.anchors, 'bottom'));
+      nonMarkGlyphs.some((b) => findAnchor(b.glyph.anchors, 'bottom'));
 
     const classMapping: Array<{
       classIdx: number;
@@ -290,6 +532,7 @@ export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
         }
       }
 
+      // 2a. MarkToBase (LookupType 4) for GDEF Class 1 base glyphs
       const bEntries: Array<{
         glyphId: number;
         anchorsByClass: Map<number, { anchor: Anchor; variation?: VariableAnchorVariations | null }>;
@@ -328,6 +571,66 @@ export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
           lookupType: 4,
           lookupFlag: 0x0000,
           subtables: [markRes.subtable],
+        });
+      }
+
+      // 2b. MarkToLigature (LookupType 5) for GDEF Class 2 ligature glyphs (e.g. lam_alef)
+      const ligEntries: Array<{
+        glyphId: number;
+        components: Array<
+          Map<number, { anchor: Anchor; variation?: VariableAnchorVariations | null }>
+        >;
+      }> = [];
+      for (const lig of ligatureGlyphs) {
+        const compCount = getLigatureComponentCount(lig.glyph);
+        const components: Array<
+          Map<number, { anchor: Anchor; variation?: VariableAnchorVariations | null }>
+        > = [];
+        let hasAnyAnchor = false;
+        for (let compIdx = 0; compIdx < compCount; compIdx += 1) {
+          const compMap = new Map<
+            number,
+            { anchor: Anchor; variation?: VariableAnchorVariations | null }
+          >();
+          for (const cm of classMapping) {
+            const anc = resolveLigatureComponentAnchor(
+              lig.glyph,
+              cm.baseClass,
+              compIdx,
+              compCount,
+            );
+            if (anc) {
+              hasAnyAnchor = true;
+              compMap.set(cm.classIdx, {
+                anchor: anc,
+                variation: resolveAnchorVariationIndices(
+                  ctx.variableMasters,
+                  lig.glyph.id,
+                  cm.baseClass,
+                  anc,
+                ),
+              });
+            }
+          }
+          components.push(compMap);
+        }
+        if (hasAnyAnchor) {
+          ligEntries.push({ glyphId: lig.glyphId, components });
+        }
+      }
+
+      const markLigRes = buildMarkToLigatureSubtable(mEntries, ligEntries, classMapping.length);
+      if (markLigRes) {
+        markLigCount = markLigRes.ligatureCount;
+        if (markMarkCount === 0) {
+          markMarkCount = markLigRes.markCount;
+        }
+        variableAnchorCount += markLigRes.variableAnchorCount;
+        lookups.push({
+          featureTag: 'mark',
+          lookupType: 5,
+          lookupFlag: 0x0000,
+          subtables: [markLigRes.subtable],
         });
       }
     }
@@ -434,6 +737,9 @@ export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
   }
 
   // 4. Cursive Attachment (`curs` LookupType 3)
+  // Per OpenType spec for Arabic RTL cursive chains, RightToLeft (0x0001) MUST be set
+  // alongside IgnoreMarks (0x0008) -> 0x0009 so the last glyph stays anchored on baseline
+  // and preceding glyphs step up cleanly in RTL reading order.
   let cursCount = 0;
   if (ctx.enableCursiveAttachment) {
     const cursEntries = ctx.glyphEntries.map((e) => {
@@ -458,7 +764,7 @@ export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
       lookups.push({
         featureTag: 'curs',
         lookupType: 3,
-        lookupFlag: 0x0008, // IgnoreMarks
+        lookupFlag: GPOS_LOOKUP_FLAG_CURS_RTL, // 0x0009 (RightToLeft | IgnoreMarks)
         subtables: [cursRes.subtable],
       });
     }
@@ -471,10 +777,12 @@ export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
       kernPairCount: 0,
       kernClassPairCount: 0,
       markBaseCount: 0,
+      markLigCount: 0,
       markMarkCount: 0,
       mkmkCount: 0,
       cursCount: 0,
       lookupCount: 0,
+      usedExtensionPos: false,
       variableAnchorCount: 0,
       variableKernCount: 0,
     };
@@ -486,36 +794,11 @@ export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
     lookups.some((l) => l.featureTag === tag),
   );
 
-  // LookupList binary
-  const lookupBuffers: Uint8Array[] = lookups.map((lk) => {
-    const headerLen = 6 + lk.subtables.length * 2;
-    let pos = headerLen;
-    const subOffsets: number[] = [];
-    for (const sub of lk.subtables) {
-      subOffsets.push(pos);
-      pos += sub.length;
-    }
-    const lw = new BinaryWriter(pos);
-    lw.writeUint16(lk.lookupType);
-    lw.writeUint16(lk.lookupFlag);
-    lw.writeUint16(lk.subtables.length);
-    for (const off of subOffsets) lw.writeUint16(off);
-    for (const sub of lk.subtables) lw.writeBytes(sub);
-    return lw.toUint8Array();
-  });
-
-  const lookupListHeaderLen = 2 + lookupBuffers.length * 2;
-  let lookupPos = lookupListHeaderLen;
-  const lookupOffsets: number[] = [];
-  for (const buf of lookupBuffers) {
-    lookupOffsets.push(lookupPos);
-    lookupPos += buf.length;
-  }
-  const lookupListW = new BinaryWriter(lookupPos);
-  lookupListW.writeUint16(lookupBuffers.length);
-  for (const off of lookupOffsets) lookupListW.writeUint16(off);
-  for (const buf of lookupBuffers) lookupListW.writeBytes(buf);
-  const lookupListBytes = lookupListW.toUint8Array();
+  // LookupList binary (auto-wraps in ExtensionPos LookupType 9 if any Uint16 offset would overflow)
+  const { bytes: lookupListBytes, usedExtensionPos } = serializeLookupList(
+    lookups,
+    ctx.extensionThresholdBytes ?? 0xffff,
+  );
 
   // FeatureList binary (sorted strictly ascending by tag)
   const featureTables: Array<{ tag: string; bytes: Uint8Array }> = activeFeatureTags.map((tag) => {
@@ -596,114 +879,16 @@ export function buildGposTable(ctx: BuildGposContext): GposBuildStats {
     kernPairCount: exactPairs.length,
     kernClassPairCount: format2Result?.effectivePairs ?? 0,
     markBaseCount,
+    markLigCount,
     markMarkCount,
     mkmkCount,
     cursCount,
     lookupCount: lookups.length,
+    usedExtensionPos,
     variableAnchorCount,
     variableKernCount,
   };
 }
 
-export interface GposBinaryInspection {
-  versionMajor: number;
-  versionMinor: number;
-  scripts: string[];
-  features: string[];
-  lookups: Array<{
-    lookupType: number;
-    lookupFlag: number;
-    subtableCount: number;
-  }>;
-  markSubtableSummary?: {
-    markCount: number;
-    baseCount: number;
-    classCount: number;
-  };
-  mkmkSubtableSummary?: {
-    mark1Count: number;
-    mark2Count: number;
-    classCount: number;
-  };
-  cursSubtableSummary?: {
-    entryExitCount: number;
-  };
-}
+export { inspectGposTableBinary, type GposBinaryInspection } from './gposInspector';
 
-export function inspectGposTableBinary(gposBytes: Uint8Array): GposBinaryInspection {
-  const view = new DataView(gposBytes.buffer, gposBytes.byteOffset, gposBytes.byteLength);
-  const versionMajor = view.getUint16(0, false);
-  const versionMinor = view.getUint16(2, false);
-  const scriptListOff = view.getUint16(4, false);
-  const featureListOff = view.getUint16(6, false);
-  const lookupListOff = view.getUint16(8, false);
-
-  const readTag = (off: number) =>
-    String.fromCharCode(gposBytes[off], gposBytes[off + 1], gposBytes[off + 2], gposBytes[off + 3]);
-
-  const scriptCount = view.getUint16(scriptListOff, false);
-  const scripts: string[] = [];
-  for (let i = 0; i < scriptCount; i += 1) {
-    scripts.push(readTag(scriptListOff + 2 + i * 6));
-  }
-
-  const featureCount = view.getUint16(featureListOff, false);
-  const features: string[] = [];
-  for (let i = 0; i < featureCount; i += 1) {
-    features.push(readTag(featureListOff + 2 + i * 6));
-  }
-
-  const lookupCount = view.getUint16(lookupListOff, false);
-  const lookups: Array<{ lookupType: number; lookupFlag: number; subtableCount: number }> = [];
-  let markSubtableSummary: GposBinaryInspection['markSubtableSummary'];
-  let mkmkSubtableSummary: GposBinaryInspection['mkmkSubtableSummary'];
-  let cursSubtableSummary: GposBinaryInspection['cursSubtableSummary'];
-
-  for (let i = 0; i < lookupCount; i += 1) {
-    const lkRel = view.getUint16(lookupListOff + 2 + i * 2, false);
-    const lkOff = lookupListOff + lkRel;
-    const lookupType = view.getUint16(lkOff, false);
-    const lookupFlag = view.getUint16(lkOff + 2, false);
-    const subtableCount = view.getUint16(lkOff + 4, false);
-    lookups.push({ lookupType, lookupFlag, subtableCount });
-
-    if (subtableCount > 0) {
-      const subRel = view.getUint16(lkOff + 6, false);
-      const subOff = lkOff + subRel;
-      if (lookupType === 4) {
-        const markCovOff = subOff + view.getUint16(subOff + 2, false);
-        const baseCovOff = subOff + view.getUint16(subOff + 4, false);
-        const classCount = view.getUint16(subOff + 6, false);
-        markSubtableSummary = {
-          markCount: view.getUint16(markCovOff + 2, false),
-          baseCount: view.getUint16(baseCovOff + 2, false),
-          classCount,
-        };
-      } else if (lookupType === 6) {
-        const m1CovOff = subOff + view.getUint16(subOff + 2, false);
-        const m2CovOff = subOff + view.getUint16(subOff + 4, false);
-        const classCount = view.getUint16(subOff + 6, false);
-        mkmkSubtableSummary = {
-          mark1Count: view.getUint16(m1CovOff + 2, false),
-          mark2Count: view.getUint16(m2CovOff + 2, false),
-          classCount,
-        };
-      } else if (lookupType === 3) {
-        cursSubtableSummary = {
-          entryExitCount: view.getUint16(subOff + 4, false),
-        };
-      }
-    }
-  }
-
-  return {
-    versionMajor,
-    versionMinor,
-    scripts,
-    features,
-    lookups,
-    markSubtableSummary,
-    mkmkSubtableSummary,
-    cursSubtableSummary,
-  };
-}

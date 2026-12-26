@@ -1,16 +1,33 @@
 import { z } from 'zod';
+import {
+  DEFAULT_FOUNDRY_PROFILE,
+  DEFAULT_FOUNDRY_PROFILE_ID,
+  sanitizeFoundryProfiles,
+  type FoundryProfile,
+} from './foundryProfiles';
 import { KEYBOARD_SHORTCUTS } from './keyboardShortcuts';
+import type { LocalFontFormat } from './localFontCompiler';
 
 export const STUDIO_PREFERENCES_STORAGE_KEY = 'maharif_studio_preferences_v1';
 export const STUDIO_PREFERENCES_SCHEMA_VERSION = 1 as const;
 
-export type PreferencesSectionId = 'general' | 'canvas' | 'persistence' | 'advanced';
+export type PreferencesSectionId =
+  | 'general'
+  | 'foundry'
+  | 'canvas'
+  | 'export'
+  | 'preview'
+  | 'persistence'
+  | 'advanced';
+
 export type UiDensityMode = 'compact' | 'comfortable';
 export type CanvasHandleSize = 'compact' | 'standard' | 'large';
 export type DefaultGridSpacingOption = 10 | 20 | 50 | 100;
+export type DefaultSnapToleranceOption = 4 | 8 | 12 | 16;
 export type AutosaveDebounceOption = 280 | 600 | 1200 | 2500;
 export type AutoSnapshotIntervalOption = 0 | 10 | 20 | 30;
 export type MaxSnapshotsOption = 5 | 10 | 20 | 30;
+export type PreviewDefaultFeatureTag = 'calt' | 'clig' | 'liga' | 'dlig' | 'salt';
 
 export const UI_DENSITY_OPTIONS: readonly UiDensityMode[] = ['compact', 'comfortable'] as const;
 export const CANVAS_HANDLE_SIZE_OPTIONS: readonly CanvasHandleSize[] = [
@@ -21,6 +38,9 @@ export const CANVAS_HANDLE_SIZE_OPTIONS: readonly CanvasHandleSize[] = [
 export const DEFAULT_GRID_SPACING_OPTIONS: readonly DefaultGridSpacingOption[] = [
   10, 20, 50, 100,
 ] as const;
+export const DEFAULT_SNAP_TOLERANCE_OPTIONS: readonly DefaultSnapToleranceOption[] = [
+  4, 8, 12, 16,
+] as const;
 export const AUTOSAVE_DEBOUNCE_OPTIONS: readonly AutosaveDebounceOption[] = [
   280, 600, 1200, 2500,
 ] as const;
@@ -28,6 +48,19 @@ export const AUTO_SNAPSHOT_INTERVAL_OPTIONS: readonly AutoSnapshotIntervalOption
   0, 10, 20, 30,
 ] as const;
 export const MAX_SNAPSHOTS_OPTIONS: readonly MaxSnapshotsOption[] = [5, 10, 20, 30] as const;
+export const EXPORT_FORMAT_OPTIONS: readonly LocalFontFormat[] = [
+  'otf',
+  'ttf',
+  'woff',
+  'woff2',
+] as const;
+export const PREVIEW_DEFAULT_FEATURE_OPTIONS: readonly PreviewDefaultFeatureTag[] = [
+  'calt',
+  'clig',
+  'liga',
+  'dlig',
+  'salt',
+] as const;
 
 const SafeShortcutKeySchema = z
   .string()
@@ -60,6 +93,8 @@ export const GeneralPreferencesSchema = z.object({
   showTooltips: z.boolean(),
   confirmBeforeDestructiveActions: z.boolean(),
   uiDensity: z.enum(['compact', 'comfortable']),
+  reduceMotion: z.boolean(),
+  showPreferencesInTopBar: z.boolean(),
 });
 
 export const CanvasPreferencesSchema = z.object({
@@ -71,6 +106,25 @@ export const CanvasPreferencesSchema = z.object({
   invertWheelZoom: z.boolean(),
   defaultShowGrid: z.boolean(),
   defaultGridSpacing: z.union([z.literal(10), z.literal(20), z.literal(50), z.literal(100)]),
+  roundCoordinatesToIntegers: z.boolean(),
+  defaultSnapTolerancePx: z.union([z.literal(4), z.literal(8), z.literal(12), z.literal(16)]),
+  defaultShowDirectionArrows: z.boolean(),
+  defaultShowOpenContourWarnings: z.boolean(),
+  defaultShowContextualNeighbors: z.boolean(),
+});
+
+export const ExportPreferencesSchema = z.object({
+  defaultFormat: z.enum(['otf', 'ttf', 'woff', 'woff2']),
+  preferredFormats: z.array(z.enum(['otf', 'ttf', 'woff', 'woff2'])).min(1).max(4),
+  defaultRemoveOverlapsOnExport: z.boolean(),
+  autoRunCommercialAuditBeforeExport: z.boolean(),
+  blockExportOnCriticalErrors: z.boolean(),
+});
+
+export const PreviewPreferencesSchema = z.object({
+  defaultSampleText: z.string().max(240),
+  defaultFontSize: z.number().int().min(36).max(180),
+  defaultOpenTypeFeatures: z.array(z.enum(['calt', 'clig', 'liga', 'dlig', 'salt'])).max(5),
 });
 
 export const PersistencePreferencesSchema = z.object({
@@ -90,28 +144,49 @@ export const PersistencePreferencesSchema = z.object({
   maxSnapshotsPerProject: z.union([z.literal(5), z.literal(10), z.literal(20), z.literal(30)]),
 });
 
+export type DesktopUpdateChannel = 'stable' | 'beta';
+
+export const DESKTOP_UPDATE_CHANNEL_OPTIONS: readonly DesktopUpdateChannel[] = [
+  'stable',
+  'beta',
+] as const;
+
 export const AdvancedPreferencesSchema = z.object({
   customShortcutOverrides: z.record(SafeShortcutMapKeySchema, SafeShortcutKeySchema),
   externalFontEngineUrl: ExternalEngineUrlSchema,
-});
-
-export const StudioPreferencesSchema = z.object({
-  version: z.literal(STUDIO_PREFERENCES_SCHEMA_VERSION),
-  general: GeneralPreferencesSchema,
-  canvas: CanvasPreferencesSchema,
-  persistence: PersistencePreferencesSchema,
-  advanced: AdvancedPreferencesSchema,
+  autoCheckDesktopUpdates: z.boolean(),
+  desktopUpdateChannel: z.enum(['stable', 'beta']),
 });
 
 export type GeneralPreferences = z.infer<typeof GeneralPreferencesSchema>;
 export type CanvasPreferences = z.infer<typeof CanvasPreferencesSchema>;
+export type ExportPreferences = z.infer<typeof ExportPreferencesSchema>;
+export type PreviewPreferences = z.infer<typeof PreviewPreferencesSchema>;
 export type PersistencePreferences = z.infer<typeof PersistencePreferencesSchema>;
 export type AdvancedPreferences = z.infer<typeof AdvancedPreferencesSchema>;
-export type StudioPreferences = z.infer<typeof StudioPreferencesSchema>;
+
+export interface FoundryPreferences {
+  profiles: FoundryProfile[];
+  defaultProfileId: string;
+}
+
+export interface StudioPreferences {
+  version: typeof STUDIO_PREFERENCES_SCHEMA_VERSION;
+  general: GeneralPreferences;
+  foundry: FoundryPreferences;
+  canvas: CanvasPreferences;
+  export: ExportPreferences;
+  preview: PreviewPreferences;
+  persistence: PersistencePreferences;
+  advanced: AdvancedPreferences;
+}
 
 export interface StudioPreferencesPatch {
   general?: Partial<GeneralPreferences>;
+  foundry?: Partial<FoundryPreferences>;
   canvas?: Partial<CanvasPreferences>;
+  export?: Partial<ExportPreferences>;
+  preview?: Partial<PreviewPreferences>;
   persistence?: Partial<PersistencePreferences>;
   advanced?: Partial<AdvancedPreferences>;
 }
@@ -123,6 +198,12 @@ export const DEFAULT_STUDIO_PREFERENCES: StudioPreferences = {
     showTooltips: true,
     confirmBeforeDestructiveActions: true,
     uiDensity: 'comfortable',
+    reduceMotion: false,
+    showPreferencesInTopBar: true,
+  },
+  foundry: {
+    profiles: [{ ...DEFAULT_FOUNDRY_PROFILE }],
+    defaultProfileId: DEFAULT_FOUNDRY_PROFILE_ID,
   },
   canvas: {
     nudgeSmall: 1,
@@ -133,6 +214,23 @@ export const DEFAULT_STUDIO_PREFERENCES: StudioPreferences = {
     invertWheelZoom: false,
     defaultShowGrid: true,
     defaultGridSpacing: 50,
+    roundCoordinatesToIntegers: true,
+    defaultSnapTolerancePx: 8,
+    defaultShowDirectionArrows: true,
+    defaultShowOpenContourWarnings: true,
+    defaultShowContextualNeighbors: true,
+  },
+  export: {
+    defaultFormat: 'otf',
+    preferredFormats: ['otf', 'ttf', 'woff2'],
+    defaultRemoveOverlapsOnExport: true,
+    autoRunCommercialAuditBeforeExport: true,
+    blockExportOnCriticalErrors: false,
+  },
+  preview: {
+    defaultSampleText: '',
+    defaultFontSize: 72,
+    defaultOpenTypeFeatures: ['calt', 'clig', 'liga'],
   },
   persistence: {
     autosaveDebounceMs: 280,
@@ -143,6 +241,8 @@ export const DEFAULT_STUDIO_PREFERENCES: StudioPreferences = {
   advanced: {
     customShortcutOverrides: {},
     externalFontEngineUrl: '',
+    autoCheckDesktopUpdates: true,
+    desktopUpdateChannel: 'stable',
   },
 };
 
@@ -153,6 +253,19 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 function pickField<T>(schema: z.ZodType<T>, candidate: unknown, fallback: T): T {
   const res = schema.safeParse(candidate);
   return res.success ? res.data : fallback;
+}
+
+function parseObjectFields<T extends Record<string, z.ZodTypeAny>>(
+  shape: T,
+  rawObj: Record<string, unknown>,
+  defaults: { [K in keyof T]: z.infer<T[K]> },
+): { [K in keyof T]: z.infer<T[K]> } {
+  const result = {} as { [K in keyof T]: z.infer<T[K]> };
+  for (const key of Object.keys(shape) as Array<keyof T>) {
+    const fieldSchema = shape[key] as z.ZodType<z.infer<T[typeof key]>>;
+    result[key] = pickField(fieldSchema, rawObj[key as string], defaults[key]);
+  }
+  return result;
 }
 
 /**
@@ -174,17 +287,34 @@ export function parseStudioPreferences(
     return {
       version: STUDIO_PREFERENCES_SCHEMA_VERSION,
       general: baseGeneral,
+      foundry: {
+        profiles: [{ ...DEFAULT_FOUNDRY_PROFILE }],
+        defaultProfileId: DEFAULT_FOUNDRY_PROFILE_ID,
+      },
       canvas: { ...DEFAULT_STUDIO_PREFERENCES.canvas },
+      export: {
+        ...DEFAULT_STUDIO_PREFERENCES.export,
+        preferredFormats: [...DEFAULT_STUDIO_PREFERENCES.export.preferredFormats],
+      },
+      preview: {
+        ...DEFAULT_STUDIO_PREFERENCES.preview,
+        defaultOpenTypeFeatures: [...DEFAULT_STUDIO_PREFERENCES.preview.defaultOpenTypeFeatures],
+      },
       persistence: { ...DEFAULT_STUDIO_PREFERENCES.persistence },
       advanced: {
         customShortcutOverrides: {},
         externalFontEngineUrl: DEFAULT_STUDIO_PREFERENCES.advanced.externalFontEngineUrl,
+        autoCheckDesktopUpdates: DEFAULT_STUDIO_PREFERENCES.advanced.autoCheckDesktopUpdates,
+        desktopUpdateChannel: DEFAULT_STUDIO_PREFERENCES.advanced.desktopUpdateChannel,
       },
     };
   }
 
   const rawGeneral = isPlainRecord(raw.general) ? raw.general : {};
+  const rawFoundry = isPlainRecord(raw.foundry) ? raw.foundry : {};
   const rawCanvas = isPlainRecord(raw.canvas) ? raw.canvas : {};
+  const rawExport = isPlainRecord(raw.export) ? raw.export : {};
+  const rawPreview = isPlainRecord(raw.preview) ? raw.preview : {};
   const rawPersistence = isPlainRecord(raw.persistence) ? raw.persistence : {};
   const rawAdvanced = isPlainRecord(raw.advanced) ? raw.advanced : {};
 
@@ -200,100 +330,59 @@ export function parseStudioPreferences(
     }
   }
 
+  const parsedExport = parseObjectFields(
+    ExportPreferencesSchema.shape,
+    rawExport,
+    DEFAULT_STUDIO_PREFERENCES.export,
+  );
+  const uniquePreferred = Array.from(new Set(parsedExport.preferredFormats));
+  const parsedPreview = parseObjectFields(
+    PreviewPreferencesSchema.shape,
+    rawPreview,
+    DEFAULT_STUDIO_PREFERENCES.preview,
+  );
+
   return {
     version: STUDIO_PREFERENCES_SCHEMA_VERSION,
-    general: {
-      showWelcomeOnStartup: pickField(
-        GeneralPreferencesSchema.shape.showWelcomeOnStartup,
-        rawGeneral.showWelcomeOnStartup,
-        baseGeneral.showWelcomeOnStartup,
-      ),
-      showTooltips: pickField(
-        GeneralPreferencesSchema.shape.showTooltips,
-        rawGeneral.showTooltips,
-        DEFAULT_STUDIO_PREFERENCES.general.showTooltips,
-      ),
-      confirmBeforeDestructiveActions: pickField(
-        GeneralPreferencesSchema.shape.confirmBeforeDestructiveActions,
-        rawGeneral.confirmBeforeDestructiveActions,
-        DEFAULT_STUDIO_PREFERENCES.general.confirmBeforeDestructiveActions,
-      ),
-      uiDensity: pickField(
-        GeneralPreferencesSchema.shape.uiDensity,
-        rawGeneral.uiDensity,
-        DEFAULT_STUDIO_PREFERENCES.general.uiDensity,
-      ),
+    general: parseObjectFields(GeneralPreferencesSchema.shape, rawGeneral, baseGeneral),
+    foundry: sanitizeFoundryProfiles(rawFoundry.profiles, rawFoundry.defaultProfileId),
+    canvas: parseObjectFields(
+      CanvasPreferencesSchema.shape,
+      rawCanvas,
+      DEFAULT_STUDIO_PREFERENCES.canvas,
+    ),
+    export: {
+      ...parsedExport,
+      preferredFormats:
+        uniquePreferred.length > 0
+          ? uniquePreferred
+          : [...DEFAULT_STUDIO_PREFERENCES.export.preferredFormats],
     },
-    canvas: {
-      nudgeSmall: pickField(
-        CanvasPreferencesSchema.shape.nudgeSmall,
-        rawCanvas.nudgeSmall,
-        DEFAULT_STUDIO_PREFERENCES.canvas.nudgeSmall,
-      ),
-      nudgeMedium: pickField(
-        CanvasPreferencesSchema.shape.nudgeMedium,
-        rawCanvas.nudgeMedium,
-        DEFAULT_STUDIO_PREFERENCES.canvas.nudgeMedium,
-      ),
-      nudgeLarge: pickField(
-        CanvasPreferencesSchema.shape.nudgeLarge,
-        rawCanvas.nudgeLarge,
-        DEFAULT_STUDIO_PREFERENCES.canvas.nudgeLarge,
-      ),
-      handleSize: pickField(
-        CanvasPreferencesSchema.shape.handleSize,
-        rawCanvas.handleSize,
-        DEFAULT_STUDIO_PREFERENCES.canvas.handleSize,
-      ),
-      showNodeCoordinatesOnDrag: pickField(
-        CanvasPreferencesSchema.shape.showNodeCoordinatesOnDrag,
-        rawCanvas.showNodeCoordinatesOnDrag,
-        DEFAULT_STUDIO_PREFERENCES.canvas.showNodeCoordinatesOnDrag,
-      ),
-      invertWheelZoom: pickField(
-        CanvasPreferencesSchema.shape.invertWheelZoom,
-        rawCanvas.invertWheelZoom,
-        DEFAULT_STUDIO_PREFERENCES.canvas.invertWheelZoom,
-      ),
-      defaultShowGrid: pickField(
-        CanvasPreferencesSchema.shape.defaultShowGrid,
-        rawCanvas.defaultShowGrid,
-        DEFAULT_STUDIO_PREFERENCES.canvas.defaultShowGrid,
-      ),
-      defaultGridSpacing: pickField(
-        CanvasPreferencesSchema.shape.defaultGridSpacing,
-        rawCanvas.defaultGridSpacing,
-        DEFAULT_STUDIO_PREFERENCES.canvas.defaultGridSpacing,
-      ),
+    preview: {
+      ...parsedPreview,
+      defaultOpenTypeFeatures: Array.from(new Set(parsedPreview.defaultOpenTypeFeatures)),
     },
-    persistence: {
-      autosaveDebounceMs: pickField(
-        PersistencePreferencesSchema.shape.autosaveDebounceMs,
-        rawPersistence.autosaveDebounceMs,
-        DEFAULT_STUDIO_PREFERENCES.persistence.autosaveDebounceMs,
-      ),
-      autoSnapshotBeforeExport: pickField(
-        PersistencePreferencesSchema.shape.autoSnapshotBeforeExport,
-        rawPersistence.autoSnapshotBeforeExport,
-        DEFAULT_STUDIO_PREFERENCES.persistence.autoSnapshotBeforeExport,
-      ),
-      autoSnapshotIntervalMinutes: pickField(
-        PersistencePreferencesSchema.shape.autoSnapshotIntervalMinutes,
-        rawPersistence.autoSnapshotIntervalMinutes,
-        DEFAULT_STUDIO_PREFERENCES.persistence.autoSnapshotIntervalMinutes,
-      ),
-      maxSnapshotsPerProject: pickField(
-        PersistencePreferencesSchema.shape.maxSnapshotsPerProject,
-        rawPersistence.maxSnapshotsPerProject,
-        DEFAULT_STUDIO_PREFERENCES.persistence.maxSnapshotsPerProject,
-      ),
-    },
+    persistence: parseObjectFields(
+      PersistencePreferencesSchema.shape,
+      rawPersistence,
+      DEFAULT_STUDIO_PREFERENCES.persistence,
+    ),
     advanced: {
       customShortcutOverrides: sanitizedOverrides,
       externalFontEngineUrl: pickField(
         AdvancedPreferencesSchema.shape.externalFontEngineUrl,
         rawAdvanced.externalFontEngineUrl,
         DEFAULT_STUDIO_PREFERENCES.advanced.externalFontEngineUrl,
+      ),
+      autoCheckDesktopUpdates: pickField(
+        AdvancedPreferencesSchema.shape.autoCheckDesktopUpdates,
+        rawAdvanced.autoCheckDesktopUpdates,
+        DEFAULT_STUDIO_PREFERENCES.advanced.autoCheckDesktopUpdates,
+      ),
+      desktopUpdateChannel: pickField(
+        AdvancedPreferencesSchema.shape.desktopUpdateChannel,
+        rawAdvanced.desktopUpdateChannel,
+        DEFAULT_STUDIO_PREFERENCES.advanced.desktopUpdateChannel,
       ),
     },
   };
@@ -306,7 +395,15 @@ export function mergeStudioPreferences(
   const mergedCandidate = {
     version: STUDIO_PREFERENCES_SCHEMA_VERSION,
     general: { ...current.general, ...(patch.general ?? {}) },
+    foundry: {
+      profiles: patch.foundry?.profiles
+        ? patch.foundry.profiles.map((p) => ({ ...p }))
+        : current.foundry.profiles.map((p) => ({ ...p })),
+      defaultProfileId: patch.foundry?.defaultProfileId ?? current.foundry.defaultProfileId,
+    },
     canvas: { ...current.canvas, ...(patch.canvas ?? {}) },
+    export: { ...current.export, ...(patch.export ?? {}) },
+    preview: { ...current.preview, ...(patch.preview ?? {}) },
     persistence: { ...current.persistence, ...(patch.persistence ?? {}) },
     advanced: {
       ...current.advanced,
@@ -326,8 +423,35 @@ export function resetPreferencesSection(
   if (section === 'general') {
     return { ...current, general: { ...DEFAULT_STUDIO_PREFERENCES.general } };
   }
+  if (section === 'foundry') {
+    return {
+      ...current,
+      foundry: {
+        profiles: [{ ...DEFAULT_FOUNDRY_PROFILE }],
+        defaultProfileId: DEFAULT_FOUNDRY_PROFILE_ID,
+      },
+    };
+  }
   if (section === 'canvas') {
     return { ...current, canvas: { ...DEFAULT_STUDIO_PREFERENCES.canvas } };
+  }
+  if (section === 'export') {
+    return {
+      ...current,
+      export: {
+        ...DEFAULT_STUDIO_PREFERENCES.export,
+        preferredFormats: [...DEFAULT_STUDIO_PREFERENCES.export.preferredFormats],
+      },
+    };
+  }
+  if (section === 'preview') {
+    return {
+      ...current,
+      preview: {
+        ...DEFAULT_STUDIO_PREFERENCES.preview,
+        defaultOpenTypeFeatures: [...DEFAULT_STUDIO_PREFERENCES.preview.defaultOpenTypeFeatures],
+      },
+    };
   }
   if (section === 'persistence') {
     return { ...current, persistence: { ...DEFAULT_STUDIO_PREFERENCES.persistence } };
@@ -337,6 +461,8 @@ export function resetPreferencesSection(
     advanced: {
       customShortcutOverrides: {},
       externalFontEngineUrl: DEFAULT_STUDIO_PREFERENCES.advanced.externalFontEngineUrl,
+      autoCheckDesktopUpdates: DEFAULT_STUDIO_PREFERENCES.advanced.autoCheckDesktopUpdates,
+      desktopUpdateChannel: DEFAULT_STUDIO_PREFERENCES.advanced.desktopUpdateChannel,
     },
   };
 }
@@ -357,10 +483,7 @@ export function resolveNudgeStep(
 }
 
 export function normalizeShortcutBinding(binding: string): string {
-  return binding
-    .trim()
-    .replace(/\s+/g, '')
-    .toLowerCase();
+  return binding.trim().replace(/\s+/g, '').toLowerCase();
 }
 
 export interface ShortcutConflict {

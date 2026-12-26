@@ -138,6 +138,8 @@ export function ProjectsTable({
             const outlinedTotal = project.glyphs.filter((g) =>
               glyphHasResolvedArtwork(g, glyphsById),
             ).length;
+            const outlinedPercent =
+              progress.total > 0 ? Math.round((outlinedTotal / progress.total) * 100) : 0;
             const isCurrent = project.id === activeProjectId;
             const isSelected = project.id === selectedProjectId;
             const vfAxesLabel = project.variableFont?.enabled
@@ -230,7 +232,7 @@ export function ProjectsTable({
                   <div className="leading-snug">{formatCoverageSummary(project)}</div>
                   <div className="text-[10.5px] font-mono tabular-nums text-ink-subtle mt-0.5 whitespace-nowrap">
                     {progress.total} {tr('slots', 'خانة')} · {project.kerningPairs.length}{' '}
-                    {tr('kern', 'كيرننغ')}
+                    {tr('kern', 'تقارب')}
                   </div>
                 </td>
 
@@ -239,12 +241,12 @@ export function ProjectsTable({
                     <span className="text-ink-primary">
                       {outlinedTotal}/{progress.total}
                     </span>
-                    <span className="text-accent-soft">{progress.percentReady}%</span>
+                    <span className="text-accent-soft">{outlinedPercent}%</span>
                   </div>
                   <div className="h-1.5 bg-surface-canvas border border-white/[0.07] rounded-none overflow-hidden">
                     <div
                       className="h-full bg-accent-primary rounded-none transition-all"
-                      style={{ width: `${progress.percentReady}%` }}
+                      style={{ width: `${outlinedPercent}%` }}
                     />
                   </div>
                 </td>

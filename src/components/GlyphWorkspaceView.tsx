@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { PenNib, SquaresFour } from '@phosphor-icons/react';
 import {
   extractSvgFromClipboardText,
   parseClipboardSvgForGlyph,
 } from '../domain/bridge/clipboardSvgParser';
 import { isTypingTarget } from '../domain/domUtils';
+import { suggestContextWordForGlyph } from '../domain/pathGeometry';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useUiLocale } from '../i18n/uiLocale';
 import { useStudioStatus } from '../state/StudioStatusContext';
@@ -43,8 +44,15 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
   const [inspectorDrawerOpen, setInspectorDrawerOpen] = useState(false);
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
   const [liveWordCollapsed, setLiveWordCollapsed] = useState(false);
+  const [liveWordMode, setLiveWordMode] = useState<'auto' | 'custom'>('auto');
+  const [liveWordCustomText, setLiveWordCustomText] = useState('');
   const [showMasterOverlay, setShowMasterOverlay] = useState(true);
-  const ws = useWorkspaceInteraction(props);
+  const activeGlyphForWord = props.selectedGlyph ?? project.glyphs[0] ?? null;
+  const effectiveLiveWordText = useMemo(() => {
+    if (liveWordMode === 'custom') return liveWordCustomText;
+    return activeGlyphForWord ? suggestContextWordForGlyph(activeGlyphForWord) : '';
+  }, [activeGlyphForWord, liveWordCustomText, liveWordMode]);
+  const ws = useWorkspaceInteraction(props, effectiveLiveWordText);
   const { setWorkspaceStatus, clearWorkspaceStatus } = useStudioStatus();
   const { overlay: activeMasterOverlay } = useActiveMasterPreview(
     project,
@@ -58,7 +66,7 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (isTypingTarget(e.target)) return;
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key === '\\') {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === '\\' || e.code === 'Backslash')) {
         e.preventDefault();
         setInspectorCollapsed((prev) => !prev);
         return;
@@ -368,6 +376,7 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
             editableGraph={ws.editableGraph}
             contextualNeighbors={ws.contextualNeighbors}
             joiningDiagnostics={ws.joiningDiagnostics}
+            onSelectGlyph={props.onSelectGlyph}
             isMarkGlyph={ws.isMarkGlyph}
             previewPartnerGlyph={ws.previewPartnerGlyph}
             markAttachmentPreview={ws.markAttachmentPreview}
@@ -502,6 +511,10 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
               onSelectGlyph={props.onSelectGlyph}
               collapsed
               onToggleCollapsed={() => setLiveWordCollapsed(false)}
+              mode={liveWordMode}
+              onModeChange={setLiveWordMode}
+              customText={liveWordCustomText}
+              onCustomTextChange={setLiveWordCustomText}
             />
           </>
         ) : (
@@ -525,6 +538,10 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
                 onSelectGlyph={props.onSelectGlyph}
                 collapsed={false}
                 onToggleCollapsed={() => setLiveWordCollapsed(true)}
+                mode={liveWordMode}
+                onModeChange={setLiveWordMode}
+                customText={liveWordCustomText}
+                onCustomTextChange={setLiveWordCustomText}
               />
             }
           />

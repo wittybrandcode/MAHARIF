@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { X } from '@phosphor-icons/react';
 import { StudioTooltip } from './StudioTooltip';
 import { StudioModal } from './ui/StudioModal';
@@ -11,6 +11,7 @@ import {
   createDefaultFontMetrics,
   createMetricsForTemplate,
 } from '../domain/fontUnits';
+import { resolveFoundryProfile } from '../domain/foundryProfiles';
 import {
   FontMetricsSchema,
   NewProjectInputSchema,
@@ -24,6 +25,7 @@ import type {
   UnitsPerEm,
 } from '../domain/types';
 import { useUiLocale } from '../i18n/uiLocale';
+import { useStudioPreferences } from '../state/StudioPreferencesContext';
 import { StudioCheckbox } from './ui/StudioCheckbox';
 import { StudioNumberInput } from './ui/StudioNumberInput';
 import { STUDIO_TEXT_INPUT_CLASS } from './ui/studioFieldClasses';
@@ -66,21 +68,66 @@ const PRESET_OPTIONS: Array<{
 
 export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProps) {
   const { locale, tr } = useUiLocale();
+  const { preferences } = useStudioPreferences();
+  const defaultProfile = useMemo(
+    () =>
+      resolveFoundryProfile(
+        preferences.foundry.profiles,
+        preferences.foundry.defaultProfileId,
+      ),
+    [preferences.foundry.defaultProfileId, preferences.foundry.profiles],
+  );
+  const [selectedProfileId, setSelectedProfileId] = useState<string>(
+    () => defaultProfile?.id ?? '',
+  );
   const [familyName, setFamilyName] = useState('');
   const [styleName, setStyleName] = useState('Regular');
-  const [designer, setDesigner] = useState('');
-  const [foundry, setFoundry] = useState('MAHARIF');
+  const [designer, setDesigner] = useState(() => defaultProfile?.designer ?? '');
+  const [foundry, setFoundry] = useState(
+    () => defaultProfile?.manufacturer || defaultProfile?.name || 'MAHARIF',
+  );
   const [version, setVersion] = useState('1.000');
-  const [templateId, setTemplateId] = useState<ProjectTemplateId>('naskh_editorial');
-  const [unitsPerEm, setUnitsPerEm] = useState<UnitsPerEm>(1000);
+  const [templateId, setTemplateId] = useState<ProjectTemplateId>(() =>
+    defaultProfile?.defaultUpm === 2048 ? 'display_modern' : 'naskh_editorial',
+  );
+  const [unitsPerEm, setUnitsPerEm] = useState<UnitsPerEm>(
+    () => defaultProfile?.defaultUpm ?? 1000,
+  );
   const [customMetrics, setCustomMetrics] = useState<FontMetrics>(() =>
-    createDefaultFontMetrics(1000),
+    createDefaultFontMetrics(defaultProfile?.defaultUpm ?? 1000),
   );
   const [coverage, setCoverage] = useState<CoverageConfig>(() =>
     getCoveragePresetConfig('arabic_extended'),
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const applyProfileDefaults = (profileId: string) => {
+    setSelectedProfileId(profileId);
+    const matched = preferences.foundry.profiles.find((p) => p.id === profileId);
+    if (!matched) return;
+    setDesigner(matched.designer);
+    setFoundry(matched.manufacturer || matched.name || 'MAHARIF');
+    const nextUpm: UnitsPerEm = matched.defaultUpm === 2048 ? 2048 : 1000;
+    setUnitsPerEm(nextUpm);
+    const nextTpl: ProjectTemplateId =
+      nextUpm === 2048 ? 'display_modern' : 'naskh_editorial';
+    setTemplateId(nextTpl);
+    setCustomMetrics(createMetricsForTemplate(nextTpl, undefined, nextUpm));
+  };
+
+  useEffect(() => {
+    if (!open || !defaultProfile) return;
+    setSelectedProfileId(defaultProfile.id);
+    setDesigner(defaultProfile.designer);
+    setFoundry(defaultProfile.manufacturer || defaultProfile.name || 'MAHARIF');
+    const nextUpm: UnitsPerEm = defaultProfile.defaultUpm === 2048 ? 2048 : 1000;
+    setUnitsPerEm(nextUpm);
+    const nextTpl: ProjectTemplateId =
+      nextUpm === 2048 ? 'display_modern' : 'naskh_editorial';
+    setTemplateId(nextTpl);
+    setCustomMetrics(createMetricsForTemplate(nextTpl, undefined, nextUpm));
+  }, [open, defaultProfile]);
 
   const activeMetrics = useMemo(
     () => createMetricsForTemplate(templateId, customMetrics, unitsPerEm),
@@ -188,6 +235,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
       templateId,
       customMetrics: templateId === 'custom' ? { ...customMetrics, unitsPerEm } : undefined,
       coverage,
+      foundryProfileId: selectedProfileId || undefined,
     });
 
     if (!parsed.success) {
@@ -265,9 +313,35 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
             )}
 
             <fieldset className="space-y-3">
-              <legend className="text-xs font-semibold text-ink-primary mb-1.5">
-                {tr('Identity', 'الهوية')}
-              </legend>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <legend className="text-xs font-semibold text-ink-primary">
+                  {tr('Identity', 'الهوية')}
+                </legend>
+                {preferences.foundry.profiles.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <label
+                      htmlFor="new-project-foundry-profile-select"
+                      className="text-[11px] text-ink-subtle"
+                    >
+                      {tr('Foundry Profile', 'بروفايل المسبك')}
+                    </label>
+                    <select
+                      id="new-project-foundry-profile-select"
+                      data-testid="new-project-foundry-profile-select"
+                      value={selectedProfileId}
+                      onChange={(e) => applyProfileDefaults(e.target.value)}
+                      className="h-7 px-2 rounded-none bg-surface-input border border-white/[0.11] text-[11px] text-ink-bright focus:outline-none focus:border-accent-primary/60 cursor-pointer"
+                    >
+                      {preferences.foundry.profiles.map((profile) => (
+                        <option key={profile.id} value={profile.id}>
+                          {profile.name}
+                          {profile.vendorId ? ` (${profile.vendorId})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label

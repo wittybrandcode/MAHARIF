@@ -32,6 +32,7 @@ const STATUSES: Array<'all' | GlyphStatus> = [
 interface InventoryFilterBarProps {
   progress: {
     total: number;
+    outlinedTotal: number;
     counts: Record<GlyphStatus, number>;
   };
   search: string;
@@ -82,7 +83,7 @@ export function InventoryFilterBar({
             <span className="text-ink-primary font-medium">{progress.total}</span>
             <span aria-hidden="true" className="text-white/20">/</span>
             <span className="text-accent-soft">
-              {progress.counts.ready} {tr('ready', 'جاهز')}
+              {progress.outlinedTotal} {tr('drawn', 'مرسوم')}
             </span>
             <span aria-hidden="true" className="text-white/20">·</span>
             <span>

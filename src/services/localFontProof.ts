@@ -13,6 +13,7 @@ import {
   compileLocalFontInWorker,
   compileVariableFontInWorker,
 } from './fontCompilerWorkerClient';
+import { downloadBytesFile } from './fileDownloadService';
 
 export interface LocalFontProofState {
   projectId: string;
@@ -192,29 +193,12 @@ const MIME_BY_VF_FORMAT: Record<VariableFontFormat, string> = {
   'vf-woff2': 'font/woff2',
 };
 
-function triggerBlobDownload(bytes: Uint8Array, filename: string, mimeType: string): void {
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  const blob = new Blob([copy.buffer], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.style.display = 'none';
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  window.setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, 1500);
-}
-
 export function downloadCompiledFont(result: LocalFontCompileResult): void {
-  triggerBlobDownload(result.bytes, result.filename, MIME_BY_FORMAT[result.format] ?? 'font/otf');
+  downloadBytesFile(result.bytes, result.filename, MIME_BY_FORMAT[result.format] ?? 'font/otf');
 }
 
 export function downloadVariableFont(result: VariableFontCompileResult): void {
-  triggerBlobDownload(
+  downloadBytesFile(
     result.bytes,
     result.filename,
     MIME_BY_VF_FORMAT[result.format] ?? 'font/ttf',
@@ -222,7 +206,7 @@ export function downloadVariableFont(result: VariableFontCompileResult): void {
 }
 
 export function downloadWebfontKit(bytes: Uint8Array, filename: string): void {
-  triggerBlobDownload(bytes, filename, 'application/zip');
+  downloadBytesFile(bytes, filename, 'application/zip');
 }
 
 export const downloadLocalOtf = downloadCompiledFont;

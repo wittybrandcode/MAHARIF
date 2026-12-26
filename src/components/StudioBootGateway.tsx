@@ -1,15 +1,27 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
-import { Pixels } from './ui/Pixels';
-import { WelcomeBootStage } from './welcome/WelcomeBootStage';
+import { STUDIO_PREFERENCES_STORAGE_KEY } from '../domain/studioPreferences';
 import {
   canEnterWelcomeContainers,
   computeStrokeFormationProgress,
   shouldRenderWelcomeContainers,
   type WelcomeBootStagePhase,
 } from '../domain/welcomeBootState';
+import { DesktopOnlyGate } from './DesktopOnlyGate';
+import { Pixels } from './ui/Pixels';
+import { WelcomeBootStage } from './welcome/WelcomeBootStage';
 
 interface StudioAppProps {
   skipBootPreloader?: boolean;
+  skipWelcomeOnMount?: boolean;
+}
+
+function isAutostartRequested(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return new URLSearchParams(window.location.search).get('autostart') === '1';
+  } catch {
+    return false;
+  }
 }
 
 function readBootLocale(): 'ar' | 'en' {
@@ -22,6 +34,17 @@ function readBootLocale(): 'ar' | 'en' {
   return 'en';
 }
 
+function readStoredReduceMotion(): boolean {
+  try {
+    const raw = window.localStorage.getItem(STUDIO_PREFERENCES_STORAGE_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { general?: { reduceMotion?: unknown } };
+    return parsed?.general?.reduceMotion === true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Featherweight entry gateway mounted immediately by `src/main.tsx`.
  * Keeps the critical boot graph to ~6 tiny modules (<1s mount) while loading
@@ -30,6 +53,10 @@ function readBootLocale(): 'ar' | 'en' {
 export function StudioBootGateway() {
   const mountTimeRef = useRef<number>(
     typeof performance !== 'undefined' ? performance.now() : Date.now(),
+  );
+  const autostartRef = useRef<boolean>(isAutostartRequested());
+  const studioReduceMotionRef = useRef<boolean>(
+    typeof window !== 'undefined' ? readStoredReduceMotion() : false,
   );
   const initialStrokeRef = useRef<number>(
     typeof window !== 'undefined'
@@ -49,11 +76,19 @@ export function StudioBootGateway() {
   const loadCompletedAtRef = useRef<number | null>(null);
   const [LoadedApp, setLoadedApp] = useState<ComponentType<StudioAppProps> | null>(null);
   const [loadError, setLoadError] = useState(false);
-  const [phase, setPhase] = useState<WelcomeBootStagePhase>('loading');
+  const [phase, setPhase] = useState<WelcomeBootStagePhase>(() =>
+    autostartRef.current ? 'ready' : 'loading',
+  );
   const [strokeProgress, setStrokeProgress] = useState<number>(initialStrokeRef.current);
 
   const locale = typeof window !== 'undefined' ? readBootLocale() : 'en';
   const isStudioLoading = LoadedApp === null;
+
+  useEffect(() => {
+    if (typeof document !== 'undefined' && studioReduceMotionRef.current) {
+      document.documentElement.dataset.reduceMotion = 'true';
+    }
+  }, []);
 
   // Dynamically load the full Studio bundle immediately after lightweight boot mount
   useEffect(() => {
@@ -92,15 +127,23 @@ export function StudioBootGateway() {
     };
   }, []);
 
+  // Instant desktop boot skip when Studio Reduce Motion preference or ?autostart=1 is enabled
+  useEffect(() => {
+    if (!isStudioLoading && (studioReduceMotionRef.current || autostartRef.current) && phase !== 'ready') {
+      setPhase('ready');
+    }
+  }, [isStudioLoading, phase]);
+
   // Stage 01 -> Stage 02: drive smooth RTL stroke formation while App loads,
   // then illuminate pure crisp white fill and await the user's click.
   useEffect(() => {
     if (phase !== 'loading') return;
 
     const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      studioReduceMotionRef.current ||
+      (typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
     let rafId = 0;
 
@@ -118,7 +161,7 @@ export function StudioBootGateway() {
       setStrokeProgress(nextProgress);
 
       if (!isStudioLoading && nextProgress >= 1) {
-        setPhase('awaiting-click');
+        setPhase(studioReduceMotionRef.current ? 'ready' : 'awaiting-click');
         return;
       }
 
@@ -134,9 +177,10 @@ export function StudioBootGateway() {
   const handleEnter = useCallback(() => {
     if (!canEnterWelcomeContainers(phase) || !LoadedApp) return;
     const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      studioReduceMotionRef.current ||
+      (typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     setPhase(prefersReducedMotion ? 'ready' : 'exiting');
   }, [LoadedApp, phase]);
 
@@ -153,7 +197,13 @@ export function StudioBootGateway() {
 
   return (
     <>
-      {showApp && LoadedApp && <LoadedApp skipBootPreloader />}
+      <DesktopOnlyGate />
+      {showApp && LoadedApp && (
+        <LoadedApp
+          skipBootPreloader
+          skipWelcomeOnMount={autostartRef.current}
+        />
+      )}
 
       {phase !== 'ready' && (
         <>

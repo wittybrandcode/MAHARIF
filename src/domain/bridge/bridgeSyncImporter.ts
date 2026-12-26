@@ -311,19 +311,73 @@ export function analyzeBridgeImportBundle(
       ? basename(inputFiles[0].name)
       : `${inputFiles.length} files`;
 
+  const MAX_BRIDGE_ZIP_BYTES = 30 * 1024 * 1024;
+  const MAX_BRIDGE_UNCOMPRESSED_BYTES = 80 * 1024 * 1024;
+  const MAX_BRIDGE_SINGLE_ENTRY_BYTES = 16 * 1024 * 1024;
+  const MAX_BRIDGE_ENTRY_COUNT = 6000;
+
+  const isUnsafeBridgeZipPath = (entryName: string): boolean => {
+    if (!entryName || entryName.includes('\0') || entryName.includes('\\')) return true;
+    if (entryName.startsWith('/') || /^[a-zA-Z]:/.test(entryName)) return true;
+    return entryName.split('/').some((part) => part === '..');
+  };
+
   const textFiles = new Map<string, string>();
   const zipFile = inputFiles.find((f) => f.name.toLowerCase().endsWith('.zip') && f.bytes);
   if (zipFile && zipFile.bytes) {
     sourceKind = 'zip_kit';
     sourceLabel = basename(zipFile.name);
+    if (zipFile.bytes.byteLength > MAX_BRIDGE_ZIP_BYTES) {
+      return buildSyncAnalysisFromParsed(
+        project,
+        'zip_kit',
+        sourceLabel,
+        null,
+        [],
+        [],
+        [],
+        [
+          `Dropped ZIP archive exceeds the ${Math.round(MAX_BRIDGE_ZIP_BYTES / (1024 * 1024))} MB compressed safety limit.`,
+        ],
+      );
+    }
     try {
-      const entries = unzipSync(zipFile.bytes);
+      let entryCount = 0;
+      let totalDeclaredUncompressed = 0;
+      const entries = unzipSync(zipFile.bytes, {
+        filter(file) {
+          entryCount += 1;
+          if (entryCount > MAX_BRIDGE_ENTRY_COUNT) {
+            throw new Error(`Archive exceeds the ${MAX_BRIDGE_ENTRY_COUNT}-file safety limit`);
+          }
+          if (file.name.endsWith('/') || file.name.includes('__MACOSX')) {
+            return false;
+          }
+          if (isUnsafeBridgeZipPath(file.name)) {
+            throw new Error(`Unsafe archive path rejected: "${file.name}"`);
+          }
+          const lower = file.name.toLowerCase();
+          if (!lower.endsWith('.json') && !lower.endsWith('.svg')) {
+            return false;
+          }
+          if (file.originalSize > MAX_BRIDGE_SINGLE_ENTRY_BYTES) {
+            throw new Error('Archive entry exceeds safe single-file size limit');
+          }
+          totalDeclaredUncompressed += file.originalSize;
+          if (totalDeclaredUncompressed > MAX_BRIDGE_UNCOMPRESSED_BYTES) {
+            throw new Error('Archive exceeds safe decompressed size limit');
+          }
+          return true;
+        },
+      });
+
+      let actualUncompressed = 0;
       for (const [entryName, bytes] of Object.entries(entries)) {
-        if (entryName.endsWith('/') || entryName.includes('__MACOSX')) continue;
-        const lower = entryName.toLowerCase();
-        if (lower.endsWith('.json') || lower.endsWith('.svg')) {
-          textFiles.set(normalizeEntryPath(entryName), strFromU8(bytes));
+        actualUncompressed += bytes.byteLength;
+        if (actualUncompressed > MAX_BRIDGE_UNCOMPRESSED_BYTES) {
+          throw new Error('Archive exceeds safe decompressed size limit');
         }
+        textFiles.set(normalizeEntryPath(entryName), strFromU8(bytes));
       }
     } catch (err) {
       const detail = err instanceof Error && err.message ? ` (${err.message})` : '';

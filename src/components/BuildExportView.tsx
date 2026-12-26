@@ -29,6 +29,7 @@ export function BuildExportView(props: BuildExportViewProps) {
     activeCompiledBinary: ctrl.activeCompiledBinary,
     onUpdateValidationConfig: props.onUpdateValidationConfig,
     onBatchAutoFix: props.onBatchAutoFix,
+    onUndoBatchAutoFix: props.onUndoBatchAutoFix,
     onNotify: props.onNotify,
   });
 
@@ -79,6 +80,8 @@ export function BuildExportView(props: BuildExportViewProps) {
           })
         }
         onSetInlineProofText={ctrl.setInlineProofText}
+        selectedFoundryProfileId={ctrl.selectedFoundryProfileId}
+        onSetSelectedFoundryProfileId={ctrl.setSelectedFoundryProfileId}
         onBuildAndDownloadLocalFont={props.onBuildAndDownloadLocalFont}
         onBuildAndPreviewLocalFont={props.onBuildAndPreviewLocalFont}
         onExportWebfontKit={props.onExportWebfontKit}
@@ -98,7 +101,15 @@ export function BuildExportView(props: BuildExportViewProps) {
         onToggleKashidaAxis={props.onToggleKashidaAxis}
         onUpdateVariableFontConfig={props.onUpdateVariableFontConfig}
         onBuildAndPreviewVariableFont={props.onBuildAndPreviewVariableFont}
-        onDownloadVariableFont={props.onDownloadVariableFont}
+        onDownloadVariableFont={
+          props.onDownloadVariableFont
+            ? (opts) =>
+                props.onDownloadVariableFont!({
+                  ...opts,
+                  foundryProfile: ctrl.selectedFoundryProfile,
+                })
+            : undefined
+        }
         onOpenGlyph={props.onOpenGlyph}
         onNotify={props.onNotify}
       />
@@ -131,6 +142,8 @@ export function BuildExportView(props: BuildExportViewProps) {
         onApplyTargetedFix={props.onApplyTargetedFix}
         onExportReport={validation.handleExportQaReport}
         onBatchAutoFix={props.onBatchAutoFix ? validation.handleRunBatchAutoFix : undefined}
+        canUndoAutoFix={Boolean(props.canUndoBatchAutoFix)}
+        onUndoBatchAutoFix={props.onUndoBatchAutoFix ? validation.handleUndoBatchAutoFix : undefined}
         onDismissAutoFixReport={() => validation.setLastAutoFixReport(null)}
         onSelectFilter={(nextFilter) => {
           validation.setSeverityFilter(nextFilter);

@@ -16,6 +16,7 @@ interface ProofSpecimenAndHarfBuzzProps {
   zoomHeightPx: number;
   isVfMode: boolean;
   vfFormat: VariableFontFormat;
+  buildingLocalFont?: boolean;
   buildingVariableFont: boolean;
   activeProof: LocalFontProofState | null;
   activeVariableProof: VariableFontProofState | null;
@@ -40,6 +41,7 @@ export function ProofSpecimenAndHarfBuzz({
   zoomHeightPx,
   isVfMode,
   vfFormat,
+  buildingLocalFont = false,
   buildingVariableFont,
   activeProof,
   activeVariableProof,
@@ -349,9 +351,43 @@ export function ProofSpecimenAndHarfBuzz({
             </span>
           </div>
         </div>
+      ) : buildingLocalFont ? (
+        <div
+          data-testid="text-preview-fontface-loading"
+          className="space-y-4 py-1"
+          aria-busy="true"
+          aria-live="polite"
+        >
+          <div
+            style={{ height: `${Math.max(54, Math.round(zoomHeightPx * 0.36))}px` }}
+            className="w-full flex flex-col justify-center gap-2.5"
+          >
+            <div className="h-7 w-3/4 ms-auto bg-white/[0.06] animate-pulse rounded-none" />
+            <div className="h-3.5 w-2/5 ms-auto bg-white/[0.04] animate-pulse rounded-none" />
+          </div>
+          <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between gap-2 text-[11px] text-ink-subtle">
+            <span>
+              {tr(
+                'Compiling OpenType font tables for live browser proof…',
+                'جارٍ تجميع جداول OpenType لمعاينة الخط الحية…',
+              )}
+            </span>
+            <span dir="ltr" className="font-mono text-ink-muted">
+              GSUB · GPOS · GDEF
+            </span>
+          </div>
+        </div>
       ) : (
-        <div className="text-xs text-ink-subtle py-2">
-          {tr('Not loaded', 'لم يتم التحميل')}
+        <div
+          style={{ minHeight: `${Math.max(54, Math.round(zoomHeightPx * 0.28))}px` }}
+          className="flex items-center justify-between gap-3 text-xs text-ink-subtle py-2"
+        >
+          <span>
+            {tr(
+              'Click Preview to compile and render the real OpenType font here.',
+              'اضغط «معاينة» لتجميع وعرض ملف الخط الحقيقي هنا.',
+            )}
+          </span>
         </div>
       )}
     </div>

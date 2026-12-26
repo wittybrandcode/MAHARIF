@@ -24,6 +24,8 @@ import type { WebfontKitOptions } from '../domain/webfontKit';
 import { formatErrorCount } from '../i18n/arabicFormatting';
 import { useUiLocale } from '../i18n/uiLocale';
 import { compileFormatMatrixInWorker, isAbortError } from '../services/fontCompilerWorkerClient';
+import { useStudioPreferences } from '../state/StudioPreferencesContext';
+import { ExportFoundryProfileBar } from './export/ExportFoundryProfileBar';
 import { StudioCheckbox } from './ui/StudioCheckbox';
 import { StudioModal } from './ui/StudioModal';
 import { StudioProgressBar } from './ui/StudioProgressBar';
@@ -62,6 +64,15 @@ export function ExportFontModal({
   onOpenBuildWorkspace,
 }: ExportFontModalProps) {
   const { locale, tr } = useUiLocale();
+  const { preferences } = useStudioPreferences();
+  const [selectedProfileId, setSelectedProfileId] = useState<string>('');
+  const selectedFoundryProfile = useMemo(
+    () =>
+      selectedProfileId
+        ? preferences.foundry.profiles.find((p) => p.id === selectedProfileId) ?? null
+        : null,
+    [preferences.foundry.profiles, selectedProfileId],
+  );
   const removeOverlapsOnExport = project.exportConfig?.removeOverlapsOnExport ?? true;
   const enableScreenHinting = project.exportConfig?.enableScreenHinting ?? true;
 
@@ -73,8 +84,9 @@ export function ExportFontModal({
       includeEmptySlots: false,
       removeOverlapsOnExport,
       enableScreenHinting,
+      foundryProfile: selectedFoundryProfile,
     }),
-    [enableScreenHinting, removeOverlapsOnExport],
+    [enableScreenHinting, removeOverlapsOnExport, selectedFoundryProfile],
   );
 
   const [formatMatrix, setFormatMatrix] = useState<{
@@ -128,6 +140,9 @@ export function ExportFontModal({
   if (!open) return null;
 
   const isVariableEnabled = Boolean(project.variableFont?.enabled);
+  const exportLockedByQa =
+    preferences.export.blockExportOnCriticalErrors && overview.blockingErrors > 0;
+  const preferredFormatsSet = new Set(preferences.export.preferredFormats);
 
   return (
     <StudioModal
@@ -180,12 +195,44 @@ export function ExportFontModal({
 
         {/* Deliverables List */}
         <div className="p-5 overflow-y-auto space-y-5 bg-surface-base">
+          <ExportFoundryProfileBar
+            project={project}
+            selectedProfileId={selectedProfileId}
+            onSelectProfileId={setSelectedProfileId}
+            testId="export-modal-foundry-profile-select"
+          />
+
+          {exportLockedByQa && (
+            <div
+              data-testid="export-modal-qa-lock-banner"
+              role="alert"
+              className="px-4 py-3 rounded-none bg-status-danger/[0.10] border border-status-danger/35 flex flex-wrap items-center justify-between gap-3 text-xs text-status-danger-soft"
+            >
+              <span>
+                {tr(
+                  `Export is blocked by Studio QA preferences (${overview.blockingErrors} critical error(s) must be resolved first).`,
+                  `التصدير محظور وفق تفضيلات الفحص (${formatErrorCount(overview.blockingErrors, 'ar', 'validation')} يجب معالجتها أولاً).`,
+                )}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenBuildWorkspace();
+                }}
+                className="studio-btn h-7 px-2.5 text-[11px] font-medium rounded-none cursor-pointer shrink-0"
+              >
+                {tr('Fix in Validation', 'معالجة الأخطاء')}
+              </button>
+            </div>
+          )}
+
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="font-semibold text-ink-primary">
                 {tr('Installable Font Files', 'ملفات الخط القابلة للتثبيت والاستخدام')}
               </span>
-              {overview.blockingErrors > 0 && (
+              {overview.blockingErrors > 0 && !exportLockedByQa && (
                 <span className="text-[11px] text-status-warn-soft">
                   {locale === 'ar'
                     ? `${formatErrorCount(overview.blockingErrors, 'ar', 'validation')} — التصدير الجزئي متاح`
@@ -197,7 +244,9 @@ export function ExportFontModal({
             <div className="bg-surface-panel border border-white/[0.08] rounded-none divide-y divide-white/[0.06] overflow-hidden">
               {overview.formats.map((spec) => {
                 const compiled = formatMatrix[spec.format];
-                const isHeroStatic = !isVariableEnabled && spec.format === 'otf';
+                const isHeroStatic =
+                  !isVariableEnabled && spec.format === preferences.export.defaultFormat;
+                const isPreferred = preferredFormatsSet.has(spec.format);
                 return (
                   <div
                     key={spec.format}
@@ -216,6 +265,11 @@ export function ExportFontModal({
                         <span className="text-xs font-medium text-ink-primary">
                           {tr(spec.titleEn, spec.titleAr)}
                         </span>
+                        {isPreferred && (
+                          <span className="text-[10px] font-medium text-accent-soft">
+                            {tr('Preferred', 'مفضّل')}
+                          </span>
+                        )}
                         <span className="text-[11px] text-ink-subtle font-mono tabular-nums inline-flex items-center" dir="ltr">
                           {compiled ? (
                             formatCompiledByteSize(compiled.bytes.byteLength)
@@ -234,7 +288,7 @@ export function ExportFontModal({
 
                     <button
                       type="button"
-                      disabled={buildingLocalFont}
+                      disabled={buildingLocalFont || exportLockedByQa}
                       data-testid={`export-modal-download-${spec.format}`}
                       onClick={() =>
                         void onDownloadLocalFont({
@@ -303,9 +357,14 @@ export function ExportFontModal({
                     </div>
                     <button
                       type="button"
-                      disabled={buildingVariableFont || !onDownloadVariableFont}
+                      disabled={buildingVariableFont || !onDownloadVariableFont || exportLockedByQa}
                       data-testid="export-modal-download-vf-ttf"
-                      onClick={() => void onDownloadVariableFont?.({ format: 'vf-ttf' })}
+                      onClick={() =>
+                        void onDownloadVariableFont?.({
+                          format: 'vf-ttf',
+                          foundryProfile: selectedFoundryProfile,
+                        })
+                      }
                       className="studio-btn h-8 inline-flex items-center gap-1.5 px-3 text-xs font-medium rounded-none cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
                     >
                       <DownloadSimple weight="bold" className="w-3.5 h-3.5" />
@@ -343,9 +402,14 @@ export function ExportFontModal({
                     </div>
                     <button
                       type="button"
-                      disabled={buildingVariableFont || !onDownloadVariableFont}
+                      disabled={buildingVariableFont || !onDownloadVariableFont || exportLockedByQa}
                       data-testid="export-modal-download-vf-woff2"
-                      onClick={() => void onDownloadVariableFont?.({ format: 'vf-woff2' })}
+                      onClick={() =>
+                        void onDownloadVariableFont?.({
+                          format: 'vf-woff2',
+                          foundryProfile: selectedFoundryProfile,
+                        })
+                      }
                       className="studio-btn-primary h-8 inline-flex items-center gap-1.5 px-3.5 text-xs rounded-none cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
                     >
                       <DownloadSimple weight="bold" className="w-3.5 h-3.5" />
@@ -407,7 +471,7 @@ export function ExportFontModal({
                 </div>
                 <button
                   type="button"
-                  disabled={buildingLocalFont}
+                  disabled={buildingLocalFont || exportLockedByQa}
                   data-testid="export-modal-download-kit"
                   onClick={() =>
                     void onExportWebfontKit({
@@ -416,6 +480,7 @@ export function ExportFontModal({
                       includeEmptySlots: false,
                       removeOverlapsOnExport,
                       enableScreenHinting,
+                      foundryProfile: selectedFoundryProfile,
                     })
                   }
                   className="studio-btn w-full h-8 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-medium rounded-none transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
@@ -457,9 +522,14 @@ export function ExportFontModal({
                       <span>{tr('UFO v3 Source (.ufo.zip)', 'مصدر UFO v3 القياسي (.ufo.zip)')}</span>
                     </div>
                     <p className="text-[11px] text-ink-secondary leading-relaxed">
-                      {tr(
-                        'Standard Unified Font Object (GLIF, plists, kerning & features.fea) for Glyphs, RoboFont & FontLab.',
-                        'حزمة UFO v3 قياسية (ملفات GLIF وبيانات الخط والتقارب وfeatures.fea) للتبادل مع Glyphs وRoboFont وFontLab.',
+                      {locale === 'ar' ? (
+                        <>
+                          حزمة <bdi dir="ltr">UFO v3</bdi> قياسية (ملفات <bdi dir="ltr">GLIF</bdi> وبيانات الخط والتقارب و{' '}
+                          <bdi dir="ltr">features.fea</bdi>) للتبادل مع <bdi dir="ltr">Glyphs</bdi> و{' '}
+                          <bdi dir="ltr">RoboFont</bdi> و <bdi dir="ltr">FontLab</bdi>.
+                        </>
+                      ) : (
+                        'Standard Unified Font Object (GLIF, plists, kerning & features.fea) for Glyphs, RoboFont & FontLab.'
                       )}
                     </p>
                   </div>

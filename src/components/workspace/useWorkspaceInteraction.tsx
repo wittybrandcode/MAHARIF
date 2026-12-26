@@ -14,7 +14,7 @@ import { useWorkspaceToolAndViewState } from './hooks/useWorkspaceToolAndViewSta
 import { useWorkspaceTransientAndHistory } from './hooks/useWorkspaceTransientAndHistory';
 import { useWorkspaceViewport } from './hooks/useWorkspaceViewport';
 
-export function useWorkspaceInteraction(props: GlyphWorkspaceViewProps) {
+export function useWorkspaceInteraction(props: GlyphWorkspaceViewProps, liveWordText?: string) {
   const { locale, tr } = useUiLocale();
   const {
     project,
@@ -73,6 +73,7 @@ export function useWorkspaceInteraction(props: GlyphWorkspaceViewProps) {
     glyph: transient.glyph,
     transformedBounds: outlineTransform.transformedBounds,
     showContextPreview: ui.showContextPreview,
+    liveWordText,
     onGlyphContextChanged,
     onClearContextMenu,
   });

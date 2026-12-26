@@ -138,6 +138,7 @@ export const NewProjectInputSchema = z.object({
   templateId: ProjectTemplateIdSchema.optional(),
   customMetrics: FontMetricsSchema.optional(),
   coverage: CoverageConfigSchema,
+  foundryProfileId: z.string().trim().max(64).optional(),
 });
 
 export type NewProjectInput = z.infer<typeof NewProjectInputSchema>;
@@ -350,6 +351,7 @@ const ValidationIssueSchema = z.object({
       'clamp_negative_advance',
       'auto_place_anchors',
       'align_tatweel_baseline',
+      'align_arabic_joining_height',
       'clear_missing_metric_links',
       'remove_orphan_kerning',
       'enable_ligatures_coverage',

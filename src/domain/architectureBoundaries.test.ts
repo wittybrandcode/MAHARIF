@@ -372,4 +372,36 @@ describe('Architecture Boundaries & Guardrails', () => {
       `Zero-Radius violations detected:\n${violations.join('\n')}`,
     );
   });
+
+  it('enforces unified Arabic terminology (مرتكزات / تقارب) and centralized file downloads', () => {
+    const deprecatedArabicRe = /نقاط الإرساء|نقاط إرساء|نقطة إرساء|التقنين|تقنين|كيرننغ|كيرننج/;
+    const directDownloadRe = /\.download\s*=/;
+    const violations: string[] = [];
+
+    for (const file of collectSourceFiles(SRC_ROOT)) {
+      const rel = toPosixRelative(file);
+      const content = readFileSync(file, 'utf8');
+      const lines = content.split('\n');
+
+      lines.forEach((line, idx) => {
+        if (deprecatedArabicRe.test(line)) {
+          violations.push(`${rel}:${idx + 1} -> deprecated Arabic term: "${line.trim().slice(0, 90)}"`);
+        }
+        if (
+          rel !== 'src/services/fileDownloadService.ts' &&
+          directDownloadRe.test(line)
+        ) {
+          violations.push(
+            `${rel}:${idx + 1} -> direct anchor.download bypasses fileDownloadService`,
+          );
+        }
+      });
+    }
+
+    assert.deepEqual(
+      violations,
+      [],
+      `Terminology or download centralization violations:\n${violations.join('\n')}`,
+    );
+  });
 });

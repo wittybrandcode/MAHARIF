@@ -9,12 +9,32 @@ import {
   type EditableNode,
   type Point2D,
 } from '../../../../domain/nodeToolEngine';
+import { roundGraphCoordinates } from '../../../../domain/proVectorTools';
 import {
   collectSnapCandidates,
   snapCoordinate,
   snapPoint2D,
 } from '../../../../domain/workspaceEngine';
+import { getCurrentStudioPreferences } from '../../../../state/StudioPreferencesContext';
 import type { DragMoveContext } from './dragMoveTypes';
+
+function applyNodeGraphOverlay(
+  ctx: DragMoveContext,
+  rawNextGraph: Parameters<typeof serializeGraphToGlyphAssetUpdate>[0],
+): void {
+  const nextGraph = getCurrentStudioPreferences().canvas.roundCoordinatesToIntegers
+    ? roundGraphCoordinates(rawNextGraph)
+    : rawNextGraph;
+  const update = serializeGraphToGlyphAssetUpdate(nextGraph, ctx.rawGlyph);
+  ctx.applyTransientGlyphOverlay({
+    glyphId: ctx.rawGlyph.id,
+    normalizedPathData: update.normalizedPathData,
+    boundsInFontUnits: update.boundsInFontUnits,
+    metrics: update.metrics,
+    cornerNodeKeys: update.cornerNodeKeys,
+    contourMetadata: update.contourMetadata,
+  });
+}
 
 export function handleNodeBezierDrag(ctx: DragMoveContext): boolean {
   const {
@@ -30,7 +50,6 @@ export function handleNodeBezierDrag(ctx: DragMoveContext): boolean {
     setActiveSnapY,
     setActiveAngledSnapGuideId,
     setDragState,
-    applyTransientGlyphOverlay,
   } = ctx;
 
   if (dragState.kind === 'move_nodes' && rawGlyph.asset) {
@@ -128,21 +147,10 @@ export function handleNodeBezierDrag(ctx: DragMoveContext): boolean {
         }
       }
     }
-    const nextGraph = moveSelectedNodes(
-      dragState.initialGraph,
-      new Set(dragState.selectedNodeIds),
-      dx,
-      dy,
+    applyNodeGraphOverlay(
+      ctx,
+      moveSelectedNodes(dragState.initialGraph, new Set(dragState.selectedNodeIds), dx, dy),
     );
-    const update = serializeGraphToGlyphAssetUpdate(nextGraph, rawGlyph);
-    applyTransientGlyphOverlay({
-      glyphId: rawGlyph.id,
-      normalizedPathData: update.normalizedPathData,
-      boundsInFontUnits: update.boundsInFontUnits,
-      metrics: update.metrics,
-      cornerNodeKeys: update.cornerNodeKeys,
-      contourMetadata: update.contourMetadata,
-    });
     return true;
   }
 
@@ -239,22 +247,10 @@ export function handleNodeBezierDrag(ctx: DragMoveContext): boolean {
         }
       }
     }
-    const nextGraph = moveNodeHandle(
-      dragState.initialGraph,
-      dragState.nodeId,
-      activeWhich,
-      targetPt,
-      breakSymmetry,
+    applyNodeGraphOverlay(
+      ctx,
+      moveNodeHandle(dragState.initialGraph, dragState.nodeId, activeWhich, targetPt, breakSymmetry),
     );
-    const update = serializeGraphToGlyphAssetUpdate(nextGraph, rawGlyph);
-    applyTransientGlyphOverlay({
-      glyphId: rawGlyph.id,
-      normalizedPathData: update.normalizedPathData,
-      boundsInFontUnits: update.boundsInFontUnits,
-      metrics: update.metrics,
-      cornerNodeKeys: update.cornerNodeKeys,
-      contourMetadata: update.contourMetadata,
-    });
     return true;
   }
 
@@ -273,24 +269,18 @@ export function handleNodeBezierDrag(ctx: DragMoveContext): boolean {
     const dy = fp.y - dragState.startFontY;
     setActiveSnapX(null);
     setActiveSnapY(null);
-    const nextGraph = adjustCubicSegmentCurve(
-      dragState.initialGraph,
-      dragState.contourId,
-      dragState.segmentIndex,
-      dragState.t,
-      dx,
-      dy,
-      e.shiftKey,
+    applyNodeGraphOverlay(
+      ctx,
+      adjustCubicSegmentCurve(
+        dragState.initialGraph,
+        dragState.contourId,
+        dragState.segmentIndex,
+        dragState.t,
+        dx,
+        dy,
+        e.shiftKey,
+      ),
     );
-    const update = serializeGraphToGlyphAssetUpdate(nextGraph, rawGlyph);
-    applyTransientGlyphOverlay({
-      glyphId: rawGlyph.id,
-      normalizedPathData: update.normalizedPathData,
-      boundsInFontUnits: update.boundsInFontUnits,
-      metrics: update.metrics,
-      cornerNodeKeys: update.cornerNodeKeys,
-      contourMetadata: update.contourMetadata,
-    });
     return true;
   }
 

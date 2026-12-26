@@ -7,6 +7,7 @@ import {
   snapCoordinate,
   snapPoint2D,
 } from '../../../../domain/workspaceEngine';
+import { computeRightSideBearingAdjustment } from '../../../../domain/workspace/workspaceNeighborContext';
 import type { DragMoveContext } from './dragMoveTypes';
 
 export function handleGuidesMetricsDrag(ctx: DragMoveContext): boolean {
@@ -28,6 +29,20 @@ export function handleGuidesMetricsDrag(ctx: DragMoveContext): boolean {
     applyTransientProjectGuides,
   } = ctx;
 
+  const snapAxis = (
+    raw: number,
+    axis: 'x' | 'y',
+    candidates: ReturnType<typeof collectSnapCandidates>,
+  ) =>
+    snapCoordinate(
+      raw,
+      axis,
+      candidates,
+      project.snapPreferences,
+      viewport.pixelsPerUnit,
+      bypassSnap,
+    );
+
   if (dragState.kind === 'move_advance_width') {
     const candidates = collectSnapCandidates({
       fontMetrics: project.metrics,
@@ -37,14 +52,7 @@ export function handleGuidesMetricsDrag(ctx: DragMoveContext): boolean {
       excludeSelfOutline: false,
     });
     const filteredX = candidates.x.filter((c) => c.target !== 'advance_width');
-    const snapX = snapCoordinate(
-      fp.x,
-      'x',
-      { x: filteredX, y: candidates.y },
-      project.snapPreferences,
-      viewport.pixelsPerUnit,
-      bypassSnap,
-    );
+    const snapX = snapAxis(fp.x, 'x', { x: filteredX, y: candidates.y });
     setActiveSnapX(snapX.snapped ? snapX : null);
     setActiveSnapY(null);
     const nextAw = Math.max(0, Math.round(snapX.snapped ? snapX.value : fp.x));
@@ -60,7 +68,7 @@ export function handleGuidesMetricsDrag(ctx: DragMoveContext): boolean {
     return true;
   }
 
-  if (dragState.kind === 'move_lsb' && rawGlyph.asset) {
+  if (dragState.kind === 'move_lsb') {
     const candidates = collectSnapCandidates({
       fontMetrics: project.metrics,
       glyph: rawGlyph,
@@ -69,20 +77,49 @@ export function handleGuidesMetricsDrag(ctx: DragMoveContext): boolean {
       excludeSelfOutline: true,
     });
     const filteredX = candidates.x.filter((c) => c.target !== 'side_bearings');
-    const snapX = snapCoordinate(
-      fp.x,
-      'x',
-      { x: filteredX, y: candidates.y },
-      project.snapPreferences,
-      viewport.pixelsPerUnit,
-      bypassSnap,
-    );
+    const snapX = snapAxis(fp.x, 'x', { x: filteredX, y: candidates.y });
     setActiveSnapX(snapX.snapped ? snapX : null);
     setActiveSnapY(null);
-    const nextMetrics = computeLeftSideBearingAdjustment({
-      targetLsbFontX: snapX.snapped ? snapX.value : fp.x,
+    const targetX = snapX.snapped ? snapX.value : fp.x;
+    if (rawGlyph.asset) {
+      const nextMetrics = computeLeftSideBearingAdjustment({
+        targetLsbFontX: targetX,
+        initialMetrics: dragState.initialMetrics,
+        rawBounds: rawGlyph.asset.boundsInFontUnits,
+      });
+      applyTransientGlyphOverlay({ glyphId: rawGlyph.id, metrics: nextMetrics });
+    } else {
+      const nextLsb = Math.round(targetX);
+      const delta = nextLsb - dragState.initialMetrics.leftSideBearing;
+      applyTransientGlyphOverlay({
+        glyphId: rawGlyph.id,
+        metrics: {
+          ...dragState.initialMetrics,
+          offsetX: Number((dragState.initialMetrics.offsetX + delta).toFixed(2)),
+          leftSideBearing: nextLsb,
+          rightSideBearing: Math.round(dragState.initialMetrics.rightSideBearing - delta),
+        },
+      });
+    }
+    return true;
+  }
+
+  if (dragState.kind === 'move_rsb') {
+    const candidates = collectSnapCandidates({
+      fontMetrics: project.metrics,
+      glyph: rawGlyph,
+      projectGuides,
+      snapPreferences: project.snapPreferences,
+      excludeSelfOutline: false,
+    });
+    const filteredX = candidates.x.filter((c) => c.target !== 'advance_width');
+    const snapX = snapAxis(fp.x, 'x', { x: filteredX, y: candidates.y });
+    setActiveSnapX(snapX.snapped ? snapX : null);
+    setActiveSnapY(null);
+    const nextMetrics = computeRightSideBearingAdjustment({
+      targetAdvanceEdgeFontX: snapX.snapped ? snapX.value : fp.x,
       initialMetrics: dragState.initialMetrics,
-      rawBounds: rawGlyph.asset.boundsInFontUnits,
+      rawBounds: rawGlyph.asset?.boundsInFontUnits ?? null,
     });
     applyTransientGlyphOverlay({ glyphId: rawGlyph.id, metrics: nextMetrics });
     return true;
@@ -109,9 +146,8 @@ export function handleGuidesMetricsDrag(ctx: DragMoveContext): boolean {
     setActiveSnapX(snapped.snapX);
     setActiveSnapY(snapped.snapY);
     setActiveAngledSnapGuideId?.(snapped.angledSnap?.guideId ?? null);
-    const targetP2 = { x: snapped.x, y: snapped.y };
     setDragState((prev) =>
-      prev && prev.kind === 'measure_caliper' ? { ...prev, p2: targetP2 } : prev,
+      prev && prev.kind === 'measure_caliper' ? { ...prev, p2: { x: snapped.x, y: snapped.y } } : prev,
     );
     return true;
   }
@@ -157,22 +193,8 @@ export function handleGuidesMetricsDrag(ctx: DragMoveContext): boolean {
         dragState.startFontY !== undefined && dragState.initialOriginY !== undefined
           ? dragState.initialOriginY + (fp.y - dragState.startFontY)
           : fp.y;
-      const snapX = snapCoordinate(
-        rawX,
-        'x',
-        candidates,
-        project.snapPreferences,
-        viewport.pixelsPerUnit,
-        bypassSnap,
-      );
-      const snapY = snapCoordinate(
-        rawY,
-        'y',
-        candidates,
-        project.snapPreferences,
-        viewport.pixelsPerUnit,
-        bypassSnap,
-      );
+      const snapX = snapAxis(rawX, 'x', candidates);
+      const snapY = snapAxis(rawY, 'y', candidates);
       setActiveSnapX(snapX.snapped ? snapX : null);
       setActiveSnapY(snapY.snapped ? snapY : null);
       setActiveAngledSnapGuideId?.(null);
@@ -197,14 +219,7 @@ export function handleGuidesMetricsDrag(ctx: DragMoveContext): boolean {
 
     const axis = dragState.orientation === 'vertical' ? 'x' : 'y';
     const rawPos = axis === 'x' ? fp.x : fp.y;
-    const snapRes = snapCoordinate(
-      rawPos,
-      axis,
-      candidates,
-      project.snapPreferences,
-      viewport.pixelsPerUnit,
-      bypassSnap,
-    );
+    const snapRes = snapAxis(rawPos, axis, candidates);
     setActiveSnapX(axis === 'x' && snapRes.snapped ? snapRes : null);
     setActiveSnapY(axis === 'y' && snapRes.snapped ? snapRes : null);
     setActiveAngledSnapGuideId?.(null);
@@ -235,14 +250,7 @@ export function handleGuidesMetricsDrag(ctx: DragMoveContext): boolean {
     });
     const axis = dragState.orientation === 'vertical' ? 'x' : 'y';
     const rawPos = axis === 'x' ? fp.x : fp.y;
-    const snapRes = snapCoordinate(
-      rawPos,
-      axis,
-      candidates,
-      project.snapPreferences,
-      viewport.pixelsPerUnit,
-      bypassSnap,
-    );
+    const snapRes = snapAxis(rawPos, axis, candidates);
     setActiveSnapX(axis === 'x' && snapRes.snapped ? snapRes : null);
     setActiveSnapY(axis === 'y' && snapRes.snapped ? snapRes : null);
     const nextPos = Math.round(snapRes.snapped ? snapRes.value : rawPos);

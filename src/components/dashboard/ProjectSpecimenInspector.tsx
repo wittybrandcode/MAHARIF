@@ -194,13 +194,22 @@ export function ProjectSpecimenInspector({
       <div className="p-4 space-y-3.5 border-b border-white/[0.07]">
         <div>
           <div className="flex items-center justify-between text-[11px] font-mono tabular-nums mb-1.5">
-            <span className="text-ink-secondary font-sans">{tr('Readiness', 'الجاهزية')}</span>
-            <span className="text-accent-soft font-semibold">{progress.percentReady}%</span>
+            <span className="text-ink-secondary font-sans">{tr('Completion', 'الإنجاز')}</span>
+            <span className="flex items-center gap-2">
+              <span className="text-ink-muted">
+                {outlinedTotal}/{progress.total}
+              </span>
+              <span className="text-accent-soft font-semibold">
+                {progress.total > 0 ? Math.round((outlinedTotal / progress.total) * 100) : 0}%
+              </span>
+            </span>
           </div>
           <div className="h-1.5 bg-surface-canvas border border-white/[0.07] rounded-none overflow-hidden">
             <div
               className="h-full bg-accent-primary rounded-none transition-all"
-              style={{ width: `${progress.percentReady}%` }}
+              style={{
+                width: `${progress.total > 0 ? Math.round((outlinedTotal / progress.total) * 100) : 0}%`,
+              }}
             />
           </div>
         </div>

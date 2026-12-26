@@ -650,7 +650,7 @@ export function buildCanvasMenuEntries(
       id: 'canvas-add-anchor',
       label: tr(
         `Add ${ANCHOR_CLASS_META[placementAnchorClass].defaultName} Anchor Here`,
-        `إضافة أنكور ${ANCHOR_CLASS_META[placementAnchorClass].defaultName} هنا`,
+        `إضافة مرتكز ${ANCHOR_CLASS_META[placementAnchorClass].defaultName} هنا`,
       ),
       icon: <Target weight="fill" className="w-3.5 h-3.5" />,
       onSelect: () => {

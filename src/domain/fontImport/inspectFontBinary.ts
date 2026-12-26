@@ -1,8 +1,6 @@
 import * as opentypeNamespace from 'opentype.js';
 import { generateArabicGlyphInventory, getCoveragePresetConfig } from '../arabicInventory';
-import { calculateRightSideBearing, createDefaultFontMetrics } from '../fontUnits';
-import { computeExactPathDataBounds } from '../nodeToolEngine';
-import { canonicalizeBinaryFontGlyphPaths } from '../vector/canonicalOutlinePipeline';
+import { createDefaultFontMetrics } from '../fontUnits';
 import { decodeWoff2ToSfnt, isWoff2Magic } from '../sfnt/woff2Codec';
 import { unpackWoff1ToSfnt } from '../sfntTableWriters';
 import {
@@ -11,17 +9,17 @@ import {
   type StylisticAlternateFeatureTag,
 } from '../stylisticAlternates';
 import type {
-  BoundingBox,
   FontMetadata,
   FontMetrics,
   GlyphDefinition,
   UnitsPerEm,
 } from '../types';
-import { LATIN_COMPANION_SPECS } from './latinCompanionMerger';
-import { extractGsubFeatureRules } from './gsubLookupExtractor';
+import {
+  extractAdvancedGsubRulesFromSfnt,
+  extractGsubFeatureRules,
+} from './gsubLookupExtractor';
 import {
   resolveMissingArabicGlyphsViaHarfBuzz,
-  scalePathDataStrings,
   type HarfBuzzImportOracleResult,
 } from './harfbuzzImportOracle';
 import {
@@ -31,7 +29,7 @@ import {
   type FontGlyphMatchMethod,
   type MatchedFontGlyph,
 } from './fontImportTypes';
-import { extractFontKerningPairs } from './fontKerningExtractor';
+import { extractFontKerningData } from './fontKerningExtractor';
 import {
   collectFontNameAliasesForSlot,
   enumerateGsubScriptLanguages,
@@ -48,6 +46,13 @@ import {
   buildFontImportAudit,
   type UnmappedSourceGlyphDescriptor,
 } from './importAudit';
+import {
+  mapImportedGsubAndGposRules,
+  materializeDynamicAlternates,
+  materializeInventorySlots,
+  preserveLatinCompanionGlyphs,
+  type WindingCounters,
+} from './importedRulesMapper';
 
 function countGlyphContoursFast(glyph: opentypeNamespace.Glyph | undefined): number {
   if (!glyph) return 0;
@@ -536,6 +541,18 @@ function inspectFontBinaryInternal(
     featureTag: StylisticAlternateFeatureTag;
   }
 
+  const sfntBytes = new Uint8Array(workingBuffer);
+
+  // Extract structured GSUB binary rules (`locl` per LangSys, `ccmp` T2/T4, ligatures, `calt`/`cswh` T6)
+  // before `aalt` fallback scanning so `aalt` does not hijack `calt`/`cswh`/`locl` rule targets as `salt`.
+  const advancedGsub = extractAdvancedGsubRulesFromSfnt(sfntBytes);
+  for (const tag of advancedGsub.detectedFeatures) {
+    detectedFeaturesSet.add(tag);
+  }
+  const ruleOwnedReplacementGids = new Set<number>();
+  for (const r of advancedGsub.localizedSingles) ruleOwnedReplacementGids.add(r.by);
+  for (const r of advancedGsub.contextualRules) ruleOwnedReplacementGids.add(r.replacement);
+
   const dynamicAlternateSpecs: DynamicAlternateCandidate[] = [];
   const claimedAlternateNames = new Set<string>();
   const claimedAlternateSourceByFeature = new Set<string>();
@@ -581,8 +598,12 @@ function inspectFontBinaryInternal(
           continue;
         }
 
-        // For `aalt`, skip GIDs already claimed under a specific `salt` or `ss01`..`ss20` feature
-        if (scanTag === 'aalt' && claimedAlternateGidsGlobally.has(gid)) {
+        // For `aalt`, skip GIDs already claimed under a specific `salt`/`ssXX`/`cvXX` feature
+        // or explicitly owned by a `locl`/`calt`/`cswh` structured GSUB rule
+        if (
+          scanTag === 'aalt' &&
+          (claimedAlternateGidsGlobally.has(gid) || ruleOwnedReplacementGids.has(gid))
+        ) {
           continue;
         }
 
@@ -634,302 +655,36 @@ function inspectFontBinaryInternal(
   const matchedSourceIndices = new Set<number>([0]);
   const matchedGlyphs: MatchedFontGlyph[] = [];
   const positiveAdvanceWidths: number[] = [];
-  let truetypeWindingNormalized = 0;
-  let cffWindingNormalized = 0;
-
-  const materializeComposite = (
-    slot: (typeof fullMasterInventory)[number],
-    composite: NonNullable<HarfBuzzImportOracleResult['compositeLigatures'] extends Map<string, infer V> ? V : never>,
-  ): boolean => {
-    if (composite.parts.length === 0) return false;
-    let combinedPaths = scalePathDataStrings(composite.sourcePaths, coordScale);
-    let compositeOpenContours = 0;
-    const partNames = [...composite.partNames];
-
-    if (combinedPaths.length === 0) {
-      for (const part of composite.parts) {
-        const partGlyph = sourceGlyphs[part.glyphId];
-        if (!partGlyph) continue;
-        matchedSourceIndices.add(part.glyphId);
-        partNames.push(partGlyph.name || `#${part.glyphId}`);
-        const extracted = extractGlyphContours(partGlyph, coordScale, part.dx, part.dy);
-        combinedPaths.push(...extracted.pathData);
-        compositeOpenContours += extracted.openContours;
-      }
-    } else {
-      for (const part of composite.parts) {
-        matchedSourceIndices.add(part.glyphId);
-      }
-    }
-    if (combinedPaths.length === 0) return false;
-
-    let normalizedPathData = combinedPaths;
-    let windingFixedFromTrueType = false;
-    const slotWarnings: string[] = [];
-    const canonical = canonicalizeBinaryFontGlyphPaths(normalizedPathData);
-    if (canonical.stats.fixedWindingCount > 0) {
-      normalizedPathData = canonical.paths;
-      if (outlineFormat === 'truetype') {
-        windingFixedFromTrueType = true;
-        truetypeWindingNormalized += 1;
-      } else {
-        cffWindingNormalized += 1;
-      }
-    }
-    const hasWindingIssues = canonical.report.hasWindingIssues;
-    if (hasWindingIssues && canonical.report.issueMessage) {
-      slotWarnings.push(canonical.report.issueMessage);
-    }
-
-    const boundsInFontUnits: BoundingBox = computeExactPathDataBounds(normalizedPathData);
-    const advanceWidth = Math.max(
-      0,
-      Math.min(10000, Math.round(composite.advanceWidth * coordScale)),
-    );
-    if (advanceWidth > 0) {
-      positiveAdvanceWidths.push(advanceWidth);
-    }
-    const leftSideBearing = Math.round(boundsInFontUnits.minX);
-    const rightSideBearing = calculateRightSideBearing(
-      advanceWidth,
-      leftSideBearing,
-      boundsInFontUnits.width,
-    );
-
-    matchedGlyphs.push({
-      productionName: slot.productionName,
-      baseChar: slot.baseChar,
-      category: slot.category,
-      form: slot.form,
-      unicode: slot.unicode,
-      sourceGlyphIndex: composite.parts[0].glyphId,
-      sourceGlyphName: partNames.join('+') || `#${composite.parts[0].glyphId}`,
-      matchMethod: 'harfbuzz_probe',
-      advanceWidth,
-      leftSideBearing,
-      rightSideBearing,
-      normalizedPathData,
-      boundsInFontUnits,
-      contourCount: normalizedPathData.length,
-      isSpace: false,
-      hasOpenContours: compositeOpenContours > 0,
-      hasWindingIssues,
-      windingFixedFromTrueType,
-      warnings: slotWarnings,
-    });
-    return true;
+  const windingCounters: WindingCounters = {
+    truetypeWindingNormalized: 0,
+    cffWindingNormalized: 0,
   };
 
-  for (const slot of fullMasterInventory) {
-    const match = resolvedSource.get(slot.productionName);
-    if (!match) {
-      const composite = extraHarfBuzz?.compositeLigatures.get(slot.productionName);
-      if (composite) {
-        materializeComposite(slot, composite);
-      }
-      continue;
-    }
+  materializeInventorySlots({
+    fullMasterInventory,
+    resolvedSource,
+    sourceGlyphs,
+    coordScale,
+    outlineFormat,
+    defaultAdvanceWidth: defaults.defaultAdvanceWidth,
+    extraHarfBuzz,
+    matchedSourceIndices,
+    matchedGlyphs,
+    positiveAdvanceWidths,
+    windingCounters,
+  });
 
-    const otGlyph = sourceGlyphs[match.sourceIndex];
-    const isSpace = slot.productionName === 'space' || slot.unicode === 'U+0020';
-    const { pathData: opentypePaths, openContours } = extractGlyphContours(otGlyph, coordScale);
-    let extractedPaths = opentypePaths;
-    let recoveredViaHarfBuzz = false;
-
-    if (extractedPaths.length === 0 && !isSpace) {
-      const hbDirect = extraHarfBuzz?.directPathsByGid.get(match.sourceIndex);
-      if (hbDirect && hbDirect.length > 0) {
-        extractedPaths = scalePathDataStrings(hbDirect, coordScale);
-        recoveredViaHarfBuzz = true;
-      } else {
-        const composite = extraHarfBuzz?.compositeLigatures.get(slot.productionName);
-        if (composite && materializeComposite(slot, composite)) {
-          continue;
-        }
-      }
-    }
-
-    matchedSourceIndices.add(match.sourceIndex);
-
-    const rawAdvance =
-      typeof otGlyph.advanceWidth === 'number' && Number.isFinite(otGlyph.advanceWidth)
-        ? Math.round(otGlyph.advanceWidth * coordScale)
-        : slot.category === 'diacritics'
-          ? 0
-          : defaults.defaultAdvanceWidth;
-    const advanceWidth = Math.max(0, Math.min(10000, rawAdvance));
-
-    if (!isSpace && slot.category !== 'diacritics' && advanceWidth > 0) {
-      positiveAdvanceWidths.push(advanceWidth);
-    }
-
-    let normalizedPathData = extractedPaths;
-    let windingFixedFromTrueType = false;
-    const slotWarnings: string[] = [];
-
-    if (!recoveredViaHarfBuzz && openContours > 0) {
-      slotWarnings.push(
-        `Detected ${openContours} open contour${openContours === 1 ? '' : 's'} in source glyph "${otGlyph.name || match.sourceIndex}".`,
-      );
-    }
-
-    let hasWindingIssues = false;
-    if (normalizedPathData.length > 0) {
-      const canonical = canonicalizeBinaryFontGlyphPaths(normalizedPathData);
-      if (canonical.stats.fixedWindingCount > 0) {
-        normalizedPathData = canonical.paths;
-        if (outlineFormat === 'truetype') {
-          windingFixedFromTrueType = true;
-          truetypeWindingNormalized += 1;
-        } else {
-          cffWindingNormalized += 1;
-        }
-      }
-      hasWindingIssues = canonical.report.hasWindingIssues;
-      if (canonical.report.hasWindingIssues && canonical.report.issueMessage) {
-        slotWarnings.push(canonical.report.issueMessage);
-      }
-    } else if (!isSpace) {
-      slotWarnings.push(
-        `Source glyph "${otGlyph.name || match.sourceIndex}" has no vector contours.`,
-      );
-    }
-
-    const boundsInFontUnits: BoundingBox =
-      normalizedPathData.length > 0
-        ? computeExactPathDataBounds(normalizedPathData)
-        : { minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0 };
-
-    const leftSideBearing =
-      normalizedPathData.length > 0
-        ? Math.round(boundsInFontUnits.minX)
-        : slot.category === 'diacritics'
-          ? 0
-          : Math.round((otGlyph.leftSideBearing ?? 0) * coordScale);
-    const rightSideBearing =
-      normalizedPathData.length > 0
-        ? calculateRightSideBearing(advanceWidth, leftSideBearing, boundsInFontUnits.width)
-        : slot.category === 'diacritics'
-          ? 0
-          : advanceWidth;
-
-    matchedGlyphs.push({
-      productionName: slot.productionName,
-      baseChar: slot.baseChar,
-      category: slot.category,
-      form: slot.form,
-      unicode: slot.unicode,
-      openTypeFeature: slot.openTypeFeature ?? null,
-      arabicName: slot.arabicName,
-      transliteration: slot.transliteration,
-      referenceDisplay: slot.referenceDisplay,
-      baseUnicode: slot.baseUnicode,
-      isDynamicAlternate: false,
-      sourceGlyphIndex: match.sourceIndex,
-      sourceGlyphName: otGlyph.name || `#${match.sourceIndex}`,
-      matchMethod: match.method,
-      advanceWidth,
-      leftSideBearing,
-      rightSideBearing,
-      normalizedPathData,
-      boundsInFontUnits,
-      contourCount: normalizedPathData.length,
-      isSpace,
-      hasOpenContours: openContours > 0,
-      hasWindingIssues,
-      windingFixedFromTrueType,
-      warnings: slotWarnings,
-    });
-  }
-
-  // Materialize dynamically discovered Arabic stylistic alternates (`salt` and `ss01`..`ss05`)
-  for (const dyn of dynamicAlternateSpecs) {
-    const otGlyph = sourceGlyphs[dyn.sourceIndex];
-    if (!otGlyph) continue;
-
-    const { pathData: opentypePaths, openContours } = extractGlyphContours(otGlyph, coordScale);
-    let extractedPaths = opentypePaths;
-    let recoveredViaHarfBuzz = false;
-    if (extractedPaths.length === 0) {
-      const hbDirect = extraHarfBuzz?.directPathsByGid.get(dyn.sourceIndex);
-      if (hbDirect && hbDirect.length > 0) {
-        extractedPaths = scalePathDataStrings(hbDirect, coordScale);
-        recoveredViaHarfBuzz = true;
-      }
-    }
-    if (extractedPaths.length === 0) continue;
-
-    matchedSourceIndices.add(dyn.sourceIndex);
-
-    let normalizedPathData = extractedPaths;
-    let windingFixedFromTrueType = false;
-    const slotWarnings: string[] = [];
-
-    if (!recoveredViaHarfBuzz && openContours > 0) {
-      slotWarnings.push(
-        `Detected ${openContours} open contour${openContours === 1 ? '' : 's'} in source glyph "${otGlyph.name || dyn.sourceIndex}".`,
-      );
-    }
-
-    const canonical = canonicalizeBinaryFontGlyphPaths(normalizedPathData);
-    if (canonical.stats.fixedWindingCount > 0) {
-      normalizedPathData = canonical.paths;
-      if (outlineFormat === 'truetype') {
-        windingFixedFromTrueType = true;
-        truetypeWindingNormalized += 1;
-      } else {
-        cffWindingNormalized += 1;
-      }
-    }
-    const hasWindingIssues = canonical.report.hasWindingIssues;
-    if (canonical.report.hasWindingIssues && canonical.report.issueMessage) {
-      slotWarnings.push(canonical.report.issueMessage);
-    }
-
-    const boundsInFontUnits: BoundingBox = computeExactPathDataBounds(normalizedPathData);
-    const rawAdvance =
-      typeof otGlyph.advanceWidth === 'number' && Number.isFinite(otGlyph.advanceWidth)
-        ? Math.round(otGlyph.advanceWidth * coordScale)
-        : Math.max(200, Math.round(boundsInFontUnits.maxX + 60));
-    const advanceWidth = Math.max(0, Math.min(10000, rawAdvance));
-    const leftSideBearing = Math.round(boundsInFontUnits.minX);
-    const rightSideBearing = calculateRightSideBearing(
-      advanceWidth,
-      leftSideBearing,
-      boundsInFontUnits.width,
-    );
-
-    const tagSuffixAr = dyn.featureTag === 'salt' ? 'بديل' : dyn.featureTag.toUpperCase();
-    const tagSuffixEn = dyn.featureTag === 'salt' ? 'Alt' : dyn.featureTag.toUpperCase();
-
-    matchedGlyphs.push({
-      productionName: dyn.productionName,
-      baseChar: dyn.baseSlot.baseChar,
-      category: 'alternates',
-      form: dyn.baseSlot.form,
-      unicode: null,
-      openTypeFeature: dyn.featureTag,
-      arabicName: `${dyn.baseSlot.arabicName} (${tagSuffixAr})`,
-      transliteration: `${dyn.baseSlot.transliteration} ${tagSuffixEn}`,
-      referenceDisplay: dyn.baseSlot.referenceDisplay,
-      baseUnicode: dyn.baseSlot.baseUnicode ?? dyn.baseSlot.unicode,
-      isDynamicAlternate: true,
-      sourceGlyphIndex: dyn.sourceIndex,
-      sourceGlyphName: otGlyph.name || `#${dyn.sourceIndex}`,
-      matchMethod: 'gsub_alternate',
-      advanceWidth,
-      leftSideBearing,
-      rightSideBearing,
-      normalizedPathData,
-      boundsInFontUnits,
-      contourCount: normalizedPathData.length,
-      isSpace: false,
-      hasOpenContours: openContours > 0,
-      hasWindingIssues,
-      windingFixedFromTrueType,
-      warnings: slotWarnings,
-    });
-  }
+  // Materialize dynamically discovered Arabic stylistic alternates (`salt`, `ssXX`, `cvXX`, etc.)
+  materializeDynamicAlternates({
+    dynamicAlternateSpecs,
+    sourceGlyphs,
+    coordScale,
+    outlineFormat,
+    extraHarfBuzz,
+    matchedSourceIndices,
+    matchedGlyphs,
+    windingCounters,
+  });
 
   if (matchedGlyphs.length === 0) {
     return emptyContext(
@@ -946,90 +701,16 @@ function inspectFontBinaryInternal(
 
   // Preserve merged Latin companion glyphs (A-Z, a-z, 0-9, basic punctuation) for lossless
   // bilingual round-trips while keeping Latin-only font rejection above intact.
-  const matchedUnicodes = new Set<number>();
-  for (const matched of matchedGlyphs) {
-    if (matched.unicode) {
-      const cp = parseHexUnicode(matched.unicode);
-      if (cp !== null) matchedUnicodes.add(cp);
-    }
-  }
-
-  for (const spec of LATIN_COMPANION_SPECS) {
-    if (resolvedSource.has(spec.productionName) || matchedUnicodes.has(spec.codePoint)) {
-      continue;
-    }
-    const srcIdx = unicodeToGlyphIndex.get(spec.codePoint);
-    if (srcIdx === undefined || srcIdx <= 0 || matchedSourceIndices.has(srcIdx)) {
-      continue;
-    }
-
-    const otGlyph = sourceGlyphs[srcIdx];
-    const { pathData: extractedPaths, openContours } = extractGlyphContours(otGlyph, coordScale);
-    if (extractedPaths.length === 0) continue;
-
-    matchedSourceIndices.add(srcIdx);
-    matchedUnicodes.add(spec.codePoint);
-
-    let normalizedPathData = extractedPaths;
-    let windingFixedFromTrueType = false;
-    const slotWarnings: string[] = [];
-
-    if (openContours > 0) {
-      slotWarnings.push(
-        `Detected ${openContours} open contour${openContours === 1 ? '' : 's'} in source glyph "${otGlyph.name || srcIdx}".`,
-      );
-    }
-
-    const canonical = canonicalizeBinaryFontGlyphPaths(normalizedPathData);
-    if (canonical.stats.fixedWindingCount > 0) {
-      normalizedPathData = canonical.paths;
-      if (outlineFormat === 'truetype') {
-        windingFixedFromTrueType = true;
-        truetypeWindingNormalized += 1;
-      } else {
-        cffWindingNormalized += 1;
-      }
-    }
-    const hasWindingIssues = canonical.report.hasWindingIssues;
-    if (canonical.report.hasWindingIssues && canonical.report.issueMessage) {
-      slotWarnings.push(canonical.report.issueMessage);
-    }
-
-    const boundsInFontUnits: BoundingBox = computeExactPathDataBounds(normalizedPathData);
-    const rawAdvance =
-      typeof otGlyph.advanceWidth === 'number' && Number.isFinite(otGlyph.advanceWidth)
-        ? Math.round(otGlyph.advanceWidth * coordScale)
-        : Math.max(200, Math.round(boundsInFontUnits.maxX + 60));
-    const advanceWidth = Math.max(0, Math.min(10000, rawAdvance));
-    const leftSideBearing = Math.round(boundsInFontUnits.minX);
-    const rightSideBearing = calculateRightSideBearing(
-      advanceWidth,
-      leftSideBearing,
-      boundsInFontUnits.width,
-    );
-
-    matchedGlyphs.push({
-      productionName: spec.productionName,
-      baseChar: spec.char,
-      category: spec.category,
-      form: 'isolated',
-      unicode: spec.unicode,
-      sourceGlyphIndex: srcIdx,
-      sourceGlyphName: otGlyph.name || `#${srcIdx}`,
-      matchMethod: 'cmap',
-      advanceWidth,
-      leftSideBearing,
-      rightSideBearing,
-      normalizedPathData,
-      boundsInFontUnits,
-      contourCount: normalizedPathData.length,
-      isSpace: false,
-      hasOpenContours: openContours > 0,
-      hasWindingIssues,
-      windingFixedFromTrueType,
-      warnings: slotWarnings,
-    });
-  }
+  preserveLatinCompanionGlyphs({
+    sourceGlyphs,
+    unicodeToGlyphIndex,
+    resolvedSource,
+    coordScale,
+    outlineFormat,
+    matchedSourceIndices,
+    matchedGlyphs,
+    windingCounters,
+  });
 
   let defaultAdvanceWidth = defaults.defaultAdvanceWidth;
   if (positiveAdvanceWidths.length > 0) {
@@ -1041,21 +722,39 @@ function inspectFontBinaryInternal(
     defaultAdvanceWidth,
   };
 
-  const kerningPairs = extractFontKerningPairs(
+  // Map structured GSUB rules (`locl`, `ccmp`, ligatures, `calt`/`cswh`) and binary GPOS anchors
+  const { importedGposSummary, importedShapingRules } = mapImportedGsubAndGposRules({
+    sfntBytes,
+    advancedGsub,
+    sourceGlyphs,
+    totalSourceGlyphs,
+    unicodeToGlyphIndex,
+    coordScale,
+    outlineFormat,
+    metrics,
+    extraHarfBuzz,
+    matchedSourceIndices,
+    matchedGlyphs,
+    detectedFeaturesSet,
+    windingCounters,
+  });
+
+  const { kerningPairs, kerningClasses } = extractFontKerningData(
+    sfntBytes,
     font,
     matchedGlyphs,
     coordScale,
     detectedFeaturesSet,
   );
 
-  if (truetypeWindingNormalized > 0) {
+  if (windingCounters.truetypeWindingNormalized > 0) {
     warnings.push(
-      `Converted ${truetypeWindingNormalized} TrueType glyph${truetypeWindingNormalized === 1 ? '' : 's'} from CW-outer to OpenType CFF CCW-outer contour winding.`,
+      `Converted ${windingCounters.truetypeWindingNormalized} TrueType glyph${windingCounters.truetypeWindingNormalized === 1 ? '' : 's'} from CW-outer to OpenType CFF CCW-outer contour winding.`,
     );
   }
-  if (cffWindingNormalized > 0) {
+  if (windingCounters.cffWindingNormalized > 0) {
     warnings.push(
-      `Aligned contour winding in ${cffWindingNormalized} CFF glyph${cffWindingNormalized === 1 ? '' : 's'} to standard CCW-outer / CW-counter directions.`,
+      `Aligned contour winding in ${windingCounters.cffWindingNormalized} CFF glyph${windingCounters.cffWindingNormalized === 1 ? '' : 's'} to standard CCW-outer / CW-counter directions.`,
     );
   }
 
@@ -1093,7 +792,7 @@ function inspectFontBinaryInternal(
 
   const { detectedCoverage, counts } = summarizeFontInspectionCoverageAndCounts(
     matchedGlyphs,
-    truetypeWindingNormalized,
+    windingCounters.truetypeWindingNormalized,
   );
 
   if (counts.positional === 0 && counts.nominal > 0) {
@@ -1136,12 +835,15 @@ function inspectFontBinaryInternal(
       detectedCoverage,
       matchedGlyphs,
       kerningPairs,
+      kerningClasses,
+      importedGposSummary,
+      importedShapingRules,
       counts,
       unmappedSourceGlyphsCount,
       sampleUnmappedNames,
       importAudit,
     },
-    sfntBytes: new Uint8Array(workingBuffer),
+    sfntBytes,
     unicodeToGlyphIndex,
     resolvedSourceIndices,
     emptyMatchedGids,

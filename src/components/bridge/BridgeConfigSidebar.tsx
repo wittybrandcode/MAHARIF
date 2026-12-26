@@ -110,7 +110,7 @@ export const BridgeConfigSidebar: React.FC<BridgeConfigSidebarProps> = ({
     {
       id: 'roots_18',
       en: '18 Core Arabic Roots',
-      ar: '١٨ جذراً عربياً أساسياً',
+      ar: '18 جذراً عربياً أساسياً',
       hintEn: 'Fastest start; dotted siblings auto-derive on sync',
       hintAr: 'أسرع بداية؛ تُشتق الحروف المنقوطة تلقائياً عند المزامنة',
       count: scopeCounts.roots_18,
@@ -212,9 +212,14 @@ export const BridgeConfigSidebar: React.FC<BridgeConfigSidebarProps> = ({
               <span className="text-[10px] font-mono text-ink-muted">SVG</span>
             </div>
             <p className="mt-1 text-[11px] leading-relaxed text-ink-subtle">
-              {isArabic
-                ? 'تفتح مباشرة في Illustrator وFigma وAffinity وInkscape بدون سكريبت.'
-                : 'Scriptless sheet compatible with Illustrator, Figma, Affinity & Inkscape.'}
+              {isArabic ? (
+                <>
+                  تفتح مباشرة في <bdi dir="ltr">Illustrator</bdi> و <bdi dir="ltr">Figma</bdi> و{' '}
+                  <bdi dir="ltr">Affinity</bdi> و <bdi dir="ltr">Inkscape</bdi> بدون سكريبت.
+                </>
+              ) : (
+                'Scriptless sheet compatible with Illustrator, Figma, Affinity & Inkscape.'
+              )}
             </p>
           </button>
         </div>

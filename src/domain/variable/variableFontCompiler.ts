@@ -24,6 +24,7 @@ import {
   type TrueTypeGlyphInput,
 } from '../sfnt/ttfOutlineWriter';
 import { encodeWoff2FromSfnt } from '../sfnt/woff2Codec';
+import { applyFoundryProfileToProject, type FoundryProfile } from '../foundryProfiles';
 import type { Anchor, FontProject, GlyphDefinition } from '../types';
 import {
   generateVariableMastersFromSpines,
@@ -57,6 +58,8 @@ export interface VariableFontCompileOptions {
   autoGenerateMastersIfMissing?: boolean;
   /** Cubic-to-quadratic curve tolerance in font units (default: 1.0). */
   quadTolerance?: number;
+  /** Non-destructively stamp a Studio Foundry Profile's metadata onto the exported Variable Font. */
+  foundryProfile?: FoundryProfile | null;
 }
 
 export interface VariableFontCompileResult {
@@ -162,9 +165,12 @@ function computeContoursBounds(
  * `HVAR`, and `MVAR`.
  */
 export function compileLocalVariableFont(
-  project: FontProject,
+  rawProject: FontProject,
   options: VariableFontCompileOptions = {},
 ): VariableFontCompileResult {
+  const project = options.foundryProfile
+    ? applyFoundryProfileToProject(rawProject, options.foundryProfile)
+    : rawProject;
   const format: VariableFontFormat = options.format ?? 'vf-ttf';
   if (format === 'vf-woff2') {
     throw new Error(

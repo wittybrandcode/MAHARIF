@@ -219,6 +219,7 @@ export function PreviewFontProofSection({
           zoomHeightPx={zoomHeightPx}
           isVfMode={isVfMode}
           vfFormat={isVfMode ? proofFormat : 'vf-ttf'}
+          buildingLocalFont={buildingLocalFont}
           buildingVariableFont={buildingVariableFont}
           activeProof={activeProof}
           activeVariableProof={activeVariableProof}

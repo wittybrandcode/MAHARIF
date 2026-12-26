@@ -7,6 +7,7 @@ import {
   type CalligraphicPresetId,
 } from '../../../domain/proVectorTools';
 import type { GlyphDefinition } from '../../../domain/types';
+import { getCurrentStudioPreferences } from '../../../state/StudioPreferencesContext';
 import type { ActiveTool, InspectorTab } from '../workspaceTypes';
 
 export function useWorkspaceToolAndViewState(rawGlyph: GlyphDefinition | null) {
@@ -23,7 +24,9 @@ export function useWorkspaceToolAndViewState(rawGlyph: GlyphDefinition | null) {
   const [wireframeMode, setWireframeMode] = useState(false);
   const [showCrosshair, setShowCrosshair] = useState(false);
   const [showCurvatureComb, setShowCurvatureComb] = useState(false);
-  const [showContextPreview, setShowContextPreview] = useState(false);
+  const [showContextPreview, setShowContextPreview] = useState(
+    () => getCurrentStudioPreferences().canvas.defaultShowContextualNeighbors,
+  );
   const [showMarkCloud, setShowMarkCloud] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [calligraphySettings, setCalligraphySettingsState] = useState<CalligraphicNibSettings>(

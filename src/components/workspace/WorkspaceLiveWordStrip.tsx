@@ -16,6 +16,10 @@ interface WorkspaceLiveWordStripProps {
   onSelectGlyph: (glyphId: string) => void;
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
+  mode?: 'auto' | 'custom';
+  onModeChange?: (mode: 'auto' | 'custom') => void;
+  customText?: string;
+  onCustomTextChange?: (text: string) => void;
 }
 
 const QUICK_TEST_WORDS = ['بسم', 'سلام', 'لا', 'بِسْمِ'];
@@ -26,6 +30,10 @@ export function WorkspaceLiveWordStrip({
   onSelectGlyph,
   collapsed: controlledCollapsed,
   onToggleCollapsed,
+  mode: controlledMode,
+  onModeChange,
+  customText: controlledCustomText,
+  onCustomTextChange,
 }: WorkspaceLiveWordStripProps) {
   const { locale, tr } = useUiLocale();
   const [uncontrolledCollapsed, setUncontrolledCollapsed] = useState(false);
@@ -37,8 +45,18 @@ export function WorkspaceLiveWordStrip({
       setUncontrolledCollapsed((prev) => !prev);
     }
   };
-  const [mode, setMode] = useState<'auto' | 'custom'>('auto');
-  const [customText, setCustomText] = useState('');
+  const [uncontrolledMode, setUncontrolledMode] = useState<'auto' | 'custom'>('auto');
+  const [uncontrolledCustomText, setUncontrolledCustomText] = useState('');
+  const mode = controlledMode ?? uncontrolledMode;
+  const customText = controlledCustomText ?? uncontrolledCustomText;
+  const setMode = (next: 'auto' | 'custom') => {
+    if (onModeChange) onModeChange(next);
+    else setUncontrolledMode(next);
+  };
+  const setCustomText = (next: string) => {
+    if (onCustomTextChange) onCustomTextChange(next);
+    else setUncontrolledCustomText(next);
+  };
   const [showBoxes, setShowBoxes] = useState(true);
 
   const autoWord = useMemo(() => suggestContextWordForGlyph(glyph), [glyph]);

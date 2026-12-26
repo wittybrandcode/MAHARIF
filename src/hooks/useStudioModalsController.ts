@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type MutableRefObject } from
 import type { MetricsKerningSubTab } from '../components/MetricsKerningView';
 import type { PreferencesModalTabId } from '../components/modals/StudioPreferencesModal';
 import type { FontProject, NavigationSection } from '../domain/types';
+import type { GuideLaunchTarget } from '../domain/workflowGuide/workflowGuideTypes';
 import {
   resolveWelcomeTargetProject,
   shouldShowWelcomeOnStartup,
@@ -56,6 +57,7 @@ export function useStudioModalsController({
   const [glyphPickerOpen, setGlyphPickerOpen] = useState(false);
   const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
   const [aboutModalOpen, setAboutModalOpen] = useState(false);
+  const [workflowGuideOpen, setWorkflowGuideOpen] = useState(false);
   const [preferencesModalOpen, setPreferencesModalOpen] = useState(false);
   const [preferencesInitialSection, setPreferencesInitialSection] =
     useState<PreferencesModalTabId>('general');
@@ -220,6 +222,53 @@ export function useStudioModalsController({
     [navigateToSection, storeRef, welcomeTargetProject],
   );
 
+  const handleLaunchFromWorkflowGuide = useCallback(
+    (target: GuideLaunchTarget) => {
+      setWorkflowGuideOpen(false);
+      switch (target) {
+        case 'new_project':
+          setWelcomeOpen(false);
+          setNewProjectOpen(true);
+          return;
+        case 'import_font':
+          setWelcomeOpen(false);
+          openFontImportModal();
+          return;
+        case 'preferences_foundry':
+          openPreferencesModal('foundry');
+          return;
+        case 'export_modal':
+          setWelcomeOpen(false);
+          if (!storeRef.current.activeProject && welcomeTargetProject) {
+            void storeRef.current.openProject(welcomeTargetProject.id, 'workspace');
+          }
+          setExportModalOpen(true);
+          return;
+        case 'batch_svg':
+          handleWelcomeLaunchSection('inventory');
+          openBatchImportModal();
+          return;
+        case 'bridge':
+        case 'workspace':
+        case 'inventory':
+        case 'metrics':
+        case 'kerning':
+        case 'preview':
+        case 'build':
+          handleWelcomeLaunchSection(target);
+          return;
+      }
+    },
+    [
+      handleWelcomeLaunchSection,
+      openBatchImportModal,
+      openFontImportModal,
+      openPreferencesModal,
+      storeRef,
+      welcomeTargetProject,
+    ],
+  );
+
   return {
     newProjectOpen,
     setNewProjectOpen,
@@ -231,6 +280,9 @@ export function useStudioModalsController({
     setShortcutsModalOpen,
     aboutModalOpen,
     setAboutModalOpen,
+    workflowGuideOpen,
+    setWorkflowGuideOpen,
+    handleLaunchFromWorkflowGuide,
     preferencesModalOpen,
     setPreferencesModalOpen,
     preferencesInitialSection,

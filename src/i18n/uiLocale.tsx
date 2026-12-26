@@ -182,7 +182,7 @@ export function localizeValidationCategory(
     inventory: { en: 'inventory', ar: 'المخزون' },
     shaping: { en: 'shaping', ar: 'الربط' },
     outline: { en: 'outline', ar: 'المسار' },
-    anchors: { en: 'anchors', ar: 'الأنكورز' },
+    anchors: { en: 'anchors', ar: 'المرتكزات' },
     binary: { en: 'binary', ar: 'الملف المبني' },
   };
   return map[category][locale];

@@ -389,6 +389,8 @@ export interface Anchor {
   y: number;
   visible?: boolean;
   locked?: boolean;
+  /** Optional 1-based logical component index for MarkToLigature (e.g. 1 = Lam/right, 2 = Alef/left in Arabic RTL). */
+  ligatureComponent?: number;
 }
 
 export interface Guide {
@@ -555,6 +557,7 @@ export type ValidationFixActionId =
   | 'clamp_negative_advance'
   | 'auto_place_anchors'
   | 'align_tatweel_baseline'
+  | 'align_arabic_joining_height'
   | 'clear_missing_metric_links'
   | 'remove_orphan_kerning'
   | 'enable_ligatures_coverage'

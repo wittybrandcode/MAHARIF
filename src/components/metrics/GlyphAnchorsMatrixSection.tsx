@@ -228,7 +228,7 @@ export function GlyphAnchorsMatrixSection({
         patches,
         tr(
           `Linked LSB & RSB of ${sibNames} to ${masterGlyph.productionName}.`,
-          `تم ربط LSB وRSB للحروف (${sibNames}) بالمرجع ${masterGlyph.productionName}.`,
+          `تم ربط \u2066LSB\u2069 و \u2066RSB\u2069 للحروف (${sibNames}) بالمرجع ${masterGlyph.productionName}.`,
         ),
       );
     } else {
@@ -243,8 +243,8 @@ export function GlyphAnchorsMatrixSection({
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-px bg-white/[0.06] border border-white/[0.08] rounded-none overflow-hidden">
         {[
           [tr('Outlined', 'مرسوم'), `${stats.importedCount} / ${totalGlyphs}`],
-          [tr('With Anchors', 'بأنكورز'), `${stats.withAnchors}`],
-          [tr('Missing Anchors', 'ينقصها أنكورز'), `${stats.importedMissing}`],
+          [tr('With Anchors', 'بمرتكزات'), `${stats.withAnchors}`],
+          [tr('Missing Anchors', 'ينقصها مرتكزات'), `${stats.importedMissing}`],
           [tr('Linked Metrics', 'مقاييس مرتبطة'), `${stats.linkedMetricsCount}`],
           [tr('Avg Advance', 'متوسط العرض'), `${stats.avgAdvance}u`],
         ].map(([lbl, val]) => (
@@ -264,7 +264,7 @@ export function GlyphAnchorsMatrixSection({
             value={query}
             onChange={(e) => onSetQuery(e.target.value)}
             placeholder={tr('Filter by name or Unicode…', 'بحث بالاسم أو Unicode…')}
-            aria-label={tr('Filter glyph metrics and anchors table', 'تصفية جدول المقاييس والأنكورز')}
+            aria-label={tr('Filter glyph metrics and anchors table', 'تصفية جدول المقاييس والمرتكزات')}
           />
 
           <StudioSelect
@@ -289,8 +289,8 @@ export function GlyphAnchorsMatrixSection({
           >
             <option value="all">{tr('All Slots', 'كل الخانات')}</option>
             <option value="imported">{tr('Outlined', 'المرسوم فقط')}</option>
-            <option value="missing_anchors">{tr('Missing Anchors', 'ناقص الأنكورز')}</option>
-            <option value="has_anchors">{tr('Has Anchors', 'يمتلك أنكورز')}</option>
+            <option value="missing_anchors">{tr('Missing Anchors', 'ينقصها مرتكزات')}</option>
+            <option value="has_anchors">{tr('Has Anchors', 'يمتلك مرتكزات')}</option>
             <option value="linked_metrics">{tr('Linked Metrics', 'مرتبطة المقاييس')}</option>
           </StudioSelect>
         </div>
@@ -376,7 +376,7 @@ export function GlyphAnchorsMatrixSection({
               <th className="py-2.5 px-3 text-end">{tr('Advance', 'العرض')}</th>
               <th className="py-2.5 px-3 text-end">LSB</th>
               <th className="py-2.5 px-3 text-end">RSB</th>
-              <th className="py-2.5 px-3 text-start">{tr('Anchors', 'الأنكورز')}</th>
+              <th className="py-2.5 px-3 text-start">{tr('Anchors', 'المرتكزات')}</th>
               <th className="py-2.5 px-3 text-end">{tr('Actions', 'إجراء')}</th>
             </tr>
           </thead>

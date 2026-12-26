@@ -4,6 +4,7 @@ import { createDefaultSnapPreferences } from '../fontUnits';
 import { FontProjectSchema } from '../schemas';
 import {
   PROJECT_SCHEMA_VERSION,
+  type Anchor,
   type CoverageConfig,
   type FontMetadata,
   type FontProject,
@@ -16,8 +17,33 @@ import type {
   FontImportProjectOptions,
   MatchedFontGlyph,
 } from './fontImportTypes';
+import type { ImportedGlyphAnchor } from './gposAnchorExtractor';
 import { normalizeOpenTypeVersion } from './fontMappingTables';
 import { LATIN_COMPANION_SPECS } from './latinCompanionMerger';
+
+function materializeImportedAnchors(
+  glyphKey: string,
+  importedAnchors: ImportedGlyphAnchor[] | undefined,
+): Anchor[] {
+  if (!importedAnchors || importedAnchors.length === 0) return [];
+  const seenKeys = new Set<string>();
+  const out: Anchor[] = [];
+  for (let i = 0; i < importedAnchors.length; i += 1) {
+    const a = importedAnchors[i];
+    const dedupeKey = `${a.anchorClass}:${a.ligatureComponent ?? 0}`;
+    if (seenKeys.has(dedupeKey)) continue;
+    seenKeys.add(dedupeKey);
+    out.push({
+      id: `anc_imp_${glyphKey}_${a.anchorClass}_${a.ligatureComponent ?? 0}_${i}`,
+      name: a.name,
+      anchorClass: a.anchorClass,
+      x: Math.round(a.x),
+      y: Math.round(a.y),
+      ...(a.ligatureComponent !== undefined ? { ligatureComponent: a.ligatureComponent } : {}),
+    });
+  }
+  return out;
+}
 
 const LATIN_COMPANION_BY_NAME = new Map(
   LATIN_COMPANION_SPECS.map((spec) => [spec.productionName, spec]),
@@ -158,6 +184,11 @@ export function buildProjectFromFontInspection(
       productionName: slot.productionName,
     }));
 
+    const authenticAnchors = materializeImportedAnchors(
+      slot.id,
+      imported.importedAnchors,
+    );
+
     const populatedSlot: GlyphDefinition = {
       ...slot,
       status,
@@ -191,35 +222,70 @@ export function buildProjectFromFontInspection(
         scaleX: 1,
         scaleY: 1,
       },
+      anchors: authenticAnchors,
       validationIssues,
       notes: `Imported from ${inspection.filename} (${imported.sourceGlyphName}, ${imported.matchMethod}).`,
       updatedAt: now,
     };
 
     if (autoGenerateAnchors && populatedSlot.asset) {
+      // Preserves every authentic binary GPOS anchor above and fills ONLY missing anchor classes
       populatedSlot.anchors = buildMissingRecommendedAnchors(populatedSlot, inspection.metrics);
     }
 
     return populatedSlot;
   });
 
-  // Materialize all discovered Arabic stylistic alternates (`salt`, `ss01`..`ss20`, and `aalt`) dynamically,
-  // without forcing empty optional alternate slots that do not exist in the source font.
+  // Collect glyph names referenced by imported GSUB shaping rules so those target glyphs
+  // are always materialized even when `coverage.alternates` is disabled.
+  const importedRules = inspection.importedShapingRules ?? {
+    hasCursiveAttachment: false,
+    localizationRules: [],
+    compositionRules: [],
+    customLigatures: [],
+    contextualRules: [],
+  };
+  const ruleReferencedGlyphNames = new Set<string>();
+  for (const r of importedRules.localizationRules) {
+    ruleReferencedGlyphNames.add(r.targetGlyphName);
+    ruleReferencedGlyphNames.add(r.replacementGlyphName);
+  }
+  for (const r of importedRules.compositionRules) {
+    for (const n of r.inputGlyphNames) ruleReferencedGlyphNames.add(n);
+    for (const n of r.outputGlyphNames) ruleReferencedGlyphNames.add(n);
+  }
+  for (const r of importedRules.customLigatures) {
+    for (const n of r.components) ruleReferencedGlyphNames.add(n);
+    ruleReferencedGlyphNames.add(r.replacementGlyphName);
+  }
+  for (const r of importedRules.contextualRules) {
+    for (const n of r.backtrack) ruleReferencedGlyphNames.add(n);
+    ruleReferencedGlyphNames.add(r.targetGlyphName);
+    for (const n of r.lookahead) ruleReferencedGlyphNames.add(n);
+    ruleReferencedGlyphNames.add(r.replacementGlyphName);
+  }
+
+  // Materialize discovered Arabic stylistic alternates (`salt`, `ss01`..`ss20`, `cv01`..`cv99`,
+  // `swsh`/`jalt`/`titl`/`ornm`/`rand`, `aalt`) AND any dynamic rule target/custom ligature glyphs.
   const existingProductionNames = new Set(glyphs.map((g) => g.productionName));
   let materializedAlternatesCount = 0;
 
-  if (coverage.alternates) {
-    const baseByCharAndForm = new Map<string, GlyphDefinition>();
-    for (const g of glyphs) {
-      if (g.category !== 'alternates') {
-        baseByCharAndForm.set(`${g.baseChar}|${g.form}`, g);
-      }
+  const baseByCharAndForm = new Map<string, GlyphDefinition>();
+  for (const g of glyphs) {
+    if (g.category !== 'alternates') {
+      baseByCharAndForm.set(`${g.baseChar}|${g.form}`, g);
     }
+  }
 
-    for (const imported of inspection.matchedGlyphs) {
-      if (existingProductionNames.has(imported.productionName)) continue;
-      if (imported.category !== 'alternates' || imported.unicode !== null) continue;
-      if (imported.normalizedPathData.length === 0) continue;
+  for (const imported of inspection.matchedGlyphs) {
+    if (existingProductionNames.has(imported.productionName)) continue;
+    const isDynamicLig = Boolean(imported.isDynamicLigature);
+    const isDynamicAlt = imported.category === 'alternates' && imported.unicode === null;
+    if (!isDynamicLig && !isDynamicAlt) continue;
+    if (isDynamicAlt && !coverage.alternates && !ruleReferencedGlyphNames.has(imported.productionName)) {
+      continue;
+    }
+    if (imported.normalizedPathData.length === 0) continue;
 
       const status: GlyphStatus =
         imported.warnings.length > 0
@@ -237,9 +303,11 @@ export function buildProjectFromFontInspection(
         .join('')}</svg>`;
 
       const slug = imported.productionName.toLowerCase().replace(/[^a-z0-9]+/g, '_');
-      const glyphId = `glyph_alt_${slug}_${imported.sourceGlyphIndex}`;
+      const glyphId = isDynamicLig
+        ? `glyph_lig_${slug}_${imported.sourceGlyphIndex}`
+        : `glyph_alt_${slug}_${imported.sourceGlyphIndex}`;
       const baseGlyph = baseByCharAndForm.get(`${imported.baseChar}|${imported.form}`);
-      const featureTag = imported.openTypeFeature ?? 'salt';
+      const featureTag = imported.openTypeFeature ?? (isDynamicLig ? 'liga' : 'salt');
       const validationIssues: ValidationIssue[] = imported.warnings.map((msg, idx) => ({
         id: `font_warn_${glyphId}_${idx}`,
         severity: 'warning',
@@ -254,15 +322,18 @@ export function buildProjectFromFontInspection(
       const altSlot: GlyphDefinition = {
         id: glyphId,
         productionName: imported.productionName,
-        category: 'alternates',
+        category: isDynamicLig ? 'ligatures' : 'alternates',
         baseChar: imported.baseChar,
         referenceDisplay: imported.referenceDisplay ?? baseGlyph?.referenceDisplay ?? imported.baseChar,
         unicode: null,
         baseUnicode: imported.baseUnicode ?? baseGlyph?.baseUnicode ?? baseGlyph?.unicode ?? null,
-        arabicName: imported.arabicName ?? `بديل ${imported.productionName}`,
+        ligatureComponents: imported.ligatureComponents,
+        arabicName:
+          imported.arabicName ??
+          (isDynamicLig ? `تركيب ${imported.productionName}` : `بديل ${imported.productionName}`),
         transliteration: imported.transliteration ?? imported.productionName,
-        joiningType: baseGlyph?.joiningType ?? 'dual',
-        form: imported.form,
+        joiningType: isDynamicLig ? 'ligature' : baseGlyph?.joiningType ?? 'dual',
+        form: isDynamicLig ? 'ligature' : imported.form,
         openTypeFeature: featureTag,
         required: false,
         status,
@@ -295,10 +366,10 @@ export function buildProjectFromFontInspection(
           scaleY: 1,
           lockAspectRatio: true,
         },
-        anchors: [],
+        anchors: materializeImportedAnchors(glyphId, imported.importedAnchors),
         guides: [],
         validationIssues,
-        notes: `Imported ${featureTag} alternate from ${inspection.filename} (${imported.sourceGlyphName}, ${imported.matchMethod}).`,
+        notes: `Imported ${featureTag} ${isDynamicLig ? 'ligature' : 'alternate'} from ${inspection.filename} (${imported.sourceGlyphName}, ${imported.matchMethod}).`,
         updatedAt: now,
       };
 
@@ -308,8 +379,9 @@ export function buildProjectFromFontInspection(
 
       glyphs.push(altSlot);
       existingProductionNames.add(imported.productionName);
-      materializedAlternatesCount += 1;
-    }
+      if (!isDynamicLig) {
+        materializedAlternatesCount += 1;
+      }
   }
 
   // Preserve merged Latin companion glyphs (A-Z, a-z, 0-9, ASCII punctuation) on round-trip
@@ -414,6 +486,30 @@ export function buildProjectFromFontInspection(
       `Imported from ${inspection.filename} (${inspection.outlineFormat.toUpperCase()}, ${inspection.rawUnitsPerEm} UPM, ${inspection.counts.totalMatched} mapped Arabic slots).`,
   };
 
+  // Filter imported rules so every referenced glyph name exists in the materialized project
+  const validLocalizationRules = importedRules.localizationRules.filter(
+    (r) =>
+      existingProductionNames.has(r.targetGlyphName) &&
+      existingProductionNames.has(r.replacementGlyphName),
+  );
+  const validCompositionRules = importedRules.compositionRules.filter(
+    (r) =>
+      r.inputGlyphNames.every((n) => existingProductionNames.has(n)) &&
+      r.outputGlyphNames.every((n) => existingProductionNames.has(n)),
+  );
+  const validCustomLigatures = importedRules.customLigatures.filter(
+    (r) =>
+      r.components.every((n) => existingProductionNames.has(n)) &&
+      existingProductionNames.has(r.replacementGlyphName),
+  );
+  const validContextualRules = importedRules.contextualRules.filter(
+    (r) =>
+      r.backtrack.every((n) => existingProductionNames.has(n)) &&
+      existingProductionNames.has(r.targetGlyphName) &&
+      r.lookahead.every((n) => existingProductionNames.has(n)) &&
+      existingProductionNames.has(r.replacementGlyphName),
+  );
+
   const hasAlternatesInInventory = materializedAlternatesCount > 0;
   const finalCoverage: CoverageConfig = {
     ...coverage,
@@ -440,12 +536,20 @@ export function buildProjectFromFontInspection(
       enableMandatoryLamAlef: finalCoverage.ligatures,
       enableMarkToBase: finalCoverage.diacritics,
       enableMarkToMark: finalCoverage.diacritics,
-      enableCursiveAttachment: false,
+      enableCursiveAttachment: importedRules.hasCursiveAttachment,
       enableStylisticAlternates: hasAlternatesInInventory,
       enableAccessAllAlternates: true,
+      enableContextualAlternates: validContextualRules.length > 0,
+      enableDiscretionaryLigatures: validCustomLigatures.some((r) => r.featureTag === 'dlig'),
+      enableLocalization: validLocalizationRules.length > 0,
+      enableGlyphComposition: validCompositionRules.length > 0,
+      customLigatures: validCustomLigatures,
+      contextualRules: validContextualRules,
+      localizationRules: validLocalizationRules,
+      compositionRules: validCompositionRules,
     },
     kerningPairs: importKerningPairs ? inspection.kerningPairs : [],
-    kerningClasses: [],
+    kerningClasses: importKerningPairs ? inspection.kerningClasses : [],
     buildJobs: [],
   };
 

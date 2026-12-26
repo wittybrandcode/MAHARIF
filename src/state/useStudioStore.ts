@@ -512,6 +512,10 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     batchUpdateGlyphAnchors: slotActions.batchUpdateGlyphAnchors,
     batchUpdateGlyphMetrics: slotActions.batchUpdateGlyphMetrics,
     batchAutoFixProject: slotActions.batchAutoFixProject,
+    canUndoBatchAutoFix: Boolean(
+      activeProjectId && slotActions.lastAutoFixSnapshotProjectId === activeProjectId,
+    ),
+    undoLastBatchAutoFix: slotActions.undoLastBatchAutoFix,
     applyTargetedValidationFix: slotActions.applyTargetedValidationFix,
     scaleProjectLiveSpinesWeight: slotActions.scaleProjectLiveSpinesWeight,
     syncProjectQalamStyle: slotActions.syncProjectQalamStyle,

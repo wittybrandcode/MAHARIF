@@ -412,7 +412,20 @@ test('importing an external aalt-only font automatically discovers all LookupTyp
   };
 
   const compiled = compileLocalFont(preparedSource, { format: 'otf' });
-  const inspected = inspectFontBinary(compiled.arrayBuffer, 'AaltOnlyFont-Regular.otf');
+  // Neutralize the `calt` feature tag in the fixture's GSUB table so this binary genuinely
+  // represents an external `aalt`-only font (since real `calt` rules are now imported losslessly).
+  const sfntCopy = new Uint8Array(compiled.arrayBuffer.slice(0));
+  for (let i = 0; i + 4 <= sfntCopy.length; i += 1) {
+    if (
+      sfntCopy[i] === 0x63 && // 'c'
+      sfntCopy[i + 1] === 0x61 && // 'a'
+      sfntCopy[i + 2] === 0x6c && // 'l'
+      sfntCopy[i + 3] === 0x74 // 't'
+    ) {
+      sfntCopy[i] = 0x78; // 'x' -> 'xalt'
+    }
+  }
+  const inspected = inspectFontBinary(sfntCopy.buffer, 'AaltOnlyFont-Regular.otf');
   assert.equal(inspected.ok, true);
   assert.ok(inspected.detectedFeatures.includes('aalt'));
 

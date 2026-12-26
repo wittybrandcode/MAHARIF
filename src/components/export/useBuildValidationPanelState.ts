@@ -15,6 +15,7 @@ import {
   type BinarySmokeReport,
 } from '../../domain/validation';
 import { useUiLocale } from '../../i18n/uiLocale';
+import { downloadTextFile } from '../../services/fileDownloadService';
 import { shapeTextWithLocalHarfBuzz } from '../../services/localHarfBuzzShaper';
 
 interface UseBuildValidationPanelStateParams {
@@ -23,6 +24,7 @@ interface UseBuildValidationPanelStateParams {
   activeCompiledBinary: LocalFontCompileResult | null;
   onUpdateValidationConfig?: (validationConfig: ProjectValidationConfig) => void;
   onBatchAutoFix?: () => BatchAutoFixReport | null;
+  onUndoBatchAutoFix?: () => boolean;
   onNotify: (tone: 'neutral' | 'success' | 'warning' | 'error', message: string) => void;
 }
 
@@ -32,6 +34,7 @@ export function useBuildValidationPanelState({
   activeCompiledBinary,
   onUpdateValidationConfig,
   onBatchAutoFix,
+  onUndoBatchAutoFix,
   onNotify,
 }: UseBuildValidationPanelStateParams) {
   const { locale, tr } = useUiLocale();
@@ -148,15 +151,7 @@ export function useBuildValidationPanelState({
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '');
       const filename = `${slug || 'maharif-font'}-qa-report.${format}`;
-      const blob = new Blob([content], { type: mime });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadTextFile(content, filename, mime);
       onNotify(
         'success',
         tr(
@@ -168,11 +163,21 @@ export function useBuildValidationPanelState({
     [binarySmokeReport, locale, onNotify, project, readiness, tr],
   );
 
+  useEffect(() => {
+    setLastAutoFixReport(null);
+  }, [project.id]);
+
   const handleRunBatchAutoFix = useCallback(() => {
     if (!onBatchAutoFix) return;
     const report = onBatchAutoFix();
     if (report) setLastAutoFixReport(report);
   }, [onBatchAutoFix]);
+
+  const handleUndoBatchAutoFix = useCallback(() => {
+    if (!onUndoBatchAutoFix) return;
+    const restored = onUndoBatchAutoFix();
+    if (restored) setLastAutoFixReport(null);
+  }, [onUndoBatchAutoFix]);
 
   return {
     activeValidationConfig,
@@ -193,5 +198,6 @@ export function useBuildValidationPanelState({
     handleUnmuteAll,
     handleExportQaReport,
     handleRunBatchAutoFix,
+    handleUndoBatchAutoFix,
   };
 }

@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
+import type { ReactNode } from 'react';
 import {
   Command,
   DownloadSimple,
@@ -7,14 +6,13 @@ import {
   Folders,
   GearSix,
   Hammer,
-  List,
   PenNib,
   PlugsConnected,
   Plus,
   Ruler,
+  SlidersHorizontal,
   SquaresFour,
   Translate,
-  X,
 } from '@phosphor-icons/react';
 import type { FontProject, NavigationSection, SaveState } from '../domain/types';
 import {
@@ -22,6 +20,7 @@ import {
   localizeSectionTitle,
   useUiLocale,
 } from '../i18n/uiLocale';
+import { useStudioPreferences } from '../state/StudioPreferencesContext';
 import { MaharifWordmark, MaharifWordmarkFilters } from './MaharifWordmark';
 import { StudioStatusBar } from './StudioStatusBar';
 import { StudioTooltip } from './StudioTooltip';
@@ -60,9 +59,13 @@ interface StudioShellProps {
   onOpenCommandPalette?: () => void;
   onOpenWelcome?: () => void;
   onOpenShortcuts?: () => void;
+  onOpenWorkflowGuide?: () => void;
   onOpenPreferences?: () => void;
   onOpenStorageManager?: () => void;
   onOpenAbout?: () => void;
+  desktopUpdateVersion?: string | null;
+  desktopUpdateDownloading?: boolean;
+  onOpenDesktopUpdate?: () => void;
   topTabsBar?: ReactNode;
   children: ReactNode;
 }
@@ -79,29 +82,18 @@ export function StudioShell({
   onOpenCommandPalette,
   onOpenWelcome,
   onOpenShortcuts,
+  onOpenWorkflowGuide,
   onOpenPreferences,
   onOpenStorageManager,
   onOpenAbout,
+  desktopUpdateVersion,
+  desktopUpdateDownloading,
+  onOpenDesktopUpdate,
   topTabsBar,
   children,
 }: StudioShellProps) {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const mobileDrawerRef = useRef<HTMLDivElement | null>(null);
   const { locale, setLocale, tr } = useUiLocale();
-
-  useModalFocusTrap(mobileDrawerRef, mobileMenuOpen);
-
-  useEffect(() => {
-    if (!mobileMenuOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setMobileMenuOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [mobileMenuOpen]);
+  const { preferences } = useStudioPreferences();
 
   const normalizedSection: NavigationSection =
     activeSection === 'kerning'
@@ -122,14 +114,13 @@ export function StudioShell({
   const handleNavClick = (item: NavItem) => {
     if (item.requiresProject && !activeProject) return;
     onSelectSection(item.id);
-    setMobileMenuOpen(false);
   };
 
   const renderPrimaryNavButtons = () => (
     <nav
       aria-label={tr('Primary workspace navigation', 'شريط التنقل الرئيسي')}
       data-testid="studio-top-nav"
-      className="hidden lg:flex items-center h-9 p-[2px] bg-surface-input border border-white/[0.09] shadow-[inset_0_1px_2px_rgba(0,0,0,0.32)] rounded-none min-w-0 select-none overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden studio-titlebar-nodrag"
+      className="flex items-center h-9 p-[2px] bg-surface-input border border-white/[0.09] shadow-[inset_0_1px_2px_rgba(0,0,0,0.32)] rounded-none min-w-0 select-none overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden studio-titlebar-nodrag"
     >
       {groups.map((group, groupIdx) => {
         const items = NAV_ITEMS.filter((item) => item.group === group.key);
@@ -210,157 +201,16 @@ export function StudioShell({
     </nav>
   );
 
-  const renderMobileDrawer = () => (
-    <div
-      className={`flex flex-col h-full bg-surface-panel ${
-        locale === 'ar' ? 'border-l border-white/[0.09]' : 'border-r border-white/[0.09]'
-      }`}
-    >
-      <div className="h-12 px-3.5 flex items-center justify-between bg-surface-well border-b border-white/[0.09] shrink-0">
-        <button
-          type="button"
-          onClick={() => {
-            if (onOpenWelcome) {
-              onOpenWelcome();
-            } else {
-              onSelectSection('projects');
-            }
-            setMobileMenuOpen(false);
-          }}
-          aria-label={STUDIO_BRAND.bilingual}
-          className="bg-transparent border-0 p-0 px-0.5 flex items-center justify-center cursor-pointer"
-        >
-          <MaharifWordmark className="text-[23px]" />
-        </button>
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen(false)}
-          aria-label={tr('Close navigation menu', 'إغلاق قائمة التنقل')}
-          className="w-8 h-8 flex items-center justify-center studio-btn cursor-pointer"
-        >
-          <X weight="bold" className="w-[19px] h-[19px]" />
-        </button>
-      </div>
-
-      <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4">
-        {groups.map((group) => {
-          const items = NAV_ITEMS.filter((item) => item.group === group.key);
-          return (
-            <div key={group.key}>
-              <div className="px-2 mb-1.5 text-[11px] font-medium text-ink-subtle">{group.label}</div>
-              <ul className="space-y-1">
-                {items.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = normalizedSection === item.id;
-                  const disabled = item.requiresProject && !activeProject;
-                  const itemLabel = locale === 'ar' ? item.labelAr : item.labelEn;
-                  return (
-                    <li key={item.id}>
-                      <button
-                        type="button"
-                        disabled={disabled}
-                        onClick={() => handleNavClick(item)}
-                        className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-none border text-[13px] font-medium transition-colors ${
-                          isActive
-                            ? 'bg-surface-elevated border-white/[0.12] text-ink-bright font-semibold shadow-[inset_0_-2px_0_var(--color-accent-primary)]'
-                            : disabled
-                              ? 'bg-transparent border-transparent text-line-strong cursor-not-allowed'
-                              : 'bg-transparent border-transparent text-ink-secondary hover:bg-white/[0.06] hover:text-ink-bright cursor-pointer'
-                        }`}
-                      >
-                        <span className="flex items-center gap-3">
-                          <Icon
-                            weight={isActive ? 'duotone' : 'regular'}
-                            className={`w-5 h-5 shrink-0 ${
-                              isActive ? 'text-accent-primary' : disabled ? 'text-line-strong' : 'text-ink-secondary'
-                            }`}
-                          />
-                          <span>{itemLabel}</span>
-                        </span>
-                        {item.id === 'build' && activeProject && validationErrorCount > 0 && (
-                          <span
-                            className={`text-[11px] font-mono tabular-nums ${
-                              isActive ? 'text-status-warn-soft' : 'text-status-warn'
-                            }`}
-                          >
-                            {validationErrorCount}
-                          </span>
-                        )}
-                      </button>
-                    </li>
-                  );
-                })}
-                {group.key === 'delivery' && activeProject && (
-                  <li>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onSelectSection('settings');
-                        setMobileMenuOpen(false);
-                      }}
-                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-none border text-[13px] font-medium transition-colors ${
-                        normalizedSection === 'settings'
-                          ? 'bg-surface-elevated border-white/[0.12] text-ink-bright font-semibold shadow-[inset_0_-2px_0_var(--color-accent-primary)]'
-                          : 'bg-transparent border-transparent text-ink-secondary hover:bg-white/[0.06] hover:text-ink-bright cursor-pointer'
-                      }`}
-                    >
-                      <GearSix
-                        weight={normalizedSection === 'settings' ? 'duotone' : 'regular'}
-                        className={`w-5 h-5 shrink-0 ${
-                          normalizedSection === 'settings' ? 'text-accent-primary' : 'text-ink-secondary'
-                        }`}
-                      />
-                      <span>{localizeSectionTitle('settings', locale)}</span>
-                    </button>
-                  </li>
-                )}
-              </ul>
-            </div>
-          );
-        })}
-      </nav>
-    </div>
-  );
-
   return (
     <div
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
       className="h-screen flex flex-col overflow-hidden bg-surface-base text-ink-primary"
     >
       <MaharifWordmarkFilters />
-      {/* Mobile Navigation Drawer */}
-      {mobileMenuOpen && (
-        <div
-          ref={mobileDrawerRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label={tr('Navigation menu', 'قائمة التنقل')}
-          className="fixed inset-0 z-50 lg:hidden flex"
-        >
-          <div className="w-[260px] max-w-[82vw] h-full shadow-2xl">
-            {renderMobileDrawer()}
-          </div>
-          <button
-            type="button"
-            aria-label={tr('Dismiss navigation drawer', 'إغلاق درج التنقل')}
-            className="flex-1 bg-black/70 backdrop-blur-[2px]"
-            onClick={() => setMobileMenuOpen(false)}
-          />
-        </div>
-      )}
 
       {/* Desktop Titlebar & Primary Mode Switcher — Elevated Architectural Studio Chrome */}
       <header className="h-12 shrink-0 bg-surface-panel border-b border-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] px-3 xl:px-3.5 flex items-center justify-between gap-2 xl:gap-3 studio-titlebar-drag">
         <div className="flex items-center gap-2 min-w-0 shrink studio-titlebar-nodrag">
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(true)}
-            aria-label={tr('Open navigation menu', 'فتح قائمة التنقل')}
-            className="lg:hidden w-8 h-8 flex items-center justify-center studio-btn shrink-0 cursor-pointer"
-          >
-            <List weight="bold" className="w-5 h-5" />
-          </button>
-
           {/* Brand Logo — ALWAYS displays محارف in Reem Kufi Fun (white, frameless, green Feh dot) */}
           <StudioTooltip
             label={
@@ -381,38 +231,36 @@ export function StudioShell({
             </button>
           </StudioTooltip>
 
-          <span className="hidden sm:inline-block w-px h-5 bg-white/[0.1] shrink-0" aria-hidden="true" />
+          <span className="inline-block w-px h-5 bg-white/[0.1] shrink-0" aria-hidden="true" />
 
           <nav aria-label={tr('Breadcrumb', 'مسار التنقل')} className="flex items-center gap-1.5 text-[12px] min-w-0">
-            <button
-              type="button"
-              data-testid="studio-brand-breadcrumb"
-              onClick={() => onSelectSection('projects')}
-              className={
-                locale === 'ar'
-                  ? 'sr-only'
-                  : 'font-semibold tracking-tight text-ink-primary hover:text-ink-bright transition-colors whitespace-nowrap shrink-0 cursor-pointer'
-              }
-            >
-              {tr(STUDIO_BRAND.en, STUDIO_BRAND.ar)}
-            </button>
+            {locale !== 'ar' && (
+              <button
+                type="button"
+                data-testid="studio-brand-breadcrumb"
+                onClick={() => onSelectSection('projects')}
+                className="font-semibold tracking-tight text-ink-primary hover:text-ink-bright transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {STUDIO_BRAND.en}
+              </button>
+            )}
             {activeProject && activeSection !== 'projects' ? (
               <>
                 {locale !== 'ar' && (
-                  <span className="inline lg:hidden xl:inline text-white/25 shrink-0" aria-hidden="true">
+                  <span className="hidden xl:inline text-white/25 shrink-0" aria-hidden="true">
                     /
                   </span>
                 )}
                 <span
                   dir="auto"
-                  className="inline lg:hidden xl:inline text-ink-secondary truncate max-w-[96px] 2xl:max-w-[164px]"
+                  className="hidden xl:inline text-ink-secondary truncate max-w-[116px] 2xl:max-w-[164px]"
                 >
                   {activeProject.metadata.familyName} {activeProject.metadata.styleName}
                 </span>
-                <span className="inline lg:hidden 2xl:inline text-white/25 shrink-0" aria-hidden="true">
+                <span className="hidden 2xl:inline text-white/25 shrink-0" aria-hidden="true">
                   /
                 </span>
-                <span className="inline lg:hidden 2xl:inline text-ink-bright font-medium whitespace-nowrap shrink-0">
+                <span className="hidden 2xl:inline text-ink-bright font-medium whitespace-nowrap shrink-0">
                   {localizeSectionTitle(activeSection, locale)}
                 </span>
               </>
@@ -434,7 +282,7 @@ export function StudioShell({
         {/* Inline Desktop Main Mode Switcher */}
         {renderPrimaryNavButtons()}
 
-        {/* Right/End Window Actions Cluster — Tactile 34px Studio Controls with 19px Icons */}
+        {/* Right/End Window Actions Cluster — Tactile 34px Desktop Controls with 19px Icons */}
         <div className="flex items-center gap-1.5 xl:gap-2 shrink-0 studio-titlebar-nodrag">
           {activeProject && onOpenCommandPalette && (
             <StudioTooltip label={tr('Command Palette & Glyph Switcher', 'لوحة الأوامر والبحث')} shortcut="Ctrl+K" side="bottom">
@@ -443,7 +291,7 @@ export function StudioShell({
                 data-testid="header-command-palette-btn"
                 onClick={onOpenCommandPalette}
                 aria-label={tr('Command Palette', 'لوحة الأوامر')}
-                className="hidden md:inline-flex h-[34px] px-2.5 items-center gap-1.5 text-[11px] font-mono studio-btn cursor-pointer shrink-0"
+                className="inline-flex h-[34px] px-2.5 items-center gap-1.5 text-[11px] font-mono studio-btn cursor-pointer shrink-0"
               >
                 <Command weight="regular" className="w-[19px] h-[19px] text-ink-secondary shrink-0" />
                 <span dir="ltr" className="hidden 2xl:inline text-ink-secondary">Ctrl+K</span>
@@ -487,6 +335,24 @@ export function StudioShell({
             </button>
           </div>
 
+          {onOpenPreferences && preferences.general.showPreferencesInTopBar && (
+            <StudioTooltip
+              label={tr('Studio Preferences', 'تفضيلات التطبيق')}
+              shortcut="Ctrl+,"
+              side="bottom"
+            >
+              <button
+                type="button"
+                data-testid="header-preferences-btn"
+                onClick={onOpenPreferences}
+                aria-label={tr('Studio Preferences', 'تفضيلات التطبيق')}
+                className="w-[34px] h-[34px] rounded-none inline-flex items-center justify-center studio-btn text-ink-secondary hover:text-ink-bright cursor-pointer shrink-0"
+              >
+                <SlidersHorizontal weight="regular" className="w-[18px] h-[18px]" />
+              </button>
+            </StudioTooltip>
+          )}
+
           {activeSection === 'projects' || !activeProject ? (
             <button
               type="button"
@@ -505,7 +371,7 @@ export function StudioShell({
                     type="button"
                     onClick={onOpenNewProject}
                     aria-label={tr('New Project', 'مشروع جديد')}
-                    className="w-[34px] h-full rounded-none flex items-center justify-center bg-transparent text-ink-secondary hover:bg-white/[0.08] hover:text-ink-bright transition-colors cursor-pointer"
+                    className="flex w-[34px] h-full rounded-none items-center justify-center bg-transparent text-ink-secondary hover:bg-white/[0.08] hover:text-ink-bright transition-colors cursor-pointer"
                   >
                     <Plus weight="bold" className="w-[19px] h-[19px]" />
                   </button>
@@ -516,7 +382,7 @@ export function StudioShell({
                     data-testid="header-export-mft-btn"
                     onClick={onExportArchive}
                     aria-label={tr('Export .mft Project', 'تصدير مشروع .mft')}
-                    className="w-[34px] h-full rounded-none flex items-center justify-center bg-transparent text-ink-secondary hover:bg-white/[0.08] hover:text-ink-bright transition-colors cursor-pointer"
+                    className="flex w-[34px] h-full rounded-none items-center justify-center bg-transparent text-ink-secondary hover:bg-white/[0.08] hover:text-ink-bright transition-colors cursor-pointer"
                   >
                     <FileZip weight="regular" className="w-[19px] h-[19px]" />
                   </button>
@@ -568,8 +434,12 @@ export function StudioShell({
         activeProject={activeProject}
         activeSection={normalizedSection}
         saveState={saveState}
+        desktopUpdateVersion={desktopUpdateVersion}
+        desktopUpdateDownloading={desktopUpdateDownloading}
+        onOpenDesktopUpdate={onOpenDesktopUpdate}
         onOpenCommandPalette={onOpenCommandPalette}
         onOpenShortcuts={onOpenShortcuts}
+        onOpenWorkflowGuide={onOpenWorkflowGuide}
         onOpenPreferences={onOpenPreferences}
         onOpenStorageManager={onOpenStorageManager}
         onOpenAbout={onOpenAbout}

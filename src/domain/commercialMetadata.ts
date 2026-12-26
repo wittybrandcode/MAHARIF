@@ -56,7 +56,7 @@ export const EMBEDDING_PERMISSION_OPTIONS: readonly EmbeddingPermissionOption[] 
     labelEn: 'Installable',
     labelAr: 'تضمين وتثبيت حر',
     descEn: 'No embedding restrictions (recommended for open-source & Google Fonts).',
-    descAr: 'بدون قيود تضمين (موصى به للخطوط المفتوحة وGoogle Fonts).',
+    descAr: 'بدون قيود تضمين (موصى به للخطوط المفتوحة و \u2066Google Fonts\u2069).',
   },
   {
     value: 'editable',

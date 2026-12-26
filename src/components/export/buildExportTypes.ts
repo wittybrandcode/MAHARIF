@@ -36,6 +36,8 @@ export interface BuildExportViewProps {
   onNavigate: (section: NavigationSection) => void;
   onOpenGlyph: (glyphId: string) => void;
   onBatchAutoFix?: () => BatchAutoFixReport | null;
+  canUndoBatchAutoFix?: boolean;
+  onUndoBatchAutoFix?: () => boolean;
   onApplyTargetedFix?: (
     fixAction: ValidationFixActionId,
     targetGlyphIds?: string[],

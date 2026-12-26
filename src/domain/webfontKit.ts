@@ -16,6 +16,7 @@ import {
 } from './localFontCompiler';
 import { inferWeightClassFromStyleName } from './sfnt/os2AndHeadPatcher';
 import { encodeWoff2FromSfnt } from './sfnt/woff2Codec';
+import { applyFoundryProfileToProject, type FoundryProfile } from './foundryProfiles';
 import type { FontProject } from './types';
 import {
   buildVariableFontFilename,
@@ -41,6 +42,8 @@ export interface WebfontKitOptions {
   specimenText?: string;
   /** Include compiled Variable Font (.woff2 + .ttf) and variable @font-face when enabled on project (default: true). */
   includeVariableFont?: boolean;
+  /** Non-destructively stamp a Studio Foundry Profile's metadata onto every exported font and specimen. */
+  foundryProfile?: FoundryProfile | null;
 }
 
 export interface WebfontKitBuildResult {
@@ -512,9 +515,12 @@ export function buildWebfontSpecimenHtml(params: {
  * `stylesheet.css`, `specimen.html`, `README.txt`) in the browser.
  */
 export function buildWebfontKit(
-  project: FontProject,
+  rawProject: FontProject,
   options: WebfontKitOptions = {},
 ): WebfontKitBuildResult {
+  const project = options.foundryProfile
+    ? applyFoundryProfileToProject(rawProject, options.foundryProfile)
+    : rawProject;
   const slug = buildProjectSlug(project);
   const compiled = compileAllLocalFormats(project, {
     includeGdef: true,
@@ -616,9 +622,12 @@ export function buildWebfontKit(
  * `stylesheet.css`, `specimen.html`, and `README.txt`.
  */
 export async function buildWebfontKitAsync(
-  project: FontProject,
+  rawProject: FontProject,
   options: WebfontKitOptions = {},
 ): Promise<WebfontKitBuildResult> {
+  const project = options.foundryProfile
+    ? applyFoundryProfileToProject(rawProject, options.foundryProfile)
+    : rawProject;
   const slug = buildProjectSlug(project);
   const compiled = await compileAllLocalFormatsAsync(project, {
     includeGdef: true,

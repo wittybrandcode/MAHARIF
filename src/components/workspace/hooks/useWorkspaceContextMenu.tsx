@@ -458,7 +458,7 @@ export function useWorkspaceContextMenu(params: UseWorkspaceContextMenuParams) {
         {
           type: 'submenu',
           id: 'outline-guides-sub',
-          label: tr('Guides & Anchors', 'الأدلة والأنكورز'),
+          label: tr('Guides & Anchors', 'الأدلة والمرتكزات'),
           icon: <Ruler weight="fill" className="w-3.5 h-3.5" />,
           items: [
             {
@@ -487,7 +487,7 @@ export function useWorkspaceContextMenu(params: UseWorkspaceContextMenuParams) {
             {
               type: 'item',
               id: 'outline-auto-anchors',
-              label: tr('Auto-Place Anchors', 'توزيع الأنكورز تلقائياً'),
+              label: tr('Auto-Place Anchors', 'توزيع المرتكزات تلقائياً'),
               icon: <Sparkle weight="fill" className="w-3.5 h-3.5" />,
               onSelect: () => {
                 const nextAnchors = buildMissingRecommendedAnchors(glyph, project.metrics);
@@ -523,7 +523,7 @@ export function useWorkspaceContextMenu(params: UseWorkspaceContextMenuParams) {
       const anc = glyph.anchors.find((a) => a.id === t.anchorId);
       if (!anc) return EMPTY_MENU_ENTRIES;
       return [
-        { type: 'header', label: tr(`Anchor · ${anc.name}`, `نقطة أنكور · ${anc.name}`), badge: `${anc.x}, ${anc.y}u` },
+        { type: 'header', label: tr(`Anchor · ${anc.name}`, `مرتكز · ${anc.name}`), badge: `${anc.x}, ${anc.y}u` },
         {
           type: 'item',
           id: 'anchor-center-x',
@@ -538,7 +538,7 @@ export function useWorkspaceContextMenu(params: UseWorkspaceContextMenuParams) {
         {
           type: 'submenu',
           id: 'anchor-class-sub',
-          label: tr('Anchor Class', 'نوع نقطة الأنكور'),
+          label: tr('Anchor Class', 'نوع المرتكز'),
           icon: <Target weight="fill" className="w-3.5 h-3.5" />,
           items: ALL_ANCHOR_CLASSES.map((cls) => ({
             type: 'item',
@@ -584,7 +584,7 @@ export function useWorkspaceContextMenu(params: UseWorkspaceContextMenuParams) {
         {
           type: 'item',
           id: 'anchor-duplicate',
-          label: tr('Duplicate Anchor', 'تكرار نقطة الأنكور'),
+          label: tr('Duplicate Anchor', 'تكرار المرتكز'),
           icon: <Copy weight="fill" className="w-3.5 h-3.5" />,
           onSelect: () => {
             recordHistoryPoint();
@@ -599,7 +599,7 @@ export function useWorkspaceContextMenu(params: UseWorkspaceContextMenuParams) {
         {
           type: 'item',
           id: 'anchor-delete',
-          label: tr('Delete Anchor', 'حذف نقطة الأنكور'),
+          label: tr('Delete Anchor', 'حذف المرتكز'),
           shortcut: 'Del',
           icon: <Trash weight="fill" className="w-3.5 h-3.5" />,
           danger: true,

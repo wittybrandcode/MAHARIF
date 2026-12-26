@@ -39,7 +39,7 @@ export const SHAPING_PRESETS: ShapingPresetDefinition[] = [
     description:
       'Core contextual joining lookups only; ligatures, diacritics, and cursive anchors remain disabled.',
     descriptionAr:
-      'جداول الربط السياقي الأساسية فقط؛ مع تعطيل التراكيب والتشكيل ومراسي الاتصال الخطي.',
+      'جداول الربط السياقي الأساسية فقط؛ مع تعطيل التراكيب والتشكيل ومرتكزات الاتصال الخطي.',
     featuresSummary: 'isol · init · medi · fina',
   },
 ];
@@ -228,7 +228,7 @@ export function computeShapingReadinessSummary(
       title: tr('Mark-to-Base Diacritic Positioning', 'تموضع التشكيل فوق الحروف'),
       description: tr(
         'Positions Tashkeel marks above/below base letters using top/bottom and _top/_bottom anchors.',
-        'يضبط تموضع الحركات والتشكيل أعلى وأسفل الحروف باستخدام مراسي top/bottom و _top/_bottom.',
+        'يضبط تموضع الحركات والتشكيل أعلى وأسفل الحروف باستخدام مرتكزات top/bottom و _top/_bottom.',
       ),
       enabled: sc.enableMarkToBase,
       supportedByCoverage: project.coverage.diacritics,
@@ -237,7 +237,7 @@ export function computeShapingReadinessSummary(
       readySlots: marksReady,
       anchorReadyNote: tr(
         `${basesWithAnchors} base · ${marksWithMarkAnchors} mark anchors placed`,
-        `${basesWithAnchors} حرف أساس · ${marksWithMarkAnchors} حركة بأنكورز`,
+        `${basesWithAnchors} حرف أساس · ${marksWithMarkAnchors} حركة بمرتكزات`,
       ),
     },
     {
@@ -246,7 +246,7 @@ export function computeShapingReadinessSummary(
       title: tr('Mark-to-Mark Stacking', 'تراكب الحركات فوق الحركات'),
       description: tr(
         'Stacks secondary vowels over Shadda or existing marks using paired stacking anchors.',
-        'يركّب الحركات الثانوية فوق الشدة أو التشكيل القائم عبر مراسي التراكب المتقابلة.',
+        'يركّب الحركات الثانوية فوق الشدة أو التشكيل القائم عبر مرتكزات التراكب المتقابلة.',
       ),
       enabled: sc.enableMarkToMark,
       supportedByCoverage: project.coverage.diacritics,
@@ -255,7 +255,7 @@ export function computeShapingReadinessSummary(
       readySlots: marksReady,
       anchorReadyNote: tr(
         `${marksWithStackAnchors} marks have stacking anchors`,
-        `${marksWithStackAnchors} حركة تمتلك أنكورز تراكب`,
+        `${marksWithStackAnchors} حركة تمتلك مرتكزات تراكب`,
       ),
     },
     {
@@ -273,7 +273,7 @@ export function computeShapingReadinessSummary(
       readySlots: cursiveReadyCount,
       anchorReadyNote: tr(
         `${cursiveReadyCount} glyphs with entry/exit anchors`,
-        `${cursiveReadyCount} حرفاً بأنكورز entry/exit`,
+        `${cursiveReadyCount} حرفاً بمرتكزات entry/exit`,
       ),
     },
     {

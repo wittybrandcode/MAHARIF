@@ -1,3 +1,4 @@
+import { alignArabicJoiningHeightsInGlyphs } from '../batchAutoFix';
 import {
   buildGlyphLookupMap,
   computeCompositeBounds,
@@ -234,7 +235,7 @@ export function applyTargetedValidationFix(
           : project,
       fixedCount,
       summaryEn: `Removed ${fixedCount} orphan kerning pair${fixedCount === 1 ? '' : 's'}.`,
-      summaryAr: `تم حذف ${fixedCount} زوج تقنين يتيم.`,
+      summaryAr: `تم حذف ${fixedCount} زوج تقارب يتيم.`,
     };
   }
 
@@ -275,6 +276,30 @@ export function applyTargetedValidationFix(
       fixedCount,
       summaryEn: `Cleaned ${fixedCount} broken OpenType rule${fixedCount === 1 ? '' : 's'}.`,
       summaryAr: `تم تنظيف ${fixedCount} قاعدة OpenType معطوبة.`,
+    };
+  }
+
+  if (fixAction === 'align_arabic_joining_height') {
+    const aligned = alignArabicJoiningHeightsInGlyphs(project, project.glyphs, now, targetSet);
+    fixedCount = aligned.alignedIds.size;
+    if (fixedCount === 0) {
+      return {
+        nextProject: project,
+        fixedCount: 0,
+        summaryEn: 'Joining heights are already aligned.',
+        summaryAr: 'ارتفاعات الاتصال متسقة بالفعل.',
+      };
+    }
+    const syncedGlyphs = propagateLinkedMetrics(syncDependentGlyphMetrics(aligned.glyphs)).glyphs;
+    return {
+      nextProject: {
+        ...project,
+        glyphs: syncedGlyphs,
+        updatedAt: now,
+      },
+      fixedCount,
+      summaryEn: `Aligned joining height on ${fixedCount} Arabic glyph${fixedCount === 1 ? '' : 's'}.`,
+      summaryAr: `تم توحيد ارتفاع الاتصال في ${fixedCount} محرفاً عربياً.`,
     };
   }
 

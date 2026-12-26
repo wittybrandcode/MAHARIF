@@ -269,7 +269,7 @@ export function runMetadataAndMetricsRules(ctx: ValidationRuleContext): Validati
         ),
         remediation: tr(
           'Combining Arabic diacritics normally use 0 advance width and position via mark anchors.',
-          'الحركات التشكيلية العربية تستخدم عادة عرضاً صفرياً (0) وتتموضع عبر مراسي التشكيل.',
+          'الحركات التشكيلية العربية تستخدم عادة عرضاً صفرياً (0) وتتموضع عبر مرتكزات التشكيل.',
         ),
       });
     }
@@ -363,11 +363,11 @@ export function runMetadataAndMetricsRules(ctx: ValidationRuleContext): Validati
         fixLabel: tr('Prune Orphan Pairs', 'حذف الأزواج اليتيمة'),
         message: tr(
           `Kerning pair "${pair.rightGlyph} + ${pair.leftGlyph}" (${pair.value} u) references a missing glyph or class.`,
-          `زوج التقنين "${pair.rightGlyph} + ${pair.leftGlyph}" (${pair.value} u) يشير إلى محرف أو فئة غير موجودة.`,
+          `زوج التقارب "${pair.rightGlyph} + ${pair.leftGlyph}" (${pair.value} u) يشير إلى محرف أو فئة غير موجودة.`,
         ),
         remediation: tr(
           'Remove orphan kerning pairs so GPOS pair positioning compiles cleanly.',
-          'احذف أزواج التقنين اليتيمة حتى يُبنى جدول GPOS دون مراجع معطوبة.',
+          'احذف أزواج التقارب اليتيمة حتى يُبنى جدول GPOS دون مراجع معطوبة.',
         ),
       });
     }

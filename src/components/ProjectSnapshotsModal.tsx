@@ -211,7 +211,7 @@ export function ProjectSnapshotsModal({
                     {' · '}
                     {snap.outlinedCount}/{snap.glyphCount} {tr('outlined', 'مرسوم')}
                     {' · '}
-                    {snap.kerningPairCount} {tr('kern', 'كيرننغ')}
+                    {snap.kerningPairCount} {tr('kern', 'تقارب')}
                   </div>
                 </div>
 

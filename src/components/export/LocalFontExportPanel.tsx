@@ -19,9 +19,11 @@ import type { WebfontKitOptions } from '../../domain/webfontKit';
 import { useUiLocale } from '../../i18n/uiLocale';
 import type { LocalFontProofState } from '../../services/localFontProof';
 import type { LocalHarfBuzzShapeResult } from '../../services/localHarfBuzzShaper';
+import { useStudioPreferences } from '../../state/StudioPreferencesContext';
 import { StudioCheckbox } from '../ui/StudioCheckbox';
 import { StudioProgressBar } from '../ui/StudioProgressBar';
 import { StudioSpinner } from '../ui/StudioSpinner';
+import { ExportFoundryProfileBar } from './ExportFoundryProfileBar';
 
 export interface LocalFontExportPanelProps {
   project: FontProject;
@@ -56,6 +58,8 @@ export interface LocalFontExportPanelProps {
   onSetRemoveOverlapsOnExport: (next: boolean) => void;
   onSetEnableScreenHinting: (next: boolean) => void;
   onSetInlineProofText: (text: string) => void;
+  selectedFoundryProfileId: string;
+  onSetSelectedFoundryProfileId: (profileId: string) => void;
   onBuildAndDownloadLocalFont: (options?: LocalFontCompileOptions) => Promise<void>;
   onBuildAndPreviewLocalFont: (options?: LocalFontCompileOptions) => Promise<void>;
   onExportWebfontKit: (options?: WebfontKitOptions) => Promise<void>;
@@ -104,6 +108,8 @@ export function LocalFontExportPanel({
   onSetRemoveOverlapsOnExport,
   onSetEnableScreenHinting,
   onSetInlineProofText,
+  selectedFoundryProfileId,
+  onSetSelectedFoundryProfileId,
   onBuildAndDownloadLocalFont,
   onBuildAndPreviewLocalFont,
   onExportWebfontKit,
@@ -112,9 +118,14 @@ export function LocalFontExportPanel({
   onExportCommercialSpecimen,
 }: LocalFontExportPanelProps) {
   const { locale, tr } = useUiLocale();
+  const { preferences } = useStudioPreferences();
   const activeCompiled = formatMatrix[localFormat];
+  const exportLockedByQa =
+    preferences.export.blockExportOnCriticalErrors && blockingErrors > 0;
   const canCompile = outlinedGlyphCount > 0 && !buildingLocalFont;
+  const canDownloadExport = canCompile && !exportLockedByQa;
   const isVariableEnabled = Boolean(project.variableFont?.enabled);
+  const preferredFormats = new Set(preferences.export.preferredFormats);
 
   return (
     <section
@@ -128,9 +139,14 @@ export function LocalFontExportPanel({
             {tr('Local Font Compiler', 'مُصرّف الخطوط المحلي')}
           </h2>
           <p className="text-[11px] text-ink-subtle mt-0.5">
-            {tr(
-              'Compiles OTF, TTF, WOFF, and WOFF2 directly in your browser with GSUB, GPOS, and GDEF.',
-              'يبني ملفات OTF وTTF وWOFF وWOFF2 محلياً داخل المتصفح مع جداول GSUB وGPOS وGDEF.',
+            {locale === 'ar' ? (
+              <>
+                يبني ملفات <bdi dir="ltr">OTF</bdi> و <bdi dir="ltr">TTF</bdi> و <bdi dir="ltr">WOFF</bdi> و{' '}
+                <bdi dir="ltr">WOFF2</bdi> محلياً داخل المتصفح مع جداول <bdi dir="ltr">GSUB</bdi> و{' '}
+                <bdi dir="ltr">GPOS</bdi> و <bdi dir="ltr">GDEF</bdi>.
+              </>
+            ) : (
+              'Compiles OTF, TTF, WOFF, and WOFF2 directly in your browser with GSUB, GPOS, and GDEF.'
             )}
           </p>
         </div>
@@ -144,10 +160,18 @@ export function LocalFontExportPanel({
 
       {/* Format Selector Cards */}
       <div className="p-4 space-y-3">
+        <ExportFoundryProfileBar
+          project={project}
+          selectedProfileId={selectedFoundryProfileId}
+          onSelectProfileId={onSetSelectedFoundryProfileId}
+          testId="build-export-foundry-profile-select"
+        />
+
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {FORMAT_META.map((fmt) => {
             const selected = localFormat === fmt.id;
             const compiled = formatMatrix[fmt.id];
+            const isPreferred = preferredFormats.has(fmt.id);
             return (
               <button
                 key={fmt.id}
@@ -170,6 +194,11 @@ export function LocalFontExportPanel({
                 </div>
                 <p className="mt-1 text-[10.5px] leading-snug text-ink-subtle">
                   {locale === 'ar' ? fmt.descAr : fmt.descEn}
+                  {isPreferred && (
+                    <span className="ms-1 text-accent-soft font-medium">
+                      · {tr('Preferred', 'مفضّل')}
+                    </span>
+                  )}
                 </p>
               </button>
             );
@@ -234,7 +263,7 @@ export function LocalFontExportPanel({
           <button
             type="button"
             data-testid="local-otf-download-btn"
-            disabled={!canCompile}
+            disabled={!canDownloadExport}
             onClick={() => void onBuildAndDownloadLocalFont(localCompileOptions)}
             className={`h-8 px-3.5 text-[11.5px] rounded-none disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer transition-colors ${
               isVariableEnabled
@@ -268,7 +297,7 @@ export function LocalFontExportPanel({
           <button
             type="button"
             data-testid="local-webfont-kit-btn"
-            disabled={!canCompile}
+            disabled={!canDownloadExport}
             onClick={() =>
               void onExportWebfontKit({
                 includeGpos,
@@ -276,6 +305,7 @@ export function LocalFontExportPanel({
                 includeEmptySlots,
                 removeOverlapsOnExport,
                 enableScreenHinting,
+                foundryProfile: localCompileOptions.foundryProfile,
               })
             }
             className="studio-btn h-8 px-3 text-[11.5px] font-medium rounded-none disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
@@ -328,13 +358,24 @@ export function LocalFontExportPanel({
         )}
 
         {blockingErrors > 0 && (
-          <div className="px-3 py-2 rounded-none bg-status-warn/[0.08] border border-status-warn/25 text-[11px] text-status-warn-soft flex items-center gap-2">
+          <div
+            className={`px-3 py-2 rounded-none text-[11px] flex items-center gap-2 ${
+              exportLockedByQa
+                ? 'bg-status-danger/[0.10] border border-status-danger/35 text-status-danger-soft'
+                : 'bg-status-warn/[0.08] border border-status-warn/25 text-status-warn-soft'
+            }`}
+          >
             <WarningCircle className="w-3.5 h-3.5 shrink-0" />
             <span>
-              {tr(
-                `${blockingErrors} validation error(s) detected. You can still export a local draft, or resolve them in the Validation panel.`,
-                `توجد ${blockingErrors} أخطاء فحص. يمكنك تصدير نسخة تجريبية محلياً أو معالجتها من لوحة الفحص.`,
-              )}
+              {exportLockedByQa
+                ? tr(
+                    `${blockingErrors} critical validation error(s). Export is blocked by Studio QA preferences until resolved.`,
+                    `توجد ${blockingErrors} أخطاء فحص حرجة. التصدير محظور وفق تفضيلات الفحص حتى معالجتها.`,
+                  )
+                : tr(
+                    `${blockingErrors} validation error(s) detected. You can still export a local draft, or resolve them in the Validation panel.`,
+                    `توجد ${blockingErrors} أخطاء فحص. يمكنك تصدير نسخة تجريبية محلياً أو معالجتها من لوحة الفحص.`,
+                  )}
             </span>
           </div>
         )}
@@ -380,7 +421,7 @@ export function LocalFontExportPanel({
                   <button
                     type="button"
                     data-testid={`format-matrix-download-${fmt.id}`}
-                    disabled={!compiled || buildingLocalFont}
+                    disabled={!compiled || buildingLocalFont || exportLockedByQa}
                     onClick={() =>
                       void onBuildAndDownloadLocalFont({
                         ...localCompileOptions,

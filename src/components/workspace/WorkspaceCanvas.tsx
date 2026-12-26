@@ -120,8 +120,11 @@ interface WorkspaceCanvasProps {
   contextualNeighbors: {
     rightNeighbor: GlyphDefinition | null;
     leftNeighbor: GlyphDefinition | null;
+    rightShiftX?: number | null;
+    leftShiftX?: number | null;
   };
   joiningDiagnostics?: LiveJoiningDiagnostics | null;
+  onSelectGlyph?: (glyphId: string) => void;
   isMarkGlyph: boolean;
   previewPartnerGlyph: GlyphDefinition | null;
   markAttachmentPreview: MarkAttachmentPreview | null;
@@ -301,6 +304,7 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
     editableGraph,
     contextualNeighbors,
     joiningDiagnostics = null,
+    onSelectGlyph,
     isMarkGlyph,
     previewPartnerGlyph,
     markAttachmentPreview,
@@ -537,6 +541,7 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
           bottomMarkBottomY={bottomMarkBottomY}
           contextualNeighbors={contextualNeighbors}
           joiningDiagnostics={joiningDiagnostics}
+          onSelectGlyph={onSelectGlyph}
           onSetDragState={onSetDragState}
           onOpenContextMenu={onOpenContextMenu}
         />

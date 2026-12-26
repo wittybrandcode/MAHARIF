@@ -19,6 +19,10 @@ function buildCompileOptionsCacheKey(
     options.removeOverlapsOnExport ?? project.exportConfig?.removeOverlapsOnExport ?? true;
   const enableScreenHinting =
     options.enableScreenHinting ?? project.exportConfig?.enableScreenHinting ?? true;
+  const fp = options.foundryProfile;
+  const profileSig = fp
+    ? `${fp.id}|${fp.vendorId}|${fp.manufacturer}|${fp.designer}|${fp.copyright}|${fp.licenseDescription}|${fp.embeddingPermission}`
+    : 'project';
   return [
     options.includeGdef ?? true ? 1 : 0,
     options.includeGpos ?? true ? 1 : 0,
@@ -27,6 +31,7 @@ function buildCompileOptionsCacheKey(
     removeOverlaps ? 1 : 0,
     enableScreenHinting ? 1 : 0,
     options.woffFlavor ?? 'ttf',
+    profileSig,
   ].join(':');
 }
 

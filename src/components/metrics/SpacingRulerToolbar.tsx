@@ -288,7 +288,7 @@ export function SpacingRulerToolbar({
               }`}
             >
               <Crosshair weight="bold" className="w-3 h-3" />
-              <span>{tr('Anchors', 'المراسي')}</span>
+              <span>{tr('Anchors', 'المرتكزات')}</span>
               <span dir="ltr" className="font-mono text-[10px] opacity-80">
                 ({anchorCount})
               </span>
@@ -337,7 +337,7 @@ export function SpacingRulerToolbar({
               onChange={onChangeZoomMode}
               ariaLabel={tr('Stage zoom level', 'مستوى تكبير المسرح')}
               options={[
-                { value: 'fit', label: 'Fit' },
+                { value: 'fit', label: tr('Fit', 'ملاءمة') },
                 { value: '100', label: '100%' },
                 { value: '150', label: '150%' },
               ]}

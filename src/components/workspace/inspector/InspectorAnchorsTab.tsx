@@ -61,7 +61,7 @@ export function InspectorAnchorsTab({
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
-            {tr('Anchors', 'الأنكورز')} ({glyph.anchors.length})
+            {tr('Anchors', 'المرتكزات')} ({glyph.anchors.length})
           </h3>
           <button
             type="button"
@@ -133,7 +133,7 @@ export function InspectorAnchorsTab({
       <div className="space-y-2 pt-3 border-t border-line-default">
         {glyph.anchors.length === 0 ? (
           <div className="bg-surface-well border border-line-default rounded-none p-2.5 text-[11px] text-ink-muted text-center">
-            {tr('No anchors on', 'لا توجد نقاط أنكور على')}{' '}
+            {tr('No anchors on', 'لا توجد مرتكزات على')}{' '}
             <span dir="ltr" className="font-mono text-ink-primary">
               {glyph.productionName}
             </span>
@@ -335,7 +335,7 @@ export function InspectorAnchorsTab({
             </div>
           ) : (
             <div className="p-2 bg-status-warn-surface border border-status-warn-border text-[11px] text-status-warn-soft rounded-none">
-              {tr('Missing matching anchors', 'تحتاج أنكورز متطابقة')}
+              {tr('Missing matching anchors', 'تحتاج مرتكزات متطابقة')}
             </div>
           ))}
       </div>
@@ -423,7 +423,7 @@ export function InspectorAnchorsTab({
             <p className="text-[10.5px] text-ink-muted leading-relaxed">
               {tr(
                 'Preview all Arabic diacritics simultaneously around top/bottom anchors with live collision alerts (Shift+M).',
-                'اعرض جميع الحركات العربية معاً حول أنكورز الأعلى والأسفل مع تنبيهات فورية للتصادم (Shift+M).',
+                'اعرض جميع الحركات العربية معاً حول مرتكزات الأعلى والأسفل مع تنبيهات فورية للتصادم (Shift+M).',
               )}
             </p>
           )}

@@ -247,6 +247,8 @@ export function StudioActiveWorkspaceRouter({
             }}
             onOpenGlyph={(glyphId) => store.openGlyphInSection(glyphId, 'workspace')}
             onBatchAutoFix={store.batchAutoFixProject}
+            canUndoBatchAutoFix={store.canUndoBatchAutoFix}
+            onUndoBatchAutoFix={store.undoLastBatchAutoFix}
             onApplyTargetedFix={store.applyTargetedValidationFix}
             onCreateWeightVariant={store.createWeightVariant}
             onUpsertBuildJob={store.upsertBuildJob}

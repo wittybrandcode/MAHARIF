@@ -42,42 +42,42 @@ export const APP_RELEASE_NOTES: readonly ReleaseNoteItem[] = [
   {
     id: 'vector-live-spine',
     tag: 'VECTOR',
-    titleEn: 'Live Spine & Calligraphic Vector Engine',
-    titleAr: 'محرك السبلاين الحي والرسم المتجهي العربي',
+    titleEn: 'Live Spine, Qalam Brush & Illustrator Bridge',
+    titleAr: 'السبلاين الحي، فرشاة القلم، وجسر Illustrator',
     summaryEn:
-      'Variable-width calligraphic strokes with Tarwis, Chisel, and Taper terminals, Bezier node editing, Boolean ops, Knife, and curve simplification.',
+      'Variable-width calligraphic strokes, freehand Qalam brush, Bezier node editing, Boolean ops, and 1:1 Adobe Illustrator JSX artboard sync.',
     summaryAr:
-      'مسارات حية متغيرة السماكة بنهايات الترويس والقصبة والانسياب، مع تحرير نقاط بيزييه وعمليات Boolean وسكين القص وتبسيط المنحنيات.',
-  },
-  {
-    id: 'adaptive-precision-grid',
-    tag: 'GRID 1u',
-    titleEn: '4-Tier Zoom-Adaptive Integer Grid (down to 1u)',
-    titleAr: 'شبكة صحيحة متكيفة بأربع طبقات حتى دقة 1u',
-    summaryEn:
-      'Exact integer subdivisions (4 / 6 / 8 / 10), direct precision scaling (÷2 / ×2 / 1u), and automatic deep-zoom snapping.',
-    summaryAr:
-      'تقسيمات صحيحة دون كسور (4 / 6 / 8 / 10) مع تحكم مباشر بالدقة (÷2 / ×2 / 1u) والتقاط تلقائي متكيف مع التقريب العميق.',
+      'مسارات حية متغيرة السماكة وفرشاة قلم عربية وتحرير بيزييه وعمليات Boolean مع جسر مزامنة 1:1 لـ Adobe Illustrator.',
   },
   {
     id: 'arabic-shaping-harfbuzz',
     tag: 'HARFBUZZ',
-    titleEn: 'Native Arabic Shaping, Anchors & Kerning',
-    titleAr: 'ربط عربي أصيل، نقاط إرساء وتقنين متكامل',
+    titleEn: 'Native Arabic Shaping, Anchors & RTL Kerning',
+    titleAr: 'ربط عربي أصيل، مرتكزات وتقارب متكامل',
     summaryEn:
-      'Joining-aware positional forms, Lam-Alef ligatures, composite dot components, GPOS mark/mkmk/curs anchors, class kerning, and live HarfBuzz proofing.',
+      'Joining-aware positional forms, auto Arabic siblings, Lam-Alef MarkToLigature anchors, smart dot components, class kerning, and live HarfBuzz proofing.',
     summaryAr:
-      'أشكال موضعية ذكية، تراكيب لام ألف، مكونات نقط مركبة، نقاط إرساء للتشكيل والربط، تقنين فئوي ومعاينة حية بمحرك HarfBuzz.',
+      'أشكال موضعية ذكية، توليد الأشقاء العرب، تراكيب لام ألف، مرتكزات التشكيل والربط، تقارب فئوي ومعاينة حية بمحرك HarfBuzz.',
+  },
+  {
+    id: 'variable-foundry-studio',
+    tag: 'VARIABLE',
+    titleEn: '4-Axis Variable Fonts & Multi-Foundry Profiles',
+    titleAr: 'خطوط متغيرة بأربعة محاور وبروفايلات المسبك',
+    summaryEn:
+      'Continuous wght, CNTR, wdth, and Arabic Kashida (KASH) axes, saved Foundry Profiles, Studio Preferences, and an interactive Workflow Guide.',
+    summaryAr:
+      'دعم محاور السماكة والتباين والعرض والكشيدة (KASH) مع بروفايلات المسبك المتعددة وتفضيلات التطبيق ودليل مسار التصميم التفاعلي.',
   },
   {
     id: 'sfnt-offline-export',
     tag: 'EXPORT',
-    titleEn: 'Offline OTF / TTF / WOFF / WOFF2 & .mft Packages',
-    titleAr: 'تصدير محلي لملفات OTF / TTF / WOFF2 وحزم .mft',
+    titleEn: 'Offline OTF / TTF / WOFF2, UFO v3 & .mft Packages',
+    titleAr: 'تصدير محلي لملفات OTF / TTF / WOFF2 وUFO v3 و.mft',
     summaryEn:
-      'Production SFNT binary compilation with GSUB/GPOS/GDEF/OS2 compatibility, overlap removal, Webfont Kit ZIP, and local-first PWA storage.',
+      'Production SFNT binary compilation with commercial QA audit, overlap removal, Webfont Kit ZIP, print specimen, and local-first offline storage.',
     summaryAr:
-      'بناء ثنائي كامل لجداول الخطوط مع توافق الأنظمة وإزالة التداخلات وحزمة الويب الكاملة والعمل محلياً دون اتصال.',
+      'بناء ثنائي كامل لجداول الخطوط مع الفحص التجاري وإزالة التداخلات وحزمة الويب والعينة التجارية والعمل محلياً دون اتصال.',
   },
 ] as const;
 
@@ -128,7 +128,7 @@ export const WELCOME_SHORTCUT_ITEMS: readonly WelcomeShortcutItem[] = [
     titleEn: 'Metrics & Kerning',
     titleAr: 'المقاييس والتقارب',
     descriptionEn: 'Tune vertical metrics, mark anchors, sidebearings, and kerning pairs.',
-    descriptionAr: 'ضبط الخطوط المرجعية والأنكورز والهوامش الجانبية وأزواج التقارب.',
+    descriptionAr: 'ضبط الخطوط المرجعية والمرتكزات والهوامش الجانبية وأزواج التقارب.',
     shortcutHint: 'GPOS',
   },
   {

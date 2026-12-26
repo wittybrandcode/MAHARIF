@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  compareSemver,
+  DesktopUpdaterController,
+  isNewerVersion,
+  SKIPPED_DESKTOP_UPDATE_STORAGE_KEY,
+} from './desktopUpdaterService';
+import { createBrowserPlatformBridge, createTauriPlatformBridge } from './platformBridge';
+
+function createMemoryStorage() {
+  const map = new Map<string, string>();
+  return {
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      map.set(k, v);
+    },
+    removeItem: (k: string) => {
+      map.delete(k);
+    },
+  };
+}
+
+test('compareSemver and isNewerVersion handle v-prefixes and beta prereleases accurately', () => {
+  assert.equal(compareSemver('1.0.1', '1.0.0') > 0, true);
+  assert.equal(compareSemver('v1.2.0', '1.1.9') > 0, true);
+  assert.equal(compareSemver('1.0.0', '1.0.0-beta.1') > 0, true);
+  assert.equal(compareSemver('1.0.0-beta.2', '1.0.0-beta.1') > 0, true);
+  assert.equal(isNewerVersion('1.0.0', '1.0.0'), false);
+  assert.equal(isNewerVersion('1.0.1', '1.0.0'), true);
+});
+
+test('DesktopUpdaterController handles web runtime silently on startup and clearly on manual check', async () => {
+  const controller = new DesktopUpdaterController({
+    bridge: () => createBrowserPlatformBridge(),
+    storage: createMemoryStorage(),
+    now: () => 1700000000000,
+  });
+
+  const silentState = await controller.checkForUpdates({ silent: true });
+  assert.equal(silentState.phase, 'idle');
+
+  const manualState = await controller.checkForUpdates({ silent: false });
+  assert.equal(manualState.phase, 'webRuntime');
+  assert.equal(manualState.lastCheckedAt, 1700000000000);
+});
+
+test('DesktopUpdaterController discovers update, honors skip-version, runs pre-install hook, and relaunches', async () => {
+  const storage = createMemoryStorage();
+  const events: string[] = [];
+
+  const mockBridge = createTauriPlatformBridge(async <T>(cmd: string) => {
+    events.push(cmd);
+    if (cmd === 'maharif_check_update') {
+      return {
+        version: '1.1.0',
+        currentVersion: '1.0.0',
+        pubDate: '2026-12-30T00:00:00Z',
+        notes: 'Windows file watcher for Illustrator Bridge',
+      } as T;
+    }
+    return undefined as T;
+  });
+
+  const controller = new DesktopUpdaterController({
+    bridge: () => mockBridge,
+    storage,
+  });
+
+  const found = await controller.checkForUpdates({ silent: true, channel: 'stable' });
+  assert.equal(found.phase, 'available');
+  assert.equal(found.update?.version, '1.1.0');
+  assert.equal(found.dismissedBanner, false);
+
+  controller.skipCurrentUpdateVersion();
+  assert.equal(storage.getItem(SKIPPED_DESKTOP_UPDATE_STORAGE_KEY), '1.1.0');
+  assert.equal(controller.getState().dismissedBanner, true);
+
+  // Silent re-check keeps banner dismissed for skipped version
+  const recheckedSilent = await controller.checkForUpdates({ silent: true });
+  assert.equal(recheckedSilent.dismissedBanner, true);
+
+  // Manual check surfaces update again
+  const recheckedManual = await controller.checkForUpdates({ silent: false });
+  assert.equal(recheckedManual.dismissedBanner, false);
+
+  let preSaveRan = false;
+  const ok = await controller.installAvailableUpdate({
+    beforeInstall: async () => {
+      preSaveRan = true;
+      events.push('beforeInstall:autosave');
+    },
+  });
+
+  assert.equal(ok, true);
+  assert.equal(preSaveRan, true);
+  assert.equal(controller.getState().phase, 'readyToRestart');
+  const saveIdx = events.indexOf('beforeInstall:autosave');
+  const installIdx = events.indexOf('maharif_install_update');
+  const relaunchIdx = events.indexOf('plugin:process|relaunch');
+  assert.ok(saveIdx >= 0 && installIdx > saveIdx && relaunchIdx > installIdx);
+});
+
+test('DesktopUpdaterController degrades silently when offline during background check', async () => {
+  const offlineBridge = createTauriPlatformBridge(async () => {
+    throw new Error('Network unreachable');
+  });
+
+  const controller = new DesktopUpdaterController({
+    bridge: () => offlineBridge,
+    storage: createMemoryStorage(),
+  });
+
+  const silentRes = await controller.checkForUpdates({ silent: true });
+  assert.equal(silentRes.phase, 'idle');
+  assert.equal(silentRes.errorMessage, null);
+
+  const manualRes = await controller.checkForUpdates({ silent: false });
+  assert.equal(manualRes.phase, 'error');
+  assert.equal(manualRes.errorMessage, 'Network unreachable');
+});

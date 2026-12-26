@@ -78,7 +78,8 @@ export function commitDragMouseUp(ctx: DragCommitContext): void {
     (dragState.kind === 'move_outline' ||
       dragState.kind === 'scale_outline' ||
       dragState.kind === 'move_advance_width' ||
-      dragState.kind === 'move_lsb')
+      dragState.kind === 'move_lsb' ||
+      dragState.kind === 'move_rsb')
   ) {
     if (overlay?.metrics) {
       recordHistoryPoint(dragState.initialSnapshot);

@@ -70,7 +70,7 @@ export function PreviewRtlSequenceStrip({
                 onClick={() => {
                   if (tok.glyph) onOpenGlyph(tok.glyph.id);
                 }}
-                className={`relative w-full px-2 py-1.5 border rounded-none text-center transition-colors ${cardTone} ${
+                className={`relative w-full min-h-[62px] flex flex-col items-center justify-center px-2 py-1.5 border rounded-none text-center transition-colors ${cardTone} ${
                   clickable ? 'cursor-pointer' : 'cursor-default'
                 }`}
               >

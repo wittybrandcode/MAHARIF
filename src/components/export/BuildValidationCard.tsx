@@ -1,5 +1,6 @@
 import {
   ArrowClockwise,
+  ArrowCounterClockwise,
   CaretDown,
   CaretRight,
   CheckCircle,
@@ -46,6 +47,8 @@ export interface BuildValidationCardProps {
   ) => TargetedValidationFixResult | null;
   onExportReport: (format: 'json' | 'md') => void;
   onBatchAutoFix?: () => void;
+  canUndoAutoFix?: boolean;
+  onUndoBatchAutoFix?: () => void;
   onDismissAutoFixReport: () => void;
   onSelectFilter: (filter: 'all' | ValidationSeverity) => void;
   onToggleExpanded: () => void;
@@ -75,6 +78,8 @@ export function BuildValidationCard({
   onApplyTargetedFix,
   onExportReport,
   onBatchAutoFix,
+  canUndoAutoFix = false,
+  onUndoBatchAutoFix,
   onDismissAutoFixReport,
   onSelectFilter,
   onToggleExpanded,
@@ -197,34 +202,64 @@ export function BuildValidationCard({
             ))}
           </div>
 
-          {onBatchAutoFix && (
-            <button
-              type="button"
-              onClick={onBatchAutoFix}
-              className="studio-btn h-6 px-2.5 text-[10.5px] font-medium rounded-none flex items-center gap-1 cursor-pointer"
-            >
-              <Wrench className="w-3 h-3 text-ink-secondary" />
-              <span>{tr('Auto-Fix Outlines', 'إصلاح تلقائي')}</span>
-            </button>
-          )}
+          <div className="flex items-center gap-1.5">
+            {canUndoAutoFix && onUndoBatchAutoFix && !lastAutoFixReport && (
+              <button
+                type="button"
+                data-testid="qa-undo-autofix-btn"
+                onClick={onUndoBatchAutoFix}
+                className="studio-btn h-6 px-2.5 text-[10.5px] font-medium rounded-none flex items-center gap-1 cursor-pointer"
+              >
+                <ArrowCounterClockwise className="w-3 h-3 text-accent-soft" />
+                <span>{tr('Undo Auto-Fix', 'تراجع عن الإصلاح')}</span>
+              </button>
+            )}
+            {onBatchAutoFix && (
+              <button
+                type="button"
+                data-testid="qa-batch-autofix-btn"
+                onClick={onBatchAutoFix}
+                className="studio-btn h-6 px-2.5 text-[10.5px] font-medium rounded-none flex items-center gap-1 cursor-pointer"
+              >
+                <Wrench className="w-3 h-3 text-ink-secondary" />
+                <span>{tr('Auto-Fix Outlines', 'إصلاح تلقائي')}</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {lastAutoFixReport && (
-          <div className="px-3 py-2 rounded-none bg-accent-primary/[0.08] border border-accent-primary/25 text-[11px] text-ink-primary flex items-center justify-between gap-2">
-            <span>
+          <div
+            data-testid="qa-autofix-report-banner"
+            className="px-3 py-2 rounded-none bg-accent-primary/[0.08] border border-accent-primary/25 text-[11px] text-ink-primary flex flex-wrap items-center justify-between gap-2"
+          >
+            <span className="tabular-nums min-w-0 flex-1">
               {tr(
-                `Auto-fixed ${lastAutoFixReport.fixedGlyphCount} glyph(s) (winding: ${lastAutoFixReport.windingFixedCount}, closed: ${lastAutoFixReport.closedContoursCount}, extrema: +${lastAutoFixReport.extremaAddedCount ?? 0}, overlaps: ${lastAutoFixReport.overlapsRemovedCount ?? 0}, anchors: +${lastAutoFixReport.anchorsAddedCount ?? 0}).`,
-                `تم إصلاح ${lastAutoFixReport.fixedGlyphCount} محرفاً تلقائياً (اتجاهات: ${lastAutoFixReport.windingFixedCount}، أقطاب: +${lastAutoFixReport.extremaAddedCount ?? 0}، تداخلات: ${lastAutoFixReport.overlapsRemovedCount ?? 0}، مرتكزات: +${lastAutoFixReport.anchorsAddedCount ?? 0}).`,
+                `Auto-fixed ${lastAutoFixReport.fixedGlyphCount} glyph(s) (winding: ${lastAutoFixReport.windingFixedCount}, closed: ${lastAutoFixReport.closedContoursCount}, extrema: +${lastAutoFixReport.extremaAddedCount ?? 0}, overlaps: ${lastAutoFixReport.overlapsRemovedCount ?? 0}, anchors: +${lastAutoFixReport.anchorsAddedCount ?? 0}${(lastAutoFixReport.joiningAlignedCount ?? 0) > 0 ? `, joining: ${lastAutoFixReport.joiningAlignedCount}` : ''}).`,
+                `تم إصلاح ${lastAutoFixReport.fixedGlyphCount} محرفاً تلقائياً (اتجاهات: ${lastAutoFixReport.windingFixedCount}، أقطاب: +${lastAutoFixReport.extremaAddedCount ?? 0}، تداخلات: ${lastAutoFixReport.overlapsRemovedCount ?? 0}، مرتكزات: +${lastAutoFixReport.anchorsAddedCount ?? 0}${(lastAutoFixReport.joiningAlignedCount ?? 0) > 0 ? `، اتصال: ${lastAutoFixReport.joiningAlignedCount}` : ''}).`,
               )}
             </span>
-            <button
-              type="button"
-              onClick={onDismissAutoFixReport}
-              className="text-ink-secondary hover:text-white cursor-pointer"
-              aria-label={tr('Dismiss', 'إغلاق')}
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {canUndoAutoFix && onUndoBatchAutoFix && (
+                <button
+                  type="button"
+                  data-testid="qa-undo-autofix-btn"
+                  onClick={onUndoBatchAutoFix}
+                  className="studio-btn h-6 px-2 text-[10.5px] font-medium rounded-none flex items-center gap-1 cursor-pointer"
+                >
+                  <ArrowCounterClockwise className="w-3 h-3 text-accent-soft" />
+                  <span>{tr('Undo Auto-Fix', 'تراجع عن الإصلاح')}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onDismissAutoFixReport}
+                className="text-ink-secondary hover:text-white cursor-pointer"
+                aria-label={tr('Dismiss', 'إغلاق')}
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         )}
       </div>

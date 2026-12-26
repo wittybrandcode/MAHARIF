@@ -13,7 +13,7 @@ export const typographyDictionary = defineDictionary({
   rightSideBearing: { en: 'Right Sidebearing (RSB)', ar: 'الهامش الأيمن (RSB)' },
   sideBearings: { en: 'Sidebearings', ar: 'الهوامش الجانبية' },
   kashida: { en: 'Kashida', ar: 'الكشيدة' },
-  anchors: { en: 'Anchors', ar: 'المراسي' },
+  anchors: { en: 'Anchors', ar: 'المرتكزات' },
   kerning: { en: 'Kerning', ar: 'التقارب' },
   counters: { en: 'Counters', ar: 'التجويفات' },
   winding: { en: 'Winding', ar: 'الالتفاف' },

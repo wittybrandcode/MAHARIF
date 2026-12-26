@@ -5,6 +5,7 @@ export {
   type FontGlyphMatchMethod,
   type FontImportAudit,
   type FontImportProjectOptions,
+  type ImportedShapingRules,
   type MatchedFontGlyph,
   type MissingStudioSlot,
   type MissingStudioSlotReason,
@@ -12,6 +13,11 @@ export {
   type SkippedSourceGlyphGroup,
   type SkippedSourceGlyphSample,
 } from './fontImport/fontImportTypes';
+
+export {
+  type ImportedGlyphAnchor,
+  type ImportedGposSummary,
+} from './fontImport/gposAnchorExtractor';
 
 export {
   computeCoverageTemplateAudit,

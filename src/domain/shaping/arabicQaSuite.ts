@@ -217,7 +217,7 @@ export function runArabicQaSuite(
               severity: 'warning',
               glyphId: mk.glyph.id,
               messageEn: `Diacritic "${mk.glyph.productionName}" is not anchored onto "${tok.expectedProductionName}".`,
-              messageAr: `الحركة "${mk.glyph.productionName}" غير مربوطة بمرساة على "${tok.expectedProductionName}".`,
+              messageAr: `الحركة "${mk.glyph.productionName}" غير مربوطة بمرتكز على "${tok.expectedProductionName}".`,
             });
           }
         }

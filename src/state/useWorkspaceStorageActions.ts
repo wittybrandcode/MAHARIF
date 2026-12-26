@@ -21,6 +21,7 @@ import type {
   ProjectRepository,
   SnapshotPruneSummary,
 } from '../persistence/projectRepository';
+import { downloadTextFile } from '../services/fileDownloadService';
 import { useStudioPreferences } from './StudioPreferencesContext';
 import { trStore, type StudioToast } from './storeUtils';
 
@@ -37,16 +38,7 @@ interface UseWorkspaceStorageActionsParams {
 }
 
 function triggerJsonFileDownload(filename: string, content: string): void {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  downloadTextFile(content, filename, 'application/json;charset=utf-8');
 }
 
 export interface WorkspaceBackupExportSummary {

@@ -198,13 +198,15 @@ export function runArabicShapingAndAnchorRules(ctx: ValidationRuleContext): Vali
           muteKey: `ARABIC_CURSIVE_CONTINUITY_MISMATCH:${g.id}`,
           glyphId: g.id,
           productionName: g.productionName,
+          fixAction: 'align_arabic_joining_height',
+          fixLabel: tr('Align Joining Height', 'توحيد ارتفاع الاتصال'),
           message: tr(
             `Cursive "${badAnchor.anchorClass}" anchor on "${g.productionName}" (y=${Math.round(badAnchor.y)}) deviates from the joining line median (y=${Math.round(medianY)}).`,
-            `مرساة الاتصال "${badAnchor.anchorClass}" في "${g.productionName}" (y=${Math.round(badAnchor.y)}) تنحرف عن متوسط خط الاتصال (y=${Math.round(medianY)}).`,
+            `مرتكز الاتصال "${badAnchor.anchorClass}" في "${g.productionName}" (y=${Math.round(badAnchor.y)}) تنحرف عن متوسط خط الاتصال (y=${Math.round(medianY)}).`,
           ),
           remediation: tr(
             'Align entry/exit anchors across joining Arabic forms so cursive connections remain seamless without vertical stair-steps.',
-            'حاذِ مراسي الدخول والخروج في الأشكال المتصلة حتى يتصل الخط العربي بسلاسة دون انكسار رأسي.',
+            'حاذِ مرتكزات الدخول والخروج في الأشكال المتصلة حتى يتصل الخط العربي بسلاسة دون انكسار رأسي.',
           ),
         });
       }
@@ -223,6 +225,8 @@ export function runArabicShapingAndAnchorRules(ctx: ValidationRuleContext): Vali
           muteKey: `ARABIC_CURSIVE_CONTINUITY_MISMATCH:${g.id}`,
           glyphId: g.id,
           productionName: g.productionName,
+          fixAction: 'align_arabic_joining_height',
+          fixLabel: tr('Align Joining Height', 'توحيد ارتفاع الاتصال'),
           message: tr(
             `Joining form "${g.productionName}" vertical range (${Math.round(b.minY)}..${Math.round(b.maxY)} u) does not intersect the Kashida joining band (${Math.round(tatweelBounds.minY)}..${Math.round(tatweelBounds.maxY)} u).`,
             `النطاق الرأسي للشكل المتصل "${g.productionName}" (${Math.round(b.minY)}..${Math.round(b.maxY)} u) لا يلتقي مع شريط اتصال الكشيدة (${Math.round(tatweelBounds.minY)}..${Math.round(tatweelBounds.maxY)} u).`,
@@ -254,14 +258,14 @@ export function runArabicShapingAndAnchorRules(ctx: ValidationRuleContext): Vali
         glyphId: mark.id,
         productionName: mark.productionName,
         fixAction: 'auto_place_anchors',
-        fixLabel: tr('Auto-Place Anchor', 'توزيع المرساة تلقائياً'),
+        fixLabel: tr('Auto-Place Anchor', 'توزيع المرتكز تلقائياً'),
         message: tr(
           `Diacritic "${mark.productionName}" (${mark.transliteration}) lacks a mark_top / mark_bottom anchor.`,
-          `الحركة "${mark.productionName}" (${mark.arabicName}) تفتقر إلى مرساة ربط (mark_top / mark_bottom).`,
+          `الحركة "${mark.productionName}" (${mark.arabicName}) تفتقر إلى مرتكز ربط (mark_top / mark_bottom).`,
         ),
         remediation: tr(
           'Place a mark_top or mark_bottom anchor so GPOS mark positioning attaches this diacritic accurately.',
-          'أضف مرساة mark_top أو mark_bottom لربط الحركة فوق الحرف أو تحته بدقة عبر GPOS.',
+          'أضف مرتكز mark_top أو mark_bottom لربط الحركة فوق الحرف أو تحته بدقة عبر GPOS.',
         ),
       });
     }
@@ -282,14 +286,14 @@ export function runArabicShapingAndAnchorRules(ctx: ValidationRuleContext): Vali
         glyphId: base.id,
         productionName: base.productionName,
         fixAction: 'auto_place_anchors',
-        fixLabel: tr('Auto-Place Anchors', 'توزيع المراسي تلقائياً'),
+        fixLabel: tr('Auto-Place Anchors', 'توزيع المرتكزات تلقائياً'),
         message: tr(
           `Base letter "${base.productionName}" (${base.baseChar}) has no top/bottom mark attachment anchors.`,
-          `الحرف الأساسي "${base.productionName}" (${base.baseChar}) يفتقر إلى مراسي التشكيل top / bottom.`,
+          `الحرف الأساسي "${base.productionName}" (${base.baseChar}) يفتقر إلى مرتكزات التشكيل top / bottom.`,
         ),
         remediation: tr(
           'Auto-place or fine-tune top and bottom anchors so vowels center cleanly above and below this letter.',
-          'وزّع مراسي top و bottom تلقائياً أو اضبطها يدوياً لتتموضع الحركات بدقة فوق الحرف وتحته.',
+          'وزّع مرتكزات top و bottom تلقائياً أو اضبطها يدوياً لتتموضع الحركات بدقة فوق الحرف وتحته.',
         ),
       });
     }
@@ -313,14 +317,14 @@ export function runArabicShapingAndAnchorRules(ctx: ValidationRuleContext): Vali
         glyphId: shadda.id,
         productionName: shadda.productionName,
         fixAction: 'auto_place_anchors',
-        fixLabel: tr('Add mkmk Anchor', 'إضافة مرساة الشدة'),
+        fixLabel: tr('Add mkmk Anchor', 'إضافة مرتكز الشدة'),
         message: tr(
           `Shadda ("${shadda.productionName}") is missing a "top" anchor for Mark-to-Mark (mkmk) vowel stacking.`,
-          `الشدة ("${shadda.productionName}") تفتقر إلى مرساة "top" اللازمة لتكديس الحركات فوق الشدة (mkmk).`,
+          `الشدة ("${shadda.productionName}") تفتقر إلى مرتكز "top" اللازمة لتكديس الحركات فوق الشدة (mkmk).`,
         ),
         remediation: tr(
           'Add a "top" anchor above Shadda so Fatha/Damma/Kasra stack cleanly without colliding with Shadda.',
-          'أضف مرساة "top" أعلى الشدة حتى تتموضع الفتحة والضمة والكسرة فوقها دون تداخل.',
+          'أضف مرتكز "top" أعلى الشدة حتى تتموضع الفتحة والضمة والكسرة فوقها دون تداخل.',
         ),
       });
     }

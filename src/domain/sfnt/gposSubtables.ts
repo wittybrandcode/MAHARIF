@@ -33,39 +33,13 @@ export interface CompiledVariableKernPair extends CompiledKernPair {
   variation?: GposVariationIndex | null;
 }
 
-export function buildPairPosFormat1Subtable(
-  pairs: CompiledVariableKernPair[],
-  options: { keepZeroValues?: boolean } = {},
+const MAX_SAFE_SUBTABLE_BYTES = 60000;
+
+function serializePairPosFormat1Chunk(
+  firstGlyphs: number[],
+  byFirst: Map<number, Map<number, { value: number; variation: GposVariationIndex | null }>>,
+  hasAnyVariation: boolean,
 ): Uint8Array | null {
-  const keepZeroValues = options.keepZeroValues ?? false;
-  const byFirst = new Map<
-    number,
-    Map<number, { value: number; variation: GposVariationIndex | null }>
-  >();
-
-  let hasAnyVariation = false;
-  for (const p of pairs) {
-    const variation = p.variation ?? null;
-    if (
-      (!keepZeroValues && p.value === 0 && !variation) ||
-      p.rightGlyphId <= 0 ||
-      p.leftGlyphId <= 0
-    ) {
-      continue;
-    }
-    if (variation) hasAnyVariation = true;
-    let secondMap = byFirst.get(p.rightGlyphId);
-    if (!secondMap) {
-      secondMap = new Map();
-      byFirst.set(p.rightGlyphId, secondMap);
-    }
-    secondMap.set(p.leftGlyphId, {
-      value: Math.max(-2000, Math.min(2000, Math.round(p.value))),
-      variation,
-    });
-  }
-
-  const firstGlyphs = Array.from(byFirst.keys()).sort((a, b) => a - b);
   if (firstGlyphs.length === 0) return null;
 
   const coverageBytes = buildCoverageFormat1(firstGlyphs);
@@ -91,6 +65,10 @@ export function buildPairPosFormat1Subtable(
     for (const buf of pairSetBuffers) {
       pairSetOffsets.push(running);
       running += buf.length;
+    }
+
+    if (running > 0xffff) {
+      return null;
     }
 
     const w = new BinaryWriter(running);
@@ -120,11 +98,9 @@ export function buildPairPosFormat1Subtable(
   const pairSetOffsets: number[] = [];
   for (const entries of sortedSecondsByFirst) {
     pairSetOffsets.push(running);
-    // PairSet: pairValueCount(2) + entries * (secondGlyph(2) + xAdvance(2) + xAdvDeviceOffset(2))
     running += 2 + entries.length * 6;
   }
 
-  // Deduplicate VariationIndex tables appended right after all PairSets
   const varIndexOffsetByKey = new Map<string, number>();
   const varIndexBuffers: Uint8Array[] = [];
   const getVarIndexAbsOffset = (v: GposVariationIndex | null): number => {
@@ -141,7 +117,6 @@ export function buildPairPosFormat1Subtable(
     return off;
   };
 
-  // Pre-register offsets so we know exact total size and write PairSet-relative uint16 offsets
   const pairSetBuffers: Uint8Array[] = [];
   for (let idx = 0; idx < sortedSecondsByFirst.length; idx += 1) {
     const entries = sortedSecondsByFirst[idx];
@@ -159,11 +134,7 @@ export function buildPairPosFormat1Subtable(
   }
 
   if (running > 0xffff) {
-    // Safety fallback to static if uint16 subtable limit would ever overflow
-    return buildPairPosFormat1Subtable(
-      pairs.map((p) => ({ rightGlyphId: p.rightGlyphId, leftGlyphId: p.leftGlyphId, value: p.value })),
-      options,
-    );
+    return null;
   }
 
   const w = new BinaryWriter(running);
@@ -183,6 +154,130 @@ export function buildPairPosFormat1Subtable(
     w.writeBytes(vBuf);
   }
   return w.toUint8Array();
+}
+
+/**
+ * Builds one or more OpenType GPOS `PairPosFormat1` subtables, automatically chunking
+ * `firstGlyphs` into multiple subtables whenever a single subtable would exceed the
+ * 16-bit `Offset16` limit (65,535 bytes).
+ */
+export function buildPairPosFormat1Subtables(
+  pairs: CompiledVariableKernPair[],
+  options: { keepZeroValues?: boolean; maxSubtableBytes?: number } = {},
+): Uint8Array[] {
+  const keepZeroValues = options.keepZeroValues ?? false;
+  const maxBytes = Math.min(0xfff0, Math.max(256, options.maxSubtableBytes ?? MAX_SAFE_SUBTABLE_BYTES));
+  const byFirst = new Map<
+    number,
+    Map<number, { value: number; variation: GposVariationIndex | null }>
+  >();
+
+  let hasAnyVariation = false;
+  for (const p of pairs) {
+    const variation = p.variation ?? null;
+    if (
+      (!keepZeroValues && p.value === 0 && !variation) ||
+      p.rightGlyphId <= 0 ||
+      p.leftGlyphId <= 0
+    ) {
+      continue;
+    }
+    if (variation) hasAnyVariation = true;
+    let secondMap = byFirst.get(p.rightGlyphId);
+    if (!secondMap) {
+      secondMap = new Map();
+      byFirst.set(p.rightGlyphId, secondMap);
+    }
+    secondMap.set(p.leftGlyphId, {
+      value: Math.max(-2000, Math.min(2000, Math.round(p.value))),
+      variation,
+    });
+  }
+
+  const firstGlyphs = Array.from(byFirst.keys()).sort((a, b) => a - b);
+  if (firstGlyphs.length === 0) return [];
+
+  const subtables: Uint8Array[] = [];
+  let chunk: number[] = [];
+  let estimatedBytes = 14; // PairPosFormat1 header (10) + Coverage header (4)
+  const chunkVarKeys = new Set<string>();
+
+  const flushChunk = () => {
+    if (chunk.length === 0) return;
+    let chunkHasVar = false;
+    if (hasAnyVariation) {
+      for (const gid1 of chunk) {
+        for (const rec of byFirst.get(gid1)!.values()) {
+          if (rec.variation) {
+            chunkHasVar = true;
+            break;
+          }
+        }
+        if (chunkHasVar) break;
+      }
+    }
+    let buf = serializePairPosFormat1Chunk(chunk, byFirst, chunkHasVar);
+    if (!buf && chunkHasVar) {
+      // Fallback to static for this chunk if VariationIndex pool pushed over 65535
+      buf = serializePairPosFormat1Chunk(chunk, byFirst, false);
+    }
+    if (!buf && chunk.length > 1) {
+      // Bisect recursively if a conservative estimate still exceeded 65535
+      const mid = Math.floor(chunk.length / 2);
+      const leftPart = chunk.slice(0, mid);
+      const rightPart = chunk.slice(mid);
+      chunk = leftPart;
+      flushChunk();
+      chunk = rightPart;
+      flushChunk();
+      return;
+    }
+    if (buf) {
+      subtables.push(buf);
+    }
+    chunk = [];
+    estimatedBytes = 14;
+    chunkVarKeys.clear();
+  };
+
+  for (const gid1 of firstGlyphs) {
+    const secondMap = byFirst.get(gid1)!;
+    const entryStride = hasAnyVariation ? 6 : 4;
+    let extraVarBytes = 0;
+    if (hasAnyVariation) {
+      for (const rec of secondMap.values()) {
+        if (rec.variation) {
+          const vk = `${rec.variation.outerIndex}:${rec.variation.innerIndex}`;
+          if (!chunkVarKeys.has(vk)) extraVarBytes += 6;
+        }
+      }
+    }
+    // Each firstGlyph adds: 2 (pairSetOffset) + 2 (coverage glyph) + 2 (pairValueCount) + count * stride
+    const glyphContribution = 6 + secondMap.size * entryStride + extraVarBytes;
+    if (chunk.length > 0 && estimatedBytes + glyphContribution > maxBytes) {
+      flushChunk();
+    }
+    chunk.push(gid1);
+    estimatedBytes += glyphContribution;
+    if (hasAnyVariation) {
+      for (const rec of secondMap.values()) {
+        if (rec.variation) {
+          chunkVarKeys.add(`${rec.variation.outerIndex}:${rec.variation.innerIndex}`);
+        }
+      }
+    }
+  }
+  flushChunk();
+
+  return subtables;
+}
+
+export function buildPairPosFormat1Subtable(
+  pairs: CompiledVariableKernPair[],
+  options: { keepZeroValues?: boolean } = {},
+): Uint8Array | null {
+  const subs = buildPairPosFormat1Subtables(pairs, options);
+  return subs[0] ?? null;
 }
 
 export interface PairPosFormat2Result {
@@ -539,6 +634,167 @@ export function buildMarkToAnchorSubtable(
     subtable: w.toUint8Array(),
     markCount: sortedMarks.length,
     baseCount: sortedBases.length,
+    variableAnchorCount,
+  };
+}
+
+export interface MarkToLigatureSubtableResult {
+  subtable: Uint8Array;
+  markCount: number;
+  ligatureCount: number;
+  totalComponentCount: number;
+  variableAnchorCount: number;
+}
+
+/**
+ * Binary writer for OpenType GPOS LookupType 5 (`mark`: MarkToLigature / MarkLigPosFormat1).
+ * Emits an independent `ComponentRecord` per logical ligature component (e.g. component 0 = Lam,
+ * component 1 = Alef in `lam_alef`) so marks on distinct components position accurately in
+ * HarfBuzz, DirectWrite, CoreText, and Adobe InDesign.
+ */
+export function buildMarkToLigatureSubtable(
+  markEntries: Array<{
+    glyphId: number;
+    anchorClass: number;
+    anchor: Anchor;
+    variation?: VariableAnchorVariations | null;
+  }>,
+  ligatureEntries: Array<{
+    glyphId: number;
+    components: Array<
+      Map<number, { anchor: Anchor; variation?: VariableAnchorVariations | null }>
+    >;
+  }>,
+  classCount: number,
+): MarkToLigatureSubtableResult | null {
+  const validLigatures = ligatureEntries
+    .filter((entry) => entry.glyphId > 0 && entry.components.length > 0)
+    .sort((a, b) => a.glyphId - b.glyphId);
+  if (markEntries.length === 0 || validLigatures.length === 0 || classCount === 0) {
+    return null;
+  }
+
+  const sortedMarks = [...markEntries].sort((a, b) => a.glyphId - b.glyphId);
+  const markCoverage = buildCoverageFormat1(sortedMarks.map((m) => m.glyphId));
+  const ligatureCoverage = buildCoverageFormat1(validLigatures.map((l) => l.glyphId));
+
+  let variableAnchorCount = 0;
+
+  // Build MarkArray (anchor offsets relative to start of MarkArray)
+  const markHeaderLen = 2 + sortedMarks.length * 4;
+  const markAnchors: Uint8Array[] = [];
+  const markAnchorOffsets: number[] = [];
+  let markPos = markHeaderLen;
+  for (const m of sortedMarks) {
+    if (m.variation?.xVarIndex || m.variation?.yVarIndex) {
+      variableAnchorCount += 1;
+    }
+    const ab = buildAnchorTableWithVariation(m.anchor.x, m.anchor.y, m.variation);
+    markAnchorOffsets.push(markPos);
+    markAnchors.push(ab);
+    markPos += ab.length;
+  }
+  const markArrayW = new BinaryWriter(markPos);
+  markArrayW.writeUint16(sortedMarks.length);
+  for (let i = 0; i < sortedMarks.length; i += 1) {
+    markArrayW.writeUint16(sortedMarks[i].anchorClass);
+    markArrayW.writeUint16(markAnchorOffsets[i]);
+  }
+  for (const ab of markAnchors) {
+    markArrayW.writeBytes(ab);
+  }
+  const markArrayBytes = markArrayW.toUint8Array();
+
+  // Build each LigatureAttach table (anchor offsets relative to start of LigatureAttach)
+  let totalComponentCount = 0;
+  const ligAttachBuffers: Uint8Array[] = [];
+  for (const lig of validLigatures) {
+    const compCount = lig.components.length;
+    totalComponentCount += compCount;
+    const attachHeaderLen = 2 + compCount * classCount * 2;
+    const anchorPayloads: Uint8Array[] = [];
+    const compOffsets: number[][] = [];
+    let attachPos = attachHeaderLen;
+
+    for (let compIdx = 0; compIdx < compCount; compIdx += 1) {
+      const compMap = lig.components[compIdx];
+      const rowOffsets: number[] = [];
+      for (let cls = 0; cls < classCount; cls += 1) {
+        const entry = compMap.get(cls);
+        if (entry) {
+          if (entry.variation?.xVarIndex || entry.variation?.yVarIndex) {
+            variableAnchorCount += 1;
+          }
+          const ab = buildAnchorTableWithVariation(entry.anchor.x, entry.anchor.y, entry.variation);
+          rowOffsets.push(attachPos);
+          anchorPayloads.push(ab);
+          attachPos += ab.length;
+        } else {
+          rowOffsets.push(0);
+        }
+      }
+      compOffsets.push(rowOffsets);
+    }
+
+    const attachW = new BinaryWriter(attachPos);
+    attachW.writeUint16(compCount);
+    for (const row of compOffsets) {
+      for (const off of row) {
+        attachW.writeUint16(off);
+      }
+    }
+    for (const ab of anchorPayloads) {
+      attachW.writeBytes(ab);
+    }
+    ligAttachBuffers.push(attachW.toUint8Array());
+  }
+
+  // Build LigatureArray (ligatureAttachOffsets relative to start of LigatureArray)
+  const ligArrayHeaderLen = 2 + ligAttachBuffers.length * 2;
+  let ligArrayPos = ligArrayHeaderLen;
+  const ligAttachOffsets: number[] = [];
+  for (const buf of ligAttachBuffers) {
+    ligAttachOffsets.push(ligArrayPos);
+    ligArrayPos += buf.length;
+  }
+  const ligArrayW = new BinaryWriter(ligArrayPos);
+  ligArrayW.writeUint16(ligAttachBuffers.length);
+  for (const off of ligAttachOffsets) {
+    ligArrayW.writeUint16(off);
+  }
+  for (const buf of ligAttachBuffers) {
+    ligArrayW.writeBytes(buf);
+  }
+  const ligArrayBytes = ligArrayW.toUint8Array();
+
+  const headerSize = 12;
+  const markCovOff = headerSize;
+  const ligCovOff = markCovOff + markCoverage.length;
+  const markArrOff = ligCovOff + ligatureCoverage.length;
+  const ligArrOff = markArrOff + markArrayBytes.length;
+
+  const totalLen = ligArrOff + ligArrayBytes.length;
+  if (totalLen > 0xffff) {
+    return null;
+  }
+
+  const w = new BinaryWriter(totalLen);
+  w.writeUint16(1); // posFormat = 1
+  w.writeUint16(markCovOff);
+  w.writeUint16(ligCovOff);
+  w.writeUint16(classCount);
+  w.writeUint16(markArrOff);
+  w.writeUint16(ligArrOff);
+  w.writeBytes(markCoverage);
+  w.writeBytes(ligatureCoverage);
+  w.writeBytes(markArrayBytes);
+  w.writeBytes(ligArrayBytes);
+
+  return {
+    subtable: w.toUint8Array(),
+    markCount: sortedMarks.length,
+    ligatureCount: validLigatures.length,
+    totalComponentCount,
     variableAnchorCount,
   };
 }

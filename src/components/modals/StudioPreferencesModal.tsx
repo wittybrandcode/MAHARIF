@@ -1,24 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowCounterClockwise,
+  BuildingOffice,
+  DownloadSimple,
   FloppyDiskBack,
   HardDrives,
   Keyboard,
   PenNib,
   SlidersHorizontal,
+  Translate,
   X,
 } from '@phosphor-icons/react';
 import {
   AUTOSAVE_DEBOUNCE_OPTIONS,
   AUTO_SNAPSHOT_INTERVAL_OPTIONS,
-  CANVAS_HANDLE_SIZE_OPTIONS,
-  DEFAULT_GRID_SPACING_OPTIONS,
   MAX_SNAPSHOTS_OPTIONS,
   UI_DENSITY_OPTIONS,
   type AutosaveDebounceOption,
   type AutoSnapshotIntervalOption,
-  type CanvasHandleSize,
-  type DefaultGridSpacingOption,
   type MaxSnapshotsOption,
   type PreferencesSectionId,
   type UiDensityMode,
@@ -30,6 +29,12 @@ import { StudioCheckbox } from '../ui/StudioCheckbox';
 import { StudioModal } from '../ui/StudioModal';
 import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
 import { PreferencesAdvancedSection } from './preferences/PreferencesAdvancedSection';
+import { PreferencesCanvasSection } from './preferences/PreferencesCanvasSection';
+import {
+  PreferencesExportSection,
+  PreferencesPreviewSection,
+} from './preferences/PreferencesExportPreviewSection';
+import { PreferencesFoundrySection } from './preferences/PreferencesFoundrySection';
 import { PreferencesStorageSection } from './preferences/PreferencesStorageSection';
 
 export type PreferencesModalTabId = PreferencesSectionId | 'storage';
@@ -53,19 +58,43 @@ interface SidebarSectionMeta {
 const PREF_SECTIONS: readonly SidebarSectionMeta[] = [
   {
     id: 'general',
-    labelEn: 'General',
-    labelAr: 'عام',
-    descEn: 'Startup behavior, tooltips, interface density, and safety prompts.',
-    descAr: 'سلوك بدء التشغيل، التلميحات، كثافة الواجهة، وتأكيدات الأمان.',
+    labelEn: 'General & Access',
+    labelAr: 'عام وسهولة الوصول',
+    descEn: 'Interface language, density, motion preferences, and top-bar shortcuts.',
+    descAr: 'لغة الواجهة، الكثافة، تقليل الحركة، وإظهار الوصول السريع في الشريط العلوي.',
     icon: SlidersHorizontal,
   },
   {
+    id: 'foundry',
+    labelEn: 'Foundry Profiles',
+    labelAr: 'بروفايلات المسبك',
+    descEn: 'Save multiple designer, foundry, Vendor ID, and license profiles for New Projects & Export.',
+    descAr: 'احفظ عدة بروفايلات للمصمم والمسبك ومعرّف المسبك والترخيص للاختيار بينها عند الإنشاء أو التصدير.',
+    icon: BuildingOffice,
+  },
+  {
     id: 'canvas',
-    labelEn: 'Canvas & Drawing',
-    labelAr: 'مساحة الرسم',
-    descEn: '3-tier arrow nudge steps, Bezier handle sizing, zoom wheel, and default grid.',
-    descAr: 'مسافات التحريك بالأسهم، حجم مقابض بيزييه، عجلة التكبير، والشبكة الافتراضية.',
+    labelEn: 'Canvas & Geometry',
+    labelAr: 'مساحة الرسم والهندسة',
+    descEn: 'Nudge steps, integer rounding, snap tolerance, path direction warnings, and Arabic neighbors.',
+    descAr: 'التحريك بالأسهم، تقريب الإحداثيات، حساسية الالتقاط، أسهم اتجاه المسار، والحروف المجاورة.',
     icon: PenNib,
+  },
+  {
+    id: 'export',
+    labelEn: 'Export & Quality',
+    labelAr: 'التصدير والجودة',
+    descEn: 'Preferred delivery formats, default overlap removal, and commercial quality-audit rules.',
+    descAr: 'صيغ التصدير المفضلة، دمج التداخلات الافتراضي، وقواعد مدقق الجودة التجارية قبل التصدير.',
+    icon: DownloadSimple,
+  },
+  {
+    id: 'preview',
+    labelEn: 'Arabic Preview',
+    labelAr: 'المعاينة العربية',
+    descEn: 'Custom Arabic proof sentence, default optical size, and initial OpenType shaping features.',
+    descAr: 'جملة المعاينة العربية المخصصة، الحجم الافتراضي للعرض، وميزات OpenType المفعّلة تلقائياً.',
+    icon: Translate,
   },
   {
     id: 'persistence',
@@ -79,7 +108,7 @@ const PREF_SECTIONS: readonly SidebarSectionMeta[] = [
     id: 'storage',
     labelEn: 'Storage & Backup',
     labelAr: 'التخزين والنسخ الاحتياطي',
-    descEn: 'Monitor local quota, request persistent storage, prune snapshots, and export/restore full workspace backups.',
+    descEn: 'Monitor local quota, request persistent storage, prune snapshots, and export/restore full backups.',
     descAr: 'مراقبة المساحة المحلية، تفعيل التخزين الدائم، تنظيف اللقطات، وتصدير/استعادة نسخة احتياطية شاملة.',
     icon: HardDrives,
   },
@@ -122,15 +151,6 @@ export function StudioPreferencesModal({
   const activeMeta =
     PREF_SECTIONS.find((section) => section.id === activeSection) ?? PREF_SECTIONS[0];
 
-  const handleNumericNudge = (
-    field: 'nudgeSmall' | 'nudgeMedium' | 'nudgeLarge',
-    rawValue: string,
-  ) => {
-    const parsed = Number.parseInt(rawValue, 10);
-    if (!Number.isFinite(parsed)) return;
-    updatePreferences({ canvas: { [field]: parsed } });
-  };
-
   return (
     <StudioModal
       open={open}
@@ -140,7 +160,7 @@ export function StudioPreferencesModal({
       ariaLabelledBy="studio-preferences-title"
       testId="studio-preferences-modal"
       overlayClassName="bg-black/75"
-      panelClassName="max-w-[820px] h-[min(640px,88vh)] bg-surface-panel border-line-strong rounded-none shadow-2xl text-ink-primary"
+      panelClassName="max-w-[900px] h-[min(680px,88vh)] bg-surface-panel border-line-strong rounded-none shadow-2xl text-ink-primary"
       header={
         <div className="px-5 py-3 bg-surface-raised border-b border-line-default flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -227,11 +247,11 @@ export function StudioPreferencesModal({
         </>
       }
     >
-      <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
-        {/* Left / Start Navigation Rail */}
+      <div className="flex-1 min-h-0 flex overflow-hidden">
+        {/* Start Navigation Rail */}
         <aside
           aria-label={tr('Preference sections', 'أقسام التفضيلات')}
-          className="md:w-[216px] shrink-0 bg-surface-well border-b md:border-b-0 md:border-e border-line-default p-2 flex md:flex-col gap-1 overflow-x-auto md:overflow-y-auto"
+          className="w-[224px] shrink-0 bg-surface-well border-e border-line-default p-2 flex flex-col gap-1 overflow-y-auto"
         >
           {PREF_SECTIONS.map((section, idx) => {
             const Icon = section.icon;
@@ -244,12 +264,12 @@ export function StudioPreferencesModal({
                 data-testid={`prefs-tab-${section.id}`}
                 aria-current={active ? 'page' : undefined}
                 onClick={() => setActiveSection(section.id)}
-                className={`flex items-center gap-2.5 px-3 py-2 text-start text-xs font-medium rounded-none border transition-colors whitespace-nowrap md:whitespace-normal shrink-0 cursor-pointer ${
+                className={`flex items-center gap-2.5 px-3 py-2 text-start text-xs font-medium rounded-none border transition-colors shrink-0 cursor-pointer ${
                   active
-                    ? `bg-surface-elevated border-line-strong text-ink-bright font-semibold shadow-[inset_0_-2px_0_var(--color-accent-primary)] ${
+                    ? `bg-surface-elevated border-line-strong text-ink-bright font-semibold ${
                         isRtl
-                          ? 'md:shadow-[inset_-2px_0_0_var(--color-accent-primary)]'
-                          : 'md:shadow-[inset_2px_0_0_var(--color-accent-primary)]'
+                          ? 'shadow-[inset_-2px_0_0_var(--color-accent-primary)]'
+                          : 'shadow-[inset_2px_0_0_var(--color-accent-primary)]'
                       }`
                     : 'bg-transparent border-transparent text-ink-secondary hover:bg-surface-hover hover:text-ink-bright'
                 }`}
@@ -260,13 +280,13 @@ export function StudioPreferencesModal({
                     active ? 'text-accent-primary' : 'text-ink-muted'
                   }`}
                 />
-                <span>{tr(section.labelEn, section.labelAr)}</span>
+                <span className="truncate">{tr(section.labelEn, section.labelAr)}</span>
               </button>
             );
           })}
         </aside>
 
-        {/* Right / End Scrollable Settings Pane */}
+        {/* End Scrollable Settings Pane */}
         <div className="flex-1 min-w-0 overflow-y-auto p-5 space-y-5">
           <div className="pb-3 border-b border-line-subtle flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -352,6 +372,52 @@ export function StudioPreferencesModal({
                 <label className="p-3.5 flex items-start justify-between gap-4 cursor-pointer">
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-ink-bright">
+                      {tr('Show App Preferences Button in Top Bar', 'إظهار زر تفضيلات التطبيق في الشريط العلوي')}
+                    </div>
+                    <div className="text-[11px] text-ink-muted mt-0.5">
+                      {tr(
+                        'Keeps quick 1-click access to Studio Preferences next to Project Settings in the desktop header.',
+                        'يوفر وصولاً سريعاً بضغطة واحدة لتفضيلات التطبيق بجانب إعدادات المشروع في الشريط العلوي.',
+                      )}
+                    </div>
+                  </div>
+                  <StudioCheckbox
+                    data-testid="prefs-toggle-topbar-prefs"
+                    checked={preferences.general.showPreferencesInTopBar}
+                    onChange={(e) =>
+                      updatePreferences({
+                        general: { showPreferencesInTopBar: e.target.checked },
+                      })
+                    }
+                  />
+                </label>
+
+                <label className="p-3.5 flex items-start justify-between gap-4 cursor-pointer">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-ink-bright">
+                      {tr('Reduce Motion & Skip Boot Animation', 'تقليل الحركة وتجاوز حركة شاشة البداية')}
+                    </div>
+                    <div className="text-[11px] text-ink-muted mt-0.5">
+                      {tr(
+                        'Disables UI transitions and opens MAHARIF immediately for maximum responsiveness on desktop & Tauri.',
+                        'يعطّل التحريكات والانتقالات ويفتح الاستوديو مباشرة لأعلى استجابة على أجهزة سطح المكتب وبيئة Tauri.',
+                      )}
+                    </div>
+                  </div>
+                  <StudioCheckbox
+                    data-testid="prefs-toggle-reduce-motion"
+                    checked={preferences.general.reduceMotion}
+                    onChange={(e) =>
+                      updatePreferences({
+                        general: { reduceMotion: e.target.checked },
+                      })
+                    }
+                  />
+                </label>
+
+                <label className="p-3.5 flex items-start justify-between gap-4 cursor-pointer">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-ink-bright">
                       {tr('Show Welcome Screen on Startup', 'عرض الشاشة الترحيبية عند بدء التشغيل')}
                     </div>
                     <div className="text-[11px] text-ink-muted mt-0.5">
@@ -398,10 +464,7 @@ export function StudioPreferencesModal({
                 <label className="p-3.5 flex items-start justify-between gap-4 cursor-pointer">
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-ink-bright">
-                      {tr(
-                        'Confirm Before Destructive Actions',
-                        'طلب تأكيد قبل الإجراءات الحساسة',
-                      )}
+                      {tr('Confirm Before Destructive Actions', 'طلب تأكيد قبل الإجراءات الحساسة')}
                     </div>
                     <div className="text-[11px] text-ink-muted mt-0.5">
                       {tr(
@@ -424,214 +487,36 @@ export function StudioPreferencesModal({
             </div>
           )}
 
+          {activeSection === 'foundry' && (
+            <PreferencesFoundrySection
+              preferences={preferences}
+              onUpdate={updatePreferences}
+            />
+          )}
+
           {activeSection === 'canvas' && (
-            <div className="space-y-4">
-              {/* 3-Tier Nudge */}
-              <section className="bg-surface-base border border-line-subtle p-3.5 space-y-3">
-                <div>
-                  <div className="text-xs font-semibold text-ink-bright">
-                    {tr('3-Tier Keyboard Nudge (Font Units)', 'مسافات التحريك بالأسهم (وحدات الخط)')}
-                  </div>
-                  <div className="text-[11px] text-ink-muted mt-0.5">
-                    {tr(
-                      'Controls how far selected nodes, handles, or components move on Arrow keys.',
-                      'يحدد مقدار حركة النقاط أو المقابض أو المكوّنات عند الضغط على مفاتيح الأسهم.',
-                    )}
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <label className="block space-y-1">
-                    <span className="text-[11px] text-ink-secondary flex items-center justify-between">
-                      <span>{tr('Fine (Arrow)', 'دقيق (الأسهم)')}</span>
-                      <span dir="ltr" className="font-mono text-[10px] text-ink-dim">1–50</span>
-                    </span>
-                    <input
-                      type="number"
-                      dir="ltr"
-                      min={1}
-                      max={50}
-                      data-testid="prefs-nudge-small"
-                      value={preferences.canvas.nudgeSmall}
-                      onChange={(e) => handleNumericNudge('nudgeSmall', e.target.value)}
-                      className="w-full h-8 px-2.5 bg-surface-well border border-line-default focus:border-accent-primary focus:outline-none text-xs font-mono tabular-nums text-ink-bright rounded-none"
-                    />
-                  </label>
-                  <label className="block space-y-1">
-                    <span className="text-[11px] text-ink-secondary flex items-center justify-between">
-                      <span>{tr('Medium (Shift+Arrow)', 'متوسط (Shift+أسهم)')}</span>
-                      <span dir="ltr" className="font-mono text-[10px] text-ink-dim">1–200</span>
-                    </span>
-                    <input
-                      type="number"
-                      dir="ltr"
-                      min={1}
-                      max={200}
-                      data-testid="prefs-nudge-medium"
-                      value={preferences.canvas.nudgeMedium}
-                      onChange={(e) => handleNumericNudge('nudgeMedium', e.target.value)}
-                      className="w-full h-8 px-2.5 bg-surface-well border border-line-default focus:border-accent-primary focus:outline-none text-xs font-mono tabular-nums text-ink-bright rounded-none"
-                    />
-                  </label>
-                  <label className="block space-y-1">
-                    <span className="text-[11px] text-ink-secondary flex items-center justify-between">
-                      <span>{tr('Large (Alt+Arrow)', 'كبير (Alt+أسهم)')}</span>
-                      <span dir="ltr" className="font-mono text-[10px] text-ink-dim">5–500</span>
-                    </span>
-                    <input
-                      type="number"
-                      dir="ltr"
-                      min={5}
-                      max={500}
-                      data-testid="prefs-nudge-large"
-                      value={preferences.canvas.nudgeLarge}
-                      onChange={(e) => handleNumericNudge('nudgeLarge', e.target.value)}
-                      className="w-full h-8 px-2.5 bg-surface-well border border-line-default focus:border-accent-primary focus:outline-none text-xs font-mono tabular-nums text-ink-bright rounded-none"
-                    />
-                  </label>
-                </div>
-              </section>
+            <PreferencesCanvasSection
+              preferences={preferences}
+              onUpdate={updatePreferences}
+            />
+          )}
 
-              {/* Bezier Node & Handle Size */}
-              <div className="bg-surface-base border border-line-subtle p-3.5 flex items-center justify-between gap-4 flex-wrap">
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold text-ink-bright">
-                    {tr('Bezier Node & Handle Size', 'حجم نقاط ومقابض بيزييه')}
-                  </div>
-                  <div className="text-[11px] text-ink-muted mt-0.5">
-                    {tr(
-                      'Scales on-curve nodes and off-curve control handles in real time.',
-                      'يكبّر أو يصغّر نقاط المسار ومقابض التحكم على لوحة الرسم مباشرة.',
-                    )}
-                  </div>
-                </div>
-                <StudioSegmentedControl<CanvasHandleSize>
-                  ariaLabel={tr('Bezier Node & Handle Size', 'حجم نقاط ومقابض بيزييه')}
-                  size="sm"
-                  value={preferences.canvas.handleSize}
-                  onChange={(handleSize) => updatePreferences({ canvas: { handleSize } })}
-                  options={CANVAS_HANDLE_SIZE_OPTIONS.map((size) => ({
-                    value: size,
-                    label:
-                      size === 'compact'
-                        ? tr('Compact', 'صغير')
-                        : size === 'large'
-                          ? tr('Large', 'كبير')
-                          : tr('Standard', 'قياسي'),
-                    testId: `prefs-handle-size-${size}`,
-                  }))}
-                />
-              </div>
+          {activeSection === 'export' && (
+            <PreferencesExportSection
+              preferences={preferences}
+              onUpdate={updatePreferences}
+            />
+          )}
 
-              {/* Default New-Project Grid Spacing */}
-              <div className="bg-surface-base border border-line-subtle p-3.5 flex items-center justify-between gap-4 flex-wrap">
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold text-ink-bright">
-                    {tr('Default Grid Spacing (New Projects)', 'تباعد الشبكة الافتراضي (للمشاريع الجديدة)')}
-                  </div>
-                  <div className="text-[11px] text-ink-muted mt-0.5">
-                    {tr(
-                      'Initial font-unit grid step applied when creating a new typeface project.',
-                      'خطوة الشبكة الأولية بوحدات الخط عند إنشاء مشروع خط جديد.',
-                    )}
-                  </div>
-                </div>
-                <StudioSegmentedControl<string>
-                  ariaLabel={tr('Default Grid Spacing', 'تباعد الشبكة الافتراضي')}
-                  size="sm"
-                  dir="ltr"
-                  value={String(preferences.canvas.defaultGridSpacing)}
-                  onChange={(val) =>
-                    updatePreferences({
-                      canvas: {
-                        defaultGridSpacing: Number(val) as DefaultGridSpacingOption,
-                      },
-                    })
-                  }
-                  options={DEFAULT_GRID_SPACING_OPTIONS.map((step) => ({
-                    value: String(step),
-                    label: `${step}u`,
-                    testId: `prefs-grid-spacing-${step}`,
-                  }))}
-                />
-              </div>
-
-              {/* Canvas Behavior Toggles */}
-              <div className="bg-surface-base border border-line-subtle divide-y divide-line-subtle/60">
-                <label className="p-3.5 flex items-start justify-between gap-4 cursor-pointer">
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-ink-bright">
-                      {tr('Show Live Node Coordinates on Drag', 'إظهار إحداثيات النقطة أثناء السحب')}
-                    </div>
-                    <div className="text-[11px] text-ink-muted mt-0.5">
-                      {tr(
-                        'Displays a floating (X, Y) font-unit readout badge next to active nodes while dragging.',
-                        'يعرض شارة إحداثيات (X, Y) مباشرة بجانب النقطة أو المقبض أثناء التحريك.',
-                      )}
-                    </div>
-                  </div>
-                  <StudioCheckbox
-                    data-testid="prefs-toggle-drag-coords"
-                    checked={preferences.canvas.showNodeCoordinatesOnDrag}
-                    onChange={(e) =>
-                      updatePreferences({
-                        canvas: { showNodeCoordinatesOnDrag: e.target.checked },
-                      })
-                    }
-                  />
-                </label>
-
-                <label className="p-3.5 flex items-start justify-between gap-4 cursor-pointer">
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-ink-bright">
-                      {tr('Invert Mouse Wheel Zoom Direction', 'عكس اتجاه التكبير بعجلة الفأرة')}
-                    </div>
-                    <div className="text-[11px] text-ink-muted mt-0.5">
-                      {tr(
-                        'Reverses zoom-in/zoom-out direction when scrolling with Ctrl/Cmd + Wheel.',
-                        'يعكس اتجاه التقريب والتبعيد عند استخدام عجلة الفأرة في مساحة الرسم.',
-                      )}
-                    </div>
-                  </div>
-                  <StudioCheckbox
-                    data-testid="prefs-toggle-invert-wheel"
-                    checked={preferences.canvas.invertWheelZoom}
-                    onChange={(e) =>
-                      updatePreferences({
-                        canvas: { invertWheelZoom: e.target.checked },
-                      })
-                    }
-                  />
-                </label>
-
-                <label className="p-3.5 flex items-start justify-between gap-4 cursor-pointer">
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-ink-bright">
-                      {tr('Enable Grid by Default in New Projects', 'تفعيل الشبكة افتراضياً في المشاريع الجديدة')}
-                    </div>
-                    <div className="text-[11px] text-ink-muted mt-0.5">
-                      {tr(
-                        'Starts newly created font projects with the coordinate grid visible.',
-                        'يبدأ كل مشروع جديد مع إظهار شبكة الإحداثيات تلقائياً.',
-                      )}
-                    </div>
-                  </div>
-                  <StudioCheckbox
-                    data-testid="prefs-toggle-default-grid"
-                    checked={preferences.canvas.defaultShowGrid}
-                    onChange={(e) =>
-                      updatePreferences({
-                        canvas: { defaultShowGrid: e.target.checked },
-                      })
-                    }
-                  />
-                </label>
-              </div>
-            </div>
+          {activeSection === 'preview' && (
+            <PreferencesPreviewSection
+              preferences={preferences}
+              onUpdate={updatePreferences}
+            />
           )}
 
           {activeSection === 'persistence' && (
             <div className="space-y-4">
-              {/* Autosave Debounce */}
               <div className="bg-surface-base border border-line-subtle p-3.5 flex items-center justify-between gap-4 flex-wrap">
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-ink-bright">
@@ -664,7 +549,6 @@ export function StudioPreferencesModal({
                 />
               </div>
 
-              {/* Periodic Auto-Checkpoint */}
               <div className="bg-surface-base border border-line-subtle p-3.5 flex items-center justify-between gap-4 flex-wrap">
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-ink-bright">
@@ -690,16 +574,12 @@ export function StudioPreferencesModal({
                   }
                   options={AUTO_SNAPSHOT_INTERVAL_OPTIONS.map((mins) => ({
                     value: String(mins),
-                    label:
-                      mins === 0
-                        ? tr('Off', 'معطّل')
-                        : tr(`${mins} min`, `${mins} د`),
+                    label: mins === 0 ? tr('Off', 'معطّل') : tr(`${mins} min`, `${mins} د`),
                     testId: `prefs-autosnap-interval-${mins}`,
                   }))}
                 />
               </div>
 
-              {/* Max Snapshots Retention */}
               <div className="bg-surface-base border border-line-subtle p-3.5 flex items-center justify-between gap-4 flex-wrap">
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-ink-bright">
@@ -732,15 +612,11 @@ export function StudioPreferencesModal({
                 />
               </div>
 
-              {/* Auto-Snapshot before Export */}
               <div className="bg-surface-base border border-line-subtle">
                 <label className="p-3.5 flex items-start justify-between gap-4 cursor-pointer">
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-ink-bright">
-                      {tr(
-                        'Create Auto-Snapshot Before Font Export',
-                        'إنشاء لقطة تلقائية قبل تصدير الخط',
-                      )}
+                      {tr('Create Auto-Snapshot Before Font Export', 'إنشاء لقطة تلقائية قبل تصدير الخط')}
                     </div>
                     <div className="text-[11px] text-ink-muted mt-0.5">
                       {tr(

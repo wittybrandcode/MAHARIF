@@ -207,9 +207,7 @@ export const BridgeSyncWorkbench: React.FC<BridgeSyncWorkbenchProps> = ({
         ref={folderInputRef}
         type="file"
         multiple
-        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-        // @ts-ignore webkitdirectory is supported in Chromium/Safari/Firefox
-        webkitdirectory=""
+        {...({ webkitdirectory: '', directory: '' } as React.InputHTMLAttributes<HTMLInputElement>)}
         className="hidden"
         onChange={(e) => {
           if (e.target.files && e.target.files.length > 0) {

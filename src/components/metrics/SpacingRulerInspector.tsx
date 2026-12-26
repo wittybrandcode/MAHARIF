@@ -111,7 +111,7 @@ export function SpacingRulerInspector({
             <span>
               {tr(
                 `Auto-Place Anchors (+${missingRecommendedCount})`,
-                `وضع المراسي تلقائياً (+${missingRecommendedCount})`,
+                `وضع المرتكزات تلقائياً (+${missingRecommendedCount})`,
               )}
             </span>
           </button>

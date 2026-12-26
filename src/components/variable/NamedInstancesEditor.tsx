@@ -21,6 +21,7 @@ import type {
   VariableFontConfig,
 } from '../../domain/variable/variableTypes';
 import { useUiLocale } from '../../i18n/uiLocale';
+import { downloadBytesFile } from '../../services/fileDownloadService';
 
 interface NamedInstancesEditorProps {
   project: FontProject;
@@ -29,17 +30,7 @@ interface NamedInstancesEditorProps {
 }
 
 function triggerBinaryDownload(bytes: Uint8Array, filename: string, mimeType: string) {
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  const blob = new Blob([copy], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadBytesFile(bytes, filename, mimeType);
 }
 
 function getMimeForFormat(format: LocalFontFormat): string {

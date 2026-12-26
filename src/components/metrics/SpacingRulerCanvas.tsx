@@ -604,7 +604,7 @@ export function SpacingRulerCanvas({
                   data-testid={`spacing-anchor-handle-${anc.name}`}
                   aria-label={tr(
                     `Drag anchor ${anc.name} at (${anc.x}, ${anc.y})`,
-                    `سحب المرساة ${anc.name} عند (${anc.x}, ${anc.y})`,
+                    `سحب المرتكز ${anc.name} عند (${anc.x}, ${anc.y})`,
                   )}
                   aria-valuenow={anc.x}
                   onPointerDown={(e) => onAnchorPointerDown(anc.id, e)}

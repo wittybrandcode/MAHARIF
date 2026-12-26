@@ -20,12 +20,12 @@ import {
   computeHundredPercentViewport,
   fontToScreen,
   getReferencePixelsPerUnit,
-  resolveContextualNeighbors,
   screenToFont,
   zoomViewportAtPoint,
   type ScaleHandle,
   type WorkspaceViewport,
 } from '../../../domain/workspaceEngine';
+import { resolveLiveWordNeighbors } from '../../../domain/workspace/workspaceNeighborContext';
 import { getCurrentStudioPreferences } from '../../../state/StudioPreferencesContext';
 import { buildMetricReferenceLines } from '../workspaceTypes';
 
@@ -35,6 +35,7 @@ interface UseWorkspaceViewportParams {
   glyph: GlyphDefinition | null;
   transformedBounds: BoundingBox | null;
   showContextPreview: boolean;
+  liveWordText?: string;
   onGlyphContextChanged: (rawGlyph: GlyphDefinition) => void;
   onClearContextMenu: () => void;
 }
@@ -45,6 +46,7 @@ export function useWorkspaceViewport({
   glyph,
   transformedBounds,
   showContextPreview,
+  liveWordText,
   onGlyphContextChanged,
   onClearContextMenu,
 }: UseWorkspaceViewportParams) {
@@ -250,9 +252,17 @@ export function useWorkspaceViewport({
   ]);
 
   const contextualNeighbors = useMemo(() => {
-    if (!glyph || !showContextPreview) return { rightNeighbor: null, leftNeighbor: null };
-    return resolveContextualNeighbors(project, glyph);
-  }, [glyph, project, showContextPreview]);
+    if (!glyph || !showContextPreview) {
+      return {
+        rightNeighbor: null,
+        leftNeighbor: null,
+        rightShiftX: null,
+        leftShiftX: null,
+        source: 'auto_fallback' as const,
+      };
+    }
+    return resolveLiveWordNeighbors(project, glyph, liveWordText);
+  }, [glyph, liveWordText, project, showContextPreview]);
 
   const metricLines = useMemo(() => buildMetricReferenceLines(m), [m]);
 
@@ -428,9 +438,11 @@ export function getTrackedAxisFontValues(
         ? dragState.currentPosition
         : dragState?.kind === 'move_advance_width' && glyph
           ? glyph.metrics.advanceWidth
-          : dragState?.kind === 'move_lsb' && glyph
-            ? glyph.metrics.leftSideBearing
-            : pointerFontPos?.x ?? null;
+          : dragState?.kind === 'move_rsb' && glyph
+            ? glyph.metrics.advanceWidth
+            : dragState?.kind === 'move_lsb' && glyph
+              ? glyph.metrics.leftSideBearing
+              : pointerFontPos?.x ?? null;
 
   const trackedFontY =
     dragState?.kind === 'move_guide' && dragState.orientation === 'horizontal'

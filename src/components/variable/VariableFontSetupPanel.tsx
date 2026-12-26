@@ -470,7 +470,14 @@ export function VariableFontSetupPanel({
                 </span>
                 {smokeRunning ? (
                   <span className="text-[11px] text-ink-subtle">
-                    {tr('Verifying fvar / gvar / HarfBuzz…', 'جارٍ فحص fvar وgvar وHarfBuzz…')}
+                    {locale === 'ar' ? (
+                      <>
+                        جارٍ فحص <bdi dir="ltr">fvar</bdi> و <bdi dir="ltr">gvar</bdi> و{' '}
+                        <bdi dir="ltr">HarfBuzz</bdi>…
+                      </>
+                    ) : (
+                      'Verifying fvar / gvar / HarfBuzz…'
+                    )}
                   </span>
                 ) : smokeReport ? (
                   <span

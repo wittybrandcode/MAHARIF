@@ -140,10 +140,10 @@ export function GlyphPickerModal({
         {
           id: 'cmd-metrics',
           labelEn: 'Go to Metrics & Anchors',
-          labelAr: 'الانتقال إلى المقاييس والأنكورز',
+          labelAr: 'الانتقال إلى المقاييس والمرتكزات',
           hintEn: 'View',
           hintAr: 'قسم',
-          keywords: 'metrics anchors baseline ascender مقاييس أنكورز',
+          keywords: 'metrics anchors baseline ascender مقاييس مرتكزات',
           icon: Ruler,
           run: () => onNavigateSection('metrics'),
         },

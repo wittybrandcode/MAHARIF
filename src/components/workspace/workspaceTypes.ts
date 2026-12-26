@@ -185,6 +185,12 @@ export type DragInteraction =
       hasMoved: boolean;
     }
   | {
+      kind: 'move_rsb';
+      initialMetrics: GlyphMetrics;
+      initialSnapshot: WorkspaceSnapshot;
+      hasMoved: boolean;
+    }
+  | {
       kind: 'move_guide';
       guideId: string;
       scope: 'project' | 'glyph';

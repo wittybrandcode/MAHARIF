@@ -1,9 +1,15 @@
 import type * as opentypeNamespace from 'opentype.js';
+import type { ArabicLanguageSystemTag } from '../types';
 import type { OpenTypeSubstitutionReadApi } from './fontImportTypes';
 
 export interface GsubSingleRule {
   sub: number;
   by: number;
+}
+
+export interface GsubMultipleRule {
+  sub: number;
+  by: number[];
 }
 
 export interface GsubLigatureRule {
@@ -14,6 +20,36 @@ export interface GsubLigatureRule {
 export interface GsubAlternateRule {
   sub: number;
   by: number[];
+}
+
+export interface GsubLocalizedSingleRule {
+  languageTag: ArabicLanguageSystemTag;
+  sub: number;
+  by: number;
+}
+
+export interface GsubChainingContextRule {
+  featureTag: string;
+  /** Preceding glyph IDs in logical stream order (already un-reversed from OpenType backtrack order). */
+  backtrack: number[];
+  target: number;
+  /** Following glyph IDs in logical stream order. */
+  lookahead: number[];
+  replacement: number;
+}
+
+export interface ExtractedAdvancedGsubBinaryRules {
+  detectedFeatures: string[];
+  localizedSingles: GsubLocalizedSingleRule[];
+  ccmpSingles: GsubSingleRule[];
+  ccmpDecompositions: GsubMultipleRule[];
+  ccmpCompositions: GsubLigatureRule[];
+  ligaturesByFeature: Array<{
+    featureTag: 'rlig' | 'liga' | 'dlig' | 'clig';
+    sub: number[];
+    by: number;
+  }>;
+  contextualRules: GsubChainingContextRule[];
 }
 
 export interface ExtractedGsubFeatureRules {
@@ -388,3 +424,5 @@ export function extractGsubFeatureRules(
 
   return out;
 }
+
+export { extractAdvancedGsubRulesFromSfnt } from './advancedGsubExtractor';

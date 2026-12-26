@@ -24,6 +24,7 @@ import {
 } from '../../domain/specimenGenerator';
 import type { FontProject, GlyphDefinition, OpenTypeFeatureTag } from '../../domain/types';
 import { useUiLocale } from '../../i18n/uiLocale';
+import { downloadTextFile } from '../../services/fileDownloadService';
 import type { LocalFontProofState } from '../../services/localFontProof';
 import { GlyphOutlineThumb } from '../GlyphOutlineThumb';
 import { STUDIO_TEXT_INPUT_BASE } from '../ui/studioFieldClasses';
@@ -40,15 +41,7 @@ interface PreviewSpecimenPanelProps {
 }
 
 function triggerSvgDownload(svgMarkup: string, filename: string) {
-  const blob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  downloadTextFile(svgMarkup, filename, 'image/svg+xml;charset=utf-8');
 }
 
 function triggerIframePdfPrint(htmlDoc: string) {

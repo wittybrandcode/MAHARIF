@@ -348,7 +348,7 @@ export function WorkspaceInspector(props: WorkspaceInspectorProps) {
                 : 'bg-transparent text-ink-muted font-medium hover:text-ink-primary hover:bg-white/[0.04]'
             }`}
           >
-            {tr('Anchors', 'الأنكورز')} ({glyph.anchors.length})
+            {tr('Anchors', 'المرتكزات')} ({glyph.anchors.length})
           </button>
           <button
             type="button"

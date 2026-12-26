@@ -1,37 +1,25 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowCounterClockwise, Article, CheckSquareOffset, GridFour, TextAa } from '@phosphor-icons/react';
-import {
-  KASHIDA_CHAR,
-  insertKashidaIntoArabicText,
-  shapeArabicTextForPreview,
-  stripKashidaFromText,
-} from '../domain/arabicShapingEngine';
+import { shapeArabicTextForPreview } from '../domain/arabicShapingEngine';
 import { fontYToSvgY } from '../domain/fontUnits';
 import type { LocalFontCompileOptions } from '../domain/localFontCompiler';
 import {
-  ARABIC_LANGUAGE_SYSTEMS,
   CHARACTER_VARIANT_TAGS,
   DECORATIVE_ALTERNATE_FEATURES,
   getActiveDynamicPreviewFeatures,
   getActiveLocalizationLanguages,
-  getFeatureDisplayName,
-  isCharacterVariantTag,
-  isStylisticSetTag,
   STYLISTIC_SET_TAGS,
 } from '../domain/stylisticAlternates';
 import type {
   ArabicLanguageSystemTag,
-  CharacterVariantTag,
-  DecorativeAlternateTag,
   FontProject,
   GlyphDefinition,
   OpenTypeFeatureTag,
   ShapingConfig,
-  StylisticSetTag,
 } from '../domain/types';
 import type { VariableFontCompileOptions } from '../domain/variable/variableFontCompiler';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useUiLocale } from '../i18n/uiLocale';
+import { useStudioPreferences } from '../state/StudioPreferencesContext';
 import { StudioViewSkeleton } from './ui/StudioSkeleton';
 import type {
   LocalFontProofState,
@@ -49,6 +37,11 @@ import {
   PreviewRtlSequenceStrip,
   type PreviewProofFormat,
 } from './preview/PreviewFontProofSection';
+import { PreviewModeHeader, type TextPreviewMode } from './preview/PreviewModeHeader';
+import {
+  PreviewOpenTypeFeatureBar,
+  type InteractiveFeatureTag,
+} from './preview/PreviewOpenTypeFeatureBar';
 import { lazyWithRetry } from '../services/lazyWithRetry';
 import { PreviewSpecimenPanel } from './preview/PreviewSpecimenPanel';
 import { PreviewToolbar, type PreviewTestSuite } from './preview/PreviewToolbar';
@@ -96,17 +89,6 @@ const TEST_SUITES: PreviewTestSuite[] = [
   { id: 'mixed_bidi', label: 'Mixed BiDi', labelAr: 'عربي ولاتيني', text: 'خط MAHARIF 2026 — عام ٢٠٢٦م · 14px' },
 ];
 
-type InteractiveFeatureTag =
-  | 'calt'
-  | 'clig'
-  | 'liga'
-  | 'dlig'
-  | 'cswh'
-  | DecorativeAlternateTag
-  | StylisticSetTag
-  | CharacterVariantTag
-  | 'salt';
-
 const CORE_ALWAYS_VISIBLE_FEATURES = new Set<string>(['calt', 'liga', 'dlig', 'salt']);
 
 const INTERACTIVE_FEATURES: readonly InteractiveFeatureTag[] = [
@@ -132,19 +114,21 @@ const HARFBUZZ_LANG_BY_OT_TAG: Record<ArabicLanguageSystemTag, string> = {
 
 function createInitialFeatureToggles(
   enableContextualAlternates: boolean,
+  defaultFeatures: readonly string[],
 ): Record<InteractiveFeatureTag, boolean> {
+  const defaultsSet = new Set(defaultFeatures);
   const toggles = {
-    calt: enableContextualAlternates,
-    clig: true,
-    liga: true,
-    dlig: false,
+    calt: enableContextualAlternates && defaultsSet.has('calt'),
+    clig: defaultsSet.has('clig'),
+    liga: defaultsSet.has('liga'),
+    dlig: defaultsSet.has('dlig'),
     cswh: false,
     swsh: false,
     jalt: false,
     titl: false,
     ornm: false,
     rand: false,
-    salt: false,
+    salt: defaultsSet.has('salt'),
   } as Record<InteractiveFeatureTag, boolean>;
   for (const ssTag of STYLISTIC_SET_TAGS) {
     toggles[ssTag] = false;
@@ -174,10 +158,15 @@ export function TextPreviewView({
   onOpenKerning,
 }: TextPreviewViewProps) {
   const { locale, tr } = useUiLocale();
+  const { preferences } = useStudioPreferences();
   const isDesktopXl = useMediaQuery('(min-width: 1280px)');
-  const [previewMode, setPreviewMode] = useState<'proof' | 'specimen' | 'micro' | 'qa'>('proof');
-  const [sampleText, setSampleText] = useState(TEST_SUITES[0].text);
-  const [zoomHeightPx, setZoomHeightPx] = useState(220);
+  const [previewMode, setPreviewMode] = useState<TextPreviewMode>('proof');
+  const [sampleText, setSampleText] = useState(
+    () => preferences.preview.defaultSampleText.trim() || TEST_SUITES[0].text,
+  );
+  const [zoomHeightPx, setZoomHeightPx] = useState(() =>
+    Math.min(420, Math.max(140, Math.round(preferences.preview.defaultFontSize / 0.24))),
+  );
   const [showMetricGuides, setShowMetricGuides] = useState(true);
   const [showAdvanceBoxes, setShowAdvanceBoxes] = useState(true);
   const [showSystemReference, setShowSystemReference] = useState(false);
@@ -227,7 +216,10 @@ export function TextPreviewView({
   const [kashidaCount, setKashidaCount] = useState<1 | 2 | 3>(1);
 
   const [featureToggles, setFeatureToggles] = useState<Record<InteractiveFeatureTag, boolean>>(() =>
-    createInitialFeatureToggles(project.shapingConfig.enableContextualAlternates ?? true),
+    createInitialFeatureToggles(
+      project.shapingConfig.enableContextualAlternates ?? true,
+      preferences.preview.defaultOpenTypeFeatures,
+    ),
   );
   const [previewLanguageTag, setPreviewLanguageTag] = useState<ArabicLanguageSystemTag>('dflt');
   const [tokenAlternateOverrides, setTokenAlternateOverrides] = useState<Record<number, string>>({});
@@ -469,8 +461,6 @@ export function TextPreviewView({
     };
   }, [m, shaped.totalAdvanceWidth]);
 
-  const stylisticSetLabels = project.shapingConfig.stylisticSetLabels ?? {};
-
   const shapingPanelSection = showShapingPanel ? (
     <section
       data-testid="preview-shaping-panel"
@@ -534,125 +524,21 @@ export function TextPreviewView({
           className={`w-full px-4 py-2.5 text-right text-xl font-arabic-specimen rounded-none ${STUDIO_TEXT_INPUT_BASE}`}
         />
 
-        {/* OpenType Interactive Feature Toggles + Kashida Elongation Bar */}
-        <div
-          data-testid="preview-opentype-feature-bar"
-          className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2 bg-surface-panel border border-white/[0.07] rounded-none"
-        >
-          <div className="flex flex-wrap items-center gap-1" dir="ltr">
-            <span className="text-[11px] font-medium text-ink-subtle me-1.5">
-              {tr('OpenType', 'ميزات OpenType')}
-            </span>
-            {visibleInteractiveFeatures.map((tag) => {
-              const active = featureToggles[tag];
-              const customLabel = isStylisticSetTag(tag)
-                ? stylisticSetLabels[tag]
-                : isCharacterVariantTag(tag)
-                  ? project.shapingConfig.characterVariantLabels?.[tag]
-                  : undefined;
-              const tooltipLabel = customLabel || getFeatureDisplayName(tag, locale);
-              return (
-                <button
-                  key={tag}
-                  type="button"
-                  data-testid={`preview-feature-toggle-${tag}`}
-                  aria-pressed={active}
-                  title={tooltipLabel}
-                  onClick={() => toggleFeatureTag(tag)}
-                  className={`px-2 py-0.5 text-[11px] font-mono rounded-none border cursor-pointer transition-colors whitespace-nowrap ${
-                    active
-                      ? 'bg-white/[0.11] border-white/[0.16] text-ink-bright font-medium'
-                      : 'bg-transparent border-white/[0.06] text-ink-muted hover:bg-white/[0.05] hover:text-ink-primary'
-                  }`}
-                >
-                  {tag}
-                  {customLabel ? ` · ${customLabel}` : ''}
-                </button>
-              );
-            })}
-            {activeLocalizationLanguages.length > 0 && (
-              <select
-                aria-label={tr('OpenType localization language (locl)', 'لغة التوطين (locl)')}
-                data-testid="preview-locl-language-select"
-                value={previewLanguageTag}
-                onChange={(e) => setPreviewLanguageTag(e.target.value as ArabicLanguageSystemTag)}
-                className="px-2 py-0.5 text-[11px] font-mono bg-surface-input border border-white/[0.12] text-accent-soft rounded-none cursor-pointer ms-1"
-              >
-                <option value="dflt">locl: dflt</option>
-                {activeLocalizationLanguages
-                  .filter((tag) => tag !== 'dflt')
-                  .map((tag) => {
-                    const info = ARABIC_LANGUAGE_SYSTEMS.find((l) => l.tag === tag);
-                    return (
-                      <option key={tag} value={tag}>
-                        locl: {info ? (locale === 'ar' ? info.shortAr : info.shortEn) : tag.trim()}
-                      </option>
-                    );
-                  })}
-              </select>
-            )}
-            {activeOverrideCount > 0 && (
-              <button
-                type="button"
-                data-testid="preview-reset-alternate-swaps-btn"
-                onClick={() => setTokenAlternateOverrides({})}
-                className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded-none border border-accent-primary/50 bg-accent-primary/10 text-accent-bright hover:bg-accent-primary/20 cursor-pointer transition-colors whitespace-nowrap ms-1"
-              >
-                <ArrowCounterClockwise weight="bold" className="w-3 h-3" />
-                <span>
-                  {tr(
-                    `Reset Swaps (${activeOverrideCount})`,
-                    `إعادة ضبط البدائل (${activeOverrideCount})`,
-                  )}
-                </span>
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] text-ink-subtle">
-              {tr('Kashida', 'كشيدة')}
-            </span>
-            <div
-              dir="ltr"
-              className="inline-flex p-0.5 bg-surface-input border border-white/[0.08] rounded-none text-[10px] font-mono gap-0.5"
-            >
-              {([1, 2, 3] as const).map((cnt) => (
-                <button
-                  key={cnt}
-                  type="button"
-                  onClick={() => setKashidaCount(cnt)}
-                  className={`px-1.5 py-0.5 rounded-none cursor-pointer tabular-nums transition-colors ${
-                    kashidaCount === cnt
-                      ? 'bg-surface-elevated text-ink-bright font-medium'
-                      : 'text-ink-muted hover:text-ink-primary'
-                  }`}
-                >
-                  {cnt}×
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              data-testid="preview-insert-kashida-btn"
-              onClick={() =>
-                setSampleText(insertKashidaIntoArabicText(sampleText, kashidaCount, project))
-              }
-              className="studio-btn px-2.5 py-1 text-[11px] rounded-none cursor-pointer whitespace-nowrap"
-            >
-              {tr('Insert ـ', 'إدراج ـ')}
-            </button>
-            <button
-              type="button"
-              data-testid="preview-strip-kashida-btn"
-              disabled={!sampleText.includes(KASHIDA_CHAR)}
-              onClick={() => setSampleText(stripKashidaFromText(sampleText))}
-              className="studio-btn px-2 py-1 text-[11px] rounded-none disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
-            >
-              {tr('Clear', 'مسح')}
-            </button>
-          </div>
-        </div>
+        <PreviewOpenTypeFeatureBar
+          project={project}
+          sampleText={sampleText}
+          visibleInteractiveFeatures={visibleInteractiveFeatures}
+          featureToggles={featureToggles}
+          activeLocalizationLanguages={activeLocalizationLanguages}
+          previewLanguageTag={previewLanguageTag}
+          activeOverrideCount={activeOverrideCount}
+          kashidaCount={kashidaCount}
+          onToggleFeatureTag={toggleFeatureTag}
+          onChangePreviewLanguageTag={setPreviewLanguageTag}
+          onResetAlternateSwaps={() => setTokenAlternateOverrides({})}
+          onChangeKashidaCount={setKashidaCount}
+          onChangeSampleText={setSampleText}
+        />
 
         <PreviewVectorCanvas
           project={project}
@@ -747,79 +633,13 @@ export function TextPreviewView({
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
       className="flex-1 min-h-0 flex flex-col overflow-hidden bg-surface-base"
     >
-      {/* Slim Mode Switcher: Shaping Proof vs Waterfall & Specimen */}
-      <div className="h-[38px] shrink-0 px-5 bg-surface-well border-b border-white/[0.07] flex items-center justify-between gap-3">
-        <div
-          role="tablist"
-          aria-label={tr('Preview workspace mode', 'وضع معاينة الخط')}
-          className="inline-flex p-0.5 bg-surface-input border border-white/[0.08] rounded-none gap-0.5"
-        >
-          <button
-            type="button"
-            role="tab"
-            data-testid="preview-mode-proof"
-            aria-selected={previewMode === 'proof'}
-            onClick={() => setPreviewMode('proof')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1 text-[11.5px] font-medium rounded-none cursor-pointer transition-colors whitespace-nowrap ${
-              previewMode === 'proof'
-                ? 'bg-surface-elevated text-ink-bright shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
-                : 'text-ink-muted hover:text-ink-primary'
-            }`}
-          >
-            <TextAa weight={previewMode === 'proof' ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
-            <span>{tr('Shaping & Proof', 'معاينة التشكيل والربط')}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            data-testid="preview-mode-specimen"
-            aria-selected={previewMode === 'specimen'}
-            onClick={() => setPreviewMode('specimen')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1 text-[11.5px] font-medium rounded-none cursor-pointer transition-colors whitespace-nowrap ${
-              previewMode === 'specimen'
-                ? 'bg-surface-elevated text-ink-bright shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
-                : 'text-ink-muted hover:text-ink-primary'
-            }`}
-          >
-            <Article weight={previewMode === 'specimen' ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
-            <span>{tr('Waterfall & Specimen', 'عينة الخط والتدرّج')}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            data-testid="preview-mode-micro"
-            aria-selected={previewMode === 'micro'}
-            onClick={() => setPreviewMode('micro')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1 text-[11.5px] font-medium rounded-none cursor-pointer transition-colors whitespace-nowrap ${
-              previewMode === 'micro'
-                ? 'bg-surface-elevated text-ink-bright shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
-                : 'text-ink-muted hover:text-ink-primary'
-            }`}
-          >
-            <GridFour weight={previewMode === 'micro' ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
-            <span>{tr('Micro-Size Lab', 'مختبر الأحجام الصغيرة')}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            data-testid="preview-mode-qa"
-            aria-selected={previewMode === 'qa'}
-            onClick={() => setPreviewMode('qa')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1 text-[11.5px] font-medium rounded-none cursor-pointer transition-colors whitespace-nowrap ${
-              previewMode === 'qa'
-                ? 'bg-surface-elevated text-ink-bright shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
-                : 'text-ink-muted hover:text-ink-primary'
-            }`}
-          >
-            <CheckSquareOffset weight={previewMode === 'qa' ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
-            <span>{tr('Shaping QA Studio', 'تدقيق الوصل والتشكيل')}</span>
-          </button>
-        </div>
-
-        <span dir="ltr" className="hidden sm:inline text-[11px] font-mono tabular-nums text-ink-subtle">
-          {project.metadata.familyName} {project.metadata.styleName} · {m.unitsPerEm} UPM
-        </span>
-      </div>
+      <PreviewModeHeader
+        previewMode={previewMode}
+        familyName={project.metadata.familyName}
+        styleName={project.metadata.styleName}
+        unitsPerEm={m.unitsPerEm}
+        onChangeMode={setPreviewMode}
+      />
 
       {previewMode === 'specimen' ? (
         <PreviewSpecimenPanel

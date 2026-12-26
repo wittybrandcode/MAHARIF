@@ -2,15 +2,22 @@ import { getCoveragePresetConfig } from '../arabicInventory';
 import { createDefaultFontMetrics } from '../fontUnits';
 import type {
   BoundingBox,
+  CompositionRule,
+  ContextualShapingRule,
   CoverageConfig,
+  CustomLigatureRule,
   FontMetadata,
   FontMetrics,
   GlyphCategory,
   GlyphForm,
+  KerningClass,
   KerningPair,
+  LocalizationRule,
   OpenTypeFeatureTag,
   UnitsPerEm,
 } from '../types';
+import type { ImportedGlyphAnchor, ImportedGposSummary } from './gposAnchorExtractor';
+export type { ImportedGlyphAnchor, ImportedGposSummary };
 
 export const MAX_FONT_FILE_BYTES = 25 * 1024 * 1024; // 25 MB
 
@@ -61,6 +68,8 @@ export interface MatchedFontGlyph {
   referenceDisplay?: string;
   baseUnicode?: string | null;
   isDynamicAlternate?: boolean;
+  isDynamicLigature?: boolean;
+  ligatureComponents?: string[];
   sourceGlyphIndex: number;
   sourceGlyphName: string;
   matchMethod: FontGlyphMatchMethod;
@@ -75,6 +84,16 @@ export interface MatchedFontGlyph {
   hasWindingIssues: boolean;
   windingFixedFromTrueType: boolean;
   warnings: string[];
+  /** Authentic binary GPOS anchors (`mark`, `mkmk`, `curs`) extracted directly from the imported font. */
+  importedAnchors?: ImportedGlyphAnchor[];
+}
+
+export interface ImportedShapingRules {
+  hasCursiveAttachment: boolean;
+  localizationRules: LocalizationRule[];
+  compositionRules: CompositionRule[];
+  customLigatures: CustomLigatureRule[];
+  contextualRules: ContextualShapingRule[];
 }
 
 export type MissingStudioSlotReason =
@@ -142,6 +161,9 @@ export interface FontBinaryInspection {
   detectedCoverage: CoverageConfig;
   matchedGlyphs: MatchedFontGlyph[];
   kerningPairs: KerningPair[];
+  kerningClasses: KerningClass[];
+  importedGposSummary: ImportedGposSummary;
+  importedShapingRules: ImportedShapingRules;
   counts: {
     totalMatched: number;
     arabicMatched: number;
@@ -207,6 +229,24 @@ export function createFailedFontInspection(
     detectedCoverage: getCoveragePresetConfig('standard_arabic'),
     matchedGlyphs: [],
     kerningPairs: [],
+    kerningClasses: [],
+    importedGposSummary: {
+      hasGposTable: false,
+      detectedFeatures: [],
+      hasCursiveAttachment: false,
+      markBaseGlyphsCount: 0,
+      markGlyphsCount: 0,
+      mkmkCarrierCount: 0,
+      cursiveGlyphsCount: 0,
+      totalImportedAnchors: 0,
+    },
+    importedShapingRules: {
+      hasCursiveAttachment: false,
+      localizationRules: [],
+      compositionRules: [],
+      customLigatures: [],
+      contextualRules: [],
+    },
     counts: {
       totalMatched: 0,
       arabicMatched: 0,

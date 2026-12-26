@@ -78,9 +78,20 @@ function hasZipSignature(bytes: Uint8Array): boolean {
   );
 }
 
+const MAX_UFO_ENTRY_COUNT = 8000;
+const MAX_UFO_SINGLE_ENTRY_BYTES = 16 * 1024 * 1024;
+
+function isUnsafeZipEntryPath(entryName: string): boolean {
+  if (!entryName || entryName.includes('\0') || entryName.includes('\\')) return true;
+  if (entryName.startsWith('/') || /^[a-zA-Z]:/.test(entryName)) return true;
+  const parts = entryName.split('/');
+  return parts.some((part) => part === '..');
+}
+
 function findUfoRootPrefix(entryNames: string[]): string | null {
   const candidates = entryNames
     .filter((name) => !name.startsWith('__MACOSX/') && !name.includes('/__MACOSX/'))
+    .filter((name) => !isUnsafeZipEntryPath(name))
     .filter((name) => name === 'metainfo.plist' || name.endsWith('/metainfo.plist'))
     .sort((a, b) => a.length - b.length);
 
@@ -91,7 +102,8 @@ function findUfoRootPrefix(entryNames: string[]): string | null {
 
 /**
  * Fast, safe check to detect whether an uploaded ZIP buffer is a UFO package
- * (contains `metainfo.plist` at root or inside a `.ufo/` folder).
+ * (contains `metainfo.plist` at root or inside a `.ufo/` folder) without
+ * inflating the full archive into memory.
  */
 export function isUfoZipArchive(input: ArrayBuffer | Uint8Array): boolean {
   const bytes = toUint8Array(input);
@@ -99,8 +111,27 @@ export function isUfoZipArchive(input: ArrayBuffer | Uint8Array): boolean {
     return false;
   }
   try {
-    const entries = unzipSync(bytes);
-    return findUfoRootPrefix(Object.keys(entries)) !== null;
+    let entryCount = 0;
+    let totalDeclared = 0;
+    const detectedNames: string[] = [];
+    unzipSync(bytes, {
+      filter(file) {
+        entryCount += 1;
+        if (entryCount > MAX_UFO_ENTRY_COUNT) {
+          throw new Error('Archive exceeds maximum entry count.');
+        }
+        totalDeclared += file.originalSize;
+        if (totalDeclared > MAX_UFO_UNCOMPRESSED_BYTES) {
+          throw new Error('Archive uncompressed size exceeds safety limits.');
+        }
+        if (!isUnsafeZipEntryPath(file.name)) {
+          detectedNames.push(file.name);
+        }
+        // Only inspect directory entries — do not allocate memory inflating any payload
+        return false;
+      },
+    });
+    return findUfoRootPrefix(detectedNames) !== null;
   } catch {
     return false;
   }
@@ -263,8 +294,34 @@ export function importUfoZipToProject(
   }
 
   let entries: Record<string, Uint8Array>;
+  let totalDeclaredUncompressed = 0;
+  let entryCount = 0;
   try {
-    entries = unzipSync(bytes);
+    entries = unzipSync(bytes, {
+      filter(file) {
+        entryCount += 1;
+        if (entryCount > MAX_UFO_ENTRY_COUNT) {
+          throw new Error(`Archive exceeds the ${MAX_UFO_ENTRY_COUNT}-file safety limit.`);
+        }
+        if (file.name.startsWith('__MACOSX/') || file.name.includes('/__MACOSX/')) {
+          return false;
+        }
+        if (isUnsafeZipEntryPath(file.name)) {
+          throw new Error(`Unsafe archive path rejected: "${file.name}".`);
+        }
+        if (file.name.endsWith('/')) {
+          return false;
+        }
+        if (file.originalSize > MAX_UFO_SINGLE_ENTRY_BYTES) {
+          throw new Error('Archive contains an oversized single file entry.');
+        }
+        totalDeclaredUncompressed += file.originalSize;
+        if (totalDeclaredUncompressed > MAX_UFO_UNCOMPRESSED_BYTES) {
+          throw new Error('UFO archive uncompressed size exceeds safety limits.');
+        }
+        return true;
+      },
+    });
   } catch (err) {
     return {
       ok: false,
@@ -272,10 +329,10 @@ export function importUfoZipToProject(
     };
   }
 
-  let totalUncompressed = 0;
+  let actualUncompressed = 0;
   for (const data of Object.values(entries)) {
-    totalUncompressed += data.byteLength;
-    if (totalUncompressed > MAX_UFO_UNCOMPRESSED_BYTES) {
+    actualUncompressed += data.byteLength;
+    if (actualUncompressed > MAX_UFO_UNCOMPRESSED_BYTES) {
       return { ok: false, error: 'UFO archive uncompressed size exceeds safety limits.' };
     }
   }

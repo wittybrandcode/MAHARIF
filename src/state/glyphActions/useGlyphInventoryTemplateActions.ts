@@ -1,11 +1,14 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import {
   insertTemplatePackIntoProject,
   type InsertTemplatePackResult,
   type TemplateInsertMode,
 } from '../../domain/arabicOrnamentTemplates';
 import {
+  createAutoFixUndoSnapshot,
+  restoreAutoFixUndoSnapshot,
   runBatchAutoFixOnProject,
+  type AutoFixUndoSnapshot,
   type BatchAutoFixReport,
 } from '../../domain/batchAutoFix';
 import {
@@ -38,6 +41,8 @@ export function useGlyphInventoryTemplateActions({
   commitProjectMutation,
   notify,
 }: GlyphActionsBaseParams) {
+  const [lastAutoFixSnapshot, setLastAutoFixSnapshot] = useState<AutoFixUndoSnapshot | null>(null);
+
   const addCustomGlyphSlot = useCallback(
     (input: {
       productionName: string;
@@ -329,6 +334,33 @@ export function useGlyphInventoryTemplateActions({
     [activeProjectIdRef, commitProjectMutation, notify, projectsRef],
   );
 
+  const restoreSnapshotAndNotify = useCallback(
+    (snapshot: AutoFixUndoSnapshot): boolean => {
+      if (snapshot.projectId !== activeProjectIdRef.current) return false;
+      const restored = restoreAutoFixUndoSnapshot(snapshot);
+      commitProjectMutation(() => restored, {
+        label: trStore('Undo Batch Auto-Fix', 'تراجع عن الإصلاح الشامل'),
+        immediate: true,
+        invalidateCache: 'all',
+      });
+      setLastAutoFixSnapshot(null);
+      notify(
+        'neutral',
+        trStore(
+          'Restored project backup from before Batch Auto-Fix.',
+          'تم استرجاع النسخة الاحتياطية لما قبل الإصلاح الشامل.',
+        ),
+      );
+      return true;
+    },
+    [activeProjectIdRef, commitProjectMutation, notify],
+  );
+
+  const undoLastBatchAutoFix = useCallback((): boolean => {
+    if (!lastAutoFixSnapshot) return false;
+    return restoreSnapshotAndNotify(lastAutoFixSnapshot);
+  }, [lastAutoFixSnapshot, restoreSnapshotAndNotify]);
+
   const batchAutoFixProject = useCallback((): BatchAutoFixReport | null => {
     const currentProject = projectsRef.current.find(
       (p) => p.id === activeProjectIdRef.current,
@@ -336,9 +368,14 @@ export function useGlyphInventoryTemplateActions({
     if (!currentProject) return null;
 
     const { nextProject, report } = runBatchAutoFixOnProject(currentProject);
+    const anyChanges =
+      report.fixedGlyphCount > 0 ||
+      (report.orphanKerningRemovedCount ?? 0) > 0 ||
+      (report.brokenOtRulesRemovedCount ?? 0) > 0;
 
-    if (report.fixedGlyphCount > 0) {
-      const restoreSnapshotProject = currentProject;
+    if (anyChanges) {
+      const undoSnapshot = createAutoFixUndoSnapshot(currentProject, report);
+      setLastAutoFixSnapshot(undoSnapshot);
       commitProjectMutation(() => nextProject, {
         label: trStore(
           `Batch Auto-Fix (${report.fixedGlyphCount} glyphs)`,
@@ -363,18 +400,7 @@ export function useGlyphInventoryTemplateActions({
         {
           label: trStore('Undo', 'تراجع'),
           onClick: () => {
-            commitProjectMutation(() => restoreSnapshotProject, {
-              label: trStore('Undo Batch Auto-Fix', 'تراجع عن الإصلاح الشامل'),
-              immediate: true,
-              invalidateCache: 'all',
-            });
-            notify(
-              'neutral',
-              trStore(
-                'Restored project backup from before Batch Auto-Fix.',
-                'تم استرجاع النسخة الاحتياطية لما قبل الإصلاح الشامل.',
-              ),
-            );
+            restoreSnapshotAndNotify(undoSnapshot);
           },
         },
       );
@@ -389,7 +415,7 @@ export function useGlyphInventoryTemplateActions({
     }
 
     return report;
-  }, [activeProjectIdRef, commitProjectMutation, notify, projectsRef]);
+  }, [activeProjectIdRef, commitProjectMutation, notify, projectsRef, restoreSnapshotAndNotify]);
 
   const applyTargetedValidationFix = useCallback(
     (
@@ -441,6 +467,8 @@ export function useGlyphInventoryTemplateActions({
     removeCustomGlyphSlot,
     insertOrnamentTemplates,
     batchAutoFixProject,
+    undoLastBatchAutoFix,
+    lastAutoFixSnapshotProjectId: lastAutoFixSnapshot?.projectId ?? null,
     applyTargetedValidationFix,
   };
 }

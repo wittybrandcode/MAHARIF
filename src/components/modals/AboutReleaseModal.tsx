@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import {
+  ArrowClockwise,
   Check,
   Copy,
+  DownloadSimple,
   GithubLogo,
   Hammer,
   HardDrive,
@@ -12,6 +14,7 @@ import {
 } from '@phosphor-icons/react';
 import { APP_RELEASE_INFO } from '../../domain/welcomeScreenModel';
 import { useUiLocale } from '../../i18n/uiLocale';
+import type { DesktopUpdateState } from '../../services/desktopUpdaterService';
 import { MaharifWordmark } from '../MaharifWordmark';
 import { StudioModal } from '../ui/StudioModal';
 
@@ -19,48 +22,51 @@ interface AboutReleaseModalProps {
   open: boolean;
   onClose: () => void;
   onOpenShortcuts?: () => void;
+  desktopUpdateState?: DesktopUpdateState;
+  onCheckForUpdates?: () => void;
+  onOpenDesktopUpdateModal?: () => void;
 }
 
 const CAPABILITY_ITEMS = [
   {
     id: 'vector',
     Icon: PenNib,
-    titleEn: 'Live Spine & Vector Precision',
-    titleAr: 'الرسم المتجهي والسبلاين الحي',
+    titleEn: 'Live Spine, Qalam & Illustrator Bridge',
+    titleAr: 'السبلاين الحي، القلم، وجسر Illustrator',
     summaryEn:
-      'Variable-width calligraphic strokes with Tarwis and Chisel terminals on an integer grid down to 1u.',
+      'Calligraphic spines, Qalam brush, Bezier precision on a 1u grid, and 1:1 Illustrator artboard sync.',
     summaryAr:
-      'مسارات متغيرة السماكة بنهايات الترويس والقصبة فوق شبكة هندسية صحيحة حتى دقة 1u.',
+      'مسارات حيّة وفرشاة قلم وبيزييه على شبكة 1u مع جسر مزامنة 1:1 لـ Adobe Illustrator.',
   },
   {
     id: 'shaping',
     Icon: Translate,
-    titleEn: 'Arabic Shaping & HarfBuzz Proofing',
-    titleAr: 'الربط العربي ومعاينة HarfBuzz',
+    titleEn: 'Arabic Shaping, Anchors & HarfBuzz',
+    titleAr: 'الربط العربي، المرتكزات ومعاينة HarfBuzz',
     summaryEn:
-      'Automatic positional joining, Lam-Alef ligatures, diacritic anchors, and class kerning.',
+      'Automatic positional joining, Lam-Alef MarkToLigature anchors, class kerning, and live HarfBuzz proofing.',
     summaryAr:
-      'أشكال موضعية تلقائية، تراكيب لام ألف، نقاط إرساء للتشكيل، وتقنين فئوي مباشر.',
+      'أشكال موضعية تلقائية، تراكيب لام ألف، مرتكزات للتشكيل والربط، وتقارب فئوي مباشر.',
   },
   {
     id: 'export',
     Icon: Hammer,
-    titleEn: 'Direct Offline Font Compilation',
-    titleAr: 'بناء وتصدير الخطوط محلياً',
+    titleEn: '4-Axis Variable & Foundry-Stamped Export',
+    titleAr: 'تصدير محلي متكامل وبروفايلات المسبك',
     summaryEn:
-      'Export production OTF, TTF, Variable Fonts, and WOFF2 web kits alongside portable .mft projects.',
+      'Compile OTF, TTF, WOFF2, 4-axis Variable Fonts (wght/CNTR/wdth/KASH), UFO v3, and .mft archives with saved Foundry Profiles.',
     summaryAr:
-      'إنتاج ملفات OTF وTTF وWOFF2 والخطوط المتغيرة مع حفظ المشاريع بصيغة .mft.',
+      'بناء OTF وTTF وWOFF2 وخطوط متغيرة بـ 4 محاور وحزم UFO v3 و.mft مع ختم بروفايلات المسبك.',
   },
   {
     id: 'local',
     Icon: HardDrive,
-    titleEn: 'Local-First Privacy',
-    titleAr: 'خصوصية وعمل محلي كامل',
+    titleEn: 'Local-First Offline Studio',
+    titleAr: 'خصوصية وعمل محلي كامل دون إنترنت',
     summaryEn:
-      'Projects and snapshots stay directly on your device with full offline reliability.',
+      'Projects, snapshots, Studio Preferences, and the interactive Workflow Guide run locally on your desktop.',
     summaryAr:
-      'تُحفظ خطوطك ونسخك الاحتياطية على جهازك مباشرة وتعمل بكفاءة دون اتصال بالإنترنت.',
+      'تُحفظ خطوطك ولقطاتك وتفضيلات التطبيق ودليل مسار التصميم على جهازك مباشرة دون اتصال.',
   },
 ] as const;
 
@@ -68,10 +74,17 @@ export function AboutReleaseModal({
   open,
   onClose,
   onOpenShortcuts,
+  desktopUpdateState,
+  onCheckForUpdates,
+  onOpenDesktopUpdateModal,
 }: AboutReleaseModalProps) {
   const { locale, tr } = useUiLocale();
   const isRtl = locale === 'ar';
   const [copied, setCopied] = useState(false);
+
+  const isCheckingUpdates = desktopUpdateState?.phase === 'checking';
+  const hasDesktopUpdate =
+    desktopUpdateState?.phase === 'available' && Boolean(desktopUpdateState.update);
 
   const handleCopyVersionInfo = async () => {
     const infoLine = `${APP_RELEASE_INFO.brandEn} ${APP_RELEASE_INFO.releaseTag} (${APP_RELEASE_INFO.releaseDate}) · ${APP_RELEASE_INFO.license} · ${APP_RELEASE_INFO.githubUrl}`;
@@ -175,10 +188,56 @@ export function AboutReleaseModal({
               {tr('Workspace', 'التخزين')}
             </div>
             <div className="mt-1 text-[11px] font-medium text-ink-primary">
-              {tr('Offline .mft', 'محلي بصيغة .mft')}
+              {desktopUpdateState?.runtime.runtime === 'tauri-windows'
+                ? tr('Windows Desktop · .mft', 'سطح المكتب ويندوز · .mft')
+                : tr('Offline .mft', 'محلي بصيغة .mft')}
             </div>
           </div>
         </div>
+
+        {desktopUpdateState &&
+          desktopUpdateState.phase !== 'idle' &&
+          desktopUpdateState.phase !== 'checking' && (
+            <div
+              data-testid="about-update-status"
+              className={`px-3 py-2 border text-[11.5px] flex items-center justify-between gap-2 ${
+                desktopUpdateState.phase === 'available'
+                  ? 'bg-accent-surface border-accent-border text-accent-soft'
+                  : desktopUpdateState.phase === 'error'
+                    ? 'bg-status-danger-surface border-status-danger-border text-status-danger-soft'
+                    : 'bg-white/[0.03] border-white/[0.08] text-ink-secondary'
+              }`}
+            >
+              <span className="min-w-0 truncate">
+                {desktopUpdateState.phase === 'available' && desktopUpdateState.update
+                  ? tr(
+                      `Version v${desktopUpdateState.update.version} is ready to install.`,
+                      `الإصدار الجديد v${desktopUpdateState.update.version} جاهز للتثبيت.`,
+                    )
+                  : desktopUpdateState.phase === 'upToDate'
+                    ? tr('MAHARIF is up to date.', 'تستخدم أحدث إصدار من محارف.')
+                    : desktopUpdateState.phase === 'webRuntime'
+                      ? tr(
+                          'Auto-updates are delivered automatically inside the Windows Desktop app (Tauri).',
+                          'التحديثات التلقائية تعمل مباشرة داخل نسخة سطح المكتب لويندوز (Tauri).',
+                        )
+                      : desktopUpdateState.errorMessage ||
+                        tr('Could not reach update server.', 'تعذر الوصول إلى خادم التحديثات.')}
+              </span>
+              {hasDesktopUpdate && onOpenDesktopUpdateModal && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenDesktopUpdateModal();
+                  }}
+                  className="h-6 px-2.5 text-[11px] studio-btn-primary rounded-none shrink-0 cursor-pointer"
+                >
+                  {tr('Update', 'تحديث')}
+                </button>
+              )}
+            </div>
+          )}
       </div>
 
       {/* Minimal, genuinely useful Footer */}
@@ -218,6 +277,27 @@ export function AboutReleaseModal({
                 : tr('Copy Info', 'نسخ الإصدار')}
             </span>
           </button>
+
+          {onCheckForUpdates && (
+            <button
+              type="button"
+              data-testid="about-check-updates-btn"
+              disabled={isCheckingUpdates}
+              onClick={onCheckForUpdates}
+              className="h-7 px-2.5 inline-flex items-center gap-1.5 text-[11.5px] text-ink-secondary hover:text-ink-bright hover:bg-white/[0.07] disabled:opacity-50 rounded-none transition-colors cursor-pointer"
+            >
+              {isCheckingUpdates ? (
+                <ArrowClockwise weight="bold" className="w-3.5 h-3.5 animate-spin text-accent-soft" />
+              ) : (
+                <DownloadSimple weight="regular" className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {isCheckingUpdates
+                  ? tr('Checking…', 'جارٍ الفحص…')
+                  : tr('Check Updates', 'التحقق من التحديثات')}
+              </span>
+            </button>
+          )}
 
           <a
             href={APP_RELEASE_INFO.githubUrl}

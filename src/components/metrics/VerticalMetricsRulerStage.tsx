@@ -119,9 +119,28 @@ export function VerticalMetricsRulerStage({
 
     const minY = centerY - effectiveSpan * 0.5;
     const maxY = centerY + effectiveSpan * 0.5;
-    const ppu = innerPlotH / Math.max(1, maxY - minY);
+    let ppu = innerPlotH / Math.max(1, maxY - minY);
+
+    if (zoomMode === 'fit' && specimen.hasRealArtwork && specimen.items.length > 0) {
+      const gapUnits = Math.round(metrics.unitsPerEm * 0.14);
+      const totalAdvance =
+        specimen.items.reduce((sum, item) => sum + item.advanceWidth, 0) +
+        gapUnits * Math.max(0, specimen.items.length - 1);
+      const safeInnerWidth = Math.max(120, plotW - 176);
+      if (totalAdvance > 0 && totalAdvance * ppu > safeInnerWidth) {
+        const fittedPpu = safeInnerWidth / totalAdvance;
+        const clampedPpu = Math.max(ppu * 0.62, fittedPpu);
+        const adjustedSpan = innerPlotH / Math.max(1e-5, clampedPpu);
+        return {
+          visMinY: centerY - adjustedSpan * 0.5,
+          visMaxY: centerY + adjustedSpan * 0.5,
+          pixelsPerUnit: clampedPpu,
+        };
+      }
+    }
+
     return { visMinY: minY, visMaxY: maxY, pixelsPerUnit: ppu };
-  }, [innerPlotH, metrics, specimen.maxInkY, specimen.minInkY, zoomMode]);
+  }, [innerPlotH, metrics, plotW, specimen.hasRealArtwork, specimen.items, specimen.maxInkY, specimen.minInkY, zoomMode]);
 
   const { visMinY, visMaxY, pixelsPerUnit } = lockedViewport ?? computedViewport;
 
@@ -188,8 +207,8 @@ export function VerticalMetricsRulerStage({
       .map((g) => ({ key: g.key, trueY: fontYToPlotY(metrics[g.key]) }));
 
     const merged = new Map<DraggableVerticalMetricKey, number>();
-    resolveNonOverlappingTagY(leftItems, 19, minY, maxY).forEach((y, k) => merged.set(k, y));
-    resolveNonOverlappingTagY(rightItems, 19, minY, maxY).forEach((y, k) => merged.set(k, y));
+    resolveNonOverlappingTagY(leftItems, 23, minY, maxY).forEach((y, k) => merged.set(k, y));
+    resolveNonOverlappingTagY(rightItems, 23, minY, maxY).forEach((y, k) => merged.set(k, y));
     return merged;
   }, [fontYToPlotY, metrics, plotH, visibleGuides]);
 

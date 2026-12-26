@@ -1,0 +1,97 @@
+name: Release Windows Desktop (Tauri v2)
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release tag (e.g. v1.0.1)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  quality-gate:
+    name: Pre-Release Quality Gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npm run lint
+
+      - name: Run unit tests
+        run: npm run test:unit
+
+      - name: Verify frontend build
+        run: npm run build
+
+  build-windows:
+    name: Build Signed Windows NSIS Installer & Updater
+    needs: quality-gate
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust cargo & target
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Validate Tauri updater signing secret
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY)) {
+            Write-Error "Missing TAURI_SIGNING_PRIVATE_KEY secret in GitHub Actions settings. Generate one via: npx @tauri-apps/cli@2 signer generate -w ~/.tauri/maharif.key"
+            exit 1
+          }
+
+      - name: Build Tauri Windows installer and publish Draft Release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ inputs.tag_name || github.ref_name }}
+          releaseName: 'MAHARIF ${{ inputs.tag_name || github.ref_name }} (Windows)'
+          releaseBody: |
+            ## محارف — MAHARIF ${{ inputs.tag_name || github.ref_name }}
+
+            - **Windows Installer (`currentUser` NSIS):** Download and run `MAHARIF_*_x64-setup.exe` (no administrator privileges required).
+            - **Automatic Signed Updates:** Existing installations receive this update automatically via `latest.json` with Ed25519 signature verification.
+          releaseDraft: true
+          prerelease: ${{ contains(inputs.tag_name || github.ref_name, '-') }}
+          includeUpdaterJson: true
+          args: --bundles nsis

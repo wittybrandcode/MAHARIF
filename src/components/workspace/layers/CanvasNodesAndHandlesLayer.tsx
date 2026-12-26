@@ -1,32 +1,13 @@
 import { useMemo, useState, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
-import {
-  findClosestSegmentHit,
-  type EditableGlyphGraph,
-  type EditableNode,
-  type Point2D,
-} from '../../../domain/nodeToolEngine';
+import { findClosestSegmentHit, type EditableGlyphGraph, type EditableNode, type Point2D } from '../../../domain/nodeToolEngine';
 import { getCanvasHandleScale } from '../../../domain/studioPreferences';
 import type { GlyphDefinition } from '../../../domain/types';
-import {
-  cloneWorkspaceSnapshot,
-  fontToScreen,
-  screenToFont,
-  type WorkspaceSnapshot,
-  type WorkspaceViewport,
-} from '../../../domain/workspaceEngine';
+import { cloneWorkspaceSnapshot, fontToScreen, screenToFont, type WorkspaceSnapshot, type WorkspaceViewport } from '../../../domain/workspaceEngine';
 import { useStudioPreferences } from '../../../state/StudioPreferencesContext';
-import type {
-  ActiveTool,
-  CalligraphicNibSettings,
-  DragInteraction,
-  PenDraftPoint,
-  WorkspaceContextTarget,
-} from '../workspaceTypes';
+import type { ActiveTool, CalligraphicNibSettings, DragInteraction, PenDraftPoint, WorkspaceContextTarget } from '../workspaceTypes';
 import { BezierHandlesOverlay } from './nodesLayer/BezierHandlesOverlay';
-import {
-  ContourNodeMarkers,
-  SmartAlignGuidesOverlay,
-} from './nodesLayer/ContourNodeMarkers';
+import { ContourDiagnosticsOverlay } from './nodesLayer/ContourDiagnosticsOverlay';
+import { ContourNodeMarkers, SmartAlignGuidesOverlay } from './nodesLayer/ContourNodeMarkers';
 import { NodeDragCoordBadge } from './nodesLayer/NodeDragCoordBadge';
 import { ToolDrawingPreviewsOverlay } from './nodesLayer/ToolDrawingPreviewsOverlay';
 import type { HandleRenderItem, NodeRenderItem } from './nodesLayer/nodesLayerTypes';
@@ -445,6 +426,13 @@ export function CanvasNodesAndHandlesLayer({
             dragState={dragState}
             editableGraph={editableGraph}
             viewport={viewport}
+          />
+
+          <ContourDiagnosticsOverlay
+            editableGraph={editableGraph}
+            viewport={viewport}
+            showDirectionArrows={preferences.canvas.defaultShowDirectionArrows}
+            showOpenContourWarnings={preferences.canvas.defaultShowOpenContourWarnings}
           />
 
           <NodeDragCoordBadge

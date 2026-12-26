@@ -208,6 +208,21 @@ export const ShapedArabicTokensLayer = memo(function ShapedArabicTokensLayer({
                 originX={tokenX}
                 topFontY={topFontY}
                 fill={inkColor}
+                stroke={
+                  tok.targetForm === 'initial' ||
+                  tok.targetForm === 'medial' ||
+                  tok.targetForm === 'final'
+                    ? inkColor
+                    : undefined
+                }
+                strokeWidth={
+                  tok.targetForm === 'initial' ||
+                  tok.targetForm === 'medial' ||
+                  tok.targetForm === 'final'
+                    ? Math.max(0.8, m.unitsPerEm * 0.0018)
+                    : undefined
+                }
+                strokeLinejoin="round"
               />
             ) : !isSpace ? (
               <text

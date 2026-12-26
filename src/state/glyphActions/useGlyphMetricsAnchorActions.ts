@@ -128,7 +128,7 @@ export function useGlyphMetricsAnchorActions({
     ) => {
       commitProjectMutation((project) => ({ ...project, kerningPairs }), {
         label:
-          batchOptions?.snapshotLabel ?? trStore('Update kerning pairs', 'تعديل أزواج التقنين'),
+          batchOptions?.snapshotLabel ?? trStore('Update kerning pairs', 'تعديل أزواج التقارب'),
         coalesceKey: batchOptions?.snapshotLabel ? undefined : 'kerning:pairs',
         immediate,
         safetySnapshot: batchOptions?.snapshotLabel
@@ -145,7 +145,7 @@ export function useGlyphMetricsAnchorActions({
   const updateKerningClasses = useCallback(
     (kerningClasses: KerningClass[], immediate = true) => {
       commitProjectMutation((project) => ({ ...project, kerningClasses }), {
-        label: trStore('Update kerning classes', 'تعديل فئات التقنين'),
+        label: trStore('Update kerning classes', 'تعديل فئات التقارب'),
         coalesceKey: immediate ? undefined : 'kerning:classes',
         immediate,
       });
@@ -210,7 +210,7 @@ export function useGlyphMetricsAnchorActions({
         {
           label: trStore(
             `Update anchors (${updates.length})`,
-            `تحديث المراسي (${updates.length})`,
+            `تحديث المرتكزات (${updates.length})`,
           ),
           immediate: true,
         },
@@ -219,7 +219,7 @@ export function useGlyphMetricsAnchorActions({
         'success',
         trStore(
           `Added default Arabic anchors to ${updates.length} glyph${updates.length === 1 ? '' : 's'}.`,
-          `تمت إضافة الأنكورز العربية الافتراضية إلى ${updates.length} حرف.`,
+          `تمت إضافة المرتكزات العربية الافتراضية إلى ${updates.length} حرف.`,
         ),
       );
     },

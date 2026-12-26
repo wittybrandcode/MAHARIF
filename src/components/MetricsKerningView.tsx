@@ -83,7 +83,7 @@ export function MetricsKerningView({
             }`}
           >
             <Ruler weight="bold" className="w-3.5 h-3.5" />
-            <span>{tr('Metrics & Anchors', 'المقاييس والأنكورز')}</span>
+            <span>{tr('Metrics & Anchors', 'المقاييس والمرتكزات')}</span>
           </button>
           <button
             type="button"

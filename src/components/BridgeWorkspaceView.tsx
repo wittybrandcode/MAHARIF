@@ -22,6 +22,7 @@ import { buildIllustratorBridgeKit } from '../domain/bridge/illustratorKitBuilde
 import { buildUniversalSvgSheet } from '../domain/bridge/svgSheetGenerator';
 import type { FontProject } from '../domain/types';
 import { useUiLocale } from '../i18n/uiLocale';
+import { downloadBytesFile, downloadTextFile } from '../services/fileDownloadService';
 import { BridgeBlueprintPreview } from './bridge/BridgeBlueprintPreview';
 import { BridgeConfigSidebar } from './bridge/BridgeConfigSidebar';
 import { BridgeCustomGlyphPicker } from './bridge/BridgeCustomGlyphPicker';
@@ -36,17 +37,6 @@ export interface BridgeWorkspaceViewProps {
 }
 
 type BridgeTabMode = 'export' | 'receive';
-
-function triggerBlobDownload(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
-}
 
 export const BridgeWorkspaceView: React.FC<BridgeWorkspaceViewProps> = ({
   project,
@@ -127,10 +117,7 @@ export const BridgeWorkspaceView: React.FC<BridgeWorkspaceViewProps> = ({
     try {
       if (format === 'illustrator_jsx_kit') {
         const built = buildIllustratorBridgeKit(project, options);
-        const zipCopy = new Uint8Array(built.zipBytes.byteLength);
-        zipCopy.set(built.zipBytes);
-        const blob = new Blob([zipCopy.buffer], { type: 'application/zip' });
-        triggerBlobDownload(blob, built.filename);
+        downloadBytesFile(built.zipBytes, built.filename, 'application/zip');
         onNotify(
           'success',
           isArabic
@@ -139,8 +126,7 @@ export const BridgeWorkspaceView: React.FC<BridgeWorkspaceViewProps> = ({
         );
       } else {
         const sheet = buildUniversalSvgSheet(project, options);
-        const blob = new Blob([sheet.svgText], { type: 'image/svg+xml;charset=utf-8' });
-        triggerBlobDownload(blob, sheet.filename);
+        downloadTextFile(sheet.svgText, sheet.filename, 'image/svg+xml;charset=utf-8');
         onNotify(
           'success',
           isArabic

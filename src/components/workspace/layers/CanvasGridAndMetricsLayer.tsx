@@ -1,4 +1,4 @@
-import { useMemo, type MouseEvent as ReactMouseEvent } from 'react';
+import { useMemo, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import type {
   JoinSeamReport,
   LiveJoiningDiagnostics,
@@ -51,8 +51,11 @@ interface CanvasGridAndMetricsLayerProps {
   contextualNeighbors: {
     rightNeighbor: GlyphDefinition | null;
     leftNeighbor: GlyphDefinition | null;
+    rightShiftX?: number | null;
+    leftShiftX?: number | null;
   };
   joiningDiagnostics?: LiveJoiningDiagnostics | null;
+  onSelectGlyph?: (glyphId: string) => void;
   onSetDragState: (drag: DragInteraction) => void;
   onOpenContextMenu: (e: ReactMouseEvent<Element>, target: WorkspaceContextTarget) => void;
 }
@@ -81,10 +84,12 @@ export function CanvasGridAndMetricsLayer({
   bottomMarkBottomY,
   contextualNeighbors,
   joiningDiagnostics = null,
+  onSelectGlyph,
   onSetDragState,
   onOpenContextMenu,
 }: CanvasGridAndMetricsLayerProps) {
   const m = project.metrics;
+  const [hoveredNeighborSide, setHoveredNeighborSide] = useState<'right' | 'left' | null>(null);
   const resolvedGrid = useMemo(
     () =>
       resolveZoomAdaptiveGrid(
@@ -105,6 +110,7 @@ export function CanvasGridAndMetricsLayer({
   const glyphHasArtwork = glyphHasResolvedArtwork(glyph, glyphsById);
 
   const renderNeighbor = (
+    side: 'right' | 'left',
     nb: GlyphDefinition,
     shiftX: number,
     shiftY: number,
@@ -112,14 +118,59 @@ export function CanvasGridAndMetricsLayer({
     labelMidX: number,
   ) => {
     const nbHasArt = glyphHasResolvedArtwork(nb, glyphsById);
+    const isHovered = hoveredNeighborSide === side;
+    const canJump = Boolean(onSelectGlyph) && effectiveTool === 'select';
+    const minBoxX = Math.min(
+      fontToScreen(viewport, shiftX, 0).x,
+      fontToScreen(viewport, shiftX + nb.metrics.advanceWidth, 0).x,
+    );
+    const boxW = Math.max(24, Math.abs(nb.metrics.advanceWidth * viewport.pixelsPerUnit));
+
     return (
-      <g opacity={0.38}>
+      <g
+        data-testid={side === 'right' ? 'canvas-neighbor-right' : 'canvas-neighbor-left'}
+        data-neighbor-glyph={nb.productionName}
+        opacity={isHovered ? 0.54 : 0.24}
+        className={canJump ? 'cursor-pointer' : undefined}
+        style={{ transition: 'opacity 140ms ease' }}
+        onMouseEnter={() => {
+          if (canJump) setHoveredNeighborSide(side);
+        }}
+        onMouseLeave={() => {
+          setHoveredNeighborSide((prev) => (prev === side ? null : prev));
+        }}
+        onMouseDown={(e) => {
+          if (!canJump || e.button !== 0) return;
+          e.stopPropagation();
+        }}
+        onClick={(e) => {
+          if (!canJump || !onSelectGlyph) return;
+          e.stopPropagation();
+          onSelectGlyph(nb.id);
+        }}
+        onDoubleClick={(e) => {
+          if (!onSelectGlyph) return;
+          e.stopPropagation();
+          onSelectGlyph(nb.id);
+        }}
+      >
+        {/* Interactive hit box for neighbor click-to-edit */}
+        <rect
+          x={minBoxX}
+          y={ascenderY}
+          width={boxW}
+          height={Math.max(40, descenderY - ascenderY)}
+          fill={isHovered ? 'rgba(56, 189, 248, 0.06)' : 'transparent'}
+          stroke={isHovered ? '#38BDF8' : 'transparent'}
+          strokeWidth={1}
+          strokeDasharray="3 3"
+        />
         <line
           x1={edgeScreenX}
           y1={ascenderY}
           x2={edgeScreenX}
           y2={descenderY}
-          stroke="#475569"
+          stroke={isHovered ? '#38BDF8' : '#475569'}
           strokeWidth={1}
           strokeDasharray="3 3"
         />
@@ -127,19 +178,48 @@ export function CanvasGridAndMetricsLayer({
           <g
             transform={`translate(${viewport.originScreenX + shiftX * viewport.pixelsPerUnit}, ${viewport.originScreenY - shiftY * viewport.pixelsPerUnit}) scale(${viewport.pixelsPerUnit}, ${-viewport.pixelsPerUnit})`}
           >
-            <GlyphCompositeLayers glyph={nb} glyphsById={glyphsById} fill="#94A3B8" />
+            <GlyphCompositeLayers
+              glyph={nb}
+              glyphsById={glyphsById}
+              fill={isHovered ? '#E2E8F0' : '#CBD5E1'}
+            />
           </g>
         ) : (
           <text
             x={labelMidX}
             y={originScreen.y}
             textAnchor="middle"
-            fill="#94A3B8"
+            fill={isHovered ? '#E2E8F0' : '#94A3B8'}
             fontSize={m.unitsPerEm * 0.52 * viewport.pixelsPerUnit}
             fontFamily="Noto Naskh Arabic, serif"
           >
             {nb.referenceDisplay}
           </text>
+        )}
+        {/* Neighbor glyph label shown cleanly on hover */}
+        {isHovered && (
+          <g pointerEvents="none">
+            <rect
+              x={labelMidX - 46}
+              y={ascenderY + 6}
+              width={92}
+              height={16}
+              rx={0}
+              fill="#0B1622"
+              stroke="#38BDF8"
+              strokeWidth={1}
+            />
+            <text
+              x={labelMidX}
+              y={ascenderY + 17}
+              textAnchor="middle"
+              fill="#E0F2FE"
+              fontSize={9}
+              fontFamily="IBM Plex Mono, monospace"
+            >
+              {nb.productionName}
+            </text>
+          </g>
         )}
       </g>
     );
@@ -271,38 +351,36 @@ export function CanvasGridAndMetricsLayer({
       />
 
       {/* 4. Interactive Side Bearing Guides */}
-      {glyph.asset && (
-        <line
-          data-testid="workspace-lsb-handle"
-          x1={lsbScreenX}
-          y1={0}
-          x2={lsbScreenX}
-          y2={canvasSize.height}
-          stroke="transparent"
-          strokeWidth={7}
-          className={effectiveTool === 'select' ? 'cursor-ew-resize' : undefined}
-          onMouseDown={(e) => {
-            if (effectiveTool !== 'select' || e.button !== 0 || !currentSnapshot) return;
-            e.stopPropagation();
-            onSetDragState({
-              kind: 'move_lsb',
-              initialMetrics: { ...glyph.metrics },
-              initialSnapshot: cloneWorkspaceSnapshot(currentSnapshot),
-              hasMoved: false,
-            });
-          }}
-          onContextMenu={(e) => onOpenContextMenu(e, { kind: 'lsb' })}
-        />
-      )}
+      <line
+        data-testid="workspace-lsb-handle"
+        x1={lsbScreenX}
+        y1={0}
+        x2={lsbScreenX}
+        y2={canvasSize.height}
+        stroke="transparent"
+        strokeWidth={7}
+        className={effectiveTool === 'select' ? 'cursor-ew-resize' : undefined}
+        onMouseDown={(e) => {
+          if (effectiveTool !== 'select' || e.button !== 0 || !currentSnapshot) return;
+          e.stopPropagation();
+          onSetDragState({
+            kind: 'move_lsb',
+            initialMetrics: { ...glyph.metrics },
+            initialSnapshot: cloneWorkspaceSnapshot(currentSnapshot),
+            hasMoved: false,
+          });
+        }}
+        onContextMenu={(e) => onOpenContextMenu(e, { kind: 'lsb' })}
+      />
       <line
         x1={lsbScreenX}
         y1={0}
         x2={lsbScreenX}
         y2={canvasSize.height}
-        stroke="#8CC63F"
+        stroke={dragState?.kind === 'move_lsb' ? '#38BDF8' : '#8CC63F'}
         strokeWidth={dragState?.kind === 'move_lsb' ? 1.5 : 1}
         strokeDasharray="5 5"
-        strokeOpacity={dragState?.kind === 'move_lsb' ? 0.9 : 0.44}
+        strokeOpacity={dragState?.kind === 'move_lsb' ? 0.95 : 0.44}
         pointerEvents="none"
       />
       <line
@@ -310,12 +388,14 @@ export function CanvasGridAndMetricsLayer({
         y1={0}
         x2={rsbScreenX}
         y2={canvasSize.height}
-        stroke="#8CC63F"
-        strokeWidth={1}
+        stroke={dragState?.kind === 'move_rsb' ? '#38BDF8' : '#8CC63F'}
+        strokeWidth={dragState?.kind === 'move_rsb' ? 1.5 : 1}
         strokeDasharray="5 5"
-        strokeOpacity={0.44}
+        strokeOpacity={dragState?.kind === 'move_rsb' ? 0.95 : 0.44}
         pointerEvents="none"
       />
+
+
 
       {/* 5. Horizontal Metric Reference Lines */}
       {metricLines.map((line) => {
@@ -375,15 +455,53 @@ export function CanvasGridAndMetricsLayer({
 
       {/* 7b. Arabic Joining Context Preview Neighbors & Live Seam Diagnostics */}
       {showContextPreview && (
-        <g data-testid="workspace-context-neighbors" pointerEvents="none">
+        <g data-testid="workspace-context-neighbors">
+          {/* Continuous subtle sky baseline joining guide across active glyph & live neighbors */}
+          {(contextualNeighbors.rightNeighbor || contextualNeighbors.leftNeighbor) && (
+            <line
+              x1={
+                contextualNeighbors.leftNeighbor
+                  ? fontToScreen(
+                      viewport,
+                      joiningDiagnostics?.leftSeam?.neighborShiftX ??
+                        contextualNeighbors.leftShiftX ??
+                        -contextualNeighbors.leftNeighbor.metrics.advanceWidth,
+                      0,
+                    ).x
+                  : originScreen.x
+              }
+              y1={originScreen.y}
+              x2={
+                contextualNeighbors.rightNeighbor
+                  ? fontToScreen(
+                      viewport,
+                      (joiningDiagnostics?.rightSeam?.neighborShiftX ??
+                        contextualNeighbors.rightShiftX ??
+                        glyph.metrics.advanceWidth) +
+                        contextualNeighbors.rightNeighbor.metrics.advanceWidth,
+                      0,
+                    ).x
+                  : awScreenX
+              }
+              y2={originScreen.y}
+              stroke="#38BDF8"
+              strokeWidth={1.25}
+              strokeOpacity={0.42}
+              strokeDasharray="6 4"
+              pointerEvents="none"
+            />
+          )}
           {contextualNeighbors.rightNeighbor &&
             (() => {
               const nb = contextualNeighbors.rightNeighbor;
               const rightShiftX =
-                joiningDiagnostics?.rightSeam?.neighborShiftX ?? glyph.metrics.advanceWidth;
+                joiningDiagnostics?.rightSeam?.neighborShiftX ??
+                contextualNeighbors.rightShiftX ??
+                glyph.metrics.advanceWidth;
               const rightShiftY = joiningDiagnostics?.rightSeam?.neighborShiftY ?? 0;
               const nbAwScreenX = fontToScreen(viewport, rightShiftX + nb.metrics.advanceWidth, 0).x;
               return renderNeighbor(
+                'right',
                 nb,
                 rightShiftX,
                 rightShiftY,
@@ -395,10 +513,13 @@ export function CanvasGridAndMetricsLayer({
             (() => {
               const nb = contextualNeighbors.leftNeighbor;
               const leftShiftX =
-                joiningDiagnostics?.leftSeam?.neighborShiftX ?? -nb.metrics.advanceWidth;
+                joiningDiagnostics?.leftSeam?.neighborShiftX ??
+                contextualNeighbors.leftShiftX ??
+                -nb.metrics.advanceWidth;
               const leftShiftY = joiningDiagnostics?.leftSeam?.neighborShiftY ?? 0;
               const nbStartScreenX = fontToScreen(viewport, leftShiftX, 0).x;
               return renderNeighbor(
+                'left',
                 nb,
                 leftShiftX,
                 leftShiftY,
@@ -498,6 +619,115 @@ export function CanvasGridAndMetricsLayer({
                 </g>
               );
             })}
+        </g>
+      )}
+
+      {/* 8. Interactive LSB & RSB Sidebearing Drag Handles (rendered above neighbor hit boxes) */}
+      {effectiveTool === 'select' && currentSnapshot && (
+        <g>
+          <g
+            data-testid="canvas-lsb-handle"
+            className="cursor-ew-resize"
+            onMouseDown={(e) => {
+              if (e.button !== 0) return;
+              e.stopPropagation();
+              onSetDragState({
+                kind: 'move_lsb',
+                initialMetrics: { ...glyph.metrics },
+                initialSnapshot: cloneWorkspaceSnapshot(currentSnapshot),
+                hasMoved: false,
+              });
+            }}
+          >
+            <rect
+              x={lsbScreenX - 18}
+              y={descenderY - 19}
+              width={36}
+              height={15}
+              rx={0}
+              fill={dragState?.kind === 'move_lsb' ? '#0C2433' : '#161B22'}
+              stroke={dragState?.kind === 'move_lsb' ? '#38BDF8' : 'rgba(56, 189, 248, 0.5)'}
+              strokeWidth={1}
+            />
+            <text
+              x={lsbScreenX}
+              y={descenderY - 8.5}
+              textAnchor="middle"
+              fill="#7DD3FC"
+              fontSize={8.5}
+              fontWeight={600}
+              fontFamily="IBM Plex Mono, monospace"
+            >
+              L {glyph.metrics.leftSideBearing}
+            </text>
+          </g>
+          <g
+            data-testid="canvas-rsb-handle"
+            className="cursor-ew-resize"
+            onMouseDown={(e) => {
+              if (e.button !== 0) return;
+              e.stopPropagation();
+              onSetDragState({
+                kind: 'move_rsb',
+                initialMetrics: { ...glyph.metrics },
+                initialSnapshot: cloneWorkspaceSnapshot(currentSnapshot),
+                hasMoved: false,
+              });
+            }}
+          >
+            <rect
+              x={awScreenX - 18}
+              y={descenderY - 19}
+              width={36}
+              height={15}
+              rx={0}
+              fill={dragState?.kind === 'move_rsb' || dragState?.kind === 'move_advance_width' ? '#0C2433' : '#161B22'}
+              stroke={dragState?.kind === 'move_rsb' || dragState?.kind === 'move_advance_width' ? '#38BDF8' : 'rgba(56, 189, 248, 0.5)'}
+              strokeWidth={1}
+            />
+            <text
+              x={awScreenX}
+              y={descenderY - 8.5}
+              textAnchor="middle"
+              fill="#7DD3FC"
+              fontSize={8.5}
+              fontWeight={600}
+              fontFamily="IBM Plex Mono, monospace"
+            >
+              R {glyph.metrics.rightSideBearing}
+            </text>
+          </g>
+        </g>
+      )}
+
+      {/* Live tabular readout banner while dragging LSB / RSB / AW */}
+      {(dragState?.kind === 'move_lsb' ||
+        dragState?.kind === 'move_rsb' ||
+        dragState?.kind === 'move_advance_width') && (
+        <g pointerEvents="none" data-testid="canvas-sidebearing-live-readout">
+          <rect
+            x={(dragState.kind === 'move_lsb' ? lsbScreenX : awScreenX) - 54}
+            y={ascenderY - 24}
+            width={108}
+            height={18}
+            rx={0}
+            fill="#0B1622"
+            stroke="#38BDF8"
+            strokeWidth={1}
+          />
+          <text
+            x={dragState.kind === 'move_lsb' ? lsbScreenX : awScreenX}
+            y={ascenderY - 12}
+            textAnchor="middle"
+            fill="#E0F2FE"
+            fontSize={9.5}
+            fontWeight={600}
+            fontFamily="IBM Plex Mono, monospace"
+          >
+            {dragState.kind === 'move_lsb'
+              ? `LSB ${glyph.metrics.leftSideBearing}u · RSB ${glyph.metrics.rightSideBearing}u`
+              : `RSB ${glyph.metrics.rightSideBearing}u · AW ${glyph.metrics.advanceWidth}u`}
+          </text>
         </g>
       )}
     </>

@@ -93,9 +93,9 @@ export const KEYBOARD_SHORTCUTS: readonly KeyboardShortcutEntry[] = [
     category: 'tools',
     keys: ['A'],
     labelEn: 'Anchor Placement',
-    labelAr: 'وضع نقاط الإرساء',
+    labelAr: 'أداة المرتكزات',
     descriptionEn: 'Place and adjust mark, mkmk, and cursive entry/exit anchors.',
-    descriptionAr: 'وضع وتعديل نقاط إرساء التشكيل والربط المتصل.',
+    descriptionAr: 'وضع وتعديل مرتكزات التشكيل والربط المتصل.',
   },
   {
     id: 'tool-caliper',
@@ -261,7 +261,7 @@ export const KEYBOARD_SHORTCUTS: readonly KeyboardShortcutEntry[] = [
     labelEn: 'Delete Selection',
     labelAr: 'حذف التحديد',
     descriptionEn: 'Remove selected nodes, contours, anchors, or guides.',
-    descriptionAr: 'حذف النقاط أو المسارات أو نقاط الإرساء أو المرشدات المحددة.',
+    descriptionAr: 'حذف النقاط أو المسارات أو المرتكزات أو المرشدات المحددة.',
   },
 
   // ─── Navigation & Help ──────────────────────────────────────────────────

@@ -18,13 +18,17 @@ import {
 import { StudioModalLoadingFallback } from './components/ui/StudioSkeleton';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { stepGlyphInProject } from './domain/glyphTabs';
+import { useDesktopUpdater } from './hooks/useDesktopUpdater';
 import { useStudioGlobalShortcuts } from './hooks/useStudioGlobalShortcuts';
 import { useStudioModalsController } from './hooks/useStudioModalsController';
 import { useStudioProofController } from './hooks/useStudioProofController';
 import { UiLocaleProvider, useUiLocale } from './i18n/uiLocale';
 import { lazyWithRetry } from './services/lazyWithRetry';
 import { usePwaRegistration } from './services/usePwaRegistration';
-import { StudioPreferencesProvider } from './state/StudioPreferencesContext';
+import {
+  StudioPreferencesProvider,
+  useStudioPreferences,
+} from './state/StudioPreferencesContext';
 import { StudioStatusProvider } from './state/StudioStatusContext';
 import { useStudioStore } from './state/useStudioStore';
 
@@ -46,6 +50,16 @@ const StudioPreferencesModal = lazyWithRetry(() =>
     default: m.StudioPreferencesModal,
   })),
 );
+const WorkflowGuideModal = lazyWithRetry(() =>
+  import('./components/workflowGuide/WorkflowGuideModal').then((m) => ({
+    default: m.WorkflowGuideModal,
+  })),
+);
+const DesktopUpdateModal = lazyWithRetry(() =>
+  import('./components/modals/DesktopUpdateModal').then((m) => ({
+    default: m.DesktopUpdateModal,
+  })),
+);
 
 function StudioApp({
   skipWelcomeOnMount = false,
@@ -65,7 +79,25 @@ function StudioApp({
   const storeRef = useRef(store);
   storeRef.current = store;
 
+  const { preferences } = useStudioPreferences();
   const { updateAvailable, applyUpdate, dismissUpdate } = usePwaRegistration();
+
+  const handleBeforeDesktopUpdate = useCallback(async () => {
+    const active = storeRef.current.activeProject;
+    if (active) {
+      await storeRef.current.createSnapshot(
+        `Pre-update backup (${new Date().toISOString().slice(0, 10)})`,
+        active.id,
+        'auto_before_restore',
+      );
+    }
+  }, []);
+
+  const desktopUpdate = useDesktopUpdater({
+    autoCheckOnStartup: preferences.advanced.autoCheckDesktopUpdates,
+    channel: preferences.advanced.desktopUpdateChannel,
+    onBeforeInstall: handleBeforeDesktopUpdate,
+  });
 
   const modals = useStudioModalsController({
     skipWelcomeOnMount,
@@ -167,9 +199,15 @@ function StudioApp({
         onOpenCommandPalette={() => modals.setGlyphPickerOpen(true)}
         onOpenWelcome={() => modals.setWelcomeOpen(true)}
         onOpenShortcuts={() => modals.setShortcutsModalOpen(true)}
+        onOpenWorkflowGuide={() => modals.setWorkflowGuideOpen(true)}
         onOpenPreferences={() => modals.openPreferencesModal('general')}
         onOpenStorageManager={() => modals.openPreferencesModal('storage')}
         onOpenAbout={() => modals.setAboutModalOpen(true)}
+        desktopUpdateVersion={
+          desktopUpdate.showStatusBarBadge ? (desktopUpdate.state.update?.version ?? null) : null
+        }
+        desktopUpdateDownloading={desktopUpdate.state.phase === 'downloading'}
+        onOpenDesktopUpdate={() => desktopUpdate.setModalOpen(true)}
         topTabsBar={
           store.activeProject && store.activeSection !== 'projects' ? (
             <GlyphTabBar
@@ -303,6 +341,7 @@ function StudioApp({
             modals.setWelcomeOpen(false);
             void store.openSampleDemoProject('workspace');
           }}
+          onOpenWorkflowGuide={() => modals.setWorkflowGuideOpen(true)}
           onOpenAbout={() => modals.setAboutModalOpen(true)}
           onOpenShortcuts={() => modals.setShortcutsModalOpen(true)}
         />
@@ -320,6 +359,25 @@ function StudioApp({
             open
             onClose={() => modals.setAboutModalOpen(false)}
             onOpenShortcuts={() => modals.setShortcutsModalOpen(true)}
+            desktopUpdateState={desktopUpdate.state}
+            onCheckForUpdates={() => {
+              void desktopUpdate.checkNow();
+            }}
+            onOpenDesktopUpdateModal={() => desktopUpdate.setModalOpen(true)}
+          />
+        </Suspense>
+      )}
+
+      {desktopUpdate.modalOpen && (
+        <Suspense fallback={modalFallback}>
+          <DesktopUpdateModal
+            open
+            state={desktopUpdate.state}
+            onClose={() => desktopUpdate.setModalOpen(false)}
+            onInstallNow={() => {
+              void desktopUpdate.installNow();
+            }}
+            onSkipVersion={desktopUpdate.skipVersion}
           />
         </Suspense>
       )}
@@ -335,6 +393,16 @@ function StudioApp({
         </Suspense>
       )}
 
+      {modals.workflowGuideOpen && (
+        <Suspense fallback={modalFallback}>
+          <WorkflowGuideModal
+            open
+            onClose={() => modals.setWorkflowGuideOpen(false)}
+            onLaunchTarget={modals.handleLaunchFromWorkflowGuide}
+          />
+        </Suspense>
+      )}
+
       <PwaStatusBar
         updateAvailable={updateAvailable}
         onApplyUpdate={applyUpdate}
@@ -344,7 +412,13 @@ function StudioApp({
   );
 }
 
-export default function App({ skipBootPreloader = false }: { skipBootPreloader?: boolean } = {}) {
+export default function App({
+  skipBootPreloader = false,
+  skipWelcomeOnMount = false,
+}: {
+  skipBootPreloader?: boolean;
+  skipWelcomeOnMount?: boolean;
+} = {}) {
   const [safeResetCount, setSafeResetCount] = useState(0);
   const handleSafeReset = useCallback(() => {
     setSafeResetCount((count) => count + 1);
@@ -356,7 +430,7 @@ export default function App({ skipBootPreloader = false }: { skipBootPreloader?:
         <StudioPreferencesProvider>
           <StudioStatusProvider>
             <StudioApp
-              skipWelcomeOnMount={safeResetCount > 0}
+              skipWelcomeOnMount={skipWelcomeOnMount || safeResetCount > 0}
               skipBootPreloader={skipBootPreloader}
             />
           </StudioStatusProvider>

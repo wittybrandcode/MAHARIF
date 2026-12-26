@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   ArrowCounterClockwise,
+  Desktop,
   DownloadSimple,
   Keyboard,
   LinkSimple,
@@ -16,6 +17,7 @@ import {
   type StudioPreferencesPatch,
 } from '../../../domain/studioPreferences';
 import { useUiLocale } from '../../../i18n/uiLocale';
+import { downloadTextFile } from '../../../services/fileDownloadService';
 
 interface PreferencesAdvancedSectionProps {
   preferences: StudioPreferences;
@@ -99,15 +101,11 @@ export function PreferencesAdvancedSection({
 
   const handleExportJson = () => {
     const payload = serializePreferencesForExport(preferences);
-    const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'maharif-studio-preferences.json';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    downloadTextFile(
+      payload,
+      'maharif-studio-preferences.json',
+      'application/json;charset=utf-8',
+    );
     setImportFeedback({
       kind: 'success',
       text: tr(
@@ -245,6 +243,73 @@ export function PreferencesAdvancedSection({
               </div>
             );
           })}
+        </div>
+      </section>
+
+      {/* Windows Desktop Auto-Updates */}
+      <section className="bg-surface-base border border-line-subtle p-3.5 space-y-3">
+        <div className="flex items-center gap-2">
+          <Desktop weight="duotone" className="w-4 h-4 text-accent-primary shrink-0" />
+          <h3 className="text-xs font-semibold text-ink-bright">
+            {tr('Desktop App Updates (Windows / Tauri)', 'تحديثات تطبيق سطح المكتب (Windows / Tauri)')}
+          </h3>
+        </div>
+        <p className="text-[11px] text-ink-muted leading-relaxed">
+          {tr(
+            'When running MAHARIF as an installed Windows desktop app, signed updates are fetched silently from GitHub Releases without interrupting your font work.',
+            'عند تشغيل محارف كتطبيق سطح مكتب على ويندوز، تُفحص التحديثات الموقّعة تشفيرياً بصمت من GitHub Releases دون مقاطعة عملك.',
+          )}
+        </p>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <label className="inline-flex items-center gap-2 text-xs text-ink-primary cursor-pointer select-none">
+            <input
+              type="checkbox"
+              data-testid="prefs-auto-check-updates"
+              checked={preferences.advanced.autoCheckDesktopUpdates}
+              onChange={(e) =>
+                onUpdate({
+                  advanced: {
+                    autoCheckDesktopUpdates: e.target.checked,
+                  },
+                })
+              }
+              className="accent-accent-primary w-3.5 h-3.5 rounded-none cursor-pointer"
+            />
+            <span>
+              {tr('Check for signed updates on startup', 'فحص التحديثات الموقّعة تلقائياً عند التشغيل')}
+            </span>
+          </label>
+
+          <div className="inline-flex items-center border border-line-default bg-surface-well p-0.5">
+            {(['stable', 'beta'] as const).map((channel) => {
+              const active = preferences.advanced.desktopUpdateChannel === channel;
+              return (
+                <button
+                  key={channel}
+                  type="button"
+                  data-testid={`prefs-update-channel-${channel}`}
+                  aria-pressed={active}
+                  onClick={() =>
+                    onUpdate({
+                      advanced: {
+                        desktopUpdateChannel: channel,
+                      },
+                    })
+                  }
+                  className={`h-6 px-2.5 text-[11px] font-medium rounded-none transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-accent-primary text-surface-canvas font-semibold'
+                      : 'text-ink-secondary hover:text-ink-bright'
+                  }`}
+                >
+                  {channel === 'stable'
+                    ? tr('Stable', 'مستقر (Stable)')
+                    : tr('Beta', 'تجريبي (Beta)')}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </section>
 

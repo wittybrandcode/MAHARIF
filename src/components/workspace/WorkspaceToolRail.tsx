@@ -221,7 +221,7 @@ export function WorkspaceToolRail({
       case 'knife':
         return tr('Knife (K)', 'السكين (K)');
       case 'anchor':
-        return tr('Anchors (A)', 'الأنكورز (A)');
+        return tr('Anchors (A)', 'المرتكزات (A)');
       case 'measure':
         return tr('Measure (M)', 'القياس (M)');
       case 'pan':

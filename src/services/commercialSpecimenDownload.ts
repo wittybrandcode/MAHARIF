@@ -5,6 +5,7 @@ import {
 } from '../domain/commercialSpecimenBuilder';
 import { compileLocalFont } from '../domain/localFontCompiler';
 import type { FontProject } from '../domain/types';
+import { downloadTextFile } from './fileDownloadService';
 
 export function downloadCommercialSpecimenHtml(
   project: FontProject,
@@ -29,14 +30,6 @@ export function downloadCommercialSpecimenHtml(
       !options.woff2Bytes && embeddedTtfBytes ? bytesToBase64(embeddedTtfBytes) : undefined,
   });
   const filename = buildCommercialSpecimenFilename(project);
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadTextFile(html, filename, 'text/html;charset=utf-8');
   return filename;
 }

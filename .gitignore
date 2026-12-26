@@ -8,3 +8,4 @@ coverage/
 !.env.example
 .playwright-cli/
 dev-dist/
+release-output/

@@ -1,4 +1,5 @@
 import { encodeWoff2FromSfnt } from './sfnt/woff2Codec';
+import { applyFoundryProfileToProject, type FoundryProfile } from './foundryProfiles';
 import type { FontProject } from './types';
 import {
   buildNotdefNormalizedPaths,
@@ -41,6 +42,8 @@ export interface LocalFontCompileOptions {
   removeOverlapsOnExport?: boolean;
   /** Emit OpenType `gasp` v1 ClearType symmetric smoothing table (default: project.exportConfig?.enableScreenHinting ?? true). */
   enableScreenHinting?: boolean;
+  /** Non-destructively stamp a Studio Foundry Profile's metadata onto the exported binary. */
+  foundryProfile?: FoundryProfile | null;
   /** Internal optimization for Variable Font compilation: build cmap/GSUB/name/OS2/kern skeleton without CFF outline serialization (since VF replaces outlines with synchronized TrueType glyf/gvar). */
   skipOutlinePaths?: boolean;
 }
@@ -83,9 +86,12 @@ export function buildLocalFontFilename(
  * - Optional legacy Windows Format 0 `kern` table
  */
 export function compileLocalFont(
-  project: FontProject,
+  rawProject: FontProject,
   options: LocalFontCompileOptions = {},
 ): LocalFontCompileResult {
+  const project = options.foundryProfile
+    ? applyFoundryProfileToProject(rawProject, options.foundryProfile)
+    : rawProject;
   const format: LocalFontFormat = options.format ?? 'otf';
   if (format === 'woff2') {
     throw new Error(

@@ -82,6 +82,9 @@ export function StudioPreferencesProvider({ children }: { children: ReactNode })
     persistStoredStudioPreferences(preferences);
     if (typeof document !== 'undefined') {
       document.documentElement.dataset.uiDensity = preferences.general.uiDensity;
+      document.documentElement.dataset.reduceMotion = preferences.general.reduceMotion
+        ? 'true'
+        : 'false';
     }
   }, [preferences]);
 

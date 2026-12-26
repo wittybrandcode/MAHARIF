@@ -42,7 +42,7 @@ function statusMeta(status: MarkStackingCellStatus, tr: (en: string, ar: string)
       };
     case 'unanchored':
       return {
-        label: tr('Unanchored', 'بلا مرساة'),
+        label: tr('Unanchored', 'بلا مرتكز'),
         textClass: 'text-status-warn-soft',
         borderClass: 'border-status-warn-soft/35',
         Icon: Warning,
@@ -277,7 +277,7 @@ export function MarkStackingMatrixPanel({
           </span>
           <span aria-hidden="true" className="text-line-strong">·</span>
           <span className="text-status-warn-soft font-medium">
-            {report.counts.unanchored} {tr('unanchored', 'بلا مرساة')}
+            {report.counts.unanchored} {tr('unanchored', 'بلا مرتكز')}
           </span>
         </div>
 
@@ -292,7 +292,7 @@ export function MarkStackingMatrixPanel({
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block w-2.5 h-2.5 rounded-none bg-status-warn-soft" />
-            {tr('Missing Anchor', 'مرساة مفقودة')}
+            {tr('Missing Anchor', 'مرتكز مفقود')}
           </span>
         </div>
       </div>
@@ -359,7 +359,7 @@ export function MarkStackingMatrixPanel({
                       </span>
                     ) : cell.status === 'unanchored' ? (
                       <span className="text-status-warn-soft">
-                        {tr('No GPOS anchor', 'بدون مرساة GPOS')}
+                        {tr('No GPOS anchor', 'بدون مرتكز GPOS')}
                       </span>
                     ) : cell.status === 'pass' ? (
                       <span className="text-accent-soft">0px overlap</span>

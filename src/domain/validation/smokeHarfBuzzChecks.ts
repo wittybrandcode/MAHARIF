@@ -265,7 +265,7 @@ export async function runBinaryAndHarfBuzzSmokeAudit(
             ? `Mark "${drawnMark.productionName}" shaped with (0,0) GPOS offset — check base/mark anchors.`
             : `Mark "${drawnMark.productionName}" has non-zero shaped advance (${markRun?.xAdvance ?? '?'} u).`,
           detailAr: zeroAdvance
-            ? `الحركة "${drawnMark.productionName}" بلا إزاحة GPOS (0,0) — تحقق من مراسي الحرف والحركة.`
+            ? `الحركة "${drawnMark.productionName}" بلا إزاحة GPOS (0,0) — تحقق من مرتكزات الحرف والحركة.`
             : `الحركة "${drawnMark.productionName}" تمتلك عرضاً غير صفري (${markRun?.xAdvance ?? '?'} u).`,
           shapedGlyphNames: names,
         });

@@ -122,8 +122,17 @@ export function ProjectSettingsView({
           <h1 className="text-sm font-semibold text-ink-primary whitespace-nowrap">
             {tr('Project Settings', 'إعدادات المشروع')}
           </h1>
-          <span dir="ltr" className="text-[11px] font-mono tabular-nums text-ink-muted truncate">
-            {project.metadata.familyName} · {project.glyphs.length} {tr('slots', 'خانة')}
+          <span className="text-[11px] tabular-nums text-ink-muted truncate inline-flex items-center gap-1.5">
+            <bdi dir="ltr" className="font-mono">
+              {project.metadata.familyName}
+            </bdi>
+            <span aria-hidden="true">·</span>
+            <span>
+              <span dir="ltr" className="font-mono">
+                {project.glyphs.length}
+              </span>{' '}
+              {tr('slots', 'خانة')}
+            </span>
           </span>
         </div>
 
@@ -233,7 +242,7 @@ export function ProjectSettingsView({
                     data-testid="settings-preferred-subfamily"
                     type="text"
                     dir="auto"
-                    placeholder={tr('e.g. SemiBold, Display Light', 'مثال: SemiBold أو خفيف')}
+                    placeholder={tr('e.g. SemiBold, Display Light', 'مثال: شبه عريض أو خفيف للعرض')}
                     value={metadata.preferredSubfamily ?? ''}
                     onChange={(e) => setMetadata({ ...metadata, preferredSubfamily: e.target.value })}
                     className={STUDIO_TEXT_INPUT_CLASS}

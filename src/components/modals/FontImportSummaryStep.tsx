@@ -247,12 +247,51 @@ export function FontImportSummaryStep({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-[11px] text-ink-secondary border-b border-line-default pb-3">
-        <span dir="ltr" className="font-mono tabular-nums">
-          GSUB:{' '}
-          {inspection.detectedFeatures.length > 0
-            ? inspection.detectedFeatures.join(', ')
-            : tr('None detected (Presentation/Cmap fallback)', 'غير موجودة')}
-        </span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span dir="ltr" className="font-mono tabular-nums">
+            OT:{' '}
+            {inspection.detectedFeatures.length > 0
+              ? inspection.detectedFeatures.join(', ')
+              : tr('None detected (Presentation/Cmap fallback)', 'غير موجودة')}
+          </span>
+          {inspection.importedGposSummary.totalImportedAnchors > 0 && (
+            <span
+              className="font-mono tabular-nums text-accent-soft"
+              data-testid="font-import-stat-gpos-anchors"
+            >
+              · {inspection.importedGposSummary.totalImportedAnchors}{' '}
+              {tr('GPOS anchors', 'نقطة ارتكاز GPOS')}
+              {inspection.importedGposSummary.hasCursiveAttachment
+                ? ` (${tr('incl. curs', 'شاملاً curs')})`
+                : ''}
+            </span>
+          )}
+          {(() => {
+            const r = inspection.importedShapingRules;
+            const totalRules =
+              r.localizationRules.length +
+              r.compositionRules.length +
+              r.customLigatures.length +
+              r.contextualRules.length;
+            if (totalRules === 0) return null;
+            const parts: string[] = [];
+            if (r.localizationRules.length > 0) parts.push(`${r.localizationRules.length} locl`);
+            if (r.compositionRules.length > 0) parts.push(`${r.compositionRules.length} ccmp`);
+            if (r.customLigatures.length > 0) parts.push(`${r.customLigatures.length} liga`);
+            if (r.contextualRules.length > 0) parts.push(`${r.contextualRules.length} calt`);
+            return (
+              <span
+                className="font-mono tabular-nums text-accent-soft"
+                data-testid="font-import-stat-gsub-rules"
+              >
+                · {totalRules} {tr('GSUB rules', 'قاعدة GSUB')}{' '}
+                <span dir="ltr" className="text-ink-muted">
+                  ({parts.join(' · ')})
+                </span>
+              </span>
+            );
+          })()}
+        </div>
         {inspection.unmappedSourceGlyphsCount > 0 && (
           <button
             type="button"
@@ -372,7 +411,14 @@ export function FontImportSummaryStep({
             checked={autoGenerateAnchors}
             onChange={(e) => onSetAutoGenerateAnchors(e.target.checked)}
           />
-          <span>{tr('Auto-place Arabic mark anchors', 'إضافة نقاط تثبيت التشكيل تلقائياً')}</span>
+          <span>
+            {inspection.importedGposSummary.totalImportedAnchors > 0
+              ? tr(
+                  'Keep original GPOS anchors & fill missing',
+                  'اعتماد مرتكزات الملف الأصلي وتوليد الناقص تلقائياً',
+                )
+              : tr('Auto-place Arabic mark anchors', 'إضافة نقاط تثبيت التشكيل تلقائياً')}
+          </span>
         </label>
         {inspection.kerningPairs.length > 0 && (
           <label className="inline-flex items-center gap-2 cursor-pointer">

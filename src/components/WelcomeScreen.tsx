@@ -3,6 +3,7 @@ import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
 import {
   ArrowLeft,
   ArrowRight,
+  Compass,
   FileArrowUp,
   Folders,
   GithubLogo,
@@ -60,6 +61,7 @@ interface WelcomeScreenProps {
   onCreateNewProject: () => void;
   onImportFont: () => void;
   onOpenSampleProject?: () => void;
+  onOpenWorkflowGuide?: () => void;
   onOpenAbout?: () => void;
   onOpenShortcuts?: () => void;
 }
@@ -75,6 +77,7 @@ export function WelcomeScreen({
   onCreateNewProject,
   onImportFont,
   onOpenSampleProject,
+  onOpenWorkflowGuide,
   onOpenAbout,
   onOpenShortcuts,
 }: WelcomeScreenProps) {
@@ -543,9 +546,8 @@ export function WelcomeScreen({
                 )}
 
                 <div
-                  className={`pt-3.5 border-t border-white/[0.07] grid grid-cols-1 ${
-                    onOpenSampleProject ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
-                  } gap-2`}
+                  data-testid="welcome-quick-links-box"
+                  className="pt-3.5 border-t border-white/[0.07] grid grid-cols-1 sm:grid-cols-2 gap-2"
                 >
                   <button
                     type="button"
@@ -579,6 +581,20 @@ export function WelcomeScreen({
                     >
                       <Sparkle weight="fill" className="w-3.5 h-3.5 text-accent-soft shrink-0" />
                       <span className="truncate">{tr('Try Sample Font', 'جرّب الخط النموذجي')}</span>
+                    </button>
+                  )}
+
+                  {onOpenWorkflowGuide && (
+                    <button
+                      type="button"
+                      data-testid="welcome-workflow-guide-btn"
+                      onClick={onOpenWorkflowGuide}
+                      className="h-[34px] px-3 inline-flex items-center justify-center gap-1.5 text-xs studio-btn-elevated border-accent-primary/35 hover:border-accent-primary/70 rounded-none whitespace-nowrap cursor-pointer"
+                    >
+                      <Compass weight="duotone" className="w-4 h-4 text-accent-primary shrink-0" />
+                      <span className="truncate">
+                        {tr('Workflow Guide', 'دليل مسار التصميم')}
+                      </span>
                     </button>
                   )}
                 </div>
@@ -714,6 +730,23 @@ export function WelcomeScreen({
               <GithubLogo weight="fill" className="w-4 h-4" />
             </a>
           </StudioTooltip>
+
+          {onOpenWorkflowGuide && (
+            <StudioTooltip
+              label={tr('Font Design Workflow Guide', 'دليل مسار تصميم الخط')}
+              side="top"
+            >
+              <button
+                type="button"
+                data-testid="welcome-footer-guide-btn"
+                onClick={onOpenWorkflowGuide}
+                aria-label={tr('Font Design Workflow Guide', 'دليل مسار تصميم الخط')}
+                className="w-7 h-7 inline-flex items-center justify-center rounded-none text-accent-soft hover:text-accent-bright hover:bg-white/[0.06] transition-colors shrink-0 cursor-pointer focus-visible:outline-1 focus-visible:outline-accent-primary"
+              >
+                <Compass weight="duotone" className="w-4 h-4" />
+              </button>
+            </StudioTooltip>
+          )}
 
           {onOpenShortcuts && (
             <StudioTooltip

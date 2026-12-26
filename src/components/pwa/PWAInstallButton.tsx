@@ -48,7 +48,7 @@ export function PWAInstallButton() {
           onClose={() => setShowIOSGuide(false)}
           dir={locale === 'ar' ? 'rtl' : 'ltr'}
           size="sm"
-          title={tr('Install on iPhone / iPad', 'التثبيت على iPhone وiPad')}
+          title={tr('Install on iPhone / iPad', 'التثبيت على \u2066iPhone\u2069 و \u2066iPad\u2069')}
           closeLabel={t('common.close')}
           panelClassName="max-w-sm bg-surface-raised border-line-strong rounded-none shadow-2xl"
           bodyClassName="p-5 space-y-3"

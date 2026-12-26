@@ -40,12 +40,148 @@ export interface BatchAutoFixReport {
   brokenLinksClearedCount?: number;
   orphanKerningRemovedCount?: number;
   brokenOtRulesRemovedCount?: number;
+  joiningAlignedCount?: number;
   fixedGlyphNames: string[];
 }
 
 export interface BatchAutoFixResult {
   nextProject: FontProject;
   report: BatchAutoFixReport;
+}
+
+export interface AutoFixUndoSnapshot {
+  projectId: string;
+  capturedAt: string;
+  previousProject: FontProject;
+  report: BatchAutoFixReport;
+}
+
+function cloneProjectForUndo(project: FontProject): FontProject {
+  if (typeof structuredClone === 'function') {
+    return structuredClone(project);
+  }
+  return JSON.parse(JSON.stringify(project)) as FontProject;
+}
+
+export function createAutoFixUndoSnapshot(
+  previousProject: FontProject,
+  report: BatchAutoFixReport,
+): AutoFixUndoSnapshot {
+  return {
+    projectId: previousProject.id,
+    capturedAt: new Date().toISOString(),
+    previousProject: cloneProjectForUndo(previousProject),
+    report: {
+      ...report,
+      fixedGlyphNames: [...report.fixedGlyphNames],
+    },
+  };
+}
+
+export function restoreAutoFixUndoSnapshot(snapshot: AutoFixUndoSnapshot): FontProject {
+  return cloneProjectForUndo(snapshot.previousProject);
+}
+
+function medianValue(values: number[]): number {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) * 0.5;
+}
+
+/**
+ * Aligns deviating Arabic cursive entry/exit anchors onto their family median Y,
+ * or nudges off-band joining forms onto the Kashida (tatweel) joining band when
+ * cursive anchors are absent — resolving ARABIC_CURSIVE_CONTINUITY_MISMATCH.
+ */
+export function alignArabicJoiningHeightsInGlyphs(
+  project: FontProject,
+  glyphs: GlyphDefinition[],
+  now: string,
+  targetGlyphIds?: Set<string> | null,
+): { glyphs: GlyphDefinition[]; alignedIds: Set<string> } {
+  const glyphsById = buildGlyphLookupMap(glyphs);
+  const alignedIds = new Set<string>();
+  const isTargeted = (id: string) => !targetGlyphIds || targetGlyphIds.has(id);
+
+  const joiningGlyphs = glyphs.filter(
+    (g) =>
+      (g.category === 'arabic_letters' || g.category === 'hamza_forms') &&
+      (g.form === 'initial' || g.form === 'medial' || g.form === 'final') &&
+      glyphHasResolvedArtwork(g, glyphsById),
+  );
+  if (joiningGlyphs.length === 0) {
+    return { glyphs, alignedIds };
+  }
+  const joiningIdSet = new Set(joiningGlyphs.map((g) => g.id));
+
+  const cursiveAnchorYs: number[] = [];
+  for (const g of joiningGlyphs) {
+    for (const a of g.anchors) {
+      if (a.anchorClass === 'entry' || a.anchorClass === 'exit') {
+        cursiveAnchorYs.push(a.y);
+      }
+    }
+  }
+
+  const cursiveTol = Math.max(35, Math.round(project.metrics.unitsPerEm * 0.06));
+  if (cursiveAnchorYs.length >= 2) {
+    const targetY = Math.round(medianValue(cursiveAnchorYs));
+    const nextGlyphs = glyphs.map((g) => {
+      if (!joiningIdSet.has(g.id) || !isTargeted(g.id)) return g;
+      let changed = false;
+      const nextAnchors = g.anchors.map((a) => {
+        if (
+          (a.anchorClass === 'entry' || a.anchorClass === 'exit') &&
+          Math.abs(a.y - targetY) > cursiveTol
+        ) {
+          changed = true;
+          return { ...a, y: targetY };
+        }
+        return a;
+      });
+      if (!changed) return g;
+      alignedIds.add(g.id);
+      return { ...g, anchors: nextAnchors, updatedAt: now };
+    });
+    return { glyphs: nextGlyphs, alignedIds };
+  }
+
+  const tatweel = glyphs.find(
+    (g) => g.productionName === 'tatweel' || g.unicode === 'U+0640',
+  );
+  const tatweelBounds =
+    tatweel && glyphHasResolvedArtwork(tatweel, glyphsById)
+      ? computeCompositeBounds(tatweel, glyphsById)
+      : null;
+
+  if (!tatweelBounds) {
+    return { glyphs, alignedIds };
+  }
+
+  const bandTol = Math.max(45, Math.round(project.metrics.unitsPerEm * 0.08));
+  const nextGlyphs = glyphs.map((g) => {
+    if (!joiningIdSet.has(g.id) || !isTargeted(g.id)) return g;
+    const b = computeCompositeBounds(g, glyphsById);
+    if (!b) return g;
+    if (b.minY > tatweelBounds.maxY + bandTol || b.maxY < tatweelBounds.minY - bandTol) {
+      const deltaY = Math.round(tatweelBounds.minY - b.minY);
+      if (deltaY !== 0) {
+        alignedIds.add(g.id);
+        return {
+          ...g,
+          metrics: {
+            ...g.metrics,
+            offsetY: Math.round(g.metrics.offsetY + deltaY),
+          },
+          updatedAt: now,
+        };
+      }
+    }
+    return g;
+  });
+
+  return { glyphs: nextGlyphs, alignedIds };
 }
 
 function roundSubpathCoordinates(subpaths: ParsedSubpath[]): {
@@ -425,8 +561,17 @@ export function runBatchAutoFixOnProject(project: FontProject): BatchAutoFixResu
     };
   });
 
+  // 5b. Align Arabic cursive entry/exit heights or off-band joining forms onto the Kashida band
+  const joiningAligned = alignArabicJoiningHeightsInGlyphs(project, normalizedBearings, now);
+  for (const id of joiningAligned.alignedIds) {
+    fixedGlyphIdSet.add(id);
+    const g = joiningAligned.glyphs.find((item) => item.id === id);
+    if (g) fixedGlyphNameSet.add(g.productionName);
+  }
+  const joiningAlignedCount = joiningAligned.alignedIds.size;
+
   // 6. Propagate linked metrics across dependent glyphs
-  const propagated = propagateLinkedMetrics(normalizedBearings);
+  const propagated = propagateLinkedMetrics(joiningAligned.glyphs);
   for (const id of propagated.updatedGlyphIds) {
     fixedGlyphIdSet.add(id);
     const g = propagated.glyphs.find((item) => item.id === id);
@@ -502,6 +647,7 @@ export function runBatchAutoFixOnProject(project: FontProject): BatchAutoFixResu
       brokenLinksClearedCount,
       orphanKerningRemovedCount,
       brokenOtRulesRemovedCount,
+      joiningAlignedCount,
       fixedGlyphNames: Array.from(fixedGlyphNameSet),
     },
   };

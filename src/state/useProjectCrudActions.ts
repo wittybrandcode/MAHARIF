@@ -4,6 +4,7 @@ import {
   type MutableRefObject,
   type SetStateAction,
 } from 'react';
+import { resolveFoundryProfile } from '../domain/foundryProfiles';
 import { createFontProject, duplicateFontProject } from '../domain/projectFactory';
 import { createWeightVariantProject } from '../domain/vector/liveSpineSync';
 import {
@@ -22,6 +23,7 @@ import type {
   ProjectSnapshot,
 } from '../domain/types';
 import type { ProjectRepository } from '../persistence/projectRepository';
+import { downloadBytesFile } from '../services/fileDownloadService';
 import type {
   CommitProjectMutationAsyncFn,
   CommitProjectMutationFn,
@@ -139,8 +141,20 @@ export function useProjectCrudActions({
   const createProject = useCallback(
     async (input: NewProjectInput): Promise<FontProject> => {
       await flushPendingAutosave();
-      const { defaultShowGrid, defaultGridSpacing } = getCurrentStudioPreferences().canvas;
-      const created = createFontProject(input, { defaultShowGrid, defaultGridSpacing });
+      const prefs = getCurrentStudioPreferences();
+      const { defaultShowGrid, defaultGridSpacing, defaultSnapTolerancePx } = prefs.canvas;
+      const foundryProfile = resolveFoundryProfile(
+        prefs.foundry.profiles,
+        input.foundryProfileId,
+        prefs.foundry.defaultProfileId,
+      );
+      const created = createFontProject(input, {
+        defaultShowGrid,
+        defaultGridSpacing,
+        defaultSnapTolerancePx,
+        defaultRemoveOverlapsOnExport: prefs.export.defaultRemoveOverlapsOnExport,
+        foundryProfile,
+      });
       deletedProjectIdsRef.current.delete(created.id);
       await persistProjectImmediate(created);
       await syncMetaSafe(created.id);
@@ -338,16 +352,7 @@ export function useProjectCrudActions({
       try {
         const { encodeMftPackage } = await import('../domain/mftPackage');
         const encoded = encodeMftPackage(target);
-        const bufferCopy = new Uint8Array(encoded.bytes).buffer;
-        const blob = new Blob([bufferCopy], { type: 'application/octet-stream' });
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement('a');
-        anchor.href = url;
-        anchor.download = encoded.filename;
-        document.body.appendChild(anchor);
-        anchor.click();
-        document.body.removeChild(anchor);
-        URL.revokeObjectURL(url);
+        downloadBytesFile(encoded.bytes, encoded.filename, 'application/octet-stream');
         notify(
           'success',
           trStore(
@@ -376,16 +381,7 @@ export function useProjectCrudActions({
       try {
         const { exportProjectToUfoZip } = await import('../domain/interop/ufoV3Codec');
         const encoded = exportProjectToUfoZip(target);
-        const bufferCopy = new Uint8Array(encoded.bytes).buffer;
-        const blob = new Blob([bufferCopy], { type: 'application/zip' });
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement('a');
-        anchor.href = url;
-        anchor.download = encoded.filename;
-        document.body.appendChild(anchor);
-        anchor.click();
-        document.body.removeChild(anchor);
-        URL.revokeObjectURL(url);
+        downloadBytesFile(encoded.bytes, encoded.filename, 'application/zip');
         notify(
           'success',
           trStore(

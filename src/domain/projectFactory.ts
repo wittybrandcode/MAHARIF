@@ -5,6 +5,7 @@ import {
   createDefaultSnapPreferences,
   createMetricsForTemplate,
 } from './fontUnits';
+import { applyFoundryProfileToProject, type FoundryProfile } from './foundryProfiles';
 import { NewProjectInputSchema, type NewProjectInput } from './schemas';
 import {
   PROJECT_SCHEMA_VERSION,
@@ -24,6 +25,9 @@ function generateId(prefix: string): string {
 export interface CreateProjectDefaults {
   defaultShowGrid?: boolean;
   defaultGridSpacing?: number;
+  defaultSnapTolerancePx?: number;
+  defaultRemoveOverlapsOnExport?: boolean;
+  foundryProfile?: FoundryProfile | null;
 }
 
 export function createFontProject(
@@ -48,9 +52,12 @@ export function createFontProject(
     ...(typeof defaults?.defaultGridSpacing === 'number' && defaults.defaultGridSpacing > 0
       ? { gridSpacing: defaults.defaultGridSpacing }
       : {}),
+    ...(typeof defaults?.defaultSnapTolerancePx === 'number' && defaults.defaultSnapTolerancePx > 0
+      ? { tolerancePx: defaults.defaultSnapTolerancePx }
+      : {}),
   };
 
-  return {
+  const baseProject: FontProject = {
     id: generateId('proj'),
     schemaVersion: PROJECT_SCHEMA_VERSION,
     createdAt: now,
@@ -90,12 +97,26 @@ export function createFontProject(
       stylisticSetLabels: {},
     },
     exportConfig: {
-      removeOverlapsOnExport: true,
+      removeOverlapsOnExport: defaults?.defaultRemoveOverlapsOnExport ?? true,
       enableScreenHinting: true,
     },
     kerningPairs: [],
     kerningClasses: [],
     buildJobs: [],
+  };
+
+  if (!defaults?.foundryProfile) {
+    return baseProject;
+  }
+
+  const stamped = applyFoundryProfileToProject(baseProject, defaults.foundryProfile);
+  return {
+    ...stamped,
+    metadata: {
+      ...stamped.metadata,
+      designer: input.designer.trim() ? input.designer : stamped.metadata.designer,
+      foundry: input.foundry.trim() ? input.foundry : stamped.metadata.foundry,
+    },
   };
 }
 
@@ -138,6 +159,8 @@ export interface ProjectProgressSummary {
   counts: Record<GlyphStatus, number>;
   requiredReady: number;
   percentReady: number;
+  outlinedTotal: number;
+  outlinedPercent: number;
 }
 
 export function computeProjectProgress(project: FontProject): ProjectProgressSummary {
@@ -151,9 +174,14 @@ export function computeProjectProgress(project: FontProject): ProjectProgressSum
 
   let requiredTotal = 0;
   let requiredReady = 0;
+  const glyphsById = buildGlyphLookupMap(project.glyphs);
+  let outlinedTotal = 0;
 
   for (const glyph of project.glyphs) {
     counts[glyph.status] += 1;
+    if (glyphHasResolvedArtwork(glyph, glyphsById)) {
+      outlinedTotal += 1;
+    }
     if (glyph.required) {
       requiredTotal += 1;
       if (glyph.status === 'ready') {
@@ -164,6 +192,10 @@ export function computeProjectProgress(project: FontProject): ProjectProgressSum
 
   const percentReady =
     requiredTotal === 0 ? 0 : Math.round((requiredReady / requiredTotal) * 100);
+  const outlinedPercent =
+    project.glyphs.length === 0
+      ? 0
+      : Math.round((outlinedTotal / project.glyphs.length) * 100);
 
   return {
     total: project.glyphs.length,
@@ -171,6 +203,8 @@ export function computeProjectProgress(project: FontProject): ProjectProgressSum
     counts,
     requiredReady,
     percentReady,
+    outlinedTotal,
+    outlinedPercent,
   };
 }
 

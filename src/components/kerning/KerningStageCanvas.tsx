@@ -238,7 +238,7 @@ export function KerningStageCanvas({
         data-pair-key={`${rightName}::${leftName}`}
         aria-label={tr(
           'Interactive Arabic kerning stage. Use Left/Right arrows (1u), Shift+Arrows (10u), 0 to reset, and Tab for next pair.',
-          'منصة التقارب العربية التفاعلية. استخدم الأسهم (1u) وShift+الأسهم (10u) و0 لإعادة الضبط وTab للزوج التالي.',
+          'منصة التقارب العربية التفاعلية. استخدم الأسهم (1u)، و \u2066Shift\u2069 + الأسهم (10u)، و 0 لإعادة الضبط، و \u2066Tab\u2069 للزوج التالي.',
         )}
         onKeyDown={(e) => {
           const target = e.target as HTMLElement | null;
