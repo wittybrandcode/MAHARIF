@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   desktopUpdater,
+  shouldAutoPromptDesktopUpdate,
   type DesktopUpdateState,
 } from '../services/desktopUpdaterService';
 import type { DesktopUpdateChannel } from '../services/platformBridge';
@@ -13,7 +14,8 @@ interface UseDesktopUpdaterOptions {
 
 /**
  * React binding over `desktopUpdater` with delayed silent startup checks
- * (desktop runtime only) and modal state management.
+ * (desktop runtime only), automatic once-per-version consent modal prompting,
+ * and full user control (Update / Later / Skip / Disable auto-check).
  */
 export function useDesktopUpdater({
   autoCheckOnStartup,
@@ -26,22 +28,32 @@ export function useDesktopUpdater({
     desktopUpdater.getState,
   );
   const [modalOpen, setModalOpen] = useState(false);
+  const autoPromptedVersionRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!autoCheckOnStartup || !state.runtime.supportsDesktopAutoUpdate) {
       return;
     }
+    let cancelled = false;
     const timer = window.setTimeout(() => {
-      void desktopUpdater.checkForUpdates({ silent: true, channel });
-    }, 4000);
+      void desktopUpdater.checkForUpdates({ silent: true, channel }).then((next) => {
+        if (cancelled) return;
+        if (shouldAutoPromptDesktopUpdate(next, autoPromptedVersionRef.current) && next.update) {
+          autoPromptedVersionRef.current = next.update.version;
+          setModalOpen(true);
+        }
+      });
+    }, 3000);
     return () => {
+      cancelled = true;
       window.clearTimeout(timer);
     };
   }, [autoCheckOnStartup, channel, state.runtime.supportsDesktopAutoUpdate]);
 
   const checkNow = useCallback(async () => {
     const next = await desktopUpdater.checkForUpdates({ silent: false, channel });
-    if (next.phase === 'available') {
+    if (next.phase === 'available' && next.update) {
+      autoPromptedVersionRef.current = next.update.version;
       setModalOpen(true);
     }
     return next;

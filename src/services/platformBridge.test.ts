@@ -7,6 +7,7 @@ import {
 import {
   createBrowserPlatformBridge,
   createTauriPlatformBridge,
+  DESKTOP_UPDATE_PROGRESS_EVENT,
   getPlatformBridge,
   initPlatformBridge,
   isTauriDesktopRuntime,
@@ -117,4 +118,39 @@ test('initPlatformBridge routes fileDownloadService through registered desktop s
   } finally {
     resetPlatformBridgeForTests();
   }
+});
+
+test('createTauriPlatformBridge streams real download progress events and unlistens cleanly', async () => {
+  const received: Array<{ downloadedBytes: number; totalBytes: number | null; percent: number | null }> = [];
+  let registeredHandler: ((event: { payload: unknown }) => void) | null = null;
+  let unlistenCount = 0;
+
+  const bridge = createTauriPlatformBridge(
+    async <T>(cmd: string) => {
+      if (cmd === 'maharif_install_update') {
+        registeredHandler?.({
+          payload: { downloadedBytes: 8_388_608, totalBytes: 16_777_216, percent: 50 },
+        });
+        registeredHandler?.({
+          payload: { downloadedBytes: 16_777_216, totalBytes: 16_777_216, percent: 100 },
+        });
+      }
+      return undefined as T;
+    },
+    async <T>(event: string, handler: (evt: { payload: T }) => void) => {
+      assert.equal(event, DESKTOP_UPDATE_PROGRESS_EVENT);
+      registeredHandler = handler as (evt: { payload: unknown }) => void;
+      return () => {
+        unlistenCount += 1;
+      };
+    },
+  );
+
+  await bridge.downloadAndInstallDesktopUpdate('stable', (progress) => {
+    received.push(progress);
+  });
+
+  assert.equal(unlistenCount, 1);
+  assert.ok(received.some((p) => p.percent === 50 && p.totalBytes === 16_777_216));
+  assert.equal(received[received.length - 1]?.percent, 100);
 });

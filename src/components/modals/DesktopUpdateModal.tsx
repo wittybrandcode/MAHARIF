@@ -13,14 +13,22 @@ import { StudioModal } from '../ui/StudioModal';
 interface DesktopUpdateModalProps {
   open: boolean;
   state: DesktopUpdateState;
+  autoCheckEnabled?: boolean;
+  onToggleAutoCheck?: (enabled: boolean) => void;
   onClose: () => void;
   onInstallNow: () => void;
   onSkipVersion: () => void;
 }
 
+function formatMegabytes(bytes: number): string {
+  return (bytes / (1024 * 1024)).toFixed(1);
+}
+
 export function DesktopUpdateModal({
   open,
   state,
+  autoCheckEnabled,
+  onToggleAutoCheck,
   onClose,
   onInstallNow,
   onSkipVersion,
@@ -32,6 +40,9 @@ export function DesktopUpdateModal({
   const isReady = state.phase === 'readyToRestart';
   const isError = state.phase === 'error';
   const progressPct = Math.max(0, Math.min(100, Math.round(state.progress?.percent ?? 0)));
+  const downloadedBytes = state.progress?.downloadedBytes ?? 0;
+  const totalBytes = state.progress?.totalBytes ?? null;
+  const hasByteTotals = totalBytes !== null && totalBytes > 1024;
 
   return (
     <StudioModal
@@ -111,15 +122,37 @@ export function DesktopUpdateModal({
               </p>
             </div>
 
+            {typeof autoCheckEnabled === 'boolean' && onToggleAutoCheck && !isDownloading && !isReady && (
+              <label className="flex items-center gap-2 text-[11px] text-ink-muted hover:text-ink-secondary cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  data-testid="desktop-update-autocheck-toggle"
+                  checked={autoCheckEnabled}
+                  onChange={(e) => onToggleAutoCheck(e.target.checked)}
+                  className="accent-accent-primary w-3.5 h-3.5 rounded-none cursor-pointer shrink-0"
+                />
+                <span>
+                  {tr(
+                    'Automatically check for updates on startup (uncheck to stay on this version)',
+                    'فحص التحديثات تلقائياً عند كل تشغيل (أزل العلامة للامتناع عن التنبيهات التلقائية)',
+                  )}
+                </span>
+              </label>
+            )}
+
             {isDownloading && (
               <div className="space-y-1.5" data-testid="desktop-update-progress">
-                <div className="flex items-center justify-between text-[11px] text-ink-secondary">
-                  <span className="inline-flex items-center gap-1.5">
-                    <ArrowClockwise weight="bold" className="w-3.5 h-3.5 animate-spin text-accent-primary" />
-                    <span>{tr('Downloading & verifying update…', 'جارٍ تحميل التحديث والتحقق من التوقيع…')}</span>
+                <div className="flex items-center justify-between gap-2 text-[11px] text-ink-secondary">
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <ArrowClockwise weight="bold" className="w-3.5 h-3.5 animate-spin text-accent-primary shrink-0" />
+                    <span className="truncate">
+                      {tr('Downloading & verifying update…', 'جارٍ تحميل التحديث والتحقق من التوقيع…')}
+                    </span>
                   </span>
-                  <span dir="ltr" className="font-mono tabular-nums text-accent-soft">
-                    {progressPct}%
+                  <span dir="ltr" className="font-mono tabular-nums text-accent-soft shrink-0">
+                    {hasByteTotals
+                      ? `${formatMegabytes(downloadedBytes)} / ${formatMegabytes(totalBytes)} MB · ${progressPct}%`
+                      : `${progressPct}%`}
                   </span>
                 </div>
                 <div className="h-1.5 w-full bg-surface-well border border-line-subtle overflow-hidden">

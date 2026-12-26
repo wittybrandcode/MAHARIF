@@ -27,5 +27,5 @@
     "noUnusedParameters": true,
     "noEmit": true
   },
-  "exclude": ["dist"]
+  "exclude": ["dist", "src-tauri", "release-output", "windows-build", "node_modules"]
 }

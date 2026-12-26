@@ -57,15 +57,25 @@ export interface StudioPlatformBridge {
   relaunchDesktopApp(): Promise<void>;
 }
 
+export const DESKTOP_UPDATE_PROGRESS_EVENT = 'maharif://update-progress';
+
 interface TauriInternalsLike {
   invoke: <T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 }
+
+export type TauriEventListenFn = <T = unknown>(
+  event: string,
+  handler: (event: { payload: T }) => void,
+) => Promise<() => void>;
 
 interface WindowWithTauri extends Window {
   __TAURI_INTERNALS__?: TauriInternalsLike;
   __TAURI__?: {
     core?: {
       invoke?: <T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+    };
+    event?: {
+      listen?: TauriEventListenFn;
     };
   };
 }
@@ -96,6 +106,16 @@ function resolveTauriInvoke(win?: unknown): TauriInternalsLike['invoke'] | null 
     return target.__TAURI__.core.invoke.bind(target.__TAURI__.core);
   }
   return null;
+}
+
+function resolveTauriEventListen(win?: unknown): TauriEventListenFn | null {
+  const target = (win ?? (typeof window !== 'undefined' ? window : undefined)) as
+    | WindowWithTauri
+    | undefined;
+  if (!target || typeof target.__TAURI__?.event?.listen !== 'function') {
+    return null;
+  }
+  return target.__TAURI__.event.listen.bind(target.__TAURI__.event);
 }
 
 /**
@@ -148,11 +168,13 @@ export function createBrowserPlatformBridge(): StudioPlatformBridge {
 
 export function createTauriPlatformBridge(
   invokeFn?: TauriInternalsLike['invoke'],
+  listenFn?: TauriEventListenFn,
 ): StudioPlatformBridge {
   const invoke = invokeFn ?? resolveTauriInvoke();
   if (!invoke) {
     return createBrowserPlatformBridge();
   }
+  const listen = listenFn ?? resolveTauriEventListen();
 
   return {
     getRuntimeInfo() {
@@ -210,9 +232,42 @@ export function createTauriPlatformBridge(
       channel: DesktopUpdateChannel,
       onProgress?: (progress: DesktopUpdateProgress) => void,
     ): Promise<void> {
-      onProgress?.({ downloadedBytes: 0, totalBytes: null, percent: 10 });
-      await invoke('maharif_install_update', { channel });
-      onProgress?.({ downloadedBytes: 1, totalBytes: 1, percent: 100 });
+      onProgress?.({ downloadedBytes: 0, totalBytes: null, percent: 2 });
+      let unlisten: (() => void) | null = null;
+      if (listen && onProgress) {
+        try {
+          unlisten = await listen<DesktopUpdateProgress>(
+            DESKTOP_UPDATE_PROGRESS_EVENT,
+            (event) => {
+              const payload = event?.payload;
+              if (!payload || typeof payload.downloadedBytes !== 'number') return;
+              onProgress({
+                downloadedBytes: Math.max(0, payload.downloadedBytes),
+                totalBytes:
+                  typeof payload.totalBytes === 'number' && payload.totalBytes > 0
+                    ? payload.totalBytes
+                    : null,
+                percent:
+                  typeof payload.percent === 'number'
+                    ? Math.max(0, Math.min(100, Math.round(payload.percent)))
+                    : null,
+              });
+            },
+          );
+        } catch {
+          unlisten = null;
+        }
+      }
+      try {
+        await invoke('maharif_install_update', { channel });
+        onProgress?.({ downloadedBytes: 1, totalBytes: 1, percent: 100 });
+      } finally {
+        try {
+          unlisten?.();
+        } catch {
+          // Ignore unlisten errors on teardown
+        }
+      }
     },
     async relaunchDesktopApp(): Promise<void> {
       await invoke('plugin:process|relaunch');

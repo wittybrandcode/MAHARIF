@@ -79,7 +79,7 @@ function StudioApp({
   const storeRef = useRef(store);
   storeRef.current = store;
 
-  const { preferences } = useStudioPreferences();
+  const { preferences, updatePreferences } = useStudioPreferences();
   const { updateAvailable, applyUpdate, dismissUpdate } = usePwaRegistration();
 
   const handleBeforeDesktopUpdate = useCallback(async () => {
@@ -373,6 +373,10 @@ function StudioApp({
           <DesktopUpdateModal
             open
             state={desktopUpdate.state}
+            autoCheckEnabled={preferences.advanced.autoCheckDesktopUpdates}
+            onToggleAutoCheck={(enabled) =>
+              updatePreferences({ advanced: { autoCheckDesktopUpdates: enabled } })
+            }
             onClose={() => desktopUpdate.setModalOpen(false)}
             onInstallNow={() => {
               void desktopUpdate.installNow();

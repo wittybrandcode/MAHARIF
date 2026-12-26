@@ -82,6 +82,22 @@ export function isNewerVersion(candidate: string, current: string = APP_RELEASE_
   return compareSemver(candidate, current) > 0;
 }
 
+/**
+ * Pure policy deciding whether a newly discovered update should open the
+ * interactive consent modal automatically on startup.
+ * Never prompts for skipped versions, dismissed banners, or a version already prompted this session.
+ */
+export function shouldAutoPromptDesktopUpdate(
+  state: Pick<DesktopUpdateState, 'phase' | 'update' | 'dismissedBanner' | 'skippedVersion'>,
+  lastPromptedVersion: string | null,
+): boolean {
+  if (state.phase !== 'available' || !state.update) return false;
+  if (state.dismissedBanner) return false;
+  if (state.skippedVersion === state.update.version) return false;
+  if (lastPromptedVersion === state.update.version) return false;
+  return true;
+}
+
 function readSkippedVersion(storage?: Pick<Storage, 'getItem'> | null): string | null {
   const target = storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
   if (!target) return null;

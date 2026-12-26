@@ -1,7 +1,9 @@
 use base64::Engine as _;
 use serde::Serialize;
 use std::path::PathBuf;
-use tauri::{AppHandle, Manager};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_updater::UpdaterExt;
 
@@ -9,6 +11,7 @@ const STABLE_UPDATE_ENDPOINT: &str =
     "https://github.com/wittybrandcode/MAHARIF/releases/latest/download/latest.json";
 const BETA_UPDATE_ENDPOINT: &str =
     "https://github.com/wittybrandcode/MAHARIF/releases/download/beta/latest-beta.json";
+const UPDATE_PROGRESS_EVENT: &str = "maharif://update-progress";
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -17,6 +20,14 @@ pub struct UpdateCheckPayload {
     pub current_version: String,
     pub pub_date: Option<String>,
     pub notes: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateProgressPayload {
+    pub downloaded_bytes: u64,
+    pub total_bytes: Option<u64>,
+    pub percent: Option<u8>,
 }
 
 fn extension_filter_for(filename: &str) -> (&'static str, Vec<&'static str>) {
@@ -149,8 +160,65 @@ async fn maharif_install_update(app: AppHandle, channel: String) -> Result<(), S
         return Err("No pending update was found.".into());
     };
 
+    let downloaded = Arc::new(AtomicU64::new(0));
+    let last_emitted_pct = Arc::new(AtomicU64::new(u64::MAX));
+    let last_emitted_bytes = Arc::new(AtomicU64::new(0));
+
+    let app_for_chunk = app.clone();
+    let downloaded_for_chunk = Arc::clone(&downloaded);
+    let last_pct_for_chunk = Arc::clone(&last_emitted_pct);
+    let last_bytes_for_chunk = Arc::clone(&last_emitted_bytes);
+
+    let app_for_finish = app.clone();
+    let downloaded_for_finish = Arc::clone(&downloaded);
+
     update
-        .download_and_install(|_chunk_len, _content_len| {}, || {})
+        .download_and_install(
+            move |chunk_len, content_len| {
+                let prev = downloaded_for_chunk.fetch_add(chunk_len as u64, Ordering::Relaxed);
+                let total_downloaded = prev.saturating_add(chunk_len as u64);
+                let percent = content_len
+                    .filter(|&len| len > 0)
+                    .map(|len| ((total_downloaded.saturating_mul(100)) / len).min(99) as u8);
+
+                let should_emit = match percent {
+                    Some(pct) => {
+                        last_pct_for_chunk.swap(pct as u64, Ordering::Relaxed) != pct as u64
+                    }
+                    None => {
+                        let last = last_bytes_for_chunk.load(Ordering::Relaxed);
+                        if total_downloaded.saturating_sub(last) >= 131_072 {
+                            last_bytes_for_chunk.store(total_downloaded, Ordering::Relaxed);
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                };
+
+                if should_emit {
+                    let _ = app_for_chunk.emit(
+                        UPDATE_PROGRESS_EVENT,
+                        UpdateProgressPayload {
+                            downloaded_bytes: total_downloaded,
+                            total_bytes: content_len,
+                            percent,
+                        },
+                    );
+                }
+            },
+            move || {
+                let final_bytes = downloaded_for_finish.load(Ordering::Relaxed);
+                let _ = app_for_finish.emit(
+                    UPDATE_PROGRESS_EVENT,
+                    UpdateProgressPayload {
+                        downloaded_bytes: final_bytes,
+                        total_bytes: if final_bytes > 0 { Some(final_bytes) } else { None },
+                        percent: Some(100),
+                    },
+                );
+            },
+        )
         .await
         .map_err(|e| format!("Failed to download and install update: {e}"))?;
 

@@ -4,6 +4,7 @@ import {
   compareSemver,
   DesktopUpdaterController,
   isNewerVersion,
+  shouldAutoPromptDesktopUpdate,
   SKIPPED_DESKTOP_UPDATE_STORAGE_KEY,
 } from './desktopUpdaterService';
 import { createBrowserPlatformBridge, createTauriPlatformBridge } from './platformBridge';
@@ -118,4 +119,63 @@ test('DesktopUpdaterController degrades silently when offline during background 
   const manualRes = await controller.checkForUpdates({ silent: false });
   assert.equal(manualRes.phase, 'error');
   assert.equal(manualRes.errorMessage, 'Network unreachable');
+});
+
+test('shouldAutoPromptDesktopUpdate opens consent modal once per version and respects skip/dismiss', () => {
+  const sampleUpdate = {
+    version: '1.1.0',
+    currentVersion: '1.0.0',
+    pubDate: null,
+    notes: 'New features',
+    channel: 'stable' as const,
+  };
+
+  assert.equal(
+    shouldAutoPromptDesktopUpdate(
+      { phase: 'available', update: sampleUpdate, dismissedBanner: false, skippedVersion: null },
+      null,
+    ),
+    true,
+  );
+
+  // Already prompted in this session for 1.1.0 -> do not nag again
+  assert.equal(
+    shouldAutoPromptDesktopUpdate(
+      { phase: 'available', update: sampleUpdate, dismissedBanner: false, skippedVersion: null },
+      '1.1.0',
+    ),
+    false,
+  );
+
+  // User skipped 1.1.0 -> never auto-prompt
+  assert.equal(
+    shouldAutoPromptDesktopUpdate(
+      { phase: 'available', update: sampleUpdate, dismissedBanner: false, skippedVersion: '1.1.0' },
+      null,
+    ),
+    false,
+  );
+
+  // Banner dismissed -> never auto-prompt
+  assert.equal(
+    shouldAutoPromptDesktopUpdate(
+      { phase: 'available', update: sampleUpdate, dismissedBanner: true, skippedVersion: null },
+      null,
+    ),
+    false,
+  );
+
+  // A newer 1.2.0 release arrives later -> prompt again even if 1.1.0 was skipped/prompted
+  assert.equal(
+    shouldAutoPromptDesktopUpdate(
+      {
+        phase: 'available',
+        update: { ...sampleUpdate, version: '1.2.0' },
+        dismissedBanner: false,
+        skippedVersion: '1.1.0',
+      },
+      '1.1.0',
+    ),
+    true,
+  );
 });

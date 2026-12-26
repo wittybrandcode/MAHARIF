@@ -65,13 +65,19 @@ jobs:
       - name: Install frontend dependencies
         run: npm install
 
-      - name: Validate Tauri updater signing secret
+      - name: Validate Tauri updater signing key & pubkey
         shell: pwsh
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY)) {
-            Write-Error "Missing TAURI_SIGNING_PRIVATE_KEY secret in GitHub Actions settings. Generate one via: npx @tauri-apps/cli@2 signer generate -w ~/.tauri/maharif.key"
+            Write-Error "Missing TAURI_SIGNING_PRIVATE_KEY secret in GitHub Actions settings. Generate one via MAHARIF-Builder.bat -> [2. مفتاح التحديثات] or: npx @tauri-apps/cli@2 signer generate -w ~/.tauri/maharif.key"
+            exit 1
+          }
+          $conf = Get-Content -Raw -Path "src-tauri/tauri.conf.json" | ConvertFrom-Json
+          $pubkey = $conf.plugins.updater.pubkey
+          if ([string]::IsNullOrWhiteSpace($pubkey) -or $pubkey -match 'REPLACE_WITH_TAURI_SIGNER_PUBKEY') {
+            Write-Error "src-tauri/tauri.conf.json still contains a placeholder updater pubkey. Run MAHARIF-Builder.bat -> [2. مفتاح التحديثات], commit src-tauri/tauri.conf.json, and push before creating a public release."
             exit 1
           }
 
