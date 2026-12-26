@@ -62,10 +62,17 @@
       },
       "nsis": {
         "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "sidebarImage": "icons/installer-sidebar.bmp",
+        "headerImage": "icons/installer-header.bmp",
+        "uninstallerHeaderImage": "icons/installer-header.bmp",
+        "installerHooks": "windows/installer-hooks.nsh",
         "languages": [
+          "Arabic",
           "English"
         ],
-        "displayLanguageSelector": false
+        "displayLanguageSelector": true
       }
     }
   },
