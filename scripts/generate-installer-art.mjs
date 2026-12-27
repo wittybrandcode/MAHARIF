@@ -110,16 +110,32 @@ const sidebarHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${f
   <rect x="0" y="0" width="164" height="3" fill="#8CC63F" />
   <!-- Right subtle border -->
   <rect x="163" y="0" width="1" height="314" fill="#8CC63F" fill-opacity="0.28" />
+  <!-- New MAHARIF App Icon Emblem -->
+  <g transform="translate(61, 24) scale(0.292)">
+    <defs>
+      <linearGradient id="nsis-icon-bg" x1="14.69" y1="129.31" x2="107.81" y2="36.19" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#8cc63f"/>
+        <stop offset="1" stop-color="#39b54a"/>
+      </linearGradient>
+      <linearGradient id="nsis-icon-nuqta" x1="45" y1="72" x2="99" y2="72" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#8cc63f"/>
+        <stop offset="1" stop-color="#39b54a"/>
+      </linearGradient>
+    </defs>
+    <rect width="144" height="144" rx="21" ry="21" fill="url(#nsis-icon-bg)"/>
+    <circle cx="72" cy="72" r="54" fill="#ffffff"/>
+    <polygon points="72 36 99 72 72 108 45 72 72 36" fill="url(#nsis-icon-nuqta)"/>
+  </g>
   <!-- Main MAHARIF Vector Wordmark -->
-  <g transform="translate(17, 62) scale(0.47)">
+  <g transform="translate(22, 76) scale(0.435)">
     <g fill="#FFFFFF">${LOGO_WHITE_PATHS}</g>
     <g fill="#8CC63F">${LOGO_DOT_PATH}</g>
   </g>
   <!-- Brand Subtitle -->
-  <text x="82" y="141" text-anchor="middle" font-family="JetBrains Mono" font-size="10.5" font-weight="700" letter-spacing="3.5" fill="#C8F08D">MAHARIF</text>
-  <rect x="46" y="151" width="72" height="1" fill="#8CC63F" fill-opacity="0.32" />
-  <text x="82" y="171" text-anchor="middle" font-family="Cairo" font-size="10.5" font-weight="600" fill="#DCE4EE" direction="rtl">استوديو تصميم</text>
-  <text x="82" y="187" text-anchor="middle" font-family="Cairo" font-size="10.5" font-weight="600" fill="#DCE4EE" direction="rtl">الخطوط العربية</text>
+  <text x="82" y="150" text-anchor="middle" font-family="JetBrains Mono" font-size="10.5" font-weight="700" letter-spacing="3.5" fill="#C8F08D">MAHARIF</text>
+  <rect x="46" y="160" width="72" height="1" fill="#8CC63F" fill-opacity="0.32" />
+  <text x="82" y="179" text-anchor="middle" font-family="Cairo" font-size="10.5" font-weight="600" fill="#DCE4EE" direction="rtl">استوديو تصميم</text>
+  <text x="82" y="195" text-anchor="middle" font-family="Cairo" font-size="10.5" font-weight="600" fill="#DCE4EE" direction="rtl">الخطوط العربية</text>
   <!-- Bottom version & desktop badge -->
   <rect x="18" y="264" width="128" height="30" fill="#11161C" fill-opacity="0.85" stroke="#8CC63F" stroke-opacity="0.35" stroke-width="1" />
   <text x="82" y="283" text-anchor="middle" font-family="JetBrains Mono" font-size="9.5" font-weight="700" letter-spacing="1.4" fill="#A8DC63">${versionTag} · WINDOWS</text>

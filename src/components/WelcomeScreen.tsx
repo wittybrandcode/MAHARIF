@@ -430,7 +430,17 @@ export function WelcomeScreen({
                           aria-label={tr('About MAHARIF & Release Notes', 'حول محارف وملاحظات الإصدار')}
                           className="group/logo flex flex-col items-start text-start rounded-none cursor-pointer transition-opacity hover:opacity-95 focus-visible:outline-1 focus-visible:outline-accent-primary"
                         >
-                          <MaharifWordmark className="text-[64px] sm:text-[74px] leading-[1.08]" />
+                          <div className="flex items-center gap-3.5">
+                            <img
+                              src="/icon.svg"
+                              alt=""
+                              aria-hidden="true"
+                              width={48}
+                              height={48}
+                              className="w-11 h-11 sm:w-12 sm:h-12 shrink-0 select-none"
+                            />
+                            <MaharifWordmark className="text-[64px] sm:text-[74px] leading-[1.08]" />
+                          </div>
                           <div
                             dir="ltr"
                             data-testid="welcome-brand-version"
@@ -445,7 +455,17 @@ export function WelcomeScreen({
                       </StudioTooltip>
                     ) : (
                       <>
-                        <MaharifWordmark className="text-[64px] sm:text-[74px] leading-[1.08]" />
+                        <div className="flex items-center gap-3.5">
+                          <img
+                            src="/icon.svg"
+                            alt=""
+                            aria-hidden="true"
+                            width={48}
+                            height={48}
+                            className="w-11 h-11 sm:w-12 sm:h-12 shrink-0 select-none"
+                          />
+                          <MaharifWordmark className="text-[64px] sm:text-[74px] leading-[1.08]" />
+                        </div>
                         <div
                           dir="ltr"
                           data-testid="welcome-brand-version"

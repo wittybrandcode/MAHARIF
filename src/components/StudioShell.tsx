@@ -226,8 +226,16 @@ export function StudioShell({
               onClick={() => (onOpenWelcome ? onOpenWelcome() : onSelectSection('projects'))}
               aria-label={STUDIO_BRAND.bilingual}
               data-testid="studio-brand-monogram"
-              className="bg-transparent border-0 p-0 px-0.5 flex items-center justify-center cursor-pointer shrink-0 transition-opacity hover:opacity-90 focus-visible:outline-1 focus-visible:outline-accent-primary"
+              className="bg-transparent border-0 p-0 px-0.5 flex items-center gap-2 cursor-pointer shrink-0 transition-opacity hover:opacity-90 focus-visible:outline-1 focus-visible:outline-accent-primary"
             >
+              <img
+                src="/icon.svg"
+                alt=""
+                aria-hidden="true"
+                width={22}
+                height={22}
+                className="w-[22px] h-[22px] shrink-0 select-none"
+              />
               <MaharifWordmark className="text-[24px]" />
             </button>
           </StudioTooltip>
@@ -343,8 +351,8 @@ export function StudioShell({
                       `يتوفر التحديث v${desktopUpdateVersion} — اضغط للتثبيت`,
                     )
                   : tr(
-                      `What's New & Updates (${APP_RELEASE_INFO.releaseTag})`,
-                      `ما الجديد والتحديثات (${APP_RELEASE_INFO.releaseTag})`,
+                      `Version ${APP_RELEASE_INFO.releaseTag} — What's New & Updates`,
+                      `الإصدار ${APP_RELEASE_INFO.releaseTag} — ما الجديد والتحديثات`,
                     )
               }
               side="bottom"
@@ -362,19 +370,19 @@ export function StudioShell({
                 aria-label={
                   desktopUpdateVersion
                     ? tr(`Install update v${desktopUpdateVersion}`, `تثبيت التحديث v${desktopUpdateVersion}`)
-                    : tr(`What's New & Updates ${APP_RELEASE_INFO.releaseTag}`, `ما الجديد والتحديثات ${APP_RELEASE_INFO.releaseTag}`)
+                    : tr(`Version ${APP_RELEASE_INFO.releaseTag} — What's New & Updates`, `الإصدار ${APP_RELEASE_INFO.releaseTag} — ما الجديد والتحديثات`)
                 }
                 className={`relative h-[34px] px-2.5 rounded-none inline-flex items-center gap-1.5 text-[11px] font-mono tabular-nums cursor-pointer shrink-0 transition-colors ${
                   desktopUpdateVersion
                     ? 'bg-accent-surface border border-accent-border text-accent-soft hover:bg-accent-primary/20'
-                    : 'studio-btn text-ink-secondary hover:text-ink-bright'
+                    : 'studio-btn text-ink-primary hover:text-ink-bright border-accent-primary/25'
                 }`}
               >
                 <Sparkle
                   weight="duotone"
-                  className="w-[17px] h-[17px] text-accent-primary shrink-0"
+                  className="w-[16px] h-[16px] text-accent-primary shrink-0"
                 />
-                <span dir="ltr" className="hidden xl:inline font-semibold">
+                <span dir="ltr" className="font-semibold">
                   {desktopUpdateVersion ? `v${desktopUpdateVersion}` : APP_RELEASE_INFO.releaseTag}
                 </span>
                 {desktopUpdateVersion && (

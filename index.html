@@ -55,6 +55,26 @@
           mask-position: 0% 0%;
           animation: maharifBootSweep 2600ms cubic-bezier(0.35, 0.05, 0.25, 1) infinite;
         }
+        @keyframes maharifBootOrangePulse {
+          0%, 100% { opacity: 0.84; transform: scale(1); }
+          50% { opacity: 1; transform: scale(1.018); }
+        }
+        #maharif-boot-fallback.maharif-boot-reload-mode #maharif-boot-logo-trigger {
+          cursor: pointer;
+          animation: maharifBootOrangePulse 1900ms ease-in-out infinite;
+        }
+        #maharif-boot-fallback.maharif-boot-reload-mode #maharif-boot-glow-g {
+          filter: drop-shadow(0 0 12px rgba(251,146,60,0.72)) drop-shadow(0 0 28px rgba(249,115,22,0.45));
+        }
+        #maharif-boot-fallback.maharif-boot-reload-mode #maharif-boot-sweep-rect {
+          display: none;
+        }
+        #maharif-boot-fallback.maharif-boot-reload-mode #maharif-boot-brand-meta {
+          color: #FB923C !important;
+        }
+        #maharif-boot-fallback.maharif-boot-reload-mode #maharif-boot-reload-cue {
+          display: inline-flex !important;
+        }
       </style>
       <div id="maharif-boot-fallback" role="status" aria-live="polite">
         <canvas
@@ -74,7 +94,10 @@
           <line x1="0" y1="78%" x2="100%" y2="78%" stroke="#8CC63F" stroke-opacity="0.16" stroke-dasharray="4 8" />
         </svg>
 
-        <div style="position: relative; z-index: 10; display: flex; flex-direction: column; align-items: center; padding: 0 24px;">
+        <div
+          id="maharif-boot-logo-trigger"
+          style="position: relative; z-index: 10; display: flex; flex-direction: column; align-items: center; padding: 16px 24px;"
+        >
           <svg
             viewBox="0 0 420 176"
             aria-hidden="true"
@@ -105,13 +128,13 @@
                 <rect id="maharif-html-stroke-clip-rect" x="356" y="0" width="28" height="176" />
               </clipPath>
               <linearGradient id="maharif-html-outline-base" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#D8FC9E" stop-opacity="0.92" />
-                <stop offset="50%" stop-color="#8CC63F" stop-opacity="0.68" />
-                <stop offset="100%" stop-color="#CCF390" stop-opacity="0.88" />
+                <stop id="maharif-boot-stop-1" offset="0%" stop-color="#D8FC9E" stop-opacity="0.92" />
+                <stop id="maharif-boot-stop-2" offset="50%" stop-color="#8CC63F" stop-opacity="0.68" />
+                <stop id="maharif-boot-stop-3" offset="100%" stop-color="#CCF390" stop-opacity="0.88" />
               </linearGradient>
             </defs>
             <g mask="url(#maharif-html-outline-mask)" opacity="0.16">
-              <rect width="420" height="176" fill="#8CC63F" />
+              <rect id="maharif-boot-track-rect" width="420" height="176" fill="#8CC63F" />
             </g>
             <g id="maharif-boot-glow-g" clip-path="url(#maharif-html-stroke-clip)">
               <g mask="url(#maharif-html-outline-mask)">
@@ -122,25 +145,24 @@
           </svg>
 
           <div
+            id="maharif-boot-brand-meta"
             dir="ltr"
             style="margin-top: 4px; display: inline-flex; align-items: baseline; gap: 10px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; font-weight: 600; letter-spacing: 0.34em; color: #B7E275; text-transform: uppercase;"
           >
             <span>MAHARIF</span>
-            <span style="letter-spacing: 0.16em; color: rgba(165, 174, 188, 0.85);">%MAHARIF_VERSION_TAG%</span>
+            <span style="letter-spacing: 0.16em; color: rgba(165, 174, 188, 0.85); text-transform: none;">%MAHARIF_VERSION_TAG%</span>
           </div>
 
           <div
-            id="maharif-boot-msg"
-            style="display: none; margin-top: 18px; font-size: 12px; color: #9ba3b2; font-family: 'Cairo', 'Plus Jakarta Sans', system-ui, sans-serif;"
-          ></div>
-          <button
-            id="maharif-boot-reload"
-            type="button"
-            onclick="window.location.reload()"
-            style="display: none; margin-top: 10px; padding: 8px 18px; background: #8cc63f; color: #0a1004; border: 1px solid rgba(255,255,255,0.18); border-radius: 0; font-size: 12px; font-weight: 700; cursor: pointer;"
+            id="maharif-boot-reload-cue"
+            aria-hidden="true"
+            style="display: none; margin-top: 20px; color: #FB923C; align-items: center; justify-content: center;"
           >
-            إعادة تحميل · Reload
-          </button>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+          </div>
         </div>
       </div>
     </div>
@@ -237,13 +259,38 @@
         var RETRY_KEY = 'maharif:boot-retry-at';
         var COOLDOWN_MS = 15000;
         function revealManualReload() {
-          var msg = document.getElementById('maharif-boot-msg');
-          var btn = document.getElementById('maharif-boot-reload');
-          if (msg) {
-            msg.textContent = 'تأخر تحميل التطبيق — اضغط لإعادة المحاولة · Reload to resume';
-            msg.style.display = 'block';
+          var fallback = document.getElementById('maharif-boot-fallback');
+          var trigger = document.getElementById('maharif-boot-logo-trigger');
+          var clip = document.getElementById('maharif-html-stroke-clip-rect');
+          var s1 = document.getElementById('maharif-boot-stop-1');
+          var s2 = document.getElementById('maharif-boot-stop-2');
+          var s3 = document.getElementById('maharif-boot-stop-3');
+          var track = document.getElementById('maharif-boot-track-rect');
+          if (s1) s1.setAttribute('stop-color', '#FED7AA');
+          if (s2) s2.setAttribute('stop-color', '#FB923C');
+          if (s3) s3.setAttribute('stop-color', '#EA580C');
+          if (track) track.setAttribute('fill', '#F97316');
+          if (clip) {
+            clip.setAttribute('x', '0');
+            clip.setAttribute('width', '420');
           }
-          if (btn) btn.style.display = 'inline-block';
+          if (fallback) fallback.classList.add('maharif-boot-reload-mode');
+          if (trigger && !trigger.dataset.reloadBound) {
+            trigger.dataset.reloadBound = '1';
+            trigger.setAttribute('role', 'button');
+            trigger.setAttribute('tabindex', '0');
+            trigger.setAttribute('aria-label', 'إعادة تحميل استوديو محارف · Reload MAHARIF Studio');
+            trigger.setAttribute('title', 'إعادة تحميل · Reload');
+            trigger.addEventListener('click', function () {
+              window.location.reload();
+            });
+            trigger.addEventListener('keydown', function (e) {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                window.location.reload();
+              }
+            });
+          }
         }
         function triggerSafeRecovery() {
           if (window.__MAHARIF_MOUNTED__) return;

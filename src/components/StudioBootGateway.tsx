@@ -256,6 +256,8 @@ export function StudioBootGateway() {
             phase={phase}
             strokeProgress={strokeProgress}
             onEnter={handleEnter}
+            hasLoadError={loadError}
+            onReload={() => window.location.reload()}
             loadingLabel={
               locale === 'ar'
                 ? 'جارٍ تحميل استوديو محارف…'
@@ -266,24 +268,12 @@ export function StudioBootGateway() {
                 ? 'الدخول إلى استوديو محارف'
                 : 'Enter MAHARIF Studio'
             }
+            reloadLabel={
+              locale === 'ar'
+                ? 'إعادة تحميل استوديو محارف'
+                : 'Reload MAHARIF Studio'
+            }
           />
-
-          {loadError && (
-            <div className="fixed inset-x-0 bottom-12 z-50 flex flex-col items-center gap-3 px-6">
-              <p className="text-xs text-ink-secondary">
-                {locale === 'ar'
-                  ? 'تعذر تحميل وحدات الاستوديو — أعد المحاولة'
-                  : 'Unable to load studio modules — please retry'}
-              </p>
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
-                className="px-4 py-2 bg-accent-primary text-accent-ink text-xs font-semibold border border-white/15 cursor-pointer"
-              >
-                {locale === 'ar' ? 'إعادة تحميل' : 'Reload'}
-              </button>
-            </div>
-          )}
         </>
       )}
     </>

@@ -1,29 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg id="Layer_2" data-name="Layer 2" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 144 144">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144">
   <defs>
-    <style>
-      .cls-1 {
-        fill: #fff;
-      }
-
-      .cls-2 {
-        fill: #999;
-      }
-
-      .cls-3 {
-        fill: url(#linear-gradient);
-      }
-    </style>
-    <linearGradient id="linear-gradient" x1="0" y1="72" x2="111.07" y2="72" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#add775"/>
-      <stop offset="1" stop-color="#8dc740"/>
+    <linearGradient id="maharif-icon-bg" x1="14.69" y1="129.31" x2="107.81" y2="36.19" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8cc63f"/>
+      <stop offset="1" stop-color="#39b54a"/>
+    </linearGradient>
+    <linearGradient id="maharif-icon-nuqta" x1="45" y1="72" x2="99" y2="72" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8cc63f"/>
+      <stop offset="1" stop-color="#39b54a"/>
     </linearGradient>
   </defs>
-  <g id="Layer_1-2" data-name="Layer 1">
-    <g>
-      <path class="cls-2" d="M144,21v102c0,11.6-9.4,21-21,21H32.93c5.55-26.38,18.58-51.51,39.07-72S105.52,26.38,111.07,0h11.93c11.6,0,21,9.4,21,21Z"/>
-      <path class="cls-3" d="M111.07,0c-5.55,26.38-18.58,51.51-39.07,72s-33.52,45.62-39.07,72h-11.93c-11.6,0-21-9.4-21-21V21C0,9.4,9.4,0,21,0h90.07Z"/>
-    </g>
-    <path class="cls-1" d="M110.18,28.32c-3.03,0-5.5,2.46-5.5,5.5,0,1.16.36,2.23.97,3.11l-30.54,30.54c-.88-.61-1.95-.97-3.11-.97-3.03,0-5.5,2.47-5.5,5.5,0,1.16.36,2.23.97,3.11l-30.54,30.54h0c-.88-.61-1.95-.97-3.11-.97-3.04,0-5.5,2.47-5.5,5.5s2.46,5.5,5.5,5.5,5.5-2.46,5.5-5.5c0-1.16-.36-2.23-.97-3.11h0s30.54-30.54,30.54-30.54h0c.88.61,1.95.97,3.11.97,3.03,0,5.5-2.47,5.5-5.5,0-1.16-.36-2.23-.97-3.11l30.54-30.54c.88.61,1.95.97,3.11.97,3.04,0,5.5-2.47,5.5-5.5s-2.46-5.5-5.5-5.5ZM37.32,110.18c0,1.93-1.57,3.5-3.5,3.5s-3.5-1.57-3.5-3.5,1.57-3.5,3.5-3.5c.6,0,1.17.15,1.66.42.3.17.57.37.81.61h0c.24.24.44.51.61.81.27.49.42,1.06.42,1.66ZM75.5,72c0,1.93-1.57,3.5-3.5,3.5-.6,0-1.17-.15-1.66-.42-.3-.17-.57-.37-.81-.61s-.44-.51-.61-.81c-.27-.49-.42-1.06-.42-1.66,0-1.93,1.57-3.5,3.5-3.5.6,0,1.17.15,1.66.42.3.17.57.37.81.61s.44.51.61.81c.27.49.42,1.06.42,1.66ZM110.18,37.32c-.6,0-1.17-.15-1.66-.42-.3-.17-.57-.37-.81-.61h0c-.24-.24-.44-.51-.61-.81-.27-.49-.42-1.06-.42-1.66,0-1.93,1.57-3.5,3.5-3.5s3.5,1.57,3.5,3.5-1.57,3.5-3.5,3.5Z"/>
-  </g>
+  <rect width="144" height="144" rx="21" ry="21" fill="url(#maharif-icon-bg)"/>
+  <circle cx="72" cy="72" r="54" fill="#ffffff"/>
+  <polygon points="72 36 99 72 72 108 45 72 72 36" fill="url(#maharif-icon-nuqta)"/>
 </svg>

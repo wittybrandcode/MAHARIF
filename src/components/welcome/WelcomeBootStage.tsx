@@ -8,8 +8,11 @@ interface WelcomeBootStageProps {
   phase: Exclude<WelcomeBootStagePhase, 'ready'>;
   strokeProgress: number;
   onEnter: () => void;
+  hasLoadError?: boolean;
+  onReload?: () => void;
   loadingLabel: string;
   enterLabel: string;
+  reloadLabel?: string;
 }
 
 /**
@@ -20,18 +23,25 @@ interface WelcomeBootStageProps {
  *    solid white and becomes clickable to enter the studio container grid.
  * 03 (`exiting`): Clicking the logo smoothly dissolves this stage while the
  *    Liquid Glass containers stagger into view.
+ * Reload recovery (`hasLoadError`): Instead of verbose text or a bulky button,
+ *    the `محارف` wordmark itself shifts into a pulsing luminous orange visual
+ *    state — clicking the orange logo reloads the studio cleanly.
  */
 export function WelcomeBootStage({
   phase,
   strokeProgress,
   onEnter,
+  hasLoadError = false,
+  onReload,
   loadingLabel,
   enterLabel,
+  reloadLabel = 'Reload MAHARIF Studio',
 }: WelcomeBootStageProps) {
-  const isComplete = phase === 'awaiting-click' || phase === 'exiting';
-  const isInteractive = phase === 'awaiting-click';
-  const isExiting = phase === 'exiting';
-  const clipRect = computeRtlWordmarkRevealClip(isComplete ? 1 : strokeProgress);
+  const isReloadMode = hasLoadError;
+  const isComplete = !isReloadMode && (phase === 'awaiting-click' || phase === 'exiting');
+  const isInteractive = isReloadMode || phase === 'awaiting-click';
+  const isExiting = !isReloadMode && phase === 'exiting';
+  const clipRect = computeRtlWordmarkRevealClip(isComplete || isReloadMode ? 1 : strokeProgress);
 
   const logoContent = (
     <>
@@ -39,7 +49,17 @@ export function WelcomeBootStage({
         viewBox="0 0 420 176"
         aria-hidden="true"
         focusable="false"
-        className="w-[260px] sm:w-[324px] h-auto overflow-visible"
+        className={`w-[260px] sm:w-[324px] h-auto overflow-visible transition-all duration-500 ${
+          isReloadMode ? 'animate-pulse' : ''
+        }`}
+        style={
+          isReloadMode
+            ? {
+                filter:
+                  'drop-shadow(0 0 12px rgba(251, 146, 60, 0.7)) drop-shadow(0 0 28px rgba(249, 115, 22, 0.42))',
+              }
+            : undefined
+        }
       >
         <defs>
           <filter
@@ -128,10 +148,22 @@ export function WelcomeBootStage({
             <stop offset="50%" stopColor="var(--color-accent-primary)" stopOpacity="0.68" />
             <stop offset="100%" stopColor="var(--color-accent-soft)" stopOpacity="0.88" />
           </linearGradient>
+
+          <linearGradient
+            id="maharif-boot-reload-orange"
+            x1="0%"
+            y1="0%"
+            x2="100%"
+            y2="100%"
+          >
+            <stop offset="0%" stopColor="#FED7AA" stopOpacity="0.98" />
+            <stop offset="50%" stopColor="#FB923C" stopOpacity="0.95" />
+            <stop offset="100%" stopColor="#EA580C" stopOpacity="0.95" />
+          </linearGradient>
         </defs>
 
         {/* Stage 01: Subtle blueprint guide contour + RTL progressive glowing stroke */}
-        {!isComplete && (
+        {!isComplete && !isReloadMode && (
           <g>
             {/* Faint architectural silhouette track so stroke formation reads clearly */}
             <g mask="url(#maharif-boot-outline-mask)" opacity="0.16">
@@ -160,6 +192,18 @@ export function WelcomeBootStage({
           </g>
         )}
 
+        {/* Orange visual reload state: full luminous amber-orange wordmark & contour */}
+        {isReloadMode && (
+          <g data-testid="welcome-boot-orange-reload-wordmark">
+            <g mask="url(#maharif-boot-fill-mask)" opacity="0.22">
+              <rect width="420" height="176" fill="#F97316" />
+            </g>
+            <g mask="url(#maharif-boot-outline-mask)">
+              <rect width="420" height="176" fill="url(#maharif-boot-reload-orange)" />
+            </g>
+          </g>
+        )}
+
         {/* Stage 02: Pure crisp solid white fill revealed once loading completes */}
         <g
           data-testid="welcome-boot-filled-wordmark"
@@ -178,43 +222,70 @@ export function WelcomeBootStage({
         dir="ltr"
         data-testid="welcome-boot-version"
         className={`mt-1 inline-flex items-baseline gap-2.5 text-[13px] font-mono font-semibold tracking-[0.34em] uppercase transition-colors duration-300 ${
-          isComplete ? 'text-white' : 'text-accent-soft'
+          isReloadMode
+            ? 'text-orange-400'
+            : isComplete
+              ? 'text-white'
+              : 'text-accent-soft'
         }`}
       >
         <span>{APP_RELEASE_INFO.brandEn}</span>
-        <span className="tracking-[0.16em] text-ink-secondary/85 normal-case">
+        <span
+          className={`tracking-[0.16em] normal-case ${
+            isReloadMode ? 'text-orange-300/90' : 'text-ink-secondary/85'
+          }`}
+        >
           {APP_RELEASE_INFO.releaseTag}
         </span>
       </div>
 
-      {/* Minimalist inline 1px-stroke click cue icon (zero icon-pack boot cost) */}
+      {/* Minimalist 1px-stroke cue icon (pointer on ready, orange reload arc on recovery) */}
       <div
         aria-hidden="true"
-        data-testid="welcome-boot-enter-icon"
+        data-testid={isReloadMode ? 'welcome-boot-reload-icon' : 'welcome-boot-enter-icon'}
         className={`mt-5 h-7 flex items-center justify-center transition-all duration-500 ${
-          isInteractive
-            ? 'opacity-80 group-hover/boot:opacity-100 translate-y-0 text-accent-soft group-hover/boot:text-white'
-            : 'opacity-0 translate-y-1.5 text-ink-tertiary'
+          isReloadMode
+            ? 'opacity-95 translate-y-0 text-orange-400 group-hover/boot:text-orange-300'
+            : isInteractive
+              ? 'opacity-80 group-hover/boot:opacity-100 translate-y-0 text-accent-soft group-hover/boot:text-white'
+              : 'opacity-0 translate-y-1.5 text-ink-tertiary'
         }`}
       >
-        <svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.25"
-          strokeLinecap="square"
-          strokeLinejoin="miter"
-          className={isInteractive ? 'welcome-boot-cue-float' : ''}
-        >
-          <path d="M9 9L13.5 20L15.6 15.6L20 13.5L9 9Z" />
-          <line x1="9" y1="3" x2="9" y2="5.5" />
-          <line x1="3" y1="9" x2="5.5" y2="9" />
-          <line x1="4.7" y1="4.7" x2="6.5" y2="6.5" />
-          <line x1="13.3" y1="4.7" x2="11.5" y2="6.5" />
-          <line x1="4.7" y1="13.3" x2="6.5" y2="11.5" />
-        </svg>
+        {isReloadMode ? (
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="transition-transform duration-300 group-hover/boot:-rotate-90"
+          >
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <polyline points="21 3 21 9 15 9" />
+          </svg>
+        ) : (
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.25"
+            strokeLinecap="square"
+            strokeLinejoin="miter"
+            className={isInteractive ? 'welcome-boot-cue-float' : ''}
+          >
+            <path d="M9 9L13.5 20L15.6 15.6L20 13.5L9 9Z" />
+            <line x1="9" y1="3" x2="9" y2="5.5" />
+            <line x1="3" y1="9" x2="5.5" y2="9" />
+            <line x1="4.7" y1="4.7" x2="6.5" y2="6.5" />
+            <line x1="13.3" y1="4.7" x2="11.5" y2="6.5" />
+            <line x1="4.7" y1="13.3" x2="6.5" y2="11.5" />
+          </svg>
+        )}
       </div>
     </>
   );
@@ -222,14 +293,25 @@ export function WelcomeBootStage({
   return (
     <div
       data-testid="welcome-boot-stage"
-      data-boot-phase={phase}
+      data-boot-phase={isReloadMode ? 'reload-required' : phase}
       role={isInteractive ? undefined : 'status'}
       aria-live={isInteractive ? undefined : 'polite'}
       className={`fixed inset-0 z-50 flex flex-col items-center justify-center px-6 select-none ${
         isInteractive ? 'pointer-events-auto' : 'pointer-events-none'
       } ${isExiting ? 'welcome-boot-stage-exit' : 'welcome-boot-stage-enter'}`}
     >
-      {isInteractive ? (
+      {isReloadMode ? (
+        <button
+          type="button"
+          onClick={onReload}
+          data-testid="welcome-boot-reload-btn"
+          aria-label={reloadLabel}
+          title={reloadLabel}
+          className="group/boot flex flex-col items-center bg-transparent border-0 p-4 cursor-pointer transition-transform duration-300 hover:scale-[1.03] active:scale-[0.98] focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-orange-400"
+        >
+          {logoContent}
+        </button>
+      ) : isInteractive ? (
         <button
           type="button"
           onClick={onEnter}

@@ -41,6 +41,16 @@ export interface ReleaseNoteItem {
 
 export const APP_RELEASE_NOTES: readonly ReleaseNoteItem[] = [
   {
+    id: 'maharif-v1-0-1-brand-icon-and-updates-ui',
+    tag: 'v1.0.1',
+    titleEn: 'New MAHARIF App Icon, Orange Logo Reload & Header Changelog',
+    titleAr: 'أيقونة محارف الجديدة، سلوك إعادة التحميل البرتقالي، وأيقونة سجل التحديثات',
+    summaryEn:
+      'Unified new geometric MAHARIF icon across Windows .exe, installer, taskbar, and studio UI; minimalist orange pulsing logo reload behavior on boot; and an always-visible header icon showing the current version and changelog.',
+    summaryAr:
+      'اعتماد أيقونة محارف الهندسية الجديدة في ملف EXE والمثبّت وشريط المهام وواجهة التطبيق، تحويل طلب إعادة التحميل عند الإقلاع إلى سلوك بصري برتقالي أنيق على الشعار، وإضافة أيقونة دائمة في الهيدر لعرض الإصدار وسجل التغييرات.',
+  },
+  {
     id: 'maharif-v1-desktop-release',
     tag: 'v1.0.0',
     titleEn: 'MAHARIF Desktop Release & Built-In Auto-Updates',
