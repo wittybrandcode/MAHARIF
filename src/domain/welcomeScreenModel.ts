@@ -41,34 +41,14 @@ export interface ReleaseNoteItem {
 
 export const APP_RELEASE_NOTES: readonly ReleaseNoteItem[] = [
   {
-    id: 'unified-versioning-exe-cleanup',
-    tag: 'v1.0.2',
-    titleEn: 'Unified Enterprise Versioning & Pure Desktop .exe Architecture',
-    titleAr: 'توحيد رقم الإصدار تلقائياً وتنظيف التطبيق للنسخة التنفيذية .exe',
+    id: 'maharif-v1-desktop-release',
+    tag: 'v1.0.0',
+    titleEn: 'MAHARIF Desktop Release & Built-In Auto-Updates',
+    titleAr: 'الإصدار الرسمي الأول لسطح المكتب مع نظام التحديث الذاتي',
     summaryEn:
-      'Single-source SemVer across boot splash, Welcome screen, header, status bar, and About modal, plus streamlined direct GitHub .exe updates with legacy PWA clutter removed.',
+      'Native Windows desktop studio with live glyph completion meter, unified versioning, and automatic direct updates from GitHub Releases.',
     summaryAr:
-      'مصدر وحيد لرقم الإصدار يظهر بتناسق تام في شاشة الإقلاع والترحيب والهيدر وشريط الحالة، مع تنظيف التقنيات القديمة والاكتفاء بالنسخة التنفيذية والتحديث المباشر.',
-  },
-  {
-    id: 'header-updates-shortcut',
-    tag: 'v1.0.1',
-    titleEn: 'Header Updates Shortcut & Live Download Progress',
-    titleAr: 'أيقونة التحديثات في الشريط العلوي وتتبع التحميل الحي',
-    summaryEn:
-      'Quick What’s New & Updates button in the top header with version badge, automatic startup update consent prompt, one-click opt-out, and real MB download progress.',
-    summaryAr:
-      'أيقونة جديدة في الشريط العلوي للوصول السريع إلى ما الجديد والتحديثات مع رقم الإصدار، نافذة موافقة تلقائية عند التشغيل، وتتبع حي لحجم التحميل بالميغابايت.',
-  },
-  {
-    id: 'desktop-completion-meter',
-    tag: 'STUDIO',
-    titleEn: 'Live Glyph Completion Meter & Direct In-App Updates',
-    titleAr: 'مؤشر إنجاز الخط المباشر والتحديث الذاتي من داخل التطبيق',
-    summaryEn:
-      'Real-time glyph completion percentage bar in the status bar, custom MAHARIF Windows installer with diagnostics, and direct in-app updates from GitHub Releases.',
-    summaryAr:
-      'شريط ونسبة إنجاز حية للحروف المرسومة في شريط الحالة، مع مثبّت ويندوز مخصّص بهوية محارف وتحديث ذاتي مباشر من إصدارات GitHub.',
+      'نسخة ويندوز أصلية مستقلة مع مؤشر إنجاز حي للحروف، ترقيم إصدارات موحّد، ونظام تحديث ذاتي مباشر من داخل التطبيق عبر إصدارات GitHub.',
   },
   {
     id: 'vector-live-spine',

@@ -2,21 +2,73 @@ name: Release Windows Desktop (Tauri v2)
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*.*.*'
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Release tag (optional — defaults to package.json version, e.g. v1.0.2)'
+        description: 'Release tag (optional — defaults to package.json version, e.g. v1.0.0)'
         required: false
         type: string
 
 permissions:
   contents: write
 
+concurrency:
+  group: release-windows-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  check-release:
+    name: Check Release Version
+    runs-on: ubuntu-latest
+    outputs:
+      should_release: ${{ steps.check.outputs.should_release }}
+      tag: ${{ steps.check.outputs.tag }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Resolve version and check if tag already exists
+        id: check
+        run: |
+          RAW="${{ inputs.tag_name }}"
+          if [ -z "$RAW" ] && [ "${{ github.ref_type }}" = "tag" ]; then
+            RAW="${{ github.ref_name }}"
+          fi
+          if [ -z "$RAW" ]; then
+            PKG_VER=$(node -e "console.log(require('./package.json').version.trim().replace(/^v/i, ''))")
+            RAW="v${PKG_VER}"
+          fi
+          case "$RAW" in
+            v*) TAG="$RAW" ;;
+            *) TAG="v$RAW" ;;
+          esac
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+            echo "Manual/tag trigger — will build and publish ${TAG}."
+            exit 0
+          fi
+
+          if git ls-remote --tags origin "refs/tags/${TAG}" | grep -qE "refs/tags/${TAG}$"; then
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            echo "Release tag ${TAG} already exists — skipping automatic EXE build."
+          else
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+            echo "New version ${TAG} detected in package.json — starting automatic Windows EXE release."
+          fi
+
   quality-gate:
     name: Pre-Release Quality Gate
+    needs: check-release
+    if: needs.check-release.outputs.should_release == 'true'
     runs-on: ubuntu-latest
 
     steps:
@@ -42,7 +94,8 @@ jobs:
 
   build-windows:
     name: Build & Publish Windows NSIS Installer (.exe)
-    needs: quality-gate
+    needs: [check-release, quality-gate]
+    if: needs.check-release.outputs.should_release == 'true'
     runs-on: windows-latest
 
     steps:
@@ -65,37 +118,23 @@ jobs:
       - name: Install frontend dependencies
         run: npm install
 
-      - name: Resolve & sync release version
-        id: ver
+      - name: Sync release version
         shell: pwsh
-        run: |
-          $raw = "${{ inputs.tag_name }}"
-          if ([string]::IsNullOrWhiteSpace($raw) -and "${{ github.ref_type }}" -eq "tag") {
-            $raw = "${{ github.ref_name }}"
-          }
-          if ([string]::IsNullOrWhiteSpace($raw)) {
-            $pkg = Get-Content -Raw package.json | ConvertFrom-Json
-            $raw = "v$($pkg.version)"
-          }
-          if ($raw -notmatch '^v') {
-            $raw = "v$raw"
-          }
-          node scripts/sync-version.mjs $raw
-          echo "tag=$raw" >> $env:GITHUB_OUTPUT
+        run: node scripts/sync-version.mjs "${{ needs.check-release.outputs.tag }}"
 
       - name: Build Tauri Windows installer and publish GitHub Release
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ steps.ver.outputs.tag }}
-          releaseName: 'MAHARIF ${{ steps.ver.outputs.tag }} (Windows)'
+          tagName: ${{ needs.check-release.outputs.tag }}
+          releaseName: 'MAHARIF ${{ needs.check-release.outputs.tag }} (Windows)'
           releaseBody: |
-            ## محارف — MAHARIF ${{ steps.ver.outputs.tag }}
+            ## محارف — MAHARIF ${{ needs.check-release.outputs.tag }}
 
             - **Windows Installer (`currentUser` NSIS):** Download and run `MAHARIF_*_x64-setup.exe` (no administrator privileges required).
             - **Direct Self-Update:** Installed copies of MAHARIF automatically detect this release, download the installer inside the app, upgrade silently, and restart.
           releaseDraft: false
-          prerelease: ${{ contains(steps.ver.outputs.tag, '-') }}
+          prerelease: ${{ contains(needs.check-release.outputs.tag, '-') }}
           includeUpdaterJson: false
           args: --bundles nsis
