@@ -1,3 +1,4 @@
+import { APP_VERSION, APP_VERSION_TAG } from './appVersion';
 import type { FontProject, NavigationSection } from './types';
 
 export const WELCOME_SHOW_ON_STARTUP_KEY = 'maharif_welcome_show_on_startup';
@@ -5,8 +6,8 @@ export const WELCOME_SHOW_ON_STARTUP_KEY = 'maharif_welcome_show_on_startup';
 export const APP_RELEASE_INFO = {
   brandEn: 'MAHARIF',
   brandAr: 'محارف',
-  version: '1.0.1',
-  releaseTag: 'v1.0.1',
+  version: APP_VERSION,
+  releaseTag: APP_VERSION_TAG,
   releaseDate: '2026',
   license: 'Apache-2.0',
   editionEn: 'Arabic Type Design & Engineering',
@@ -39,6 +40,16 @@ export interface ReleaseNoteItem {
 }
 
 export const APP_RELEASE_NOTES: readonly ReleaseNoteItem[] = [
+  {
+    id: 'unified-versioning-exe-cleanup',
+    tag: 'v1.0.2',
+    titleEn: 'Unified Enterprise Versioning & Pure Desktop .exe Architecture',
+    titleAr: 'توحيد رقم الإصدار تلقائياً وتنظيف التطبيق للنسخة التنفيذية .exe',
+    summaryEn:
+      'Single-source SemVer across boot splash, Welcome screen, header, status bar, and About modal, plus streamlined direct GitHub .exe updates with legacy PWA clutter removed.',
+    summaryAr:
+      'مصدر وحيد لرقم الإصدار يظهر بتناسق تام في شاشة الإقلاع والترحيب والهيدر وشريط الحالة، مع تنظيف التقنيات القديمة والاكتفاء بالنسخة التنفيذية والتحديث المباشر.',
+  },
   {
     id: 'header-updates-shortcut',
     tag: 'v1.0.1',

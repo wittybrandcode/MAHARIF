@@ -26,7 +26,6 @@ import { useStudioPreferences } from '../state/StudioPreferencesContext';
 import { MaharifWordmark, MaharifWordmarkFilters } from './MaharifWordmark';
 import { StudioStatusBar } from './StudioStatusBar';
 import { StudioTooltip } from './StudioTooltip';
-import { PWAInstallButton } from './pwa/PWAInstallButton';
 
 interface NavItem {
   id: NavigationSection;
@@ -300,8 +299,6 @@ export function StudioShell({
               </button>
             </StudioTooltip>
           )}
-
-          <PWAInstallButton />
 
           <div
             role="group"

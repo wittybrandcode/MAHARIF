@@ -437,8 +437,8 @@ export function WelcomeScreen({
                             className="mt-1.5 inline-flex items-baseline gap-2.5 text-[13px] font-mono font-semibold tracking-[0.34em] text-accent-soft group-hover/logo:text-accent-bright uppercase transition-colors"
                           >
                             <span>{APP_RELEASE_INFO.brandEn}</span>
-                            <span className="tracking-[0.16em] text-ink-secondary/85 group-hover/logo:text-ink-bright transition-colors">
-                              V{APP_RELEASE_INFO.version.split('.').slice(0, 2).join('.')}
+                            <span className="tracking-[0.16em] text-ink-secondary/85 group-hover/logo:text-ink-bright normal-case transition-colors">
+                              {APP_RELEASE_INFO.releaseTag}
                             </span>
                           </div>
                         </button>
@@ -452,8 +452,8 @@ export function WelcomeScreen({
                           className="mt-1.5 inline-flex items-baseline gap-2.5 text-[13px] font-mono font-semibold tracking-[0.34em] text-accent-soft uppercase"
                         >
                           <span>{APP_RELEASE_INFO.brandEn}</span>
-                          <span className="tracking-[0.16em] text-ink-secondary/85">
-                            V{APP_RELEASE_INFO.version.split('.').slice(0, 2).join('.')}
+                          <span className="tracking-[0.16em] text-ink-secondary/85 normal-case">
+                            {APP_RELEASE_INFO.releaseTag}
                           </span>
                         </div>
                       </>

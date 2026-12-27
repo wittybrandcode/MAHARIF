@@ -6,7 +6,6 @@
 import { useEffect, Suspense, useCallback, useDeferredValue, useRef, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GlyphTabBar } from './components/GlyphTabBar';
-import { PwaStatusBar } from './components/pwa/PwaStatusBar';
 import { StudioActiveWorkspaceRouter } from './components/StudioActiveWorkspaceRouter';
 import { StudioAppModals } from './components/StudioAppModals';
 import { StudioContextMenu } from './components/StudioContextMenu';
@@ -24,7 +23,6 @@ import { useStudioModalsController } from './hooks/useStudioModalsController';
 import { useStudioProofController } from './hooks/useStudioProofController';
 import { UiLocaleProvider, useUiLocale } from './i18n/uiLocale';
 import { lazyWithRetry } from './services/lazyWithRetry';
-import { usePwaRegistration } from './services/usePwaRegistration';
 import {
   StudioPreferencesProvider,
   useStudioPreferences,
@@ -80,7 +78,6 @@ function StudioApp({
   storeRef.current = store;
 
   const { preferences, updatePreferences } = useStudioPreferences();
-  const { updateAvailable, applyUpdate, dismissUpdate } = usePwaRegistration();
 
   const handleBeforeDesktopUpdate = useCallback(async () => {
     const active = storeRef.current.activeProject;
@@ -128,7 +125,6 @@ function StudioApp({
     setShortcutsModalOpen: modals.setShortcutsModalOpen,
     preferencesModalOpen: modals.preferencesModalOpen,
     setPreferencesModalOpen: modals.setPreferencesModalOpen,
-    openFontImportModal: modals.openFontImportModal,
   });
 
   const deferredProjectForBadge = useDeferredValue(store.activeProject);
@@ -406,12 +402,6 @@ function StudioApp({
           />
         </Suspense>
       )}
-
-      <PwaStatusBar
-        updateAvailable={updateAvailable}
-        onApplyUpdate={applyUpdate}
-        onDismissUpdate={dismissUpdate}
-      />
     </>
   );
 }

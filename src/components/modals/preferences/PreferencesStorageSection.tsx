@@ -81,8 +81,8 @@ export function PreferencesStorageSection({
         res.granted
           ? tr('Persistent storage protection is now active.', 'تم تفعيل حماية التخزين الدائم بنجاح.')
           : tr(
-              'Browser kept standard storage mode (bookmarking or installing as PWA often enables persistence).',
-              'أبقى المتصفح على التخزين القياسي (تثبيت التطبيق كـ PWA يساعد على منح الحماية الدائمة).',
+              'Standard storage mode is active. Use the Windows desktop app (.exe) or export .mft backups for permanent local storage.',
+              'وضع التخزين القياسي نشط حالياً. استخدم نسخة سطح المكتب لويندوز (.exe) أو صدّر نسخاً احتياطية (.mft) لحفظ دائم.',
             ),
       );
     } finally {

@@ -7,7 +7,4 @@ coverage/
 .env*
 !.env.example
 .playwright-cli/
-dev-dist/
 release-output/
-windows-build/last-build.log
-windows-build/logs/

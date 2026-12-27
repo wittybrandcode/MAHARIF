@@ -4,107 +4,35 @@ import fs from 'fs';
 import path from 'path';
 import {fileURLToPath} from 'url';
 import {defineConfig} from 'vite';
-import {VitePWA} from 'vite-plugin-pwa';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+function readPackageVersion(): string {
+  const pkgPath = path.resolve(__dirname, 'package.json');
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as {version?: string};
+  return (pkg.version ?? '1.0.0').trim().replace(/^v/i, '');
+}
+
 export default defineConfig(() => {
+  const appVersion = readPackageVersion();
+  const appVersionTag = `v${appVersion}`;
+
   return {
+    define: {
+      __MAHARIF_APP_VERSION__: JSON.stringify(appVersion),
+      __MAHARIF_APP_VERSION_TAG__: JSON.stringify(appVersionTag),
+    },
     plugins: [
       react(),
       tailwindcss(),
-      VitePWA({
-        registerType: 'prompt',
-        injectRegister: false,
-        includeAssets: [
-          'icon.svg',
-          'apple-touch-icon.png',
-          'pwa-192x192.png',
-          'pwa-512x512.png',
-          'pwa-maskable-512x512.png',
-        ],
-        manifestFilename: 'manifest.webmanifest',
-        manifest: {
-          id: '/',
-          name: 'محارف | MAHARIF — Arabic Font Studio',
-          short_name: 'MAHARIF',
-          description:
-            'Arabic typeface design and OpenType font engineering studio with local .mft projects and offline OTF/TTF/WOFF/WOFF2 export.',
-          theme_color: '#111214',
-          background_color: '#111214',
-          display: 'standalone',
-          start_url: '/',
-          scope: '/',
-          icons: [
-            {
-              src: '/pwa-192x192.png',
-              sizes: '192x192',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: '/pwa-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: '/pwa-maskable-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'maskable',
-            },
-          ],
-          file_handlers: [
-            {
-              action: '/',
-              accept: {
-                'application/x-maharif-project': ['.mft'],
-                'font/otf': ['.otf'],
-                'font/ttf': ['.ttf'],
-                'font/woff': ['.woff'],
-                'font/woff2': ['.woff2'],
-              },
-            },
-          ],
+      {
+        name: 'maharif-inject-html-version',
+        transformIndexHtml(html: string): string {
+          return html
+            .replace(/%MAHARIF_VERSION_TAG%/g, appVersionTag)
+            .replace(/%MAHARIF_VERSION%/g, appVersion);
         },
-        workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,wasm}'],
-          maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
-          navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//],
-          runtimeCaching: [
-            {
-              urlPattern: ({url}: {url: URL}) => url.pathname.startsWith('/api/'),
-              handler: 'NetworkOnly',
-            },
-            {
-              urlPattern: ({url, request}: {url: URL; request: Request}) =>
-                url.origin === self.location.origin &&
-                !url.pathname.startsWith('/api/') &&
-                request.method === 'GET',
-              handler: 'NetworkFirst',
-              options: {
-                cacheName: 'maharif-app-runtime',
-                networkTimeoutSeconds: 3,
-                expiration: {
-                  maxEntries: 400,
-                  maxAgeSeconds: 60 * 60 * 24 * 30,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-          ],
-        },
-        devOptions: {
-          // vite-plugin-pwa's dev SW entry calls import.meta.hot.send(), which throws when server.hmr is false.
-          enabled: process.env.DISABLE_HMR !== 'true',
-          type: 'module',
-          navigateFallback: 'index.html',
-        },
-      }),
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

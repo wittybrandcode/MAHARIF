@@ -28,7 +28,6 @@ export function WelcomeBootStage({
   loadingLabel,
   enterLabel,
 }: WelcomeBootStageProps) {
-  const shortVersion = APP_RELEASE_INFO.version.split('.').slice(0, 2).join('.');
   const isComplete = phase === 'awaiting-click' || phase === 'exiting';
   const isInteractive = phase === 'awaiting-click';
   const isExiting = phase === 'exiting';
@@ -183,8 +182,8 @@ export function WelcomeBootStage({
         }`}
       >
         <span>{APP_RELEASE_INFO.brandEn}</span>
-        <span className="tracking-[0.16em] text-ink-secondary/85">
-          V{shortVersion}
+        <span className="tracking-[0.16em] text-ink-secondary/85 normal-case">
+          {APP_RELEASE_INFO.releaseTag}
         </span>
       </div>
 

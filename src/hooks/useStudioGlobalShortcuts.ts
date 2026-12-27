@@ -5,11 +5,6 @@ import {
   isTypingTarget,
   resolveShortcutKey,
 } from '../domain/domUtils';
-import { getActiveUiLocale } from '../i18n/uiLocale';
-import {
-  classifyLaunchedFileKind,
-  registerLaunchQueueHandler,
-} from '../services/pwaLaunchHandler';
 import type { useStudioStore } from '../state/useStudioStore';
 
 export type StudioStoreInstance = ReturnType<typeof useStudioStore>;
@@ -23,13 +18,11 @@ interface UseStudioGlobalShortcutsParams {
   setShortcutsModalOpen: Dispatch<SetStateAction<boolean>>;
   preferencesModalOpen: boolean;
   setPreferencesModalOpen: Dispatch<SetStateAction<boolean>>;
-  openFontImportModal: (initialFile?: File | null, mode?: 'new_project' | 'merge_latin') => void;
 }
 
 /**
  * Registers global studio keyboard shortcuts (?, Ctrl+K, Alt+W, Ctrl+Shift+T,
- * Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y outside workspace, Ctrl+Tab / Alt+PageUp/Down)
- * and PWA OS file-launch handlers.
+ * Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y outside workspace, Ctrl+Tab / Alt+PageUp/Down).
  */
 export function useStudioGlobalShortcuts({
   storeRef,
@@ -40,40 +33,7 @@ export function useStudioGlobalShortcuts({
   setShortcutsModalOpen,
   preferencesModalOpen,
   setPreferencesModalOpen,
-  openFontImportModal,
 }: UseStudioGlobalShortcutsParams) {
-  useEffect(() => {
-    return registerLaunchQueueHandler(async (files) => {
-      const first = files[0];
-      if (!first) return;
-      const route = classifyLaunchedFileKind(first.name);
-      if (route === 'mft') {
-        try {
-          const buf = await first.arrayBuffer();
-          const res = await storeRef.current.importProjectArchive(buf, first.name);
-          const ar = getActiveUiLocale() === 'ar';
-          if (res.ok) {
-            storeRef.current.notify(
-              'success',
-              ar ? `تم فتح مشروع ${first.name}.` : `Opened project archive ${first.name}.`,
-            );
-          } else if (res.error) {
-            storeRef.current.notify('error', res.error);
-          }
-        } catch {
-          const ar = getActiveUiLocale() === 'ar';
-          storeRef.current.notify(
-            'error',
-            ar ? 'تعذر فتح ملف المشروع المحدد.' : 'Failed to open launched project file.',
-          );
-        }
-        return;
-      }
-      if (route === 'font_binary') {
-        openFontImportModal(first);
-      }
-    });
-  }, [openFontImportModal, storeRef]);
 
   // Global "?" keyboard shortcut reference & Ctrl/Cmd+, Studio Preferences toggles
   useEffect(() => {

@@ -46,7 +46,7 @@ function buildPixelMatrixDots(width, height, cols, rows, seed = 7) {
 }
 
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-const shortVer = `V${(pkg.version || '1.0.0').split('.').slice(0, 2).join('.')}`;
+const versionTag = `v${(pkg.version || '1.0.0').trim().replace(/^v/i, '')}`;
 const cairoFont = loadFontDataUri('cairo-arabic.woff2');
 const monoFont = loadFontDataUri('jetbrains-mono-latin.woff2');
 
@@ -122,7 +122,7 @@ const sidebarHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${f
   <text x="82" y="187" text-anchor="middle" font-family="Cairo" font-size="10.5" font-weight="600" fill="#DCE4EE" direction="rtl">الخطوط العربية</text>
   <!-- Bottom version & desktop badge -->
   <rect x="18" y="264" width="128" height="30" fill="#11161C" fill-opacity="0.85" stroke="#8CC63F" stroke-opacity="0.35" stroke-width="1" />
-  <text x="82" y="283" text-anchor="middle" font-family="JetBrains Mono" font-size="9.5" font-weight="700" letter-spacing="1.4" fill="#A8DC63">${shortVer} · WINDOWS</text>
+  <text x="82" y="283" text-anchor="middle" font-family="JetBrains Mono" font-size="9.5" font-weight="700" letter-spacing="1.4" fill="#A8DC63">${versionTag} · WINDOWS</text>
 </svg>
 </body></html>`;
 
@@ -155,161 +155,6 @@ const headerHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${fo
 </svg>
 </body></html>`;
 
-// 3. MAHARIF Windows Builder Studio Hero Banner (860 x 116)
-const bannerHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-  ${fontFacesCss}
-  .banner {
-    position: relative;
-    width: 860px;
-    height: 116px;
-    overflow: hidden;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 22px;
-  }
-  .bg-svg {
-    position: absolute;
-    inset: 0;
-    width: 860px;
-    height: 116px;
-    z-index: 0;
-  }
-  .left-badge {
-    position: relative;
-    z-index: 2;
-    width: 128px;
-    height: 66px;
-    background: rgba(11, 15, 20, 0.84);
-    border: 1px solid rgba(140, 198, 63, 0.42);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-  }
-  .ver-num {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 16px;
-    font-weight: 700;
-    color: #C8F08D;
-    line-height: 1;
-  }
-  .ver-plat {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 9px;
-    font-weight: 600;
-    letter-spacing: 1.5px;
-    color: #8A9AAC;
-  }
-  .rtl-brand {
-    position: relative;
-    z-index: 2;
-    display: flex;
-    flex-direction: row-reverse;
-    align-items: center;
-    gap: 18px;
-  }
-  .copy-block {
-    direction: rtl;
-    text-align: right;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-  .title-ar {
-    font-family: 'Cairo', sans-serif;
-    font-size: 21px;
-    font-weight: 800;
-    color: #F4F7FA;
-    line-height: 1.2;
-  }
-  .sub-ar {
-    font-family: 'Cairo', sans-serif;
-    font-size: 12px;
-    font-weight: 500;
-    color: #A6B4C4;
-    line-height: 1.3;
-  }
-  .meta-en {
-    direction: ltr;
-    text-align: right;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 2.2px;
-    color: #8CC63F;
-    margin-top: 2px;
-  }
-</style></head>
-<body>
-<div class="banner">
-  <svg class="bg-svg" xmlns="http://www.w3.org/2000/svg" width="860" height="116" viewBox="0 0 860 116">
-    <defs>
-      <linearGradient id="b-bg" x1="100%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stop-color="#162612" />
-        <stop offset="38%" stop-color="#11171C" />
-        <stop offset="76%" stop-color="#0D1116" />
-        <stop offset="100%" stop-color="#090C10" />
-      </linearGradient>
-      <radialGradient id="b-bloom-r" cx="88%" cy="22%" r="48%">
-        <stop offset="0%" stop-color="#8CC63F" stop-opacity="0.34" />
-        <stop offset="45%" stop-color="#5A9622" stop-opacity="0.14" />
-        <stop offset="100%" stop-color="#0D1116" stop-opacity="0" />
-      </radialGradient>
-      <radialGradient id="b-bloom-l" cx="12%" cy="88%" r="44%">
-        <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.12" />
-        <stop offset="100%" stop-color="#090C10" stop-opacity="0" />
-      </radialGradient>
-      <pattern id="b-grid" width="24" height="24" patternUnits="userSpaceOnUse">
-        <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#FFFFFF" stroke-opacity="0.036" stroke-width="0.75" />
-      </pattern>
-      <linearGradient id="b-arc" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#C8F08D" stop-opacity="0.05" />
-        <stop offset="50%" stop-color="#8CC63F" stop-opacity="0.38" />
-        <stop offset="100%" stop-color="#C8F08D" stop-opacity="0.58" />
-      </linearGradient>
-    </defs>
-    <rect width="860" height="116" fill="url(#b-bg)" />
-    <rect width="860" height="116" fill="url(#b-bloom-r)" />
-    <rect width="860" height="116" fill="url(#b-bloom-l)" />
-    <rect width="860" height="116" fill="url(#b-grid)" />
-    ${buildPixelMatrixDots(860, 116, 62, 10, 5)}
-    <g stroke="#8CC63F" stroke-opacity="0.15" stroke-width="0.9" stroke-dasharray="4 7">
-      <line x1="0" y1="22" x2="860" y2="22" />
-      <line x1="0" y1="94" x2="860" y2="94" />
-    </g>
-    <g fill="none">
-      <path d="M 150 108 C 210 104, 245 48, 315 40 C 375 34, 415 78, 470 86" stroke="url(#b-arc)" stroke-width="1.35" />
-      <line x1="245" y1="48" x2="315" y2="40" stroke="#C8F08D" stroke-opacity="0.32" stroke-width="0.9" />
-      <line x1="315" y1="40" x2="380" y2="33" stroke="#C8F08D" stroke-opacity="0.26" stroke-width="0.9" />
-      <rect x="311" y="36" width="8" height="8" fill="#0E1310" stroke="#C8F08D" stroke-width="1.2" />
-      <circle cx="245" cy="48" r="2.8" fill="#8CC63F" fill-opacity="0.65" stroke="#E4FCBE" stroke-width="0.8" />
-      <circle cx="380" cy="33" r="2.8" fill="#8CC63F" fill-opacity="0.55" stroke="#E4FCBE" stroke-width="0.8" />
-    </g>
-    <rect x="0" y="0" width="860" height="2" fill="#8CC63F" />
-    <rect x="0" y="115" width="860" height="1" fill="#8CC63F" fill-opacity="0.34" />
-  </svg>
-
-  <div class="left-badge">
-    <div class="ver-num">v${pkg.version || '1.0.0'}</div>
-    <div class="ver-plat">WINDOWS x64</div>
-  </div>
-
-  <div class="rtl-brand">
-    <svg xmlns="http://www.w3.org/2000/svg" width="142" height="74" viewBox="0 0 275 142">
-      <g fill="#FFFFFF">${LOGO_WHITE_PATHS}</g>
-      <g fill="#8CC63F">${LOGO_DOT_PATH}</g>
-    </svg>
-    <div class="copy-block">
-      <div class="title-ar">استوديو البناء والتنصيب الذكي</div>
-      <div class="sub-ar">بناء مثبّت ويندوز · فحص تلقائي · كشف وإصلاح الأخطاء · تقارير تشخيصية</div>
-      <div class="meta-en">MAHARIF DESKTOP SUITE · TAURI V2 · ${shortVer}</div>
-    </div>
-  </div>
-</div>
-</body></html>`;
-
 const tmpDir = path.join(ROOT, '.tmp-installer-art');
 fs.mkdirSync(tmpDir, { recursive: true });
 
@@ -334,11 +179,9 @@ function renderHtmlToPng(name, html, width, height, outPng) {
 
 const sidebarPng = path.join(tmpDir, 'installer-sidebar.png');
 const headerPng = path.join(tmpDir, 'installer-header.png');
-const bannerPng = path.join(ROOT, 'windows-build', 'maharif-builder-hero.png');
 
 renderHtmlToPng('sidebar', sidebarHtml, 164, 314, sidebarPng);
 renderHtmlToPng('header', headerHtml, 150, 57, headerPng);
-renderHtmlToPng('banner', bannerHtml, 860, 116, bannerPng);
 
 // Convert PNGs to strict 24-bit uncompressed Windows BMP3 (required by NSIS Modern UI 2)
 const sidebarBmp = path.join(ROOT, 'src-tauri', 'icons', 'installer-sidebar.bmp');
@@ -360,12 +203,8 @@ execFileSync('convert', [
   `BMP3:${headerBmp}`,
 ]);
 
-// Crop banner cleanly to 860x116
-execFileSync('convert', [bannerPng, '-crop', '860x116+0+0', '+repage', bannerPng]);
-
 fs.rmSync(tmpDir, { recursive: true, force: true });
 
-console.log('[OK] Generated branded MAHARIF installer artwork:');
+console.log('[OK] Generated branded MAHARIF NSIS installer artwork:');
 console.log('  -', path.relative(ROOT, sidebarBmp));
 console.log('  -', path.relative(ROOT, headerBmp));
-console.log('  -', path.relative(ROOT, bannerPng));

@@ -7,8 +7,8 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Release tag (e.g. v1.0.1)'
-        required: true
+        description: 'Release tag (optional — defaults to package.json version, e.g. v1.0.2)'
+        required: false
         type: string
 
 permissions:
@@ -65,27 +65,37 @@ jobs:
       - name: Install frontend dependencies
         run: npm install
 
-      - name: Sync version with release tag
+      - name: Resolve & sync release version
+        id: ver
         shell: pwsh
         run: |
-          $tag = "${{ inputs.tag_name || github.ref_name }}"
-          if ($tag -match '^v?\d+\.\d+\.\d+') {
-            node scripts/sync-version.mjs $tag
+          $raw = "${{ inputs.tag_name }}"
+          if ([string]::IsNullOrWhiteSpace($raw) -and "${{ github.ref_type }}" -eq "tag") {
+            $raw = "${{ github.ref_name }}"
           }
+          if ([string]::IsNullOrWhiteSpace($raw)) {
+            $pkg = Get-Content -Raw package.json | ConvertFrom-Json
+            $raw = "v$($pkg.version)"
+          }
+          if ($raw -notmatch '^v') {
+            $raw = "v$raw"
+          }
+          node scripts/sync-version.mjs $raw
+          echo "tag=$raw" >> $env:GITHUB_OUTPUT
 
       - name: Build Tauri Windows installer and publish GitHub Release
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ inputs.tag_name || github.ref_name }}
-          releaseName: 'MAHARIF ${{ inputs.tag_name || github.ref_name }} (Windows)'
+          tagName: ${{ steps.ver.outputs.tag }}
+          releaseName: 'MAHARIF ${{ steps.ver.outputs.tag }} (Windows)'
           releaseBody: |
-            ## محارف — MAHARIF ${{ inputs.tag_name || github.ref_name }}
+            ## محارف — MAHARIF ${{ steps.ver.outputs.tag }}
 
             - **Windows Installer (`currentUser` NSIS):** Download and run `MAHARIF_*_x64-setup.exe` (no administrator privileges required).
             - **Direct Self-Update:** Installed copies of MAHARIF automatically detect this release, download the installer inside the app, upgrade silently, and restart.
           releaseDraft: false
-          prerelease: ${{ contains(inputs.tag_name || github.ref_name, '-') }}
+          prerelease: ${{ contains(steps.ver.outputs.tag, '-') }}
           includeUpdaterJson: false
           args: --bundles nsis

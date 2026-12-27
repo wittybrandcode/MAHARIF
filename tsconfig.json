@@ -4,7 +4,8 @@
     "experimentalDecorators": true,
     "useDefineForClassFields": false,
     "module": "ESNext",
-    "types": ["vite/client", "vite-plugin-pwa/client"],
+    "types": ["vite/client"],
+    "resolveJsonModule": true,
     "lib": [
       "ES2022",
       "DOM",
@@ -27,5 +28,5 @@
     "noUnusedParameters": true,
     "noEmit": true
   },
-  "exclude": ["dist", "src-tauri", "release-output", "windows-build", "node_modules"]
+  "exclude": ["dist", "src-tauri", "release-output", "node_modules"]
 }

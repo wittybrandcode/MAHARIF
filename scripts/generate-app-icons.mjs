@@ -45,33 +45,17 @@ const transparentMasterHtml = `<!DOCTYPE html><html><head><meta charset="utf-8">
   img { width: 512px; height: 512px; display: block; }
 </style></head><body><img src="${svgDataUri}" alt="MAHARIF" /></body></html>`;
 
-const maskableMasterHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body {
-    width: 512px; height: 512px; background: #0E1116;
-    display: flex; align-items: center; justify-content: center; overflow: hidden;
-  }
-  img { width: 392px; height: 392px; display: block; }
-</style></head><body><img src="${svgDataUri}" alt="MAHARIF" /></body></html>`;
-
 const master512 = path.join(tmpDir, 'master-512.png');
-const maskable512 = path.join(ROOT, 'public', 'pwa-maskable-512x512.png');
 
 renderPng('master', transparentMasterHtml, 512, master512, true);
-renderPng('maskable', maskableMasterHtml, 512, maskable512, false);
 
-// 1. Public Web & PWA icons
-fs.copyFileSync(master512, path.join(ROOT, 'public', 'pwa-512x512.png'));
-execFileSync('convert', [master512, '-filter', 'Lanczos', '-resize', '192x192', path.join(ROOT, 'public', 'pwa-192x192.png')]);
-execFileSync('convert', [master512, '-filter', 'Lanczos', '-resize', '180x180', path.join(ROOT, 'public', 'apple-touch-icon.png')]);
-
-// 2. Tauri Desktop PNG icons (RGBA 32-bit PNG required by Tauri v2)
+// 1. Tauri Desktop PNG icons (RGBA 32-bit PNG required by Tauri v2)
 const tauriIconsDir = path.join(ROOT, 'src-tauri', 'icons');
 execFileSync('convert', [master512, '-filter', 'Lanczos', '-resize', '32x32', 'PNG32:' + path.join(tauriIconsDir, '32x32.png')]);
 execFileSync('convert', [master512, '-filter', 'Lanczos', '-resize', '128x128', 'PNG32:' + path.join(tauriIconsDir, '128x128.png')]);
 execFileSync('convert', [master512, '-filter', 'Lanczos', '-resize', '256x256', 'PNG32:' + path.join(tauriIconsDir, '128x128@2x.png')]);
 
-// 3. Multi-resolution Windows .ico (16, 24, 32, 48, 64, 128, 256px) for EXE, Taskbar, NSIS Installer & .mft files
+// 2. Multi-resolution Windows .ico (16, 24, 32, 48, 64, 128, 256px) for EXE, Taskbar, NSIS Installer & .mft files
 const icoLayers = [];
 for (const sz of [16, 24, 32, 48, 64, 128, 256]) {
   const layerPath = path.join(tmpDir, `ico-${sz}.png`);
@@ -82,4 +66,4 @@ execFileSync('convert', [...icoLayers, path.join(tauriIconsDir, 'icon.ico')]);
 
 fs.rmSync(tmpDir, { recursive: true, force: true });
 
-console.log('[OK] Generated all MAHARIF desktop, installer, and web icons from public/icon.svg!');
+console.log('[OK] Generated all MAHARIF desktop & Windows installer icons from public/icon.svg!');

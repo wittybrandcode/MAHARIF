@@ -47,18 +47,8 @@ function updateCargoVersion(relPath) {
   console.log(`Updated ${relPath} -> ${nextVersion}`);
 }
 
-function updateWelcomeModelVersion(relPath) {
-  const fullPath = resolve(root, relPath);
-  let src = readFileSync(fullPath, 'utf8');
-  src = src.replace(/(\bversion:\s*')[^']+(')/, `$1${nextVersion}$2`);
-  src = src.replace(/(\breleaseTag:\s*')[^']+(')/, `$1v${nextVersion}$2`);
-  writeFileSync(fullPath, src, 'utf8');
-  console.log(`Updated ${relPath} -> v${nextVersion}`);
-}
-
 updateJsonVersion('package.json');
 updateJsonVersion('src-tauri/tauri.conf.json');
 updateCargoVersion('src-tauri/Cargo.toml');
-updateWelcomeModelVersion('src/domain/welcomeScreenModel.ts');
 
-console.log(`\nVersion synchronized to v${nextVersion} across all targets.`);
+console.log(`\nVersion synchronized to v${nextVersion} across package.json, Tauri, and Cargo.`);
