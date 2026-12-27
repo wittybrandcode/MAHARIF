@@ -116,8 +116,8 @@ export function DesktopUpdateModal({
               <ShieldCheck weight="duotone" className="w-4 h-4 text-accent-primary shrink-0 mt-0.5" />
               <p className="leading-relaxed">
                 {tr(
-                  'Signed with Ed25519 verification. Your active project is automatically snapshotted before installation and all local projects remain intact.',
-                  'التحديث موقّع تشفيرياً بتقنية Ed25519. سيُحفظ مشروعك المفتوح وتُؤخذ لقطة أمان تلقائياً قبل التثبيت وتبقى جميع خطوطك محفوظة.',
+                  'Downloaded directly from official GitHub Releases over HTTPS with integrity verification. Your active project is automatically snapshotted, upgraded silently in place, and MAHARIF restarts automatically.',
+                  'يُحمّل التحديث مباشرة من إصدارات GitHub الرسمية عبر HTTPS مع التحقق من سلامة الملف. سيُحفظ مشروعك تلقائياً ويُثبّت التحديث بصمت ويعيد محارف التشغيل دون إعادة تنصيب يدوية.',
                 )}
               </p>
             </div>
@@ -146,7 +146,7 @@ export function DesktopUpdateModal({
                   <span className="inline-flex items-center gap-1.5 min-w-0">
                     <ArrowClockwise weight="bold" className="w-3.5 h-3.5 animate-spin text-accent-primary shrink-0" />
                     <span className="truncate">
-                      {tr('Downloading & verifying update…', 'جارٍ تحميل التحديث والتحقق من التوقيع…')}
+                      {tr('Downloading update directly from GitHub…', 'جارٍ تحميل التحديث مباشرة من GitHub…')}
                     </span>
                   </span>
                   <span dir="ltr" className="font-mono tabular-nums text-accent-soft shrink-0">
@@ -168,7 +168,10 @@ export function DesktopUpdateModal({
               <div className="flex items-center gap-2 px-3 py-2 bg-accent-surface border border-accent-border text-xs text-accent-soft">
                 <CheckCircle weight="fill" className="w-4 h-4 shrink-0" />
                 <span>
-                  {tr('Update installed. Restarting MAHARIF…', 'تم تثبيت التحديث بنجاح. جارٍ إعادة تشغيل محارف…')}
+                  {tr(
+                    'Update verified. Installing silently & restarting MAHARIF…',
+                    'تم التحقق من التحديث. جارٍ التثبيت الصامت وإعادة تشغيل محارف تلقائياً…',
+                  )}
                 </span>
               </div>
             )}

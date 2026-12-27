@@ -142,7 +142,7 @@
       FileWrite $R8 "[REMEDIATION] Choose a user-writable folder (e.g. %LOCALAPPDATA%\MAHARIF) or check antivirus Controlled Folder Access.$\r$\n"
       FileClose $R8
     CopyFiles /SILENT "$R9" "$DESKTOP\MAHARIF-Install-Report.txt"
-    MessageBox MB_ICONEXCLAMATION|MB_OK "MAHARIF Setup detected a permission error writing to:$\r$\n$INSTDIR$\r$\n$\r$\nA diagnostic report was saved to your Desktop:$\r$\nMAHARIF-Install-Report.txt"
+    MessageBox MB_ICONEXCLAMATION|MB_OK "MAHARIF Setup detected a permission error writing to:$\r$\n$INSTDIR$\r$\n$\r$\nA diagnostic report was saved to your Desktop:$\r$\nMAHARIF-Install-Report.txt" /SD IDOK
 
   maharif_pre_after_write:
 
@@ -196,7 +196,7 @@
       FileWrite $R8 "[REMEDIATION] Windows Defender or Antivirus may have quarantined the unsigned binary. Add an exclusion for $INSTDIR and re-run setup.$\r$\n$\r$\n"
       FileClose $R8
     CopyFiles /SILENT "$R9" "$DESKTOP\MAHARIF-Install-Report.txt"
-    MessageBox MB_ICONSTOP|MB_OK "MAHARIF executable was not found after installation!$\r$\nWindows Defender or Antivirus may have blocked it.$\r$\n$\r$\nA diagnostic log has been saved to your Desktop:$\r$\nMAHARIF-Install-Report.txt"
+    MessageBox MB_ICONSTOP|MB_OK "MAHARIF executable was not found after installation!$\r$\nWindows Defender or Antivirus may have blocked it.$\r$\n$\r$\nA diagnostic log has been saved to your Desktop:$\r$\nMAHARIF-Install-Report.txt" /SD IDOK
 
   maharif_post_done:
 !macroend

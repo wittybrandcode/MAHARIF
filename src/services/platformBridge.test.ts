@@ -90,7 +90,7 @@ test('createTauriPlatformBridge delegates file saves and updater IPC commands cl
   await bridge.downloadAndInstallDesktopUpdate('stable');
   await bridge.relaunchDesktopApp();
   assert.equal(calls[2].cmd, 'maharif_install_update');
-  assert.equal(calls[3].cmd, 'plugin:process|relaunch');
+  assert.equal(calls[3].cmd, 'maharif_apply_staged_update_and_relaunch');
 });
 
 test('initPlatformBridge routes fileDownloadService through registered desktop saver', async () => {

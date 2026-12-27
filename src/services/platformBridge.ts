@@ -270,7 +270,7 @@ export function createTauriPlatformBridge(
       }
     },
     async relaunchDesktopApp(): Promise<void> {
-      await invoke('plugin:process|relaunch');
+      await invoke('maharif_apply_staged_update_and_relaunch');
     },
   };
 }

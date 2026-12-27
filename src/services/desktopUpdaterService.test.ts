@@ -98,7 +98,7 @@ test('DesktopUpdaterController discovers update, honors skip-version, runs pre-i
   assert.equal(controller.getState().phase, 'readyToRestart');
   const saveIdx = events.indexOf('beforeInstall:autosave');
   const installIdx = events.indexOf('maharif_install_update');
-  const relaunchIdx = events.indexOf('plugin:process|relaunch');
+  const relaunchIdx = events.indexOf('maharif_apply_staged_update_and_relaunch');
   assert.ok(saveIdx >= 0 && installIdx > saveIdx && relaunchIdx > installIdx);
 });
 

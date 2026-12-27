@@ -52,12 +52,12 @@ export const APP_RELEASE_NOTES: readonly ReleaseNoteItem[] = [
   {
     id: 'desktop-completion-meter',
     tag: 'STUDIO',
-    titleEn: 'Live Glyph Completion Meter & Native Windows Updates',
-    titleAr: 'مؤشر إنجاز الخط المباشر وتحديثات ويندوز التلقائية',
+    titleEn: 'Live Glyph Completion Meter & Direct In-App Updates',
+    titleAr: 'مؤشر إنجاز الخط المباشر والتحديث الذاتي من داخل التطبيق',
     summaryEn:
-      'Real-time glyph completion percentage bar in the status bar, custom MAHARIF Windows installer with diagnostics, and signed Ed25519 desktop auto-updates.',
+      'Real-time glyph completion percentage bar in the status bar, custom MAHARIF Windows installer with diagnostics, and direct in-app updates from GitHub Releases.',
     summaryAr:
-      'شريط ونسبة إنجاز حية للحروف المرسومة في شريط الحالة، مع مثبّت ويندوز مخصّص بهوية محارف وتحديثات سطح مكتب موقّعة تلقائياً.',
+      'شريط ونسبة إنجاز حية للحروف المرسومة في شريط الحالة، مع مثبّت ويندوز مخصّص بهوية محارف وتحديث ذاتي مباشر من إصدارات GitHub.',
   },
   {
     id: 'vector-live-spine',

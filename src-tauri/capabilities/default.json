@@ -8,7 +8,6 @@
     "dialog:default",
     "fs:default",
     "process:default",
-    "updater:default",
     "window-state:default"
   ]
 }

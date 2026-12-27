@@ -256,8 +256,8 @@ export function PreferencesAdvancedSection({
         </div>
         <p className="text-[11px] text-ink-muted leading-relaxed">
           {tr(
-            'When running MAHARIF as an installed Windows desktop app, signed updates are fetched silently from GitHub Releases without interrupting your font work.',
-            'عند تشغيل محارف كتطبيق سطح مكتب على ويندوز، تُفحص التحديثات الموقّعة تشفيرياً بصمت من GitHub Releases دون مقاطعة عملك.',
+            'When running MAHARIF on Windows, updates are checked directly against official GitHub Releases and installed silently inside the app only with your approval.',
+            'عند تشغيل محارف على ويندوز، تُفحص التحديثات مباشرة من إصدارات GitHub الرسمية وتُثبّت بصمت من داخل التطبيق فقط بعد موافقتك.',
           )}
         </p>
 
@@ -277,7 +277,7 @@ export function PreferencesAdvancedSection({
               className="accent-accent-primary w-3.5 h-3.5 rounded-none cursor-pointer"
             />
             <span>
-              {tr('Check for signed updates on startup', 'فحص التحديثات الموقّعة تلقائياً عند التشغيل')}
+              {tr('Check for updates automatically on startup', 'فحص التحديثات تلقائياً عند التشغيل')}
             </span>
           </label>
 
