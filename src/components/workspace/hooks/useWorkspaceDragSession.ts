@@ -21,7 +21,7 @@ import type {
   PenDraftPoint,
   ShapePrimitiveKind,
 } from '../../../domain/proVectorTools';
-import { isSupportedTracingImageFile } from '../../../domain/tracingImage';
+import { classifyDroppedFiles } from '../../../domain/importDropClassifier';
 import type {
   AnchorClass,
   FontProject,
@@ -79,6 +79,8 @@ interface UseWorkspaceDragSessionParams {
   onUpdateGlyph: (glyphId: string, patch: Partial<GlyphDefinition>, immediate?: boolean) => void;
   onUpdateUserGuides: (guides: Guide[]) => void;
   onOpenImportModal: (glyphId: string, initialFile?: File | null) => void;
+  onOpenBatchImportModal?: (initialFiles?: File[]) => void;
+  onOpenFontImport?: (initialFile?: File | null) => void;
   onUploadTracingImage?: (file: File) => Promise<void> | void;
   onClearContextMenu: () => void;
   penDrawMode?: 'contour' | 'live_spine';
@@ -128,6 +130,8 @@ export function useWorkspaceDragSession(params: UseWorkspaceDragSessionParams) {
     onUpdateGlyph,
     onUpdateUserGuides,
     onOpenImportModal,
+    onOpenBatchImportModal,
+    onOpenFontImport,
     onUploadTracingImage,
     onClearContextMenu,
     penDrawMode = 'contour',
@@ -632,15 +636,30 @@ export function useWorkspaceDragSession(params: UseWorkspaceDragSessionParams) {
   const handleCanvasDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setIsDraggingSvg(false);
-    if (!glyph) return;
-    const file = e.dataTransfer.files?.[0];
-    if (file) {
-      if (isSupportedTracingImageFile(file) && onUploadTracingImage) {
-        void onUploadTracingImage(file);
-        setInspectorTab('layers');
-      } else {
-        onOpenImportModal(glyph.id, file);
+    const files = e.dataTransfer.files ? Array.from(e.dataTransfer.files) : [];
+    if (files.length === 0) return;
+
+    const action = classifyDroppedFiles(files, 'workspace');
+    if (action.kind === 'font_binary' && onOpenFontImport) {
+      onOpenFontImport(action.fontFile);
+      return;
+    }
+    if (action.kind === 'batch_svg') {
+      if (onOpenBatchImportModal) {
+        onOpenBatchImportModal(action.svgFiles);
+      } else if (glyph) {
+        onOpenImportModal(glyph.id, action.svgFiles[0]);
       }
+      return;
+    }
+    if (!glyph) return;
+    if (action.kind === 'tracing_image' && onUploadTracingImage) {
+      void onUploadTracingImage(action.imageFile);
+      setInspectorTab('layers');
+    } else if (action.kind === 'single_svg') {
+      onOpenImportModal(glyph.id, action.svgFile);
+    } else if (action.kind === 'unsupported') {
+      onOpenImportModal(glyph.id, action.firstFile);
     }
   };
 

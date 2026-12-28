@@ -27,6 +27,7 @@ import { BridgeBlueprintPreview } from './bridge/BridgeBlueprintPreview';
 import { BridgeConfigSidebar } from './bridge/BridgeConfigSidebar';
 import { BridgeCustomGlyphPicker } from './bridge/BridgeCustomGlyphPicker';
 import { BridgeGuideInspector } from './bridge/BridgeGuideInspector';
+import { BridgeSyncStepperBar } from './bridge/BridgeSyncStepperBar';
 import { BridgeSyncWorkbench } from './bridge/BridgeSyncWorkbench';
 
 export interface BridgeWorkspaceViewProps {
@@ -248,7 +249,10 @@ export const BridgeWorkspaceView: React.FC<BridgeWorkspaceViewProps> = ({
   }, [analysis, applyOptions, onApplySyncedProject, project, selectedIds]);
 
   return (
-    <div className="h-full min-h-0 flex flex-col bg-surface-canvas overflow-hidden">
+    <div
+      dir={isArabic ? 'rtl' : 'ltr'}
+      className="h-full min-h-0 flex flex-col bg-surface-canvas overflow-hidden"
+    >
       {/* Compact Workspace Sub-Header with Mode Switcher */}
       <div className="shrink-0 h-12 px-4 sm:px-5 bg-surface-base border-b border-white/[0.06] flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -260,7 +264,10 @@ export const BridgeWorkspaceView: React.FC<BridgeWorkspaceViewProps> = ({
                 : 'Adobe Illustrator & Vector Bridge'}
             </h1>
           </div>
-          <span className="hidden md:inline-block text-[11px] font-mono text-[#737D8F] border-s border-white/[0.08] ps-2.5">
+          <span
+            dir="ltr"
+            className="hidden md:inline-block text-[11px] font-mono text-ink-muted border-s border-white/[0.08] ps-2.5"
+          >
             maharif-bridge/v1
           </span>
         </div>
@@ -304,6 +311,16 @@ export const BridgeWorkspaceView: React.FC<BridgeWorkspaceViewProps> = ({
           </button>
         </div>
       </div>
+
+      {/* 3-Stage 1:1 Artboard Sync Ribbon */}
+      <BridgeSyncStepperBar
+        mode={mode}
+        format={format}
+        metrics={project.metrics}
+        selectedGlyphCount={selectedGlyphs.length}
+        pendingSyncCount={selectedIds.size}
+        onSelectMode={setMode}
+      />
 
       {/* 3-Pane Responsive Bridge Studio Layout */}
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">

@@ -49,6 +49,8 @@ export interface GlyphWorkspaceViewProps {
   onUndoGlyphHistory?: (glyphId: string, currentSnapshot: WorkspaceSnapshot) => boolean;
   onRedoGlyphHistory?: (glyphId: string, currentSnapshot: WorkspaceSnapshot) => boolean;
   onOpenImportModal: (glyphId: string, initialFile?: File | null) => void;
+  onOpenBatchImportModal?: (initialFiles?: File[]) => void;
+  onOpenFontImport?: (initialFile?: File | null) => void;
   onRemoveArtwork: (glyphId: string) => void;
   onSetGlyphStatus: (glyphId: string, status: GlyphStatus) => void;
   onGoToInventory: () => void;

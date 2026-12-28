@@ -47,6 +47,7 @@ export function SvgImportModal({
   const [preserveExistingMetrics, setPreserveExistingMetrics] = useState(true);
   const [convertEvenOddToNonZero, setConvertEvenOddToNonZero] = useState(true);
   const [expandStrokes, setExpandStrokes] = useState(true);
+  const [simplifyRedundantNodes, setSimplifyRedundantNodes] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -110,6 +111,7 @@ export function SvgImportModal({
       setPreserveExistingMetrics(true);
       setConvertEvenOddToNonZero(true);
       setExpandStrokes(true);
+      setSimplifyRedundantNodes(false);
       setIsDragging(false);
       return;
     }
@@ -126,6 +128,7 @@ export function SvgImportModal({
       preserveExistingMetrics,
       convertEvenOddToNonZero,
       expandStrokes,
+      simplifyRedundantNodes,
     });
   }, [
     rawSvgText,
@@ -135,6 +138,7 @@ export function SvgImportModal({
     preserveExistingMetrics,
     convertEvenOddToNonZero,
     expandStrokes,
+    simplifyRedundantNodes,
   ]);
 
   if (!open || !targetGlyph) return null;
@@ -228,10 +232,14 @@ export function SvgImportModal({
                     tr('Drop Illustrator .svg here', 'اسحب ملف Illustrator .svg هنا')
                   )}
                 </div>
-                <div className="text-[11px] text-ink-muted mt-0.5 truncate">
-                  {tr('Slot:', 'الخانة:')}{' '}
-                  <span dir="ltr" className="font-mono">
+                <div className="text-[11px] text-ink-muted mt-0.5 flex flex-wrap items-center gap-1.5">
+                  <span>{tr('Slot:', 'الخانة:')}</span>
+                  <span dir="ltr" className="font-mono text-ink-secondary">
                     {targetGlyph.productionName}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span dir="ltr" className="font-mono tabular-nums">
+                    {fontMetrics.unitsPerEm} UPM · Base {fontMetrics.baseline}
                   </span>
                 </div>
               </div>
@@ -330,10 +338,12 @@ export function SvgImportModal({
               preserveExistingMetrics={preserveExistingMetrics}
               convertEvenOddToNonZero={convertEvenOddToNonZero}
               expandStrokes={expandStrokes}
+              simplifyRedundantNodes={simplifyRedundantNodes}
               onSetAutoFitToMetrics={setAutoFitToMetrics}
               onSetPreserveExistingMetrics={setPreserveExistingMetrics}
               onSetConvertEvenOddToNonZero={setConvertEvenOddToNonZero}
               onSetExpandStrokes={setExpandStrokes}
+              onSetSimplifyRedundantNodes={setSimplifyRedundantNodes}
             />
           )}
         </div>

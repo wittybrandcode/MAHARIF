@@ -15,6 +15,7 @@ import type {
   EditableSegmentHit,
   Point2D,
 } from '../../domain/nodeToolEngine';
+import type { GlyphWindingReport } from '../../domain/pathGeometry';
 import type {
   BoundingBox,
   FontProject,
@@ -34,6 +35,7 @@ import {
   type WorkspaceSnapshot,
   type WorkspaceViewport,
 } from '../../domain/workspaceEngine';
+import { resolveCanvasCursor } from '../../domain/workspace/viewportWheelMath';
 import {
   type ActiveTool,
   type DragInteraction,
@@ -247,6 +249,8 @@ interface WorkspaceCanvasProps {
   onSelectObjectIds?: (ids: string[]) => void;
   onDoubleClickObject?: (obj: CanvasSelectableObject) => void;
   onDuplicateSelectedObjects?: () => void;
+  windingReport?: GlyphWindingReport | null;
+  onFixPathHygiene?: () => void;
   onDeleteSelectedObjects?: () => void;
   onFlipSelectedObjects?: (axis: 'horizontal' | 'vertical') => void;
   onAlignSelectedObjects?: (
@@ -432,24 +436,13 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
       ? popoverSpine.widthStops.find((st) => st.id === stopPopover.stopId) ?? null
       : null;
 
-  const cursorClass =
-    effectiveTool === 'pan'
-      ? dragState?.kind === 'pan'
-        ? 'cursor-grabbing'
-        : 'cursor-grab'
-      : effectiveTool === 'anchor' ||
-          effectiveTool === 'measure' ||
-          effectiveTool === 'pen' ||
-          effectiveTool === 'calligraphy' ||
-          effectiveTool === 'shapes' ||
-          effectiveTool === 'knife'
-        ? 'cursor-crosshair'
-        : 'cursor-default';
+  const cursorClass = resolveCanvasCursor(effectiveTool, dragState?.kind);
 
   return (
     <div
       ref={canvasHostRef}
       dir="ltr"
+      data-canvas-cursor={cursorClass}
       onWheel={onWheelZoom}
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
@@ -560,6 +553,8 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
           activeSnapX={activeSnapX}
           activeSnapY={activeSnapY}
           activeAngledSnapGuideId={props.activeAngledSnapGuideId}
+          snapEnabled={project.snapPreferences.enabled}
+          altPressed={altPressed}
           onSetDragState={onSetDragState}
           onSetHoveredGuideId={onSetHoveredGuideId}
           onSelectGuideId={onSelectGuideId}
@@ -667,6 +662,7 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
           effectiveTool={effectiveTool}
           isNodeMode={isNodeMode}
           showNodes={showNodes}
+          snapEnabled={project.snapPreferences.enabled}
           altPressed={altPressed}
           shiftPressed={shiftPressed}
           dragState={dragState}
@@ -819,6 +815,8 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
             : undefined
         }
         inspectorDockedOpen={props.inspectorDockedOpen}
+        windingReport={props.windingReport}
+        onFixPathHygiene={props.onFixPathHygiene}
       />
 
       {stopPopover && popoverSpine && popoverStop && (

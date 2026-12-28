@@ -25,6 +25,7 @@ import {
   type ScaleHandle,
   type WorkspaceViewport,
 } from '../../../domain/workspaceEngine';
+import { computeWheelViewportUpdate } from '../../../domain/workspace/viewportWheelMath';
 import { resolveLiveWordNeighbors } from '../../../domain/workspace/workspaceNeighborContext';
 import { getCurrentStudioPreferences } from '../../../state/StudioPreferencesContext';
 import { buildMetricReferenceLines } from '../workspaceTypes';
@@ -146,11 +147,21 @@ export function useWorkspaceViewport({
     if (!rect) return;
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
-    const invert = getCurrentStudioPreferences().canvas.invertWheelZoom;
-    const zoomIn = invert ? e.deltaY > 0 : e.deltaY < 0;
-    const factor = zoomIn ? 1.12 : 0.89;
+    const invertWheelZoom = getCurrentStudioPreferences().canvas.invertWheelZoom;
     setViewport((prev) =>
-      zoomViewportAtPoint(prev, prev.pixelsPerUnit * factor, sx, sy, m.unitsPerEm),
+      computeWheelViewportUpdate({
+        viewport: prev,
+        deltaX: e.deltaX,
+        deltaY: e.deltaY,
+        deltaMode: e.deltaMode,
+        shiftKey: e.shiftKey,
+        ctrlKey: e.ctrlKey,
+        metaKey: e.metaKey,
+        pointerScreenX: sx,
+        pointerScreenY: sy,
+        unitsPerEm: m.unitsPerEm,
+        invertWheelZoom,
+      }).viewport,
     );
   };
 

@@ -200,7 +200,7 @@ function cubicExtrema1D(p0: number, p1: number, p2: number, p3: number): number[
 export function addExtremaToGraph(
   graph: EditableGlyphGraph,
   targetNodeIds?: string[],
-): { graph: EditableGlyphGraph; addedCount: number } {
+): { graph: EditableGlyphGraph; addedCount: number; addedNodeIds: string[] } {
   const next = cloneGraph(graph);
   const targetIds =
     targetNodeIds && targetNodeIds.length > 0
@@ -212,6 +212,7 @@ export function addExtremaToGraph(
         );
 
   let addedCount = 0;
+  const addedNodeIds: string[] = [];
   let extStamp = 0;
 
   next.contours = next.contours.map((contour) => {
@@ -282,6 +283,7 @@ export function addExtremaToGraph(
             endNode.handleIn = { x: round2(right[2].x), y: round2(right[2].y) };
 
             resultNodes.push(extNode);
+            addedNodeIds.push(extNode.id);
             addedCount += 1;
             curStart = extNode;
             segA = { ...extNode, handleOut: { x: round2(right[1].x), y: round2(right[1].y) } };
@@ -302,7 +304,7 @@ export function addExtremaToGraph(
     };
   });
 
-  return { graph: next, addedCount };
+  return { graph: next, addedCount, addedNodeIds };
 }
 
 /**

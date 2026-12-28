@@ -2,11 +2,13 @@ import type {
   LiveJoiningDiagnostics,
   MarkCloudResult,
 } from '../../../../domain/arabicSmartTools';
+import type { GlyphWindingReport } from '../../../../domain/pathGeometry';
 import type { GlyphDefinition } from '../../../../domain/types';
 import type { CaliperMeasurement, SnapResult } from '../../../../domain/workspaceEngine';
 import { useUiLocale } from '../../../../i18n/uiLocale';
 import type { TransientDragBadgeModel } from '../../hooks/dragReadoutModel';
 import type { DragInteraction } from '../../workspaceTypes';
+import { PathHygieneAlertBanner } from './PathHygieneAlertBanner';
 
 export interface CanvasStatusBadgesHudProps {
   glyph: GlyphDefinition;
@@ -23,6 +25,8 @@ export interface CanvasStatusBadgesHudProps {
   markCloudOverlay: MarkCloudResult | null;
   showContextPreview: boolean;
   joiningDiagnostics: LiveJoiningDiagnostics | null;
+  windingReport?: GlyphWindingReport | null;
+  onFixPathHygiene?: () => void;
 }
 
 export function CanvasStatusBadgesHud({
@@ -40,24 +44,29 @@ export function CanvasStatusBadgesHud({
   markCloudOverlay,
   showContextPreview,
   joiningDiagnostics,
+  windingReport = null,
+  onFixPathHygiene,
 }: CanvasStatusBadgesHudProps) {
   const { locale, tr } = useUiLocale();
 
   return (
     <>
       {isDraggingSvg && (
-        <div className="absolute inset-4 z-20 border-2 border-accent-primary bg-accent-surface/90 rounded-none flex items-center justify-center pointer-events-none">
-          <div dir={locale === 'ar' ? 'rtl' : 'ltr'} className="text-center space-y-1">
+        <div
+          data-testid="workspace-file-drop-overlay"
+          className="absolute inset-4 z-20 border-2 border-accent-primary bg-accent-surface/90 rounded-none flex items-center justify-center pointer-events-none"
+        >
+          <div dir={locale === 'ar' ? 'rtl' : 'ltr'} className="text-center space-y-1 px-4">
             <div className="text-sm font-semibold text-accent-primary">
-              {tr('Drop SVG outline or PNG/JPG tracing image into', 'أفلت ملف SVG أو صورة شفّ PNG/JPG في')}{' '}
+              {tr('Drop .svg, .otf/.ttf font, or tracing image into', 'أفلت .svg أو ملف خط .otf/.ttf أو صورة شفّ في')}{' '}
               <span dir="ltr" className="font-mono text-ink-primary">
                 {glyph.productionName}
               </span>
             </div>
             <div className="text-xs text-ink-secondary">
               {tr(
-                'SVG opens vector import · PNG/JPG/WebP loads into Background Tracing Layer',
-                'ملفات SVG للاستيراد المتجه · وصور PNG/JPG/WebP تُحمَّل في طبقة الشفّ الخلفية',
+                '1 SVG imports to slot · Multi-SVG opens Batch · OTF/TTF opens Font Importer · PNG/JPG loads Tracing',
+                'ملف SVG واحد للخانة الحالية · عدة ملفات للاستيراد المجمّع · OTF/TTF لمستورد الخطوط · PNG/JPG لطبقة الشفّ',
               )}
             </div>
           </div>
@@ -91,7 +100,7 @@ export function CanvasStatusBadgesHud({
         </div>
       )}
 
-      {(activeSnapX?.snapped || activeSnapY?.snapped) && (
+      {!altPressed && (activeSnapX?.snapped || activeSnapY?.snapped) && (
         <div
           dir={locale === 'ar' ? 'rtl' : 'ltr'}
           data-testid="workspace-snap-badge"
@@ -181,6 +190,13 @@ export function CanvasStatusBadgesHud({
           )}
         </div>
       )}
+
+      <PathHygieneAlertBanner
+        glyphId={glyph.id}
+        windingReport={windingReport}
+        hiddenWhileDragging={dragState !== null}
+        onFixPathHygiene={onFixPathHygiene}
+      />
     </>
   );
 }

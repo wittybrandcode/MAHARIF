@@ -14,6 +14,7 @@ import { segIconBtn } from './ContextualSharedGroups';
 
 interface ContextualNodeOpsGroupProps {
   selectedNodeCount: number;
+  contourCount?: number;
   onConvertNodesType?: (targetType?: NodeType) => void;
   onAlignSelectedNodes?: (axis: 'x' | 'y') => void;
   onBalanceHandles?: () => void;
@@ -23,6 +24,7 @@ interface ContextualNodeOpsGroupProps {
 
 export function ContextualNodeOpsGroup({
   selectedNodeCount,
+  contourCount = 0,
   onConvertNodesType,
   onAlignSelectedNodes,
   onBalanceHandles,
@@ -100,11 +102,18 @@ export function ContextualNodeOpsGroup({
       )}
 
       {onBalanceHandles && (
-        <StudioTooltip label={tr('Balance Curve Handles', 'موازنة أذرع المنحنى')} side="bottom">
+        <StudioTooltip
+          label={
+            selectedNodeCount > 0
+              ? tr('Balance & Harmonize Selected Handles', 'موازنة وتناغم أذرع العقد المحددة')
+              : tr('Balance & Harmonize All Curve Handles', 'موازنة وتناغم جميع أذرع المنحنيات')
+          }
+          side="bottom"
+        >
           <button
             type="button"
             data-testid="toolbar-node-balance"
-            disabled={selectedNodeCount === 0}
+            disabled={selectedNodeCount === 0 && contourCount === 0}
             onClick={onBalanceHandles}
             aria-label={tr('Balance Handles', 'موازنة الأذرع')}
             className={segIconBtn(false)}

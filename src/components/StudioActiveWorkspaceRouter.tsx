@@ -96,6 +96,7 @@ export function StudioActiveWorkspaceRouter({
             onUpdateGlyph={store.updateGlyphSlot}
             onOpenImportModal={modals.openImportModal}
             onOpenBatchImportModal={modals.openBatchImportModal}
+            onOpenFontImport={modals.openFontImportModal}
             onRemoveArtwork={store.removeGlyphArtwork}
             onSetGlyphStatus={store.setGlyphStatus}
             onGenerateArabicSiblings={store.generateArabicSiblings}
@@ -126,6 +127,8 @@ export function StudioActiveWorkspaceRouter({
             onUndoGlyphHistory={store.undoGlyphWorkspace}
             onRedoGlyphHistory={store.redoGlyphWorkspace}
             onOpenImportModal={modals.openImportModal}
+            onOpenBatchImportModal={modals.openBatchImportModal}
+            onOpenFontImport={modals.openFontImportModal}
             onRemoveArtwork={store.removeGlyphArtwork}
             onSetGlyphStatus={store.setGlyphStatus}
             onSelectVariableMaster={store.setActiveVariableMaster}

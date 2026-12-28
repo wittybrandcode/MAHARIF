@@ -40,6 +40,7 @@ export {
   findIntraContourSmartAlignGuides,
   findNodeHandleAnomalies,
   getSegmentEndpointNodeIds,
+  harmonizeSmoothNodeHandles,
   insertNodeOnSegment,
   moveNodeHandle,
   moveSelectedNodes,

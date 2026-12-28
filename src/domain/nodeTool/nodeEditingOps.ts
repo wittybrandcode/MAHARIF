@@ -2,6 +2,7 @@ export {
   alignSelectedNodes,
   convertSelectedNodesType,
   distributeSelectedNodes,
+  harmonizeSmoothNodeHandles,
   moveNodeHandle,
   moveSelectedNodes,
 } from './nodeTransformOps';

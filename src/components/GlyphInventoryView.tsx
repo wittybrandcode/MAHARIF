@@ -21,6 +21,7 @@ import {
   computeCompositeBounds,
   glyphHasResolvedArtwork,
 } from '../domain/componentResolver';
+import { classifyDroppedFiles } from '../domain/importDropClassifier';
 import {
   computeInventoryQuickFilterCounts,
   matchesInventoryQuickFilter,
@@ -65,6 +66,7 @@ interface GlyphInventoryViewProps {
   onUpdateGlyph: (glyphId: string, patch: Partial<GlyphDefinition>) => void;
   onOpenImportModal: (glyphId: string, initialFile?: File | null) => void;
   onOpenBatchImportModal: (initialFiles?: File[]) => void;
+  onOpenFontImport?: (initialFile?: File | null) => void;
   onRemoveArtwork: (glyphId: string) => void;
   onSetGlyphStatus: (glyphId: string, status: GlyphStatus) => void;
   onGenerateArabicSiblings?: (
@@ -89,6 +91,7 @@ export function GlyphInventoryView({
   onUpdateGlyph,
   onOpenImportModal,
   onOpenBatchImportModal,
+  onOpenFontImport,
   onRemoveArtwork,
   onSetGlyphStatus,
   onGenerateArabicSiblings,
@@ -384,16 +387,32 @@ export function GlyphInventoryView({
             e.preventDefault();
             setBatchDragOver(false);
             setDragOverGlyphId(null);
-            const files = e.dataTransfer.files;
-            if (files && files.length > 0) {
-              onOpenBatchImportModal(Array.from(files));
+            const files = e.dataTransfer.files ? Array.from(e.dataTransfer.files) : [];
+            if (files.length === 0) return;
+            const action = classifyDroppedFiles(files, 'inventory');
+            if (action.kind === 'font_binary' && onOpenFontImport) {
+              onOpenFontImport(action.fontFile);
+              return;
             }
+            if (action.kind === 'batch_svg') {
+              onOpenBatchImportModal(action.svgFiles);
+              return;
+            }
+            onOpenBatchImportModal(files);
           }}
         >
           {batchDragOver && !dragOverGlyphId && (
-            <div className="mb-4 px-4 py-3 rounded-none border border-accent-primary/60 bg-accent-primary/[0.08] flex items-center gap-2.5 text-xs text-ink-bright">
+            <div
+              data-testid="inventory-file-drop-banner"
+              className="mb-4 px-4 py-3 rounded-none border border-accent-primary/60 bg-accent-primary/[0.08] flex items-center gap-2.5 text-xs text-ink-bright"
+            >
               <FolderPlus weight="fill" className="w-4 h-4 text-accent-soft shrink-0" />
-              <span>{tr('Drop .svg files for Batch Import', 'أفلت ملفات .svg للاستيراد المجمع')}</span>
+              <span>
+                {tr(
+                  'Drop .svg files for Batch Import, or .otf / .ttf font to import',
+                  'أفلت ملفات .svg للاستيراد المجمّع، أو ملف خط .otf / .ttf للاستيراد',
+                )}
+              </span>
             </div>
           )}
 
@@ -470,6 +489,7 @@ export function GlyphInventoryView({
               onOpenWorkspace={onOpenWorkspace}
               onOpenImportModal={onOpenImportModal}
               onOpenBatchImportModal={onOpenBatchImportModal}
+              onOpenFontImport={onOpenFontImport}
               onOpenCardContextMenu={(clientX, clientY, glyphId) =>
                 setCardContextMenu({ clientX, clientY, glyphId })
               }

@@ -19,6 +19,7 @@ interface CanvasNodesAndHandlesLayerProps {
   effectiveTool: ActiveTool;
   isNodeMode: boolean;
   showNodes: boolean;
+  snapEnabled?: boolean;
   altPressed: boolean;
   shiftPressed: boolean;
   dragState: DragInteraction | null;
@@ -48,6 +49,7 @@ export function CanvasNodesAndHandlesLayer({
   effectiveTool,
   isNodeMode,
   showNodes,
+  snapEnabled = true,
   altPressed,
   shiftPressed,
   dragState,
@@ -426,6 +428,8 @@ export function CanvasNodesAndHandlesLayer({
             dragState={dragState}
             editableGraph={editableGraph}
             viewport={viewport}
+            snapEnabled={snapEnabled}
+            altPressed={altPressed}
           />
 
           <ContourDiagnosticsOverlay
@@ -440,6 +444,8 @@ export function CanvasNodesAndHandlesLayer({
             editableGraph={editableGraph}
             dragState={dragState}
             viewport={viewport}
+            altPressed={altPressed}
+            shiftPressed={shiftPressed}
           />
         </g>
       )}

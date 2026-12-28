@@ -107,10 +107,10 @@ export const BridgeGuideInspector: React.FC<BridgeGuideInspectorProps> = ({
                 {s.num}
               </span>
               <div className="min-w-0">
-                <div className="text-[12px] font-medium text-[#ECEFF5]">
+                <div className="text-[12px] font-medium text-ink-bright">
                   {isArabic ? s.ar : s.en}
                 </div>
-                <p className="mt-0.5 text-[11px] text-ink-subtle leading-relaxed">
+                <p className="mt-0.5 text-[11px] text-ink-secondary leading-relaxed">
                   {isArabic ? s.descAr : s.descEn}
                 </p>
               </div>
@@ -153,7 +153,7 @@ export const BridgeGuideInspector: React.FC<BridgeGuideInspectorProps> = ({
             {isArabic ? 'لصق فوري من الحافظة' : 'Instant Clipboard Paste'}
           </h2>
         </div>
-        <p className="text-[11px] text-[#838D9F] leading-relaxed">
+        <p className="text-[11px] text-ink-secondary leading-relaxed">
           {isArabic
             ? 'انسخ أي مسار داخل Illustrator (Ctrl+C) والصقه مباشرة داخل محرر الحرف (Ctrl+V). تأكد من تفعيل Include SVG Code في إعدادات الحافظة.'
             : 'Copy any vector path in Illustrator (Ctrl+C) and press Ctrl+V directly inside the Glyph Editor. Enable Preferences -> Clipboard -> Include SVG Code.'}

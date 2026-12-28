@@ -41,6 +41,16 @@ export interface ReleaseNoteItem {
 
 export const APP_RELEASE_NOTES: readonly ReleaseNoteItem[] = [
   {
+    id: 'maharif-v1-2-0-arabic-drawing-and-calligraphy-ux',
+    tag: 'v1.2.0',
+    titleEn: 'Live Arabic Context Strip, Precision Bezier/Qalam Tools, Smart Snap & Streamlined Import/Bridge',
+    titleAr: 'شريط الكلمة السياقية الحيّة، دقّة بيزييه والقلم، الالتقاط الذكي وتنظيف المسار، واستيراد وجسر Illustrator محسّنان',
+    summaryEn:
+      'Collapsible Live Context Strip showing the active glyph inside real connected Arabic words with click-to-jump; symmetric/Alt-broken/Shift-locked Bezier handles, Harmonize Handles, one-click Add Extremes, and live Qalam nib angle/width preview; Smart Guides snapping to baseline/cap/dot/neighbor axes with one-click Clean Up Path and quiet path-hygiene alerts; plus live-metric SVG single & batch import with optional node reduction, direct .svg and .otf/.ttf drag-and-drop across Workspace & Inventory, and a 3-stage 1:1 Artboard Sync bar for Adobe Illustrator Bridge.',
+    summaryAr:
+      'شريط كلمة سياقية حي قابل للطي يعرض الحرف الجاري رسمه داخل كلمات عربية متصلة مع النقر للانتقال الفوري، ترقية مقابض بيزييه (سحب متماثل، كسر بـ Alt، قفل بـ Shift، وموازنة المقابض) وإضافة نقاط التطرف بضغطة واحدة ومعاينة عرض وزاوية القلم قبل الرسم، الالتقاط الذكي بخطوط إرشاد لحظية وإجراء «تنظيف المسار» وتنبيه هادئ لعكس الاتجاه والتداخل الذاتي، إلى جانب معاينة فورية لخط الأساس وتقليل النقاط في استيراد SVG الفردي والمجمّع، وسحب وإفلات مباشر لملفات .svg و.otf/.ttf، وشريط خطوات تزامن 1:1 واضح في جسر Adobe Illustrator.',
+  },
+  {
     id: 'maharif-v1-1-0-ui-simplification-and-visual-craft',
     tag: 'v1.1.0',
     titleEn: 'UI Simplification, Focus Mode, Upgraded Library & Unified Dialog Craft',

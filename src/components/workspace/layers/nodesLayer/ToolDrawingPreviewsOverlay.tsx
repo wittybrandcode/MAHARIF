@@ -1,5 +1,4 @@
 import { constrainAngleStep, type Point2D } from '../../../../domain/nodeToolEngine';
-import { normalizeNibSettings } from '../../../../domain/proVectorTools';
 import {
   buildLiveSpineFastPreviewPath,
   createLiveSpineFromDraftPoints,
@@ -11,6 +10,7 @@ import type {
   DragInteraction,
   PenDraftPoint,
 } from '../../workspaceTypes';
+import { ToolCursorPreviewOverlay } from './ToolCursorPreviewOverlay';
 
 interface ToolDrawingPreviewsOverlayProps {
   viewport: WorkspaceViewport;
@@ -249,75 +249,42 @@ export function ToolDrawingPreviewsOverlay({
         </g>
       )}
 
-      {/* Live Calligraphic Nib (Qalam) Freehand Brush Trail & Reticle (Q) */}
-      {effectiveTool === 'calligraphy' && (
+      {/* Live Calligraphic Nib (Qalam) Freehand Brush Trail (Q) */}
+      {effectiveTool === 'calligraphy' && dragState?.kind === 'freehand_qalam' && dragState.samples.length >= 2 && (
         <g data-testid="workspace-calligraphy-overlay" pointerEvents="none">
           {(() => {
-            const norm = normalizeNibSettings(calligraphySettings);
-            const activeFreehand = dragState?.kind === 'freehand_qalam' ? dragState.samples : null;
-            let freehandCenterD = '';
-            if (activeFreehand && activeFreehand.length >= 2) {
-              const firstSc = fontToScreen(viewport, activeFreehand[0].x, activeFreehand[0].y);
-              freehandCenterD = `M ${firstSc.x} ${firstSc.y}`;
-              for (let i = 1; i < activeFreehand.length; i += 1) {
-                const sc = fontToScreen(viewport, activeFreehand[i].x, activeFreehand[i].y);
-                freehandCenterD += ` L ${sc.x} ${sc.y}`;
-              }
+            const activeFreehand = dragState.samples;
+            const firstSc = fontToScreen(viewport, activeFreehand[0].x, activeFreehand[0].y);
+            let freehandCenterD = `M ${firstSc.x} ${firstSc.y}`;
+            for (let i = 1; i < activeFreehand.length; i += 1) {
+              const sc = fontToScreen(viewport, activeFreehand[i].x, activeFreehand[i].y);
+              freehandCenterD += ` L ${sc.x} ${sc.y}`;
             }
-
-            const hoverScreen = pointerFontPos
-              ? fontToScreen(viewport, pointerFontPos.x, pointerFontPos.y)
-              : null;
-
-            const nibRx = Math.max(2.5, norm.width * 0.5 * viewport.pixelsPerUnit);
-            const nibRy = Math.max(1.2, norm.width * 0.5 * norm.contrast * viewport.pixelsPerUnit);
-            const nibScreenRot = -norm.angleDeg;
-
             return (
-              <>
-                {freehandCenterD && (
-                  <path
-                    data-testid="workspace-calligraphy-freehand-trail"
-                    d={freehandCenterD}
-                    fill="none"
-                    stroke="#38BDF8"
-                    strokeWidth={1.5}
-                    strokeOpacity={0.85}
-                    strokeDasharray="3 2"
-                  />
-                )}
-
-                {hoverScreen && (
-                  <g
-                    data-testid="workspace-calligraphy-nib-cursor"
-                    transform={`translate(${hoverScreen.x}, ${hoverScreen.y}) rotate(${nibScreenRot})`}
-                  >
-                    <ellipse
-                      cx={0}
-                      cy={0}
-                      rx={nibRx}
-                      ry={nibRy}
-                      fill="rgba(251, 191, 36, 0.22)"
-                      stroke="#FBBF24"
-                      strokeWidth={1.35}
-                    />
-                    <line
-                      x1={-nibRx}
-                      y1={0}
-                      x2={nibRx}
-                      y2={0}
-                      stroke="#FBBF24"
-                      strokeWidth={1.25}
-                      strokeOpacity={0.9}
-                    />
-                    <circle cx={0} cy={0} r={1.8} fill="#FBBF24" />
-                  </g>
-                )}
-              </>
+              <path
+                data-testid="workspace-calligraphy-freehand-trail"
+                d={freehandCenterD}
+                fill="none"
+                stroke="#38BDF8"
+                strokeWidth={1.5}
+                strokeOpacity={0.85}
+                strokeDasharray="3 2"
+              />
             );
           })()}
         </g>
       )}
+
+      {/* Pre-Draw Nib Angle/Width (Qalam) & Live Spine Diameter Reticles */}
+      <ToolCursorPreviewOverlay
+        viewport={viewport}
+        effectiveTool={effectiveTool}
+        dragState={dragState}
+        pointerFontPos={pointerFontPos}
+        penDrawMode={penDrawMode}
+        penSpineBaseWidth={penSpineBaseWidth}
+        calligraphySettings={calligraphySettings}
+      />
 
       {/* Live Shape Primitive Preview (R) */}
       {dragState?.kind === 'draw_shape' &&

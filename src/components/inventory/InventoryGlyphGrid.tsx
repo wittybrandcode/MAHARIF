@@ -1,6 +1,7 @@
 import { useMemo, type DragEvent, type RefObject } from 'react';
 import { Stack } from '@phosphor-icons/react';
 import { buildGlyphLookupMap, glyphHasResolvedArtwork } from '../../domain/componentResolver';
+import { classifyDroppedFiles } from '../../domain/importDropClassifier';
 import {
   classifyInventoryCellVisualTier,
   type InventoryCellVisualTier,
@@ -48,6 +49,7 @@ interface InventoryGlyphGridProps {
   onOpenWorkspace: (glyphId: string) => void;
   onOpenImportModal: (glyphId: string, initialFile?: File | null) => void;
   onOpenBatchImportModal: (initialFiles?: File[]) => void;
+  onOpenFontImport?: (initialFile?: File | null) => void;
   onOpenCardContextMenu: (clientX: number, clientY: number, glyphId: string) => void;
 }
 
@@ -64,6 +66,7 @@ export function InventoryGlyphGrid({
   onOpenWorkspace,
   onOpenImportModal,
   onOpenBatchImportModal,
+  onOpenFontImport,
   onOpenCardContextMenu,
 }: InventoryGlyphGridProps) {
   const { locale, tr } = useUiLocale();
@@ -135,13 +138,25 @@ export function InventoryGlyphGrid({
                 e.stopPropagation();
                 onSetDragOverGlyphId(null);
                 onClearBatchDrag();
-                const files = e.dataTransfer.files;
-                if (!files || files.length === 0) return;
-                if (files.length > 1) {
-                  onOpenBatchImportModal(Array.from(files));
-                } else {
+                const files = e.dataTransfer.files ? Array.from(e.dataTransfer.files) : [];
+                if (files.length === 0) return;
+                const action = classifyDroppedFiles(files, 'inventory_slot');
+                if (action.kind === 'font_binary' && onOpenFontImport) {
+                  onOpenFontImport(action.fontFile);
+                  return;
+                }
+                if (action.kind === 'batch_svg') {
+                  onOpenBatchImportModal(action.svgFiles);
+                  return;
+                }
+                if (action.kind === 'single_svg') {
                   onSelectGlyph(glyph.id);
-                  onOpenImportModal(glyph.id, files[0]);
+                  onOpenImportModal(glyph.id, action.svgFile);
+                  return;
+                }
+                if (action.kind === 'unsupported') {
+                  onSelectGlyph(glyph.id);
+                  onOpenImportModal(glyph.id, action.firstFile);
                 }
               }}
               aria-label={`${glyph.productionName} — ${glyph.transliteration} ${localizeGlyphForm(glyph.form, locale)}, ${localizeGlyphStatus(glyph.status, locale)}`}
@@ -240,8 +255,8 @@ export function InventoryGlyphGrid({
                 )}
 
                 {isDragTarget && (
-                  <div className="absolute inset-0 bg-accent-surface/95 flex items-center justify-center text-[11px] font-medium text-accent-soft">
-                    {tr('Drop SVG here', 'أفلت ملف SVG هنا')}
+                  <div className="absolute inset-0 bg-accent-surface/95 flex items-center justify-center text-[11px] font-medium text-accent-soft px-2 text-center">
+                    {tr('Drop SVG or OTF/TTF', 'أفلت SVG أو خط OTF/TTF')}
                   </div>
                 )}
               </div>

@@ -101,6 +101,8 @@ export function useWorkspaceInteraction(props: GlyphWorkspaceViewProps, liveWord
     setActiveTool: ui.setActiveTool,
     recordHistoryPoint: transient.recordHistoryPoint,
     onUpdateGlyph,
+    tr,
+    onNotify: props.onNotify,
   });
 
   const vectorTools = useVectorDrawingTools({

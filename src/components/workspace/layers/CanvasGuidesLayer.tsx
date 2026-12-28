@@ -1,5 +1,6 @@
 import type { MouseEvent as ReactMouseEvent, RefObject } from 'react';
 import type { Guide } from '../../../domain/types';
+import { shouldShowSmartGuides } from '../../../domain/vector/pathCleanupEngine';
 import {
   cloneWorkspaceSnapshot,
   computeAngledGuideCanvasSegment,
@@ -29,6 +30,8 @@ interface CanvasGuidesLayerProps {
   activeSnapX: SnapResult | null;
   activeSnapY: SnapResult | null;
   activeAngledSnapGuideId?: string | null;
+  snapEnabled?: boolean;
+  altPressed?: boolean;
   onSetDragState: (drag: DragInteraction) => void;
   onSetHoveredGuideId: (updater: (prev: string | null) => string | null) => void;
   onSelectGuideId: (id: string) => void;
@@ -48,11 +51,14 @@ export function CanvasGuidesLayer({
   activeSnapX,
   activeSnapY,
   activeAngledSnapGuideId = null,
+  snapEnabled = true,
+  altPressed = false,
   onSetDragState,
   onSetHoveredGuideId,
   onSelectGuideId,
   onOpenContextMenu,
 }: CanvasGuidesLayerProps) {
+  const showSmartSnapLines = shouldShowSmartGuides(snapEnabled, altPressed);
   return (
     <>
       {allGuides
@@ -276,33 +282,85 @@ export function CanvasGuidesLayer({
         </g>
       )}
 
-      {/* Active Snap Indicator Lines */}
-      {activeSnapX?.snapped && activeSnapX.guideLineValue !== null && (
-        <line
-          data-testid="workspace-snap-line-x"
-          x1={fontToScreen(viewport, activeSnapX.guideLineValue, 0).x}
-          y1={0}
-          x2={fontToScreen(viewport, activeSnapX.guideLineValue, 0).x}
-          y2={canvasSize.height}
-          stroke="#8CC63F"
-          strokeWidth={1.5}
-          strokeDasharray="4 2"
-          pointerEvents="none"
-        />
-      )}
-      {activeSnapY?.snapped && activeSnapY.guideLineValue !== null && (
-        <line
-          data-testid="workspace-snap-line-y"
-          x1={0}
-          y1={fontToScreen(viewport, 0, activeSnapY.guideLineValue).y}
-          x2={canvasSize.width}
-          y2={fontToScreen(viewport, 0, activeSnapY.guideLineValue).y}
-          stroke="#8CC63F"
-          strokeWidth={1.5}
-          strokeDasharray="4 2"
-          pointerEvents="none"
-        />
-      )}
+      {/* Active Smart Snap Indicator Lines (hidden cleanly whenever Snap is off or Alt-bypassed) */}
+      {showSmartSnapLines && activeSnapX?.snapped && activeSnapX.guideLineValue !== null && (() => {
+        const sx = fontToScreen(viewport, activeSnapX.guideLineValue, 0).x;
+        const tag = activeSnapX.label ?? `X ${Math.round(activeSnapX.guideLineValue)}`;
+        const tagW = Math.max(54, Math.round(tag.length * 6.1 + 12));
+        const tagX = sx + tagW + 10 > canvasSize.width ? sx - tagW - 6 : sx + 6;
+        return (
+          <g data-testid="workspace-snap-line-x" pointerEvents="none">
+            <line
+              x1={sx}
+              y1={0}
+              x2={sx}
+              y2={canvasSize.height}
+              stroke="var(--accent-primary)"
+              strokeWidth={1.5}
+              strokeDasharray="4 2"
+            />
+            <rect
+              x={tagX}
+              y={8}
+              width={tagW}
+              height={17}
+              fill="var(--surface-canvas)"
+              fillOpacity={0.94}
+              stroke="var(--accent-primary)"
+              strokeWidth={1}
+            />
+            <text
+              x={tagX + tagW / 2}
+              y={19.5}
+              textAnchor="middle"
+              fill="var(--text-primary)"
+              fontSize={9.5}
+              fontFamily="var(--font-mono)"
+            >
+              {tag}
+            </text>
+          </g>
+        );
+      })()}
+      {showSmartSnapLines && activeSnapY?.snapped && activeSnapY.guideLineValue !== null && (() => {
+        const sy = fontToScreen(viewport, 0, activeSnapY.guideLineValue).y;
+        const tag = activeSnapY.label ?? `Y ${Math.round(activeSnapY.guideLineValue)}`;
+        const tagW = Math.max(54, Math.round(tag.length * 6.1 + 12));
+        const tagY = sy - 22 < 4 ? sy + 6 : sy - 22;
+        return (
+          <g data-testid="workspace-snap-line-y" pointerEvents="none">
+            <line
+              x1={0}
+              y1={sy}
+              x2={canvasSize.width}
+              y2={sy}
+              stroke="var(--accent-primary)"
+              strokeWidth={1.5}
+              strokeDasharray="4 2"
+            />
+            <rect
+              x={10}
+              y={tagY}
+              width={tagW}
+              height={17}
+              fill="var(--surface-canvas)"
+              fillOpacity={0.94}
+              stroke="var(--accent-primary)"
+              strokeWidth={1}
+            />
+            <text
+              x={10 + tagW / 2}
+              y={tagY + 11.5}
+              textAnchor="middle"
+              fill="var(--text-primary)"
+              fontSize={9.5}
+              fontFamily="var(--font-mono)"
+            >
+              {tag}
+            </text>
+          </g>
+        );
+      })()}
     </>
   );
 }

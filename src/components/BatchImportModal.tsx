@@ -63,6 +63,7 @@ export function BatchImportModal({
   const [preserveExistingMetrics, setPreserveExistingMetrics] = useState(true);
   const [convertEvenOddToNonZero, setConvertEvenOddToNonZero] = useState(true);
   const [expandStrokes, setExpandStrokes] = useState(true);
+  const [simplifyRedundantNodes, setSimplifyRedundantNodes] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const seqRef = useRef(0);
@@ -162,6 +163,7 @@ export function BatchImportModal({
       setPreserveExistingMetrics(true);
       setConvertEvenOddToNonZero(true);
       setExpandStrokes(true);
+      setSimplifyRedundantNodes(false);
       setIsDragging(false);
       return;
     }
@@ -185,9 +187,10 @@ export function BatchImportModal({
         preserveExistingMetrics,
         convertEvenOddToNonZero,
         expandStrokes,
+        simplifyRedundantNodes,
       }),
     );
-  }, [rawEntries, glyphById, fontMetrics, autoFitToMetrics, preserveExistingMetrics, convertEvenOddToNonZero, expandStrokes]);
+  }, [rawEntries, glyphById, fontMetrics, autoFitToMetrics, preserveExistingMetrics, convertEvenOddToNonZero, expandStrokes, simplifyRedundantNodes]);
 
   const duplicateGlyphIds = useMemo(
     () => findDuplicateTargetGlyphIds(analyzedItems),
@@ -292,9 +295,9 @@ export function BatchImportModal({
             </h2>
             <span
               dir="ltr"
-              className="text-[11px] font-mono text-ink-muted truncate hidden sm:inline"
+              className="text-[11px] font-mono tabular-nums text-ink-muted truncate hidden sm:inline"
             >
-              beh.medi.svg · U+0628.svg · ب.svg
+              {fontMetrics.unitsPerEm} UPM · Base {fontMetrics.baseline} · beh.medi.svg · U+0628.svg
             </span>
           </div>
           <StudioTooltip label={tr('Close', 'إغلاق')} side={locale === 'ar' ? 'right' : 'left'}>
@@ -395,6 +398,14 @@ export function BatchImportModal({
                   onChange={(e) => setExpandStrokes(e.target.checked)}
                 />
                 <span>{tr('Expand strokes to outlines', 'توسيع السماكة إلى مسارات مغلقة')}</span>
+              </label>
+              <label className="inline-flex items-center gap-2 text-ink-primary cursor-pointer">
+                <StudioCheckbox
+                  data-testid="batch-import-simplify-checkbox"
+                  checked={simplifyRedundantNodes}
+                  onChange={(e) => setSimplifyRedundantNodes(e.target.checked)}
+                />
+                <span>{tr('Reduce redundant nodes', 'تقليل النقاط الزائدة')}</span>
               </label>
             </div>
 

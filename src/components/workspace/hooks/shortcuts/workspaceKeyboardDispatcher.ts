@@ -281,17 +281,18 @@ export function handleWorkspaceKeyDown(
   if (handlePenDraftAndEscapeKeys(e, ctx)) return;
   if (handleSelectionDeleteAndCycleKey(e, hasModifier, ctx)) return;
 
-  if (!hasModifier && lower in ZOOM_SHORTCUT_FACTORS) {
+  const allowZoomShortcut = !e.altKey;
+  if (allowZoomShortcut && lower in ZOOM_SHORTCUT_FACTORS) {
     e.preventDefault();
     ctx.handleZoomByFactor(ZOOM_SHORTCUT_FACTORS[lower]);
     return;
   }
-  if (!hasModifier && lower === '0') {
+  if (allowZoomShortcut && lower === '0') {
     e.preventDefault();
     ctx.handleFitGlyph();
     return;
   }
-  if (!hasModifier && lower === '1') {
+  if (allowZoomShortcut && lower === '1') {
     e.preventDefault();
     ctx.handleZoomHundredPercent();
     return;

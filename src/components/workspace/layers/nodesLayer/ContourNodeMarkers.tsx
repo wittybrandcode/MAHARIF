@@ -5,6 +5,7 @@ import {
   type EditableNode,
   type Point2D,
 } from '../../../../domain/nodeToolEngine';
+import { shouldShowSmartGuides } from '../../../../domain/vector/pathCleanupEngine';
 import { fontToScreen, type WorkspaceViewport } from '../../../../domain/workspaceEngine';
 import type { DragInteraction, WorkspaceContextTarget } from '../../workspaceTypes';
 import { NODE_HIT_RADIUS_PX, type NodeRenderItem } from './nodesLayerTypes';
@@ -153,14 +154,19 @@ interface SmartAlignGuidesOverlayProps {
   dragState: DragInteraction | null;
   editableGraph: EditableGlyphGraph;
   viewport: WorkspaceViewport;
+  snapEnabled?: boolean;
+  altPressed?: boolean;
 }
 
 export function SmartAlignGuidesOverlay({
   dragState,
   editableGraph,
   viewport,
+  snapEnabled = true,
+  altPressed = false,
 }: SmartAlignGuidesOverlayProps) {
   if (
+    !shouldShowSmartGuides(snapEnabled, altPressed) ||
     !(dragState?.kind === 'move_nodes' || dragState?.kind === 'move_handle') ||
     !dragState.hasMoved
   ) {
@@ -211,6 +217,11 @@ export function SmartAlignGuidesOverlay({
       {guides.map((g) => {
         const fromS = fontToScreen(viewport, g.from.x, g.from.y);
         const toS = fontToScreen(viewport, g.to.x, g.to.y);
+        const segLenPx = Math.hypot(toS.x - fromS.x, toS.y - fromS.y);
+        const midX = (fromS.x + toS.x) * 0.5;
+        const midY = (fromS.y + toS.y) * 0.5;
+        const axisLabel = g.axis === 'x' ? `X ${Math.round(g.to.x)}` : `Y ${Math.round(g.to.y)}`;
+        const badgeW = Math.max(42, Math.round(axisLabel.length * 6 + 10));
         return (
           <g key={`${g.axis}_${g.targetNodeId}`}>
             <line
@@ -219,20 +230,45 @@ export function SmartAlignGuidesOverlay({
               y1={fromS.y}
               x2={toS.x}
               y2={toS.y}
-              stroke="#8CC63F"
-              strokeWidth={1.15}
+              stroke="var(--accent-primary)"
+              strokeWidth={1.25}
               strokeDasharray="3 3"
-              strokeOpacity={0.92}
+              strokeOpacity={0.94}
             />
             <circle
               cx={toS.x}
               cy={toS.y}
               r={6}
               fill="none"
-              stroke="#8CC63F"
-              strokeWidth={1}
-              strokeOpacity={0.8}
+              stroke="var(--accent-primary)"
+              strokeWidth={1.1}
+              strokeOpacity={0.85}
             />
+            {segLenPx >= 44 && (
+              <g transform={`translate(${midX - badgeW / 2}, ${midY - 8.5})`}>
+                <rect
+                  x={0}
+                  y={0}
+                  width={badgeW}
+                  height={16}
+                  fill="var(--surface-canvas)"
+                  fillOpacity={0.92}
+                  stroke="var(--accent-primary)"
+                  strokeOpacity={0.8}
+                  strokeWidth={1}
+                />
+                <text
+                  x={badgeW / 2}
+                  y={11}
+                  textAnchor="middle"
+                  fill="var(--text-primary)"
+                  fontSize={9}
+                  fontFamily="var(--font-mono)"
+                >
+                  {axisLabel}
+                </text>
+              </g>
+            )}
           </g>
         );
       })}

@@ -59,6 +59,8 @@ export function useWorkspaceCanvasBindings({
     onUpdateGlyph,
     onUpdateUserGuides,
     onOpenImportModal,
+    onOpenBatchImportModal,
+    onOpenFontImport,
     onSetGlyphStatus,
   } = props;
 
@@ -153,6 +155,8 @@ export function useWorkspaceCanvasBindings({
     onUpdateGlyph,
     onUpdateUserGuides,
     onOpenImportModal,
+    onOpenBatchImportModal,
+    onOpenFontImport,
     onUploadTracingImage: nodeEditor.handleUploadTracingImage,
     onClearContextMenu: () => {
       onClearContextMenu();

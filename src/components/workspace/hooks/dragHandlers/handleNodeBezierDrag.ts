@@ -247,9 +247,17 @@ export function handleNodeBezierDrag(ctx: DragMoveContext): boolean {
         }
       }
     }
+    const mirrorLength = !breakSymmetry && (e.ctrlKey || e.metaKey);
     applyNodeGraphOverlay(
       ctx,
-      moveNodeHandle(dragState.initialGraph, dragState.nodeId, activeWhich, targetPt, breakSymmetry),
+      moveNodeHandle(
+        dragState.initialGraph,
+        dragState.nodeId,
+        activeWhich,
+        targetPt,
+        breakSymmetry,
+        mirrorLength,
+      ),
     );
     return true;
   }

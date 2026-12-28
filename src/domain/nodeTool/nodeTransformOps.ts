@@ -46,10 +46,12 @@ export function moveSelectedNodes(
 }
 
 /**
- * Moves an off-curve Bézier handle (`in` or `out`). When `nodeType === 'smooth'` and
- * `breakSymmetry` is false, automatically keeps the opposite handle collinear while
- * preserving the opposite handle's length. Holding `Alt` (`breakSymmetry = true`)
- * converts the node to `'corner'` and moves only the dragged handle.
+ * Moves an off-curve Bézier handle (`in` or `out`).
+ * - Default (`breakSymmetry = false, mirrorLength = false`): when `nodeType === 'smooth'`,
+ *   keeps the opposite handle collinear while preserving the opposite handle's length.
+ * - Symmetric (`breakSymmetry = false, mirrorLength = true`, Ctrl/Cmd): promotes node to
+ *   `'smooth'` and mirrors both the exact opposite angle AND exact length onto the opposite handle.
+ * - Break (`breakSymmetry = true`, Alt): converts the node to `'corner'` and moves only the dragged handle.
  */
 export function moveNodeHandle(
   graph: EditableGlyphGraph,
@@ -57,6 +59,7 @@ export function moveNodeHandle(
   which: 'in' | 'out',
   targetPos: Point2D,
   breakSymmetry = false,
+  mirrorLength = false,
 ): EditableGlyphGraph {
   if (!Number.isFinite(targetPos.x) || !Number.isFinite(targetPos.y)) return graph;
   const next = cloneGraph(graph);
@@ -78,11 +81,28 @@ export function moveNodeHandle(
       return next;
     }
 
+    const vx = nx - node.x;
+    const vy = ny - node.y;
+    const len = Math.hypot(vx, vy);
+
+    if (mirrorLength) {
+      node.nodeType = 'smooth';
+      if (len > 1e-3) {
+        const oppPt = {
+          x: roundCoord(node.x - vx),
+          y: roundCoord(node.y - vy),
+        };
+        if (which === 'in') {
+          node.handleOut = oppPt;
+        } else {
+          node.handleIn = oppPt;
+        }
+      }
+      return next;
+    }
+
     if (node.nodeType === 'smooth') {
       const opp = which === 'in' ? node.handleOut : node.handleIn;
-      const vx = nx - node.x;
-      const vy = ny - node.y;
-      const len = Math.hypot(vx, vy);
       if (opp && len > 1e-3) {
         const oppLen = Math.hypot(opp.x - node.x, opp.y - node.y);
         if (oppLen > 1e-3) {
@@ -322,4 +342,79 @@ export function distributeSelectedNodes(
   }
 
   return next;
+}
+
+/**
+ * Harmonizes incoming and outgoing Bézier handles on smooth on-curve nodes (`selectedNodeIds`,
+ * or all smooth nodes across the graph when empty) so both handles are collinear along the
+ * unified tangent and their lengths are balanced proportionally to adjacent segment spans
+ * without displacing the on-curve node itself.
+ */
+export function harmonizeSmoothNodeHandles(
+  graph: EditableGlyphGraph,
+  selectedNodeIds: Set<string>,
+): EditableGlyphGraph {
+  const next = cloneGraph(graph);
+  const applyAll = selectedNodeIds.size === 0;
+  let changed = false;
+
+  for (const contour of next.contours) {
+    const n = contour.nodes.length;
+    if (n < 3) continue;
+    for (let i = 0; i < n; i += 1) {
+      const node = contour.nodes[i];
+      if (!applyAll && !selectedNodeIds.has(node.id)) continue;
+      if (node.nodeType !== 'smooth') continue;
+      if (!node.handleIn || !node.handleOut) continue;
+
+      const lenIn = dist(node, node.handleIn);
+      const lenOut = dist(node, node.handleOut);
+      if (lenIn <= HANDLE_EPSILON || lenOut <= HANDLE_EPSILON) continue;
+
+      const prevIdx = i > 0 ? i - 1 : contour.closed ? n - 1 : -1;
+      const nextIdx = i < n - 1 ? i + 1 : contour.closed ? 0 : -1;
+      if (prevIdx < 0 || nextIdx < 0) continue;
+
+      const prev = contour.nodes[prevIdx];
+      const nextNode = contour.nodes[nextIdx];
+      const spanIn = dist(prev, node);
+      const spanOut = dist(node, nextNode);
+      if (spanIn <= HANDLE_EPSILON || spanOut <= HANDLE_EPSILON) continue;
+
+      const tx = node.handleOut.x - node.handleIn.x;
+      const ty = node.handleOut.y - node.handleIn.y;
+      const tLen = Math.hypot(tx, ty);
+      if (tLen <= HANDLE_EPSILON) continue;
+      const ux = tx / tLen;
+      const uy = ty / tLen;
+
+      // Preserve total handle energy (lenIn + lenOut) redistributed by adjacent segment spans
+      const totalHandleLen = lenIn + lenOut;
+      const totalSpan = spanIn + spanOut;
+      const targetIn = Math.max(HANDLE_EPSILON * 2, totalHandleLen * (spanIn / totalSpan));
+      const targetOut = Math.max(HANDLE_EPSILON * 2, totalHandleLen * (spanOut / totalSpan));
+
+      const nextIn = {
+        x: roundCoord(node.x - ux * targetIn),
+        y: roundCoord(node.y - uy * targetIn),
+      };
+      const nextOut = {
+        x: roundCoord(node.x + ux * targetOut),
+        y: roundCoord(node.y + uy * targetOut),
+      };
+
+      if (
+        Math.abs(nextIn.x - node.handleIn.x) > 0.05 ||
+        Math.abs(nextIn.y - node.handleIn.y) > 0.05 ||
+        Math.abs(nextOut.x - node.handleOut.x) > 0.05 ||
+        Math.abs(nextOut.y - node.handleOut.y) > 0.05
+      ) {
+        node.handleIn = nextIn;
+        node.handleOut = nextOut;
+        changed = true;
+      }
+    }
+  }
+
+  return changed ? next : graph;
 }

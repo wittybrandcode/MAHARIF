@@ -5,7 +5,7 @@ import {
   parseClipboardSvgForGlyph,
 } from '../domain/bridge/clipboardSvgParser';
 import { isTypingTarget } from '../domain/domUtils';
-import { suggestContextWordForGlyph } from '../domain/pathGeometry';
+import { getPrimaryContextWordForGlyph } from '../domain/workspace/liveContextWords';
 import { shouldToggleFocusModeOnTab } from '../domain/workspaceContextModel';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useUiLocale } from '../i18n/uiLocale';
@@ -46,15 +46,29 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
   const [inspectorDrawerOpen, setInspectorDrawerOpen] = useState(false);
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
-  const [liveWordCollapsed, setLiveWordCollapsed] = useState(false);
+  const [liveWordCollapsed, setLiveWordCollapsed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('maharif-workspace-liveword-collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const handleLiveWordCollapsedChange = (next: boolean) => {
+    setLiveWordCollapsed(next);
+    try {
+      window.localStorage.setItem('maharif-workspace-liveword-collapsed', next ? '1' : '0');
+    } catch {
+      // ignore storage errors in restricted environments
+    }
+  };
   const [liveWordMode, setLiveWordMode] = useState<'auto' | 'custom'>('auto');
   const [liveWordCustomText, setLiveWordCustomText] = useState('');
   const [showMasterOverlay, setShowMasterOverlay] = useState(true);
   const activeGlyphForWord = props.selectedGlyph ?? project.glyphs[0] ?? null;
   const effectiveLiveWordText = useMemo(() => {
     if (liveWordMode === 'custom') return liveWordCustomText;
-    return activeGlyphForWord ? suggestContextWordForGlyph(activeGlyphForWord) : '';
-  }, [activeGlyphForWord, liveWordCustomText, liveWordMode]);
+    return activeGlyphForWord ? getPrimaryContextWordForGlyph(activeGlyphForWord, project) : '';
+  }, [activeGlyphForWord, liveWordCustomText, liveWordMode, project]);
   const ws = useWorkspaceInteraction(props, effectiveLiveWordText);
   const { setWorkspaceStatus, clearWorkspaceStatus } = useStudioStatus();
   const { overlay: activeMasterOverlay } = useActiveMasterPreview(
@@ -509,6 +523,8 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
             onAlignSelectedObjects={ws.handleAlignSelectedObjects}
             onEditSelectedObjectNodes={ws.handleEditSelectedObjectNodes}
             inspectorDockedOpen={isDesktopLg && !focusMode && !inspectorCollapsed}
+            windingReport={ws.windingReport}
+            onFixPathHygiene={ws.handleFixPathHygiene}
           />
           </div>
         </div>
@@ -545,7 +561,7 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
           collapsible
           collapsed={focusMode || liveWordCollapsed}
           hideDivider={focusMode || liveWordCollapsed}
-          onCollapsedChange={setLiveWordCollapsed}
+          onCollapsedChange={handleLiveWordCollapsedChange}
           collapseLabel={tr('Resize or collapse live word strip', 'تغيير ارتفاع أو طي شريط الكلمة الحية')}
           secondary={canvasDrawingArea}
           primary={
@@ -553,8 +569,10 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
               project={project}
               glyph={glyph}
               onSelectGlyph={props.onSelectGlyph}
+              fastPreviewSpineId={ws.fastPreviewSpineId}
+              fastPreviewPath={ws.fastPreviewPath}
               collapsed={false}
-              onToggleCollapsed={() => setLiveWordCollapsed(true)}
+              onToggleCollapsed={() => handleLiveWordCollapsedChange(true)}
               mode={liveWordMode}
               onModeChange={setLiveWordMode}
               customText={liveWordCustomText}
@@ -567,8 +585,10 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
             project={project}
             glyph={glyph}
             onSelectGlyph={props.onSelectGlyph}
+            fastPreviewSpineId={ws.fastPreviewSpineId}
+            fastPreviewPath={ws.fastPreviewPath}
             collapsed
-            onToggleCollapsed={() => setLiveWordCollapsed(false)}
+            onToggleCollapsed={() => handleLiveWordCollapsedChange(false)}
             mode={liveWordMode}
             onModeChange={setLiveWordMode}
             customText={liveWordCustomText}
@@ -772,6 +792,7 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
           onDuplicateSelection={ws.handleDuplicateSelection}
           onAlignOutline={ws.handleAlignOutline}
           onBooleanOp={ws.handleBooleanOp}
+          onCleanUpPath={ws.handleCleanUpPath}
           onReverseContour={ws.handleReverseContour}
           onAutoFixWinding={ws.handleAutoFixWinding}
           onAddExtrema={ws.handleAddExtrema}

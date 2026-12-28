@@ -41,6 +41,7 @@ export interface WorkspaceContextualToolsProps {
   onDuplicateSelection?: () => void;
   onAlignOutline?: (cmd: OutlineAlignmentCommand) => void;
   onBooleanOp?: (op: BooleanOperationKind) => void;
+  onCleanUpPath?: () => void;
   onReverseContour?: () => void;
   onAutoFixWinding?: () => void;
   onAddExtrema?: () => void;
@@ -78,6 +79,7 @@ export function WorkspaceContextualTools({
   onDuplicateSelection,
   onAlignOutline,
   onBooleanOp,
+  onCleanUpPath,
   onReverseContour,
   onAutoFixWinding,
   onAddExtrema,
@@ -131,6 +133,7 @@ export function WorkspaceContextualTools({
       expandStrokeActive={expandStrokeActive}
       includeExpand={includeExpand}
       includeWindingFix={includeWindingFix}
+      onCleanUpPath={onCleanUpPath}
       onReverseContour={onReverseContour}
       onAutoFixWinding={onAutoFixWinding}
       onAddExtrema={onAddExtrema}
@@ -161,6 +164,7 @@ export function WorkspaceContextualTools({
       >
         <ContextualNodeOpsGroup
           selectedNodeCount={selectedNodeCount}
+          contourCount={contourCount}
           onConvertNodesType={onConvertNodesType}
           onAlignSelectedNodes={onAlignSelectedNodes}
           onBalanceHandles={onBalanceHandles}

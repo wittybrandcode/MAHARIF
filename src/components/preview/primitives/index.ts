@@ -3,6 +3,7 @@ export {
   PreResolvedLayers,
   ResolvedPathsLayer,
   type GlyphCompositeLayersProps,
+  type LiveFastPreviewOverride,
   type PreResolvedLayersProps,
   type ResolvedPathsLayerProps,
   type VectorPaintProps,

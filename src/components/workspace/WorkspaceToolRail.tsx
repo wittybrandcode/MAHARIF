@@ -88,6 +88,7 @@ interface WorkspaceToolRailProps {
   onDuplicateSelection?: () => void;
   onAlignOutline?: (cmd: OutlineAlignmentCommand) => void;
   onBooleanOp?: (op: BooleanOperationKind) => void;
+  onCleanUpPath?: () => void;
   onReverseContour?: () => void;
   onAutoFixWinding?: () => void;
   onAddExtrema?: () => void;
@@ -164,6 +165,7 @@ export function WorkspaceToolRail({
   onDuplicateSelection,
   onAlignOutline,
   onBooleanOp,
+  onCleanUpPath,
   onReverseContour,
   onAutoFixWinding,
   onAddExtrema,
@@ -202,6 +204,7 @@ export function WorkspaceToolRail({
       onDuplicateSelection ||
       onAlignOutline ||
       onBooleanOp ||
+      onCleanUpPath ||
       onReverseContour ||
       onAutoFixWinding ||
       onAddExtrema ||
@@ -499,6 +502,7 @@ export function WorkspaceToolRail({
           onDuplicateSelection={onDuplicateSelection}
           onAlignOutline={onAlignOutline}
           onBooleanOp={onBooleanOp}
+          onCleanUpPath={onCleanUpPath}
           onReverseContour={onReverseContour}
           onAutoFixWinding={onAutoFixWinding}
           onAddExtrema={onAddExtrema}

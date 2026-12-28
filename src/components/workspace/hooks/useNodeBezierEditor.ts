@@ -10,6 +10,7 @@ import {
   deleteSelectedNodesSmart,
   distributeSelectedNodes,
   findClosestSegmentHit,
+  harmonizeSmoothNodeHandles,
   insertNodeOnSegment,
   moveSelectedNodes,
   retractSingleHandle,
@@ -51,6 +52,8 @@ interface UseNodeBezierEditorParams {
     patch: Partial<GlyphDefinition>,
     immediate?: boolean,
   ) => void;
+  tr?: (en: string, ar: string) => string;
+  onNotify?: (tone: 'neutral' | 'success' | 'warning' | 'error', message: string) => void;
 }
 
 export function useNodeBezierEditor({
@@ -65,6 +68,8 @@ export function useNodeBezierEditor({
   setActiveTool,
   recordHistoryPoint,
   onUpdateGlyph,
+  tr = (en) => en,
+  onNotify,
 }: UseNodeBezierEditorParams) {
   const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
   const [selectedHandle, setSelectedHandle] = useState<{
@@ -111,15 +116,9 @@ export function useNodeBezierEditor({
   };
 
   const curveTools = useOutlineCurveTools({
-    glyph,
-    editableGraph,
-    selectedNodeIds,
-    showCurvatureComb,
-    calligraphySettings,
-    commitEditedGraph,
-    setSelectedNodeIds,
-    setSelectedHandle,
-    setShowNodes,
+    glyph, editableGraph, selectedNodeIds, showCurvatureComb, calligraphySettings,
+    commitEditedGraph, recordHistoryPoint, onUpdateGlyph,
+    setSelectedNodeIds, setSelectedHandle, setShowNodes, tr, onNotify,
   });
 
   const resolvedEditableGraph = useMemo<EditableGlyphGraph | null>(() => {
@@ -175,9 +174,30 @@ export function useNodeBezierEditor({
   const handleAddExtrema = () => {
     if (!glyph?.asset) return;
     const baseGraph = resolvedEditableGraph ?? buildEditableGraphFromGlyph(glyph);
-    const { graph: nextGraph, addedCount } = addExtremaToGraph(baseGraph, selectedNodeIds);
+    const { graph: nextGraph, addedCount, addedNodeIds } = addExtremaToGraph(
+      baseGraph,
+      selectedNodeIds,
+    );
     if (addedCount > 0) {
       commitEditedGraph(nextGraph, true);
+      setSelectedNodeIds(addedNodeIds);
+      setSelectedHandle(null);
+      setShowNodes(true);
+      onNotify?.(
+        'success',
+        tr(
+          `Added ${addedCount} extremum ${addedCount === 1 ? 'node' : 'nodes'}`,
+          `تمت إضافة ${addedCount} ${addedCount === 1 ? 'نقطة تطرف' : 'نقاط تطرف'}`,
+        ),
+      );
+    } else {
+      onNotify?.(
+        'neutral',
+        tr(
+          'All curves already have extremum nodes',
+          'جميع المنحنيات تحتوي بالفعل على نقاط التطرف',
+        ),
+      );
     }
   };
 
@@ -283,11 +303,22 @@ export function useNodeBezierEditor({
   };
 
   const handleBalanceHandlesAction = (overrideNodeIds?: string[]) => {
-    if (!glyph?.asset || !resolvedEditableGraph) return;
-    const ids = overrideNodeIds ?? selectedNodeIds;
-    const nextGraph = balanceSelectedNodesHandles(resolvedEditableGraph, new Set(ids));
-    if (nextGraph !== resolvedEditableGraph) {
+    if (!glyph?.asset) return;
+    const baseGraph = resolvedEditableGraph ?? buildEditableGraphFromGlyph(glyph);
+    const ids = new Set(overrideNodeIds ?? selectedNodeIds);
+    const balanced = balanceSelectedNodesHandles(baseGraph, ids);
+    const nextGraph = harmonizeSmoothNodeHandles(balanced, ids);
+    if (nextGraph !== baseGraph) {
       commitEditedGraph(nextGraph, true);
+      onNotify?.(
+        'success',
+        tr('Curve handles balanced and harmonized', 'تمت موازنة وتناغم أذرع المنحنيات'),
+      );
+    } else {
+      onNotify?.(
+        'neutral',
+        tr('Curve handles are already balanced', 'أذرع المنحنيات متوازنة بالفعل'),
+      );
     }
   };
 

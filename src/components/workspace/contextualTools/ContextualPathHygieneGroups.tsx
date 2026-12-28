@@ -1,5 +1,6 @@
 import {
   BezierCurve,
+  Broom,
   CrosshairSimple,
   Feather,
   Ghost,
@@ -20,6 +21,7 @@ export function PathHygieneToolGroup({
   expandStrokeActive,
   includeExpand = true,
   includeWindingFix = true,
+  onCleanUpPath,
   onReverseContour,
   onAutoFixWinding,
   onAddExtrema,
@@ -34,6 +36,7 @@ export function PathHygieneToolGroup({
   expandStrokeActive: boolean;
   includeExpand?: boolean;
   includeWindingFix?: boolean;
+  onCleanUpPath?: () => void;
   onReverseContour?: () => void;
   onAutoFixWinding?: () => void;
   onAddExtrema?: () => void;
@@ -43,6 +46,7 @@ export function PathHygieneToolGroup({
 }) {
   const { tr } = useUiLocale();
   const hasAny =
+    onCleanUpPath ||
     onReverseContour ||
     (includeWindingFix && onAutoFixWinding) ||
     onAddExtrema ||
@@ -58,6 +62,30 @@ export function PathHygieneToolGroup({
       aria-label={tr('Path hygiene and winding tools', 'أدوات تنظيف المسار والاتجاه')}
       className="studio-segmented h-[22px] shrink-0"
     >
+      {onCleanUpPath && (
+        <StudioTooltip
+          label={tr(
+            'Clean Up Path — Remove duplicate nodes, zero handles & fix winding',
+            'تنظيف المسار — إزالة النقاط المكررة والمقابض الصفرية وإصلاح الالتفاف',
+          )}
+          side="bottom"
+        >
+          <button
+            type="button"
+            data-testid="toolbar-clean-up-path"
+            disabled={!hasAsset || contourCount === 0}
+            onClick={onCleanUpPath}
+            aria-label={tr('Clean Up Path', 'تنظيف المسار')}
+            className={segIconBtn(false)}
+          >
+            <Broom
+              weight="regular"
+              className={`w-[13px] h-[13px] ${hasAsset && contourCount > 0 ? 'text-accent-primary' : ''}`}
+            />
+          </button>
+        </StudioTooltip>
+      )}
+
       {onAddExtrema && (
         <StudioTooltip label={tr('Add Extrema Nodes (+Extremes)', 'إضافة نقاط الأطراف (+Extremes)')} side="bottom">
           <button

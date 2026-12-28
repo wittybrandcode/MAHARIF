@@ -178,6 +178,7 @@ export function analyzeBatchSvgItem(params: {
   preserveExistingMetrics: boolean;
   convertEvenOddToNonZero?: boolean;
   expandStrokes?: boolean;
+  simplifyRedundantNodes?: boolean;
 }): BatchSvgItem {
   const {
     id,
@@ -191,6 +192,7 @@ export function analyzeBatchSvgItem(params: {
     preserveExistingMetrics,
     convertEvenOddToNonZero = true,
     expandStrokes = true,
+    simplifyRedundantNodes = false,
   } = params;
 
   if (fileError) {
@@ -224,6 +226,7 @@ export function analyzeBatchSvgItem(params: {
     preserveExistingMetrics,
     convertEvenOddToNonZero,
     expandStrokes,
+    simplifyRedundantNodes,
   });
 
   let status: BatchItemStatus;

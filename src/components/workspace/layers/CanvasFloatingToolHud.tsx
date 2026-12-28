@@ -3,6 +3,7 @@ import type {
   MarkCloudResult,
 } from '../../../domain/arabicSmartTools';
 import type { EditableGlyphGraph } from '../../../domain/nodeToolEngine';
+import type { GlyphWindingReport } from '../../../domain/pathGeometry';
 import type {
   CalligraphicNibSettings,
   CalligraphicPresetId,
@@ -111,6 +112,8 @@ interface CanvasFloatingToolHudProps {
   onEditSelectedObjectNodes?: () => void;
   onActivateWidthToolFromSelection?: () => void;
   inspectorDockedOpen?: boolean;
+  windingReport?: GlyphWindingReport | null;
+  onFixPathHygiene?: () => void;
 }
 
 export function CanvasFloatingToolHud(props: CanvasFloatingToolHudProps) {
@@ -296,6 +299,8 @@ export function CanvasFloatingToolHud(props: CanvasFloatingToolHudProps) {
         markCloudOverlay={markCloudOverlay}
         showContextPreview={showContextPreview}
         joiningDiagnostics={joiningDiagnostics}
+        windingReport={props.windingReport}
+        onFixPathHygiene={props.onFixPathHygiene}
       />
     </>
   );

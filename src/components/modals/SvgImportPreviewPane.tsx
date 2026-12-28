@@ -15,10 +15,12 @@ interface SvgImportPreviewPaneProps {
   preserveExistingMetrics: boolean;
   convertEvenOddToNonZero: boolean;
   expandStrokes: boolean;
+  simplifyRedundantNodes: boolean;
   onSetAutoFitToMetrics: (val: boolean) => void;
   onSetPreserveExistingMetrics: (val: boolean) => void;
   onSetConvertEvenOddToNonZero: (val: boolean) => void;
   onSetExpandStrokes: (val: boolean) => void;
+  onSetSimplifyRedundantNodes: (val: boolean) => void;
 }
 
 export function SvgImportPreviewPane({
@@ -30,10 +32,12 @@ export function SvgImportPreviewPane({
   preserveExistingMetrics,
   convertEvenOddToNonZero,
   expandStrokes,
+  simplifyRedundantNodes,
   onSetAutoFitToMetrics,
   onSetPreserveExistingMetrics,
   onSetConvertEvenOddToNonZero,
   onSetExpandStrokes,
+  onSetSimplifyRedundantNodes,
 }: SvgImportPreviewPaneProps) {
   const { tr } = useUiLocale();
   const previewBounds = analysis.boundsInFontUnits;
@@ -196,16 +200,32 @@ export function SvgImportPreviewPane({
 
       <div className="md:col-span-2 flex flex-col justify-between space-y-4 text-xs">
         <div className="space-y-3">
-          <div className="flex items-center gap-1.5 text-accent-primary font-medium">
-            <CheckCircle weight="fill" className="w-3.5 h-3.5" />
-            <span>{tr('Ready', 'جاهز')}</span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-accent-primary font-medium">
+              <CheckCircle weight="fill" className="w-3.5 h-3.5" />
+              <span>{tr('Ready for Baseline', 'جاهز على خط الأساس')}</span>
+            </div>
+            <span dir="ltr" className="text-[10.5px] font-mono tabular-nums text-ink-muted">
+              {m.unitsPerEm} UPM
+            </span>
           </div>
 
           <dl className="bg-surface-raised border border-line-default rounded-none divide-y divide-line-default text-[11px]">
             <div className="px-3 py-2 flex justify-between">
-              <dt className="text-ink-muted">{tr('Paths', 'المسارات')}</dt>
-              <dd dir="ltr" className="font-mono tabular-nums text-ink-primary">
-                {analysis.pathCount}
+              <dt className="text-ink-muted">{tr('Paths / Nodes', 'المسارات / النقاط')}</dt>
+              <dd
+                dir="ltr"
+                data-testid="svg-import-nodes-value"
+                className="font-mono tabular-nums text-ink-primary"
+              >
+                {analysis.pathCount}c ·{' '}
+                {analysis.nodesReduced > 0 ? (
+                  <span className="text-accent-primary">
+                    {analysis.nodeCount + analysis.nodesReduced} → {analysis.nodeCount}n
+                  </span>
+                ) : (
+                  <span>{analysis.nodeCount}n</span>
+                )}
               </dd>
             </div>
             <div className="px-3 py-2 flex justify-between gap-2">
@@ -229,7 +249,7 @@ export function SvgImportPreviewPane({
               </dd>
             </div>
             <div className="px-3 py-2 flex justify-between">
-              <dt className="text-ink-muted">{tr('Y range', 'المدى العمودي')}</dt>
+              <dt className="text-ink-muted">{tr('Baseline & Y range', 'خط الأساس والمدى')}</dt>
               <dd dir="ltr" className="font-mono tabular-nums text-ink-primary">
                 {Math.round(previewBounds.minY)} → {Math.round(previewBounds.maxY)}
               </dd>
@@ -301,6 +321,16 @@ export function SvgImportPreviewPane({
                 </span>
               </label>
             )}
+            <label className="flex items-center gap-2 text-ink-primary cursor-pointer">
+              <StudioCheckbox
+                data-testid="svg-import-simplify-checkbox"
+                checked={simplifyRedundantNodes}
+                onChange={(e) => onSetSimplifyRedundantNodes(e.target.checked)}
+              />
+              <span className="text-[11px]">
+                {tr('Reduce redundant nodes', 'تقليل النقاط الزائدة تلقائياً')}
+              </span>
+            </label>
           </div>
         </div>
       </div>
