@@ -21,6 +21,11 @@ import {
   computeCompositeBounds,
   glyphHasResolvedArtwork,
 } from '../domain/componentResolver';
+import {
+  computeInventoryQuickFilterCounts,
+  matchesInventoryQuickFilter,
+  type InventoryQuickFilterId,
+} from '../domain/libraryPresentationModel';
 import { computeProjectProgress } from '../domain/projectFactory';
 import {
   getInventoryCategoryTab,
@@ -49,6 +54,7 @@ import { InventorySlotInspector } from './inventory/InventorySlotInspector';
 import { TemplatePacksModal } from './inventory/TemplatePacksModal';
 import { StudioContextMenu, type ContextMenuEntry } from './StudioContextMenu';
 import { SplitPaneContainer } from './ui/SplitPaneContainer';
+import { StudioEmptyState } from './ui/StudioEmptyState';
 
 interface GlyphInventoryViewProps {
   project: FontProject;
@@ -94,6 +100,7 @@ export function GlyphInventoryView({
 }: GlyphInventoryViewProps) {
   const { locale, tr } = useUiLocale();
   const isDesktopLg = useMediaQuery('(min-width: 1024px)');
+  const [quickFilter, setQuickFilter] = useState<InventoryQuickFilterId>('all');
   const [categoryFilter, setCategoryFilter] = useState<InventoryCategoryTab>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | GlyphStatus>('all');
   const [rootsOnlyFilter, setRootsOnlyFilter] = useState(false);
@@ -125,6 +132,11 @@ export function GlyphInventoryView({
     [project.glyphs],
   );
 
+  const quickFilterCounts = useMemo(
+    () => computeInventoryQuickFilterCounts(project.glyphs, glyphsById),
+    [project.glyphs, glyphsById],
+  );
+
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = { all: project.glyphs.length };
     for (const g of project.glyphs) {
@@ -134,10 +146,41 @@ export function GlyphInventoryView({
     return counts;
   }, [project.glyphs]);
 
+  const handleQuickFilterChange = (next: InventoryQuickFilterId) => {
+    setQuickFilter(next);
+    setCategoryFilter('all');
+    setStatusFilter('all');
+  };
+
+  const handleCategoryFilterChange = (cat: InventoryCategoryTab) => {
+    setCategoryFilter(cat);
+    if (cat !== 'all') {
+      setQuickFilter('all');
+    }
+  };
+
+  const handleStatusFilterChange = (st: 'all' | GlyphStatus) => {
+    setStatusFilter(st);
+    if (st !== 'all') {
+      setQuickFilter('all');
+    }
+  };
+
+  const resetAllFilters = () => {
+    setSearch('');
+    setQuickFilter('all');
+    setCategoryFilter('all');
+    setStatusFilter('all');
+    setRootsOnlyFilter(false);
+  };
+
   const filteredGlyphs = useMemo(() => {
     const q = search.trim().toLowerCase();
     return project.glyphs.filter((glyph) => {
       if (rootsOnlyFilter && !isCoreArabicRootGlyph(glyph)) return false;
+      if (quickFilter !== 'all' && !matchesInventoryQuickFilter(glyph, quickFilter, glyphsById)) {
+        return false;
+      }
       if (categoryFilter !== 'all' && getInventoryCategoryTab(glyph) !== categoryFilter) {
         return false;
       }
@@ -153,7 +196,7 @@ export function GlyphInventoryView({
         glyph.form.toLowerCase().includes(q)
       );
     });
-  }, [project.glyphs, rootsOnlyFilter, categoryFilter, statusFilter, search]);
+  }, [project.glyphs, glyphsById, rootsOnlyFilter, quickFilter, categoryFilter, statusFilter, search]);
 
   const selectedGlyph = useMemo(() => {
     return (
@@ -282,10 +325,13 @@ export function GlyphInventoryView({
           progress={progress}
           search={search}
           onSearchChange={setSearch}
+          quickFilter={quickFilter}
+          onQuickFilterChange={handleQuickFilterChange}
+          quickFilterCounts={quickFilterCounts}
           statusFilter={statusFilter}
-          onStatusFilterChange={setStatusFilter}
+          onStatusFilterChange={handleStatusFilterChange}
           categoryFilter={categoryFilter}
-          onCategoryFilterChange={setCategoryFilter}
+          onCategoryFilterChange={handleCategoryFilterChange}
           categoryCounts={categoryCounts}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
@@ -352,29 +398,70 @@ export function GlyphInventoryView({
           )}
 
           {filteredGlyphs.length === 0 ? (
-            <div className="bg-surface-panel border border-white/[0.08] rounded-none py-12 px-6 text-center space-y-3">
-              <p className="text-xs font-medium text-ink-primary">
-                {tr('No matching glyph slots', 'لا توجد خانات حروف مطابقة')}
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setSearch('');
-                  setCategoryFilter('all');
-                  setStatusFilter('all');
-                  setRootsOnlyFilter(false);
-                }}
-                className="px-3.5 py-1.5 text-xs font-medium studio-btn-elevated rounded-none cursor-pointer"
-              >
-                {tr('Reset Filters', 'إعادة ضبط المرشحات')}
-              </button>
-            </div>
+            <StudioEmptyState
+              testId="inventory-empty-state"
+              icon={<PenNib weight="regular" className="w-5 h-5 text-ink-muted" />}
+              title={
+                quickFilter === 'drawn' && search.trim() === ''
+                  ? tr('No glyphs drawn yet', 'لا توجد حروف مرسومة بعد')
+                  : quickFilter === 'alternates' && search.trim() === ''
+                    ? tr('No stylistic alternates yet', 'لا توجد بدائل أسلوبية بعد')
+                    : tr('No matching glyph slots', 'لا توجد خانات حروف مطابقة')
+              }
+              description={
+                quickFilter === 'drawn' && search.trim() === ''
+                  ? tr(
+                      'Switch to Missing or All to open a glyph in the Workspace, or batch-import SVG outlines.',
+                      'انتقل إلى «ناقص» أو «الكل» لفتح حرف في مساحة الرسم، أو استورد دفعة ملفات SVG.',
+                    )
+                  : quickFilter === 'alternates' && search.trim() === ''
+                    ? tr(
+                        'Add stylistic alternates (.ss01, .swsh, .salt) to enrich calligraphic variety in your font.',
+                        'أضف بدائل أسلوبية (.ss01 أو .swsh أو .salt) لإثراء التنوع الخطي في مشروعك.',
+                      )
+                    : tr(
+                        'Try clearing the search input or resetting active filters to view all glyph slots.',
+                        'جرّب مسح عبارة البحث أو إعادة ضبط المرشحات لعرض كافة خانات الحروف.',
+                      )
+              }
+              action={
+                <button
+                  type="button"
+                  data-testid="inventory-reset-filters-btn"
+                  onClick={resetAllFilters}
+                  className="px-3.5 py-1.5 text-xs font-medium studio-btn-elevated rounded-none cursor-pointer"
+                >
+                  {tr('Show All Glyphs', 'عرض كل الحروف')}
+                </button>
+              }
+              secondaryAction={
+                quickFilter === 'alternates' && onAddCustomGlyphSlot ? (
+                  <button
+                    type="button"
+                    onClick={() => setAddAlternateModal({ open: true, baseGlyphId: null })}
+                    className="px-3.5 py-1.5 text-xs font-medium studio-btn rounded-none cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    <Sparkle weight="fill" className="w-3.5 h-3.5 text-accent-soft" />
+                    <span>{tr('+ Add Alternate', '+ إضافة بديل')}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onOpenBatchImportModal([])}
+                    className="px-3.5 py-1.5 text-xs font-medium studio-btn rounded-none cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    <FolderPlus weight="regular" className="w-3.5 h-3.5 text-ink-secondary" />
+                    <span>{tr('Batch Import SVG', 'استيراد دفعة SVG')}</span>
+                  </button>
+                )
+              }
+            />
           ) : viewMode === 'grid' ? (
             <InventoryGlyphGrid
               project={project}
               glyphs={filteredGlyphs}
               scrollContainerRef={inventoryScrollRef}
-              filterResetKey={`${rootsOnlyFilter}|${categoryFilter}|${statusFilter}|${search}|${viewMode}`}
+              filterResetKey={`${rootsOnlyFilter}|${quickFilter}|${categoryFilter}|${statusFilter}|${search}|${viewMode}`}
               selectedGlyphId={selectedGlyph?.id ?? null}
               dragOverGlyphId={dragOverGlyphId}
               onSetDragOverGlyphId={setDragOverGlyphId}
@@ -392,7 +479,7 @@ export function GlyphInventoryView({
               project={project}
               glyphs={filteredGlyphs}
               scrollContainerRef={inventoryScrollRef}
-              filterResetKey={`${rootsOnlyFilter}|${categoryFilter}|${statusFilter}|${search}|${viewMode}`}
+              filterResetKey={`${rootsOnlyFilter}|${quickFilter}|${categoryFilter}|${statusFilter}|${search}|${viewMode}`}
               selectedGlyphId={selectedGlyph?.id ?? null}
               onSelectGlyph={onSelectGlyph}
               onOpenWorkspace={onOpenWorkspace}
@@ -498,7 +585,8 @@ export function GlyphInventoryView({
             setRootsOnlyFilter(false);
             setStatusFilter('all');
             setSearch('');
-            setCategoryFilter('alternates');
+            setCategoryFilter('all');
+            setQuickFilter('alternates');
             inventoryScrollRef.current?.scrollTo({ top: 0 });
             onSelectGlyph(created.id);
             if (openInWorkspace) {
@@ -519,6 +607,7 @@ export function GlyphInventoryView({
             setRootsOnlyFilter(false);
             setStatusFilter('all');
             setSearch('');
+            setQuickFilter('all');
             setCategoryFilter(cat);
           }}
         />

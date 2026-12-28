@@ -199,7 +199,7 @@ export const DEFAULT_STUDIO_PREFERENCES: StudioPreferences = {
     confirmBeforeDestructiveActions: true,
     uiDensity: 'comfortable',
     reduceMotion: false,
-    showPreferencesInTopBar: true,
+    showPreferencesInTopBar: false,
   },
   foundry: {
     profiles: [{ ...DEFAULT_FOUNDRY_PROFILE }],

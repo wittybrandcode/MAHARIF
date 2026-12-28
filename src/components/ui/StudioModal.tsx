@@ -62,6 +62,7 @@ export interface StudioModalProps {
   /** Standard header props (ignored when custom `header` node is provided). */
   icon?: ReactNode;
   title?: ReactNode;
+  titleId?: string;
   subtitle?: ReactNode;
   headerActions?: ReactNode;
   /** Custom close button label for screen readers and tooltip. */
@@ -100,6 +101,7 @@ export function StudioModal({
   ariaDescribedBy,
   icon,
   title,
+  titleId,
   subtitle,
   headerActions,
   closeLabel = 'Close',
@@ -113,6 +115,7 @@ export function StudioModal({
   children,
 }: StudioModalProps) {
   const generatedTitleId = useId();
+  const effectiveTitleId = titleId ?? generatedTitleId;
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   const dismissibleRef = useRef(dismissible);
@@ -162,7 +165,7 @@ export function StudioModal({
   if (!open) return null;
 
   const resolvedLabelledBy =
-    ariaLabelledBy ?? (!ariaLabel && !header && title ? generatedTitleId : undefined);
+    ariaLabelledBy ?? (!ariaLabel && !header && title ? effectiveTitleId : undefined);
 
   const hasDefaultHeader = !header && (title || subtitle || icon || headerActions || showCloseButton);
 
@@ -177,7 +180,7 @@ export function StudioModal({
         if (!dismissible || !closeOnBackdrop) return;
         onClose();
       }}
-      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 studio-backdrop-enter ${overlayClassName}`}
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/72 backdrop-blur-[2px] p-4 studio-backdrop-enter ${overlayClassName}`}
     >
       <div
         ref={dialogRef}
@@ -187,30 +190,30 @@ export function StudioModal({
         aria-labelledby={resolvedLabelledBy}
         aria-describedby={ariaDescribedBy}
         data-testid={testId}
-        className={`w-full ${defaultPanelSizing} max-h-[92vh] rounded-none border border-white/[0.08] bg-[#16191F] shadow-2xl shadow-black/65 flex flex-col overflow-hidden text-ink-primary studio-modal-enter ${panelClassName}`}
+        className={`w-full ${defaultPanelSizing} max-h-[90vh] rounded-none border border-white/[0.11] bg-surface-panel shadow-[0_24px_64px_rgba(0,0,0,0.62)] flex flex-col overflow-hidden text-ink-primary studio-modal-enter ${panelClassName}`}
       >
         {header ??
           (hasDefaultHeader ? (
             <div
-              className={`shrink-0 flex items-center justify-between gap-3 px-5 py-3.5 border-b border-white/[0.06] bg-surface-input ${headerClassName}`}
+              className={`shrink-0 flex items-center justify-between gap-4 px-5 py-3.5 border-b border-white/[0.07] bg-surface-well ${headerClassName}`}
             >
               <div className="flex items-center gap-3 min-w-0">
                 {icon ? (
-                  <div className="w-8 h-8 rounded-none bg-accent-primary/12 border border-accent-primary/25 flex items-center justify-center text-accent-primary shrink-0">
+                  <div className="w-7 h-7 rounded-none bg-accent-primary/10 border border-accent-primary/25 flex items-center justify-center text-accent-primary shrink-0">
                     {icon}
                   </div>
                 ) : null}
                 <div className="min-w-0">
                   {title ? (
                     <h2
-                      id={generatedTitleId}
-                      className="text-sm font-semibold text-ink-primary truncate"
+                      id={effectiveTitleId}
+                      className="text-sm font-semibold text-ink-bright truncate"
                     >
                       {title}
                     </h2>
                   ) : null}
                   {subtitle ? (
-                    <div className="text-[11px] text-ink-muted truncate">{subtitle}</div>
+                    <div className="text-[11.5px] text-ink-muted truncate mt-0.5">{subtitle}</div>
                   ) : null}
                 </div>
               </div>
@@ -224,9 +227,9 @@ export function StudioModal({
                     disabled={!dismissible}
                     aria-label={closeLabel}
                     title={closeLabel}
-                    className="p-1.5 rounded-none text-ink-muted hover:text-ink-primary hover:bg-white/[0.06] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="w-7 h-7 rounded-none inline-flex items-center justify-center text-ink-muted hover:text-ink-bright hover:bg-white/[0.08] border border-transparent hover:border-white/[0.08] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
                   >
-                    <X className="w-4 h-4" />
+                    <X weight="bold" className="w-3.5 h-3.5" />
                   </button>
                 ) : null}
               </div>
@@ -241,7 +244,7 @@ export function StudioModal({
 
         {footer ? (
           <div
-            className={`shrink-0 flex items-center justify-between gap-3 px-5 py-3 border-t border-white/[0.06] bg-surface-input ${footerClassName}`}
+            className={`shrink-0 flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-t border-white/[0.07] bg-surface-well ${footerClassName}`}
           >
             {footer}
           </div>

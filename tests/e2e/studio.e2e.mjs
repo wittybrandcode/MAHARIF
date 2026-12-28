@@ -853,7 +853,12 @@ test('MAHARIF end-to-end user workflow across 1440x900, 1024x768, and <1024px dr
     assert.ok(typeof api404Body?.error === 'string' && api404Body.error.length > 0, '404 payload must include error message');
 
     await page.getByTestId('nav-projects').click();
-    const deleteImportedBtn = page.getByRole('button', { name: 'Delete E2E Imported WOFF2' }).first();
+    const moreActionsImportedBtn = page
+      .getByRole('button', { name: 'More actions for E2E Imported WOFF2' })
+      .first();
+    await moreActionsImportedBtn.waitFor({ state: 'visible', timeout: 5000 });
+    await moreActionsImportedBtn.click();
+    const deleteImportedBtn = page.getByRole('menuitem', { name: 'Delete E2E Imported WOFF2' }).first();
     await deleteImportedBtn.waitFor({ state: 'visible', timeout: 5000 });
     await deleteImportedBtn.click();
     const deleteDialog = page.getByRole('dialog');
@@ -861,7 +866,7 @@ test('MAHARIF end-to-end user workflow across 1440x900, 1024x768, and <1024px dr
     await deleteDialog.getByRole('button', { name: 'Delete', exact: true }).click();
     await deleteDialog.waitFor({ state: 'hidden', timeout: 5000 });
     assert.equal(
-      await page.getByRole('button', { name: 'Delete E2E Imported WOFF2' }).count(),
+      await page.getByRole('button', { name: 'More actions for E2E Imported WOFF2' }).count(),
       0,
       'Deleted project must disappear immediately from Projects Dashboard',
     );
@@ -870,7 +875,7 @@ test('MAHARIF end-to-end user workflow across 1440x900, 1024x768, and <1024px dr
     await page.reload({ waitUntil: 'networkidle' });
     await page.getByTestId('dashboard-import-font-btn').waitFor({ state: 'visible', timeout: 10000 });
     assert.equal(
-      await page.getByRole('button', { name: 'Delete E2E Imported WOFF2' }).count(),
+      await page.getByRole('button', { name: 'More actions for E2E Imported WOFF2' }).count(),
       0,
       'Deleted project must remain deleted after page reload',
     );

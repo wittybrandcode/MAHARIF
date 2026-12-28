@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowUp,
   Compass,
-  DownloadSimple,
   GridFour,
   HardDrive,
   Keyboard,
@@ -11,6 +11,11 @@ import {
   WifiSlash,
 } from '@phosphor-icons/react';
 import { buildGlyphLookupMap, glyphHasResolvedArtwork } from '../domain/componentResolver';
+import {
+  computeProjectCompletion,
+  formatGlyphTopologySummary,
+  formatStatusCoordinates,
+} from '../domain/studioChromeModel';
 import type { FontProject, NavigationSection, SaveState } from '../domain/types';
 import { APP_RELEASE_INFO } from '../domain/welcomeScreenModel';
 import { formatStatusSaveTime } from '../i18n/arabicFormatting';
@@ -27,7 +32,6 @@ interface StudioStatusBarProps {
   desktopUpdateVersion?: string | null;
   desktopUpdateDownloading?: boolean;
   onOpenDesktopUpdate?: () => void;
-  onOpenCommandPalette?: () => void;
   onOpenShortcuts?: () => void;
   onOpenWorkflowGuide?: () => void;
   onOpenPreferences?: () => void;
@@ -42,7 +46,6 @@ export function StudioStatusBar({
   desktopUpdateVersion,
   desktopUpdateDownloading,
   onOpenDesktopUpdate,
-  onOpenCommandPalette,
   onOpenShortcuts,
   onOpenWorkflowGuide,
   onOpenPreferences,
@@ -76,6 +79,17 @@ export function StudioStatusBar({
     return activeProject.glyphs.filter((g) => glyphHasResolvedArtwork(g, glyphsById)).length;
   }, [activeProject]);
 
+  const completion = useMemo(
+    () => computeProjectCompletion(outlinedCount, activeProject?.glyphs.length ?? 0),
+    [activeProject?.glyphs.length, outlinedCount],
+  );
+
+  const topologySummary = formatGlyphTopologySummary(
+    workspaceStatus.contourCount,
+    workspaceStatus.nodeCount,
+    workspaceStatus.anchorCount,
+  );
+
   const savedTimeText =
     saveState.status === 'saved' && saveState.lastSavedAt
       ? formatStatusSaveTime(saveState.lastSavedAt)
@@ -85,9 +99,9 @@ export function StudioStatusBar({
     <footer
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
       data-testid="studio-status-bar"
-      className="h-[24px] shrink-0 bg-surface-base border-t border-white/[0.06] px-2.5 flex items-center justify-between gap-2 text-[10.5px] text-ink-muted select-none overflow-hidden"
+      className="h-[26px] shrink-0 bg-surface-canvas border-t border-white/[0.07] px-3 flex items-center justify-between gap-3 text-[11px] text-ink-muted select-none overflow-hidden"
     >
-      {/* Left/Start Cluster: Project & Persistence */}
+      {/* Start Cluster: Vital Persistence, Project Progress, and Active Glyph Context */}
       <div className="flex items-center gap-2 min-w-0">
         {saveState.status === 'saving' ? (
           <StudioInlineStatus
@@ -119,8 +133,8 @@ export function StudioStatusBar({
 
         {!isOnline && (
           <>
-            <span className="text-white/[0.12]" aria-hidden="true">
-              |
+            <span className="text-white/[0.16]" aria-hidden="true">
+              ·
             </span>
             <span className="inline-flex items-center gap-1 text-status-warn whitespace-nowrap">
               <WifiSlash weight="regular" className="w-3 h-3" />
@@ -131,8 +145,8 @@ export function StudioStatusBar({
 
         {quotaStatus?.warningActive && (
           <>
-            <span className="text-white/[0.12]" aria-hidden="true">
-              |
+            <span className="text-white/[0.16]" aria-hidden="true">
+              ·
             </span>
             <button
               type="button"
@@ -142,7 +156,7 @@ export function StudioStatusBar({
                 'Browser storage usage exceeded 80%. Open Storage & Backup Manager.',
                 'تجاوز استهلاك التخزين المحلي 80%. افتح مدير التخزين والنسخ الاحتياطي.',
               )}
-              className="inline-flex items-center gap-1 h-[18px] px-1.5 rounded-none bg-status-warn-surface border border-status-warn/40 text-status-warn text-[10px] font-medium whitespace-nowrap cursor-pointer hover:brightness-110 transition-all"
+              className="inline-flex items-center gap-1 h-[19px] px-1.5 rounded-none bg-status-warn-surface border border-status-warn/40 text-status-warn text-[10.5px] font-medium whitespace-nowrap cursor-pointer hover:brightness-110 transition-all"
             >
               <Warning weight="fill" className="w-3 h-3 shrink-0" />
               <span>
@@ -157,8 +171,8 @@ export function StudioStatusBar({
 
         {activeProject && (
           <>
-            <span className="hidden sm:inline text-white/[0.12]" aria-hidden="true">
-              |
+            <span className="hidden sm:inline text-white/[0.16]" aria-hidden="true">
+              ·
             </span>
             <span
               dir="ltr"
@@ -166,106 +180,92 @@ export function StudioStatusBar({
             >
               {activeProject.metrics.unitsPerEm} UPM
             </span>
-            <span className="hidden md:inline text-white/[0.12]" aria-hidden="true">
-              |
+
+            <span className="hidden md:inline text-white/[0.16]" aria-hidden="true">
+              ·
             </span>
-            {(() => {
-              const totalGlyphs = Math.max(1, activeProject.glyphs.length);
-              const completionPct = Math.round((outlinedCount / totalGlyphs) * 100);
-              const remaining = Math.max(0, activeProject.glyphs.length - outlinedCount);
-              return (
+            <span
+              data-testid="status-bar-completion-meter"
+              title={tr(
+                `Font completion: ${completion.percent}% (${completion.remaining} glyphs remaining)`,
+                `نسبة إنجاز الخط: ${completion.percent}% (متبقٍ ${completion.remaining} حرف)`,
+              )}
+              className="hidden md:inline-flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <span>
+                <span dir="ltr" className="font-mono tabular-nums text-ink-primary font-medium">
+                  {completion.outlinedCount}/{completion.totalGlyphs}
+                </span>{' '}
+                {tr('glyphs', 'حرف')}
+              </span>
+              <span
+                aria-hidden="true"
+                className="inline-block w-11 h-[3px] bg-white/[0.09] overflow-hidden align-middle"
+              >
                 <span
-                  data-testid="status-bar-completion-meter"
-                  title={tr(
-                    `Font completion: ${completionPct}% (${remaining} glyphs remaining)`,
-                    `نسبة إنجاز الخط: ${completionPct}% (متبقٍ ${remaining} حرف)`,
-                  )}
-                  className="hidden md:inline-flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  <span>
-                    <span dir="ltr" className="font-mono tabular-nums text-ink-primary font-medium">
-                      {outlinedCount}/{activeProject.glyphs.length}
-                    </span>{' '}
-                    {tr('glyphs', 'حرف')}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="inline-block w-11 h-[4px] bg-white/[0.08] overflow-hidden align-middle"
-                  >
-                    <span
-                      className="block h-full bg-accent-primary transition-[width] duration-300"
-                      style={{ width: `${Math.min(100, Math.max(0, completionPct))}%` }}
-                    />
-                  </span>
-                  <span
-                    dir="ltr"
-                    className="font-mono tabular-nums text-[10px] text-accent-soft font-medium"
-                  >
-                    {completionPct}%
-                  </span>
-                </span>
-              );
-            })()}
+                  className="block h-full bg-accent-primary transition-[width] duration-300"
+                  style={{ width: `${completion.percent}%` }}
+                />
+              </span>
+              <span
+                dir="ltr"
+                className="font-mono tabular-nums text-[10.5px] text-accent-soft font-medium"
+              >
+                {completion.percent}%
+              </span>
+            </span>
           </>
         )}
 
         {inWorkspace && workspaceStatus.glyphName && (
           <>
-            <span className="hidden lg:inline text-white/[0.12]" aria-hidden="true">
-              |
+            <span className="hidden lg:inline text-white/[0.16]" aria-hidden="true">
+              ·
             </span>
             <span
               dir="ltr"
-              className="hidden lg:inline font-mono text-ink-primary font-medium truncate max-w-[150px]"
+              className="hidden lg:inline font-mono text-ink-primary font-medium truncate max-w-[144px]"
             >
               {workspaceStatus.glyphName}
             </span>
-            {workspaceStatus.contourCount !== null && workspaceStatus.nodeCount !== null && (
+            {topologySummary && (
               <span
                 dir="ltr"
                 className="hidden xl:inline font-mono tabular-nums text-ink-subtle whitespace-nowrap"
               >
-                {workspaceStatus.contourCount}c · {workspaceStatus.nodeCount}n ·{' '}
-                {workspaceStatus.anchorCount ?? 0}a
+                {topologySummary}
               </span>
             )}
           </>
         )}
       </div>
 
-      {/* Right/End Cluster: Live Canvas Telemetry & Quick Controls */}
+      {/* End Cluster: Calm Live Canvas Controls & Quiet Utilities */}
       <div className="flex items-center gap-1 shrink-0">
         {inWorkspace && (
           <>
             <span
               dir="ltr"
               data-testid="status-bar-coords"
-              className="hidden sm:inline-block min-w-[104px] text-center font-mono tabular-nums text-ink-secondary"
+              className="hidden sm:inline-block min-w-[96px] text-center font-mono tabular-nums text-ink-secondary"
             >
-              {workspaceStatus.cursorPos
-                ? `X ${Math.round(workspaceStatus.cursorPos.x)}  Y ${Math.round(workspaceStatus.cursorPos.y)}`
-                : 'X —  Y —'}
+              {formatStatusCoordinates(workspaceStatus.cursorPos)}
             </span>
 
             {(workspaceStatus.onToggleGrid || workspaceStatus.onToggleSnap) && (
-              <div className="inline-flex items-center gap-0.5 h-[18px]">
+              <div className="inline-flex items-center gap-0.5 h-[20px]">
                 {workspaceStatus.onToggleGrid && (
                   <button
                     type="button"
                     onClick={workspaceStatus.onToggleGrid}
                     aria-pressed={Boolean(workspaceStatus.showGrid)}
-                    className={`h-full px-1.5 rounded-none inline-flex items-center gap-1 text-[10px] cursor-pointer transition-colors hover:bg-white/[0.06] ${
+                    className={`h-full px-1.5 rounded-none inline-flex items-center gap-1 text-[10.5px] cursor-pointer transition-colors ${
                       workspaceStatus.showGrid
-                        ? 'text-ink-primary font-medium'
-                        : 'text-ink-dim hover:text-ink-secondary'
+                        ? 'bg-accent-primary/[0.1] text-accent-soft font-medium'
+                        : 'text-ink-muted hover:text-ink-primary hover:bg-white/[0.05]'
                     }`}
                   >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-none shrink-0 ${
-                        workspaceStatus.showGrid ? 'bg-accent-primary/85' : 'bg-white/20'
-                      }`}
-                    />
-                    <GridFour weight="regular" className="w-2.5 h-2.5 opacity-80" />
+                    <GridFour weight={workspaceStatus.showGrid ? 'duotone' : 'regular'} className="w-3 h-3 shrink-0" />
                     <span>{tr('Grid', 'شبكة')}</span>
                   </button>
                 )}
@@ -275,18 +275,13 @@ export function StudioStatusBar({
                     type="button"
                     onClick={workspaceStatus.onToggleSnap}
                     aria-pressed={Boolean(workspaceStatus.snapEnabled)}
-                    className={`h-full px-1.5 rounded-none inline-flex items-center gap-1 text-[10px] cursor-pointer transition-colors hover:bg-white/[0.06] ${
+                    className={`h-full px-1.5 rounded-none inline-flex items-center gap-1 text-[10.5px] cursor-pointer transition-colors ${
                       workspaceStatus.snapEnabled
-                        ? 'text-ink-primary font-medium'
-                        : 'text-ink-dim hover:text-ink-secondary'
+                        ? 'bg-accent-primary/[0.1] text-accent-soft font-medium'
+                        : 'text-ink-muted hover:text-ink-primary hover:bg-white/[0.05]'
                     }`}
                   >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-none shrink-0 ${
-                        workspaceStatus.snapEnabled ? 'bg-accent-primary/85' : 'bg-white/20'
-                      }`}
-                    />
-                    <Magnet weight="regular" className="w-2.5 h-2.5 opacity-80" />
+                    <Magnet weight={workspaceStatus.snapEnabled ? 'duotone' : 'regular'} className="w-3 h-3 shrink-0" />
                     <span>{tr('Snap', 'التقاط')}</span>
                   </button>
                 )}
@@ -299,24 +294,14 @@ export function StudioStatusBar({
                 onClick={workspaceStatus.onFitGlyph}
                 title={tr('Fit glyph in viewport (0)', 'ملاءمة الحرف في اللوحة (0)')}
                 dir="ltr"
-                className="h-[18px] px-1.5 rounded-none text-[10px] font-mono tabular-nums text-ink-secondary hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+                className="h-[20px] px-1.5 rounded-none text-[10.5px] font-mono tabular-nums text-ink-secondary hover:text-ink-bright hover:bg-white/[0.06] transition-colors cursor-pointer"
               >
                 {workspaceStatus.zoomPercent}%
               </button>
             )}
-          </>
-        )}
 
-        {onOpenCommandPalette && activeProject && (
-          <button
-            type="button"
-            data-testid="status-bar-command-palette-btn"
-            onClick={onOpenCommandPalette}
-            dir="ltr"
-            className="hidden md:inline-flex items-center gap-1 h-[18px] px-1.5 rounded-none text-[10px] font-mono text-ink-muted hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
-          >
-            <span>Ctrl+K</span>
-          </button>
+            <span className="w-px h-3 bg-white/[0.1] mx-1 shrink-0" aria-hidden="true" />
+          </>
         )}
 
         {onOpenWorkflowGuide && (
@@ -326,10 +311,10 @@ export function StudioStatusBar({
             onClick={onOpenWorkflowGuide}
             title={tr('Font Design Workflow Guide', 'دليل مسار تصميم الخط')}
             aria-label={tr('Font Design Workflow Guide', 'دليل مسار تصميم الخط')}
-            className="inline-flex items-center gap-1 h-[18px] px-1.5 rounded-none text-[10px] text-ink-muted hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 h-[20px] px-1.5 rounded-none text-[10.5px] text-ink-muted hover:text-ink-bright hover:bg-white/[0.06] transition-colors cursor-pointer"
           >
-            <Compass weight="regular" className="w-2.5 h-2.5 text-accent-soft" />
-            <span className="hidden lg:inline">{tr('Guide', 'دليل المسار')}</span>
+            <Compass weight="regular" className="w-3 h-3 text-accent-soft shrink-0" />
+            <span className="hidden lg:inline">{tr('Guide', 'الدليل')}</span>
           </button>
         )}
 
@@ -340,10 +325,10 @@ export function StudioStatusBar({
             onClick={onOpenPreferences}
             title={tr('Studio Preferences (Ctrl+,)', 'تفضيلات التطبيق العامة (Ctrl+,)')}
             aria-label={tr('Studio Preferences', 'تفضيلات التطبيق العامة')}
-            className="inline-flex items-center gap-1 h-[18px] px-1.5 rounded-none text-[10px] text-ink-muted hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 h-[20px] px-1.5 rounded-none text-[10.5px] text-ink-muted hover:text-ink-bright hover:bg-white/[0.06] transition-colors cursor-pointer"
           >
-            <SlidersHorizontal weight="regular" className="w-2.5 h-2.5 text-ink-subtle" />
-            <span className="hidden lg:inline">{tr('Preferences', 'التفضيلات')}</span>
+            <SlidersHorizontal weight="regular" className="w-3 h-3 text-ink-subtle shrink-0" />
+            <span className="hidden xl:inline">{tr('Preferences', 'التفضيلات')}</span>
           </button>
         )}
 
@@ -355,43 +340,44 @@ export function StudioStatusBar({
             title={tr('Keyboard Shortcuts (?)', 'اختصارات لوحة المفاتيح (?)')}
             aria-label={tr('Keyboard Shortcuts', 'اختصارات لوحة المفاتيح')}
             dir="ltr"
-            className="inline-flex items-center gap-1 h-[18px] px-1.5 rounded-none text-[10px] font-mono text-ink-muted hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 h-[20px] px-1.5 rounded-none text-[10.5px] font-mono text-ink-muted hover:text-ink-bright hover:bg-white/[0.06] transition-colors cursor-pointer"
           >
-            <Keyboard weight="regular" className="w-2.5 h-2.5 text-ink-subtle" />
+            <Keyboard weight="regular" className="w-3 h-3 text-ink-subtle shrink-0" />
             <span>?</span>
           </button>
         )}
 
-        {desktopUpdateVersion && onOpenDesktopUpdate && (
+        {(onOpenAbout || (desktopUpdateVersion && onOpenDesktopUpdate)) && (
           <button
             type="button"
-            data-testid="status-bar-desktop-update-btn"
-            onClick={onOpenDesktopUpdate}
-            title={tr(
-              `Desktop update v${desktopUpdateVersion} is ready`,
-              `يتوفر تحديث سطح المكتب v${desktopUpdateVersion}`,
-            )}
-            className="inline-flex items-center gap-1 h-[18px] px-1.5 rounded-none bg-accent-surface border border-accent-border text-accent-soft text-[10px] font-medium hover:brightness-110 transition-all cursor-pointer"
+            data-testid={desktopUpdateVersion ? 'status-bar-desktop-update-btn' : 'status-bar-version-btn'}
+            onClick={() => {
+              if (desktopUpdateVersion && onOpenDesktopUpdate) {
+                onOpenDesktopUpdate();
+              } else {
+                onOpenAbout?.();
+              }
+            }}
+            title={
+              desktopUpdateVersion
+                ? tr(`Install update v${desktopUpdateVersion}`, `تثبيت التحديث v${desktopUpdateVersion}`)
+                : tr('About MAHARIF & Release Notes', 'حول محارف وملاحظات الإصدار')
+            }
+            dir="ltr"
+            className={`hidden sm:inline-flex items-center gap-1 h-[20px] px-1.5 rounded-none text-[10.5px] font-mono tabular-nums transition-colors cursor-pointer ${
+              desktopUpdateVersion
+                ? 'text-accent-soft hover:bg-accent-primary/15 font-medium'
+                : 'text-ink-subtle hover:text-ink-primary hover:bg-white/[0.06]'
+            }`}
           >
-            <DownloadSimple weight="bold" className="w-2.5 h-2.5 shrink-0" />
+            {desktopUpdateVersion && <ArrowUp weight="bold" className="w-2.5 h-2.5 shrink-0" />}
             <span>
               {desktopUpdateDownloading
-                ? tr('Updating…', 'جارٍ التحديث…')
-                : tr(`Update v${desktopUpdateVersion}`, `تحديث v${desktopUpdateVersion}`)}
+                ? tr('Updating…', 'تحديث…')
+                : desktopUpdateVersion
+                  ? `v${desktopUpdateVersion}`
+                  : APP_RELEASE_INFO.releaseTag}
             </span>
-          </button>
-        )}
-
-        {onOpenAbout && (
-          <button
-            type="button"
-            data-testid="status-bar-version-btn"
-            onClick={onOpenAbout}
-            title={tr('About MAHARIF & Release Notes', 'حول محارف وملاحظات الإصدار')}
-            dir="ltr"
-            className="hidden sm:inline-flex items-center h-[18px] px-1.5 rounded-none text-[10px] font-mono tabular-nums text-ink-subtle hover:text-ink-primary hover:bg-white/[0.06] transition-colors cursor-pointer"
-          >
-            {APP_RELEASE_INFO.releaseTag}
           </button>
         )}
       </div>

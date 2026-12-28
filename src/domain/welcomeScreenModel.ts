@@ -41,6 +41,16 @@ export interface ReleaseNoteItem {
 
 export const APP_RELEASE_NOTES: readonly ReleaseNoteItem[] = [
   {
+    id: 'maharif-v1-1-0-ui-simplification-and-visual-craft',
+    tag: 'v1.1.0',
+    titleEn: 'UI Simplification, Focus Mode, Upgraded Library & Unified Dialog Craft',
+    titleAr: 'تبسيط الواجهة، وضع التركيز، ترقية المشاريع والمخزون، وتوحيد النوافذ والتباين',
+    summaryEn:
+      'Streamlined top header and bottom status bar; smart contextual inspector with 4-group tool dock and Tab Focus Mode; architectural project cards with live specimens and overflow menus; instant-contrast Glyph Inventory with flat quick filters; and unified StudioModal chrome with WCAG AA contrast and balanced Cairo/JetBrains Mono typography.',
+    summaryAr:
+      'تبسيط الهيدر وشريط الحالة، لوحة خصائص سياقية ذكية مع 4 مجموعات أدوات ووضع التركيز (Tab)، بطاقات مشاريع أنظف بعينات حيّة وقائمة إجراءات منظّمة، مخزون حروف بتباين فوري وفلترة سريعة مسطّحة، وتوحيد شامل للنوافذ الحوارية وتباين WCAG AA وتوازن خط Cairo مع الأرقام.',
+  },
+  {
     id: 'maharif-v1-0-1-brand-icon-and-updates-ui',
     tag: 'v1.0.1',
     titleEn: 'New MAHARIF App Icon, Orange Logo Reload & Header Changelog',

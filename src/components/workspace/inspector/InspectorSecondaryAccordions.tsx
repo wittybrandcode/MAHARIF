@@ -65,6 +65,9 @@ interface InspectorSecondaryAccordionsProps {
       | { kind: 'slant'; angleDeg: number },
   ) => void;
   onDuplicateSelection: () => void;
+  showGeometry?: boolean;
+  showWinding?: boolean;
+  showAsset?: boolean;
 }
 
 export function InspectorSecondaryAccordions({
@@ -91,6 +94,9 @@ export function InspectorSecondaryAccordions({
   onSetConfirmRemove,
   onGeometryTransform,
   onDuplicateSelection,
+  showGeometry = true,
+  showWinding = true,
+  showAsset = true,
 }: InspectorSecondaryAccordionsProps) {
   const { locale, tr } = useUiLocale();
   const [rotateDegInput, setRotateDegInput] = useState('15');
@@ -98,7 +104,7 @@ export function InspectorSecondaryAccordions({
 
   return (
     <>
-      {glyph.asset && (
+      {showGeometry && glyph.asset && (
         <details
           data-testid="inspector-accordion-geometry"
           className="pt-3 border-t border-line-default group"
@@ -236,7 +242,7 @@ export function InspectorSecondaryAccordions({
         </details>
       )}
 
-      {windingReport && (
+      {showWinding && windingReport && (
         <details
           data-testid="inspector-accordion-winding"
           className="pt-3 border-t border-line-default group"
@@ -542,6 +548,7 @@ export function InspectorSecondaryAccordions({
         </details>
       )}
 
+      {showAsset && (
       <details
         data-testid="inspector-accordion-asset"
         open={confirmRemove || undefined}
@@ -691,6 +698,7 @@ export function InspectorSecondaryAccordions({
           )}
         </div>
       </details>
+      )}
     </>
   );
 }

@@ -9,7 +9,6 @@ import {
   PenNib,
   SlidersHorizontal,
   Translate,
-  X,
 } from '@phosphor-icons/react';
 import {
   AUTOSAVE_DEBOUNCE_OPTIONS,
@@ -157,46 +156,27 @@ export function StudioPreferencesModal({
       onClose={onClose}
       initialFocusRef={firstTabRef}
       dir={isRtl ? 'rtl' : 'ltr'}
-      ariaLabelledBy="studio-preferences-title"
-      testId="studio-preferences-modal"
-      overlayClassName="bg-black/75"
-      panelClassName="max-w-[900px] h-[min(680px,88vh)] bg-surface-panel border-line-strong rounded-none shadow-2xl text-ink-primary"
-      header={
-        <div className="px-5 py-3 bg-surface-raised border-b border-line-default flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <SlidersHorizontal weight="duotone" className="w-4 h-4 text-accent-primary shrink-0" />
-            <h2
-              id="studio-preferences-title"
-              className="text-sm font-bold text-ink-bright truncate"
-            >
-              {tr('Studio Preferences', 'تفضيلات التطبيق العامة')}
-            </h2>
-            <span
-              dir="ltr"
-              className="px-1.5 py-0.5 text-[10px] font-mono bg-surface-base border border-line-default text-accent-primary shrink-0"
-            >
-              Ctrl+,
-            </span>
-          </div>
-
-          <button
-            type="button"
-            data-testid="preferences-modal-close-btn"
-            onClick={onClose}
-            aria-label={tr('Close studio preferences', 'إغلاق تفضيلات التطبيق')}
-            className="w-7 h-7 flex items-center justify-center studio-btn cursor-pointer shrink-0"
-          >
-            <X weight="bold" className="w-3.5 h-3.5" />
-          </button>
-        </div>
+      titleId="studio-preferences-title"
+      title={tr('Studio Preferences', 'تفضيلات التطبيق العامة')}
+      icon={<SlidersHorizontal weight="duotone" className="w-4 h-4" />}
+      headerActions={
+        <span
+          dir="ltr"
+          className="px-1.5 py-0.5 text-[10px] font-mono bg-surface-base border border-white/[0.08] text-accent-soft shrink-0"
+        >
+          Ctrl+,
+        </span>
       }
-      footerClassName="bg-surface-base border-t border-line-default py-2.5"
+      closeLabel={tr('Close studio preferences', 'إغلاق تفضيلات التطبيق')}
+      closeButtonTestId="preferences-modal-close-btn"
+      testId="studio-preferences-modal"
+      panelClassName="max-w-[900px] h-[min(680px,88vh)]"
       footer={
         <>
           <div className="flex items-center gap-2">
             {confirmResetAll ? (
               <>
-                <span className="text-[11px] text-status-warn-soft font-medium">
+                <span className="text-[11.5px] text-status-warn-soft font-medium">
                   {tr('Reset all preferences to factory defaults?', 'استعادة جميع التفضيلات للوضع الافتراضي؟')}
                 </span>
                 <button
@@ -206,14 +186,14 @@ export function StudioPreferencesModal({
                     resetAll();
                     setConfirmResetAll(false);
                   }}
-                  className="h-7 px-2.5 text-[11px] bg-status-danger-surface border border-status-danger-border text-status-danger-soft font-semibold cursor-pointer rounded-none"
+                  className="h-8 px-3 text-xs studio-btn-danger font-semibold cursor-pointer rounded-none"
                 >
                   {tr('Confirm Reset', 'تأكيد الاستعادة')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmResetAll(false)}
-                  className="h-7 px-2.5 text-[11px] studio-btn cursor-pointer"
+                  className="h-8 px-3 text-xs studio-btn cursor-pointer"
                 >
                   {t('common.cancel')}
                 </button>
@@ -223,7 +203,7 @@ export function StudioPreferencesModal({
                 type="button"
                 data-testid="prefs-reset-all-btn"
                 onClick={() => setConfirmResetAll(true)}
-                className="h-7 px-2.5 inline-flex items-center gap-1.5 text-[11px] studio-btn text-ink-secondary hover:text-ink-bright cursor-pointer"
+                className="h-8 px-3 inline-flex items-center gap-1.5 text-xs studio-btn text-ink-secondary hover:text-ink-bright cursor-pointer"
               >
                 <ArrowCounterClockwise weight="bold" className="w-3.5 h-3.5" />
                 <span>{tr('Reset All Defaults', 'استعادة الافتراضي الكامل')}</span>
@@ -231,15 +211,15 @@ export function StudioPreferencesModal({
             )}
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <span className="hidden sm:inline text-[11px] text-ink-muted">
+          <div className="flex items-center gap-3">
+            <span className="hidden sm:inline text-[11.5px] text-ink-muted">
               {tr('Changes apply immediately and persist locally.', 'تُطبّق التغييرات فوراً وتُحفظ محلياً.')}
             </span>
             <button
               type="button"
               data-testid="prefs-done-btn"
               onClick={onClose}
-              className="h-7 px-3.5 text-xs studio-btn-primary cursor-pointer"
+              className="h-8 px-4 text-xs studio-btn-primary cursor-pointer"
             >
               {tr('Done', 'تم')}
             </button>

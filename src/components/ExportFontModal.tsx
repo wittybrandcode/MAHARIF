@@ -6,7 +6,6 @@ import {
   FileArchive,
   Package,
   SlidersHorizontal,
-  X,
 } from '@phosphor-icons/react';
 import {
   getCachedCompiledLocalFormats,
@@ -150,38 +149,50 @@ export function ExportFontModal({
       onClose={onClose}
       dismissible={!buildingLocalFont && !buildingVariableFont}
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
-      ariaLabelledBy="export-modal-title"
+      titleId="export-modal-title"
+      title={tr('Export Font & Packages', 'تصدير الخط وحزم المشروع')}
+      subtitle={
+        <span className="font-mono tabular-nums">
+          {project.metadata.familyName} {project.metadata.styleName} ·{' '}
+          <span dir="ltr">v{project.metadata.version}</span> ·{' '}
+          <span dir="ltr" className="text-ink-secondary">
+            {overview.outlinedCount}/{overview.totalCount}
+          </span>{' '}
+          {tr('glyphs drawn', 'حرف مرسوم')}
+        </span>
+      }
+      closeLabel={tr('Close export dialog', 'إغلاق نافذة التصدير')}
       testId="export-font-modal"
-      overlayClassName="bg-black/72 backdrop-blur-[2px]"
-      panelClassName="max-w-[660px] bg-surface-panel border-white/[0.11] rounded-none shadow-[0_24px_64px_rgba(0,0,0,0.62)] max-h-[90vh]"
-      header={
-        <div className="px-5 py-4 bg-surface-well border-b border-white/[0.07] flex items-start justify-between gap-4 shrink-0">
-          <div className="min-w-0">
-            <h2
-              id="export-modal-title"
-              className="text-[15px] font-semibold tracking-[-0.015em] text-ink-bright"
-            >
-              {tr('Export Font & Packages', 'تصدير الخط وحزم المشروع')}
-            </h2>
-            <p className="text-[11.5px] text-ink-subtle mt-1 font-mono tabular-nums">
-              {project.metadata.familyName} {project.metadata.styleName} ·{' '}
-              <span dir="ltr">v{project.metadata.version}</span> ·{' '}
-              <span dir="ltr" className="text-ink-secondary">
-                {overview.outlinedCount}/{overview.totalCount}
-              </span>{' '}
-              {tr('glyphs drawn', 'حرف مرسوم')}
-            </p>
-          </div>
+      panelClassName="max-w-[660px]"
+      footer={
+        <>
+          <button
+            type="button"
+            data-testid="export-modal-open-build-btn"
+            onClick={() => {
+              onClose();
+              onOpenBuildWorkspace();
+            }}
+            className="studio-btn-elevated h-8 px-3 inline-flex items-center gap-1.5 text-xs font-medium rounded-none transition-colors cursor-pointer"
+          >
+            <SlidersHorizontal weight="bold" className="w-3.5 h-3.5 text-ink-secondary" />
+            <span>
+              {tr(
+                'Open Advanced Build, Validation & HarfBuzz Inspector',
+                'فتح شاشة البناء المتقدم والفحص ومعاينة HarfBuzz',
+              )}
+            </span>
+            <ArrowRight weight="bold" className={`w-3.5 h-3.5 ${locale === 'ar' ? 'rotate-180' : ''}`} />
+          </button>
+
           <button
             type="button"
             onClick={onClose}
-            disabled={buildingLocalFont || buildingVariableFont}
-            aria-label={tr('Close export dialog', 'إغلاق نافذة التصدير')}
-            className="studio-btn p-1.5 rounded-none transition-colors cursor-pointer shrink-0 disabled:opacity-40"
+            className="studio-btn-primary h-8 px-4 text-xs rounded-none transition-colors cursor-pointer"
           >
-            <X weight="bold" className="w-4 h-4" />
+            {tr('Done', 'تم')}
           </button>
-        </div>
+        </>
       }
     >
         {(buildingLocalFont || buildingVariableFont) && (
@@ -600,36 +611,6 @@ export function ExportFontModal({
               />
             </label>
           </div>
-        </div>
-
-        {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-white/[0.07] bg-surface-well flex flex-wrap items-center justify-between gap-3">
-          <button
-            type="button"
-            data-testid="export-modal-open-build-btn"
-            onClick={() => {
-              onClose();
-              onOpenBuildWorkspace();
-            }}
-            className="studio-btn-elevated h-8 px-3 inline-flex items-center gap-1.5 text-xs font-medium rounded-none transition-colors cursor-pointer"
-          >
-            <SlidersHorizontal weight="bold" className="w-3.5 h-3.5 text-ink-secondary" />
-            <span>
-              {tr(
-                'Open Advanced Build, Validation & HarfBuzz Inspector',
-                'فتح شاشة البناء المتقدم والفحص ومعاينة HarfBuzz',
-              )}
-            </span>
-            <ArrowRight weight="bold" className={`w-3.5 h-3.5 ${locale === 'ar' ? 'rotate-180' : ''}`} />
-          </button>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="studio-btn h-8 px-3.5 text-xs font-medium rounded-none transition-colors cursor-pointer"
-          >
-            {tr('Done', 'تم')}
-          </button>
         </div>
     </StudioModal>
   );

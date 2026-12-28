@@ -5,7 +5,6 @@ import {
   Plus,
   ShieldCheck,
   Trash,
-  X,
 } from '@phosphor-icons/react';
 import type { FontProject, ProjectSnapshot } from '../domain/types';
 import { useUiLocale } from '../i18n/uiLocale';
@@ -89,37 +88,33 @@ export function ProjectSnapshotsModal({
       onClose={onClose}
       size="lg"
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
-      ariaLabelledBy="snapshots-modal-title"
+      titleId="snapshots-modal-title"
+      title={tr('Snapshots', 'نقاط الاسترجاع')}
+      subtitle={
+        <span dir="ltr" className="font-mono">
+          {project.metadata.familyName} {project.metadata.styleName}
+        </span>
+      }
+      icon={<ClockCounterClockwise weight="regular" className="w-4 h-4" />}
+      closeLabel={tr('Close snapshots modal', 'إغلاق نافذة نقاط الاسترجاع')}
       testId="project-snapshots-modal"
-      overlayClassName="bg-black/72 backdrop-blur-[2px]"
-      panelClassName="max-w-2xl bg-surface-panel border-white/[0.11] rounded-none shadow-[0_24px_64px_rgba(0,0,0,0.62)] max-h-[85vh]"
-      header={
-        <div className="flex items-center justify-between px-5 py-3.5 bg-surface-well border-b border-white/[0.07] shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <ClockCounterClockwise weight="regular" className="w-4 h-4 text-ink-secondary shrink-0" />
-            <div className="min-w-0">
-              <h2
-                id="snapshots-modal-title"
-                className="text-sm font-semibold text-ink-primary truncate"
-              >
-                {tr('Snapshots', 'نقاط الاسترجاع')}
-              </h2>
-              <p className="text-[11px] text-ink-muted font-mono truncate">
-                {project.metadata.familyName} {project.metadata.styleName}
-              </p>
-            </div>
-          </div>
-          <StudioTooltip label={tr('Close', 'إغلاق')} side={locale === 'ar' ? 'right' : 'left'}>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={tr('Close snapshots modal', 'إغلاق نافذة نقاط الاسترجاع')}
-              className="studio-btn p-1.5 cursor-pointer"
-            >
-              <X weight="bold" className="w-3.5 h-3.5" />
-            </button>
-          </StudioTooltip>
-        </div>
+      panelClassName="max-w-2xl max-h-[85vh]"
+      footer={
+        <>
+          <span className="text-[11.5px] text-ink-muted">
+            {tr(
+              'Up to 10 restore points are saved locally per project.',
+              'تُحفظ حتى 10 نقاط استرجاع محلياً لكل مشروع.',
+            )}
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-8 px-4 text-xs studio-btn-primary rounded-none cursor-pointer"
+          >
+            {tr('Done', 'تم')}
+          </button>
+        </>
       }
     >
 

@@ -7,7 +7,7 @@ import {
   type ChangeEvent,
   type DragEvent,
 } from 'react';
-import { Code, TextT, Translate, UploadSimple, WarningCircle, X } from '@phosphor-icons/react';
+import { Code, TextT, Translate, UploadSimple, WarningCircle } from '@phosphor-icons/react';
 import {
   buildProjectFromFontInspection,
   type FontBinaryInspection,
@@ -25,7 +25,6 @@ import {
   inspectFontBinaryInWorker,
   isAbortError,
 } from '../services/fontCompilerWorkerClient';
-import { StudioTooltip } from './StudioTooltip';
 import { FontImportSummaryStep } from './modals/FontImportSummaryStep';
 import { StudioCheckbox } from './ui/StudioCheckbox';
 import { StudioProgressBar } from './ui/StudioProgressBar';
@@ -338,34 +337,50 @@ export function FontImportModal({
       dismissible={!isCreating}
       size="xl"
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
-      ariaLabelledBy="font-import-modal-title"
+      titleId="font-import-modal-title"
+      title={tr(
+        'Import Font (.OTF / .TTF / .WOFF2 / .UFO.ZIP)',
+        'استيراد خط (.OTF / .TTF / .WOFF2 / .UFO.ZIP)',
+      )}
+      icon={<TextT weight="bold" className="w-4 h-4" />}
+      closeLabel={tr('Close font import dialog', 'إغلاق نافذة استيراد الخط')}
       testId="font-import-modal"
-      overlayClassName="bg-black/75 overflow-y-auto"
-      panelClassName="max-w-4xl bg-surface-raised border-line-strong rounded-none shadow-2xl my-auto max-h-[90vh]"
-      header={
-        <div className="px-6 py-3.5 bg-surface-hover border-b border-line-default flex items-center justify-between gap-4 shrink-0">
-          <h2 id="font-import-modal-title" className="text-sm font-semibold text-ink-primary">
-            {tr(
-              'Import Font (.OTF / .TTF / .WOFF2 / .UFO.ZIP)',
-              'استيراد خط (.OTF / .TTF / .WOFF2 / .UFO.ZIP)',
-            )}
-          </h2>
-          <StudioTooltip label={tr('Close', 'إغلاق')} side={locale === 'ar' ? 'right' : 'left'}>
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isCreating}
-              aria-label={tr('Close font import dialog', 'إغلاق نافذة استيراد الخط')}
-              className="studio-btn p-1.5 rounded-none cursor-pointer disabled:opacity-40"
-            >
-              <X weight="fill" className="w-4 h-4" />
-            </button>
-          </StudioTooltip>
+      overlayClassName="overflow-y-auto"
+      panelClassName="max-w-4xl my-auto"
+      footerClassName="justify-end"
+      footer={
+        <div className="flex items-center justify-end gap-2.5 w-full">
+          <button
+            type="button"
+            onClick={onClose}
+            className="studio-btn h-8 px-3.5 text-xs font-medium rounded-none transition-colors cursor-pointer"
+          >
+            {tr('Cancel', 'إلغاء')}
+          </button>
+          <button
+            type="button"
+            disabled={
+              isParsing ||
+              isCreating ||
+              (modalMode === 'merge_latin' ? !selectedFileMeta : !inspection?.ok && !ufoImport)
+            }
+            onClick={() => void handleCreate()}
+            data-testid="font-import-accept"
+            className="studio-btn-primary h-8 px-4 text-xs disabled:opacity-40 disabled:pointer-events-none rounded-none transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {modalMode === 'merge_latin'
+              ? isCreating
+                ? tr('Merging…', 'جارٍ الدمج…')
+                : tr('Merge Latin & Digits', 'دمج الحروف والأرقام')
+              : isCreating
+                ? tr('Creating…', 'جارٍ الإنشاء…')
+                : tr('Create Project', 'إنشاء المشروع')}
+          </button>
         </div>
       }
     >
 
-        <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-5 bg-surface-panel">
+        <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-5 bg-surface-base">
           {canMergeLatin && activeProject && (
             <div
               data-testid="font-import-mode-tabs"
@@ -673,35 +688,6 @@ export function FontImportModal({
               />
             )
           )}
-        </div>
-
-        <div className="px-6 py-3.5 border-t border-line-default bg-surface-hover flex items-center justify-end gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={onClose}
-            className="studio-btn px-3.5 py-1.5 text-xs font-medium rounded-none transition-colors cursor-pointer"
-          >
-            {tr('Cancel', 'إلغاء')}
-          </button>
-          <button
-            type="button"
-            disabled={
-              isParsing ||
-              isCreating ||
-              (modalMode === 'merge_latin' ? !selectedFileMeta : !inspection?.ok && !ufoImport)
-            }
-            onClick={() => void handleCreate()}
-            data-testid="font-import-accept"
-            className="studio-btn-primary px-4 py-1.5 text-xs disabled:opacity-40 disabled:pointer-events-none rounded-none transition-colors cursor-pointer whitespace-nowrap"
-          >
-            {modalMode === 'merge_latin'
-              ? isCreating
-                ? tr('Merging…', 'جارٍ الدمج…')
-                : tr('Merge Latin & Digits', 'دمج الحروف والأرقام')
-              : isCreating
-                ? tr('Creating…', 'جارٍ الإنشاء…')
-                : tr('Create Project', 'إنشاء المشروع')}
-          </button>
         </div>
     </StudioModal>
   );

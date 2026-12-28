@@ -264,11 +264,11 @@ export function GlyphTabBar({
     <div
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
       data-testid="glyph-tab-bar"
-      className="h-[28px] shrink-0 bg-surface-base border-b border-white/[0.07] flex items-stretch select-none relative z-20"
+      className="h-[30px] shrink-0 bg-surface-base border-b border-white/[0.08] flex items-stretch select-none relative z-20"
     >
       {/* Active Glyph Stepper, Picker Badge & Unicode Identity */}
       {activeGlyph && (
-        <div className="shrink-0 flex items-center gap-2 px-2 border-e border-white/[0.07] bg-surface-well">
+        <div className="shrink-0 flex items-center gap-2 px-2.5 border-e border-white/[0.08] bg-surface-well">
           <div
             dir="ltr"
             className="h-[22px] flex items-center bg-surface-input border border-white/[0.08] rounded-none overflow-hidden shrink-0"

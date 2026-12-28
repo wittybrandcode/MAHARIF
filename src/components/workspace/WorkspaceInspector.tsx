@@ -10,6 +10,8 @@ import type { EditableGlyphGraph, EditableNode, NodeType } from '../../domain/no
 import type { GlyphWindingReport } from '../../domain/pathGeometry';
 import type {
   BooleanOperationKind,
+  CalligraphicNibSettings,
+  CalligraphicPresetId,
   CurveDiagnosticsReport,
 } from '../../domain/proVectorTools';
 import type {
@@ -64,6 +66,7 @@ interface WorkspaceInspectorProps {
   pixelsPerUnit?: number;
   editableGraph: EditableGlyphGraph | null;
   selectedNodeIds: string[];
+  selectedObjectIds: string[];
   transformedBounds: BoundingBox | null;
   confirmRemove: boolean;
   selectedAnchorId: string | null;
@@ -77,8 +80,16 @@ interface WorkspaceInspectorProps {
   allGuides: Guide[];
   newGuideDraft: GuideDraft;
   windingReport: GlyphWindingReport | null;
+  calligraphySettings: CalligraphicNibSettings;
+  onSetCalligraphySettings: (patch: Partial<CalligraphicNibSettings>) => void;
+  onApplyCalligraphyPreset: (presetId: CalligraphicPresetId) => void;
+  penDrawMode: 'contour' | 'live_spine';
+  onSetPenDrawMode: (mode: 'contour' | 'live_spine') => void;
+  penSpineBaseWidth: number;
+  onSetPenSpineBaseWidth: (width: number) => void;
   onSetInspectorTab: (tab: InspectorTab) => void;
   onConvertNodesType: (targetType?: NodeType) => void;
+  onBalanceHandles?: () => void;
   onDeleteSelectedNodes: () => void;
   onAlignSelectedNodes: (axis: 'x' | 'y') => void;
   onUpdateSelectedNodeCoord: (axis: 'x' | 'y', raw: string) => void;
@@ -463,12 +474,22 @@ export function WorkspaceInspector(props: WorkspaceInspectorProps) {
             editableGraph={editableGraph}
             isNodeEditingMode={isNodeEditingMode}
             selectedNodeIds={selectedNodeIds}
+            selectedObjectIds={props.selectedObjectIds}
             totalNodesCount={totalNodesCount}
             singleSelectedNode={singleSelectedNode}
             transformedBounds={transformedBounds}
             confirmRemove={confirmRemove}
             windingReport={windingReport}
+            calligraphySettings={props.calligraphySettings}
+            onSetCalligraphySettings={props.onSetCalligraphySettings}
+            onApplyCalligraphyPreset={props.onApplyCalligraphyPreset}
+            penDrawMode={props.penDrawMode}
+            onSetPenDrawMode={props.onSetPenDrawMode}
+            penSpineBaseWidth={props.penSpineBaseWidth}
+            onSetPenSpineBaseWidth={props.onSetPenSpineBaseWidth}
+            onOpenAnchorsTab={() => onSetInspectorTab('anchors')}
             onConvertNodesType={props.onConvertNodesType}
+            onBalanceHandles={props.onBalanceHandles}
             onDeleteSelectedNodes={props.onDeleteSelectedNodes}
             onAlignSelectedNodes={props.onAlignSelectedNodes}
             onUpdateSelectedNodeCoord={props.onUpdateSelectedNodeCoord}

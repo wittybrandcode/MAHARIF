@@ -6,12 +6,14 @@ import {
 } from '../domain/bridge/clipboardSvgParser';
 import { isTypingTarget } from '../domain/domUtils';
 import { suggestContextWordForGlyph } from '../domain/pathGeometry';
+import { shouldToggleFocusModeOnTab } from '../domain/workspaceContextModel';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useUiLocale } from '../i18n/uiLocale';
 import { useStudioStatus } from '../state/StudioStatusContext';
 import { SplitPaneContainer } from './ui/SplitPaneContainer';
 import { useWorkspaceInteraction } from './workspace/useWorkspaceInteraction';
 import { WorkspaceCanvas } from './workspace/WorkspaceCanvas';
+import { WorkspaceFocusHud } from './workspace/WorkspaceFocusHud';
 import { WorkspaceInspector } from './workspace/WorkspaceInspector';
 import { WorkspaceLiveWordStrip } from './workspace/WorkspaceLiveWordStrip';
 import { WorkspaceTopRulerRow, WorkspaceVerticalRuler } from './workspace/WorkspaceRulers';
@@ -43,6 +45,7 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
   const isDesktopLg = useMediaQuery('(min-width: 1024px)');
   const [inspectorDrawerOpen, setInspectorDrawerOpen] = useState(false);
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
   const [liveWordCollapsed, setLiveWordCollapsed] = useState(false);
   const [liveWordMode, setLiveWordMode] = useState<'auto' | 'custom'>('auto');
   const [liveWordCustomText, setLiveWordCustomText] = useState('');
@@ -60,26 +63,44 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
     showMasterOverlay,
   );
 
-  // Desktop focus shortcuts: Ctrl/Cmd+\ toggles docked inspector; Tab toggles Zen focus mode
-  // (in Nodes mode with an editable outline, Tab/Shift+Tab is reserved for cycling vector nodes)
-  const isNodeCyclingActive = ws.effectiveTool === 'nodes' && Boolean(ws.glyph?.asset);
+  // Desktop focus shortcuts: Ctrl/Cmd+\ toggles docked inspector; Tab toggles true Focus / Zen Mode
+  // (in Nodes mode with an editable outline, Tab/Shift+Tab remains reserved for cycling vector nodes)
+  const hasOutlineAsset = Boolean(ws.glyph?.asset);
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isTypingTarget(e.target)) return;
+      const typing = isTypingTarget(e.target);
+      if (typing) return;
       if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === '\\' || e.code === 'Backslash')) {
         e.preventDefault();
-        setInspectorCollapsed((prev) => !prev);
+        setFocusMode((wasFocused) => {
+          if (wasFocused) {
+            setInspectorCollapsed(false);
+            return false;
+          }
+          setInspectorCollapsed((prev) => !prev);
+          return false;
+        });
         return;
       }
-      if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.key === 'Tab') {
-        if (isNodeCyclingActive) return;
+      if (
+        shouldToggleFocusModeOnTab({
+          key: e.key,
+          ctrlKey: e.ctrlKey,
+          metaKey: e.metaKey,
+          altKey: e.altKey,
+          shiftKey: e.shiftKey,
+          isTyping: typing,
+          effectiveTool: ws.effectiveTool,
+          hasOutlineAsset,
+        })
+      ) {
         e.preventDefault();
-        setInspectorCollapsed((prev) => !prev);
+        setFocusMode((prev) => !prev);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isNodeCyclingActive]);
+  }, [hasOutlineAsset, ws.effectiveTool]);
 
   // B5: Instant Clipboard SVG Paste (Ctrl+V / Cmd+V) directly from Adobe Illustrator or Figma
   const activeGlyphForPaste = ws.glyph;
@@ -271,7 +292,7 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
 
   const canvasDrawingArea = (
     <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden bg-surface-canvas select-none">
-        {project.variableFont?.enabled && onSelectVariableMaster && onSyncVariableMasters && (
+        {!focusMode && project.variableFont?.enabled && onSelectVariableMaster && onSyncVariableMasters && (
           <MasterSwitcherStrip
             project={project}
             glyph={glyph}
@@ -325,7 +346,14 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
             onOpenContextMenu={ws.openContextMenu}
           />
 
-          <WorkspaceCanvas
+          <div className="relative flex-1 min-w-0 min-h-0 flex overflow-hidden">
+            {focusMode && (
+              <WorkspaceFocusHud
+                effectiveTool={ws.effectiveTool}
+                onExitFocus={() => setFocusMode(false)}
+              />
+            )}
+            <WorkspaceCanvas
             project={project}
             glyph={glyph}
             activeMasterOverlay={activeMasterOverlay}
@@ -480,70 +508,71 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
             onFlipSelectedObjects={ws.handleFlipSelectedObjects}
             onAlignSelectedObjects={ws.handleAlignSelectedObjects}
             onEditSelectedObjectNodes={ws.handleEditSelectedObjectNodes}
+            inspectorDockedOpen={isDesktopLg && !focusMode && !inspectorCollapsed}
           />
+          </div>
         </div>
     </div>
   );
 
   const canvasViewportStack = (
     <div dir={locale === 'ar' ? 'rtl' : 'ltr'} className="flex-1 min-w-0 min-h-0 flex overflow-hidden bg-surface-canvas">
-      <WorkspaceToolDock
-        effectiveTool={ws.effectiveTool}
-        showNodes={ws.showNodes}
-        canUndo={ws.history.past.length > 0}
-        canRedo={ws.history.future.length > 0}
-        onSelectTool={ws.handleSelectTool}
-        onToggleNodes={ws.handleToggleNodeTool}
-        onSelectAnchorTool={() => {
-          ws.handleSelectTool('anchor');
-        }}
-        onUndo={ws.handleUndo}
-        onRedo={ws.handleRedo}
-      />
+      {!focusMode && (
+        <WorkspaceToolDock
+          effectiveTool={ws.effectiveTool}
+          showNodes={ws.showNodes}
+          canUndo={ws.history.past.length > 0}
+          canRedo={ws.history.future.length > 0}
+          onSelectTool={ws.handleSelectTool}
+          onToggleNodes={ws.handleToggleNodeTool}
+          onSelectAnchorTool={() => {
+            ws.handleSelectTool('anchor');
+          }}
+          onUndo={ws.handleUndo}
+          onRedo={ws.handleRedo}
+        />
+      )}
 
       <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
-        {liveWordCollapsed ? (
-          <>
-            {canvasDrawingArea}
+        <SplitPaneContainer
+          testId="workspace-liveword-split"
+          storageKey="maharif-split-workspace-liveword"
+          direction="vertical"
+          defaultPrimarySize={114}
+          minPrimarySize={84}
+          maxPrimarySize={240}
+          primarySide="end"
+          collapsible
+          collapsed={focusMode || liveWordCollapsed}
+          hideDivider={focusMode || liveWordCollapsed}
+          onCollapsedChange={setLiveWordCollapsed}
+          collapseLabel={tr('Resize or collapse live word strip', 'تغيير ارتفاع أو طي شريط الكلمة الحية')}
+          secondary={canvasDrawingArea}
+          primary={
             <WorkspaceLiveWordStrip
               project={project}
               glyph={glyph}
               onSelectGlyph={props.onSelectGlyph}
-              collapsed
-              onToggleCollapsed={() => setLiveWordCollapsed(false)}
+              collapsed={false}
+              onToggleCollapsed={() => setLiveWordCollapsed(true)}
               mode={liveWordMode}
               onModeChange={setLiveWordMode}
               customText={liveWordCustomText}
               onCustomTextChange={setLiveWordCustomText}
             />
-          </>
-        ) : (
-          <SplitPaneContainer
-            testId="workspace-liveword-split"
-            storageKey="maharif-split-workspace-liveword"
-            direction="vertical"
-            defaultPrimarySize={114}
-            minPrimarySize={84}
-            maxPrimarySize={240}
-            primarySide="end"
-            collapsible
-            collapsed={liveWordCollapsed}
-            onCollapsedChange={setLiveWordCollapsed}
-            collapseLabel={tr('Resize or collapse live word strip', 'تغيير ارتفاع أو طي شريط الكلمة الحية')}
-            secondary={canvasDrawingArea}
-            primary={
-              <WorkspaceLiveWordStrip
-                project={project}
-                glyph={glyph}
-                onSelectGlyph={props.onSelectGlyph}
-                collapsed={false}
-                onToggleCollapsed={() => setLiveWordCollapsed(true)}
-                mode={liveWordMode}
-                onModeChange={setLiveWordMode}
-                customText={liveWordCustomText}
-                onCustomTextChange={setLiveWordCustomText}
-              />
-            }
+          }
+        />
+        {!focusMode && liveWordCollapsed && (
+          <WorkspaceLiveWordStrip
+            project={project}
+            glyph={glyph}
+            onSelectGlyph={props.onSelectGlyph}
+            collapsed
+            onToggleCollapsed={() => setLiveWordCollapsed(false)}
+            mode={liveWordMode}
+            onModeChange={setLiveWordMode}
+            customText={liveWordCustomText}
+            onCustomTextChange={setLiveWordCustomText}
           />
         )}
       </div>
@@ -560,6 +589,14 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
       effectiveTool={ws.effectiveTool}
       editableGraph={ws.editableGraph}
       selectedNodeIds={ws.selectedNodeIds}
+      selectedObjectIds={ws.selectedObjectIds}
+      calligraphySettings={ws.calligraphySettings}
+      onSetCalligraphySettings={ws.setCalligraphySettings}
+      onApplyCalligraphyPreset={ws.applyCalligraphyPreset}
+      penDrawMode={ws.penDrawMode}
+      onSetPenDrawMode={ws.setPenDrawMode}
+      penSpineBaseWidth={ws.penSpineBaseWidth}
+      onSetPenSpineBaseWidth={ws.setPenSpineBaseWidth}
       transformedBounds={ws.transformedBounds}
       confirmRemove={ws.confirmRemove}
       selectedAnchorId={ws.selectedAnchorId}
@@ -575,6 +612,7 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
       windingReport={ws.windingReport}
       onSetInspectorTab={ws.setInspectorTab}
       onConvertNodesType={ws.handleConvertNodesType}
+      onBalanceHandles={() => ws.handleBalanceHandlesAction()}
       onDeleteSelectedNodes={ws.handleDeleteNodesAction}
       onAlignSelectedNodes={ws.handleAlignSelectedNodesAction}
       onUpdateSelectedNodeCoord={ws.handleUpdateSelectedNodeCoord}
@@ -681,82 +719,90 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
   );
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-      <WorkspaceToolRail
-        glyph={glyph}
-        effectiveTool={ws.effectiveTool}
-        unitsPerEm={project.metrics.unitsPerEm}
-        gridSpacing={project.snapPreferences.gridSpacing}
-        gridSubdivisions={project.snapPreferences.gridSubdivisions}
-        showGrid={project.snapPreferences.showGrid}
-        snapEnabled={project.snapPreferences.enabled}
-        altPressed={ws.altPressed}
-        wireframeMode={ws.wireframeMode}
-        showDimensions={ws.showDimensions}
-        showCrosshair={ws.showCrosshair}
-        showCurvatureComb={ws.showCurvatureComb}
-        showReferenceGhost={ws.showReferenceGhost}
-        showContextPreview={ws.showContextPreview}
-        showMarkCloud={ws.showMarkCloud}
-        contourCount={ws.outlineTopologyStats?.contourCount ?? 0}
-        selectedNodeCount={ws.selectedNodeIds.length}
-        hasWindingIssues={Boolean(ws.windingReport?.hasWindingIssues)}
-        hasOverlapOrSelfIntersection={Boolean(ws.windingReport?.hasOverlapOrSelfIntersection)}
-        simplifyActive={ws.simplifyActive}
-        expandStrokeActive={ws.expandStrokeActive}
-        penDrawMode={ws.penDrawMode}
-        shapePrimitiveKind={ws.shapePrimitiveKind}
-        activeSpine={
-          ws.fontLiveSpines.find((s) => s.id === ws.selectedSpineId) ??
-          ws.fontLiveSpines[0] ??
-          null
-        }
-        zoomPercent={ws.zoomPercent}
-        inspectorCollapsed={inspectorCollapsed}
-        inspectorDrawerOpen={inspectorDrawerOpen}
-        onToggleGrid={ws.toggleGrid}
-        onApplyGridPreset={ws.applyGridSubdivisionPreset}
-        onToggleSnap={ws.toggleMasterSnap}
-        onToggleWireframe={() => ws.setWireframeMode((prev) => !prev)}
-        onToggleDimensions={() => ws.setShowDimensions((prev) => !prev)}
-        onToggleCrosshair={() => ws.setShowCrosshair((prev) => !prev)}
-        onToggleCurvatureComb={() => ws.setShowCurvatureComb((prev) => !prev)}
-        onToggleReferenceGhost={() => ws.setShowReferenceGhost((prev) => !prev)}
-        onToggleContextPreview={() => ws.setShowContextPreview((prev) => !prev)}
-        onToggleMarkCloud={() => ws.setShowMarkCloud((prev) => !prev)}
-        onGeometryTransform={ws.handleGeometryTransform}
-        onDuplicateSelection={ws.handleDuplicateSelection}
-        onAlignOutline={ws.handleAlignOutline}
-        onBooleanOp={ws.handleBooleanOp}
-        onReverseContour={ws.handleReverseContour}
-        onAutoFixWinding={ws.handleAutoFixWinding}
-        onAddExtrema={ws.handleAddExtrema}
-        onRoundCoordinates={ws.handleRoundCoordinates}
-        onToggleSimplify={ws.handleToggleSimplify}
-        onToggleExpandStroke={ws.handleToggleExpandStroke}
-        onConvertNodesType={ws.handleConvertNodesType}
-        onAlignSelectedNodes={ws.handleAlignSelectedNodesAction}
-        onBalanceHandles={() => ws.handleBalanceHandlesAction()}
-        onRetractHandles={ws.handleRetractHandles}
-        onDeleteSelectedNodes={ws.handleDeleteNodesAction}
-        onSetPenDrawMode={ws.setPenDrawMode}
-        onSelectShapePrimitiveKind={ws.setShapePrimitiveKind}
-        onUpdateLiveSpine={ws.handleUpdateLiveSpine}
-        onFlipSpineProfile={ws.handleFlipSpineProfile}
-        onContinueLiveSpine={ws.handleContinueLiveSpine}
-        onToggleBackgroundVisible={ws.handleToggleBackgroundVisible}
-        onCopyForegroundToBackground={ws.handleCopyForegroundToBackground}
-        onSwapForegroundAndBackground={ws.handleSwapForegroundAndBackground}
-        onSetGlyphStatus={onSetGlyphStatus}
-        onZoomByFactor={ws.handleZoomByFactor}
-        onFitGlyph={ws.handleFitGlyph}
-        onFitWidth={ws.handleFitWidth}
-        onZoomHundredPercent={ws.handleZoomHundredPercent}
-        onOpenImportModal={(glyphId) => onOpenImportModal(glyphId)}
-        onToggleInspectorCollapsed={() => setInspectorCollapsed((prev) => !prev)}
-        onToggleInspectorDrawer={() => setInspectorDrawerOpen((prev) => !prev)}
-        onGoToInventory={onGoToInventory}
-      />
+    <div
+      data-testid="workspace-root"
+      data-focus-mode={focusMode ? 'true' : 'false'}
+      className="flex-1 min-h-0 flex flex-col overflow-hidden"
+    >
+      {!focusMode && (
+        <WorkspaceToolRail
+          glyph={glyph}
+          effectiveTool={ws.effectiveTool}
+          unitsPerEm={project.metrics.unitsPerEm}
+          gridSpacing={project.snapPreferences.gridSpacing}
+          gridSubdivisions={project.snapPreferences.gridSubdivisions}
+          showGrid={project.snapPreferences.showGrid}
+          snapEnabled={project.snapPreferences.enabled}
+          altPressed={ws.altPressed}
+          wireframeMode={ws.wireframeMode}
+          showDimensions={ws.showDimensions}
+          showCrosshair={ws.showCrosshair}
+          showCurvatureComb={ws.showCurvatureComb}
+          showReferenceGhost={ws.showReferenceGhost}
+          showContextPreview={ws.showContextPreview}
+          showMarkCloud={ws.showMarkCloud}
+          contourCount={ws.outlineTopologyStats?.contourCount ?? 0}
+          selectedNodeCount={ws.selectedNodeIds.length}
+          hasWindingIssues={Boolean(ws.windingReport?.hasWindingIssues)}
+          hasOverlapOrSelfIntersection={Boolean(ws.windingReport?.hasOverlapOrSelfIntersection)}
+          simplifyActive={ws.simplifyActive}
+          expandStrokeActive={ws.expandStrokeActive}
+          penDrawMode={ws.penDrawMode}
+          shapePrimitiveKind={ws.shapePrimitiveKind}
+          activeSpine={
+            ws.fontLiveSpines.find((s) => s.id === ws.selectedSpineId) ??
+            ws.fontLiveSpines[0] ??
+            null
+          }
+          zoomPercent={ws.zoomPercent}
+          focusMode={focusMode}
+          inspectorCollapsed={inspectorCollapsed}
+          inspectorDrawerOpen={inspectorDrawerOpen}
+          onToggleGrid={ws.toggleGrid}
+          onApplyGridPreset={ws.applyGridSubdivisionPreset}
+          onToggleSnap={ws.toggleMasterSnap}
+          onToggleWireframe={() => ws.setWireframeMode((prev) => !prev)}
+          onToggleDimensions={() => ws.setShowDimensions((prev) => !prev)}
+          onToggleCrosshair={() => ws.setShowCrosshair((prev) => !prev)}
+          onToggleCurvatureComb={() => ws.setShowCurvatureComb((prev) => !prev)}
+          onToggleReferenceGhost={() => ws.setShowReferenceGhost((prev) => !prev)}
+          onToggleContextPreview={() => ws.setShowContextPreview((prev) => !prev)}
+          onToggleMarkCloud={() => ws.setShowMarkCloud((prev) => !prev)}
+          onGeometryTransform={ws.handleGeometryTransform}
+          onDuplicateSelection={ws.handleDuplicateSelection}
+          onAlignOutline={ws.handleAlignOutline}
+          onBooleanOp={ws.handleBooleanOp}
+          onReverseContour={ws.handleReverseContour}
+          onAutoFixWinding={ws.handleAutoFixWinding}
+          onAddExtrema={ws.handleAddExtrema}
+          onRoundCoordinates={ws.handleRoundCoordinates}
+          onToggleSimplify={ws.handleToggleSimplify}
+          onToggleExpandStroke={ws.handleToggleExpandStroke}
+          onConvertNodesType={ws.handleConvertNodesType}
+          onAlignSelectedNodes={ws.handleAlignSelectedNodesAction}
+          onBalanceHandles={() => ws.handleBalanceHandlesAction()}
+          onRetractHandles={ws.handleRetractHandles}
+          onDeleteSelectedNodes={ws.handleDeleteNodesAction}
+          onSetPenDrawMode={ws.setPenDrawMode}
+          onSelectShapePrimitiveKind={ws.setShapePrimitiveKind}
+          onUpdateLiveSpine={ws.handleUpdateLiveSpine}
+          onFlipSpineProfile={ws.handleFlipSpineProfile}
+          onContinueLiveSpine={ws.handleContinueLiveSpine}
+          onToggleBackgroundVisible={ws.handleToggleBackgroundVisible}
+          onCopyForegroundToBackground={ws.handleCopyForegroundToBackground}
+          onSwapForegroundAndBackground={ws.handleSwapForegroundAndBackground}
+          onSetGlyphStatus={onSetGlyphStatus}
+          onZoomByFactor={ws.handleZoomByFactor}
+          onFitGlyph={ws.handleFitGlyph}
+          onFitWidth={ws.handleFitWidth}
+          onZoomHundredPercent={ws.handleZoomHundredPercent}
+          onOpenImportModal={(glyphId) => onOpenImportModal(glyphId)}
+          onToggleFocusMode={() => setFocusMode((prev) => !prev)}
+          onToggleInspectorCollapsed={() => setInspectorCollapsed((prev) => !prev)}
+          onToggleInspectorDrawer={() => setInspectorDrawerOpen((prev) => !prev)}
+          onGoToInventory={onGoToInventory}
+        />
+      )}
 
       <div dir={locale === 'ar' ? 'rtl' : 'ltr'} className="flex-1 min-h-0 flex overflow-hidden">
         {isDesktopLg ? (
@@ -769,7 +815,8 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
             maxPrimarySize={440}
             primarySide="end"
             collapsible
-            collapsed={inspectorCollapsed}
+            collapsed={focusMode || inspectorCollapsed}
+            hideDivider={focusMode}
             onCollapsedChange={setInspectorCollapsed}
             collapseLabel={tr('Resize or collapse inspector', 'تغيير عرض أو طي المفتش')}
             dir={locale === 'ar' ? 'rtl' : 'ltr'}
@@ -780,7 +827,7 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
           canvasViewportStack
         )}
 
-        {!isDesktopLg && inspectorDrawerOpen && (
+        {!isDesktopLg && !focusMode && inspectorDrawerOpen && (
           <div
             data-testid="workspace-inspector-drawer"
             className="fixed inset-0 z-40 flex justify-end"

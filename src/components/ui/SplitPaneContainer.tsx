@@ -24,6 +24,7 @@ interface SplitPaneContainerProps {
   collapsible?: boolean;
   defaultCollapsed?: boolean;
   collapsed?: boolean;
+  hideDivider?: boolean;
   onCollapsedChange?: (collapsed: boolean) => void;
   collapseLabel?: string;
   primaryClassName?: string;
@@ -44,6 +45,7 @@ export function SplitPaneContainer({
   collapsible = false,
   defaultCollapsed = false,
   collapsed: controlledCollapsed,
+  hideDivider = false,
   onCollapsedChange,
   collapseLabel,
   primaryClassName = '',
@@ -348,13 +350,13 @@ export function SplitPaneContainer({
       {primarySide === 'start' ? (
         <>
           {primaryPane}
-          {divider}
+          {!hideDivider && divider}
           {secondaryPane}
         </>
       ) : (
         <>
           {secondaryPane}
-          {divider}
+          {!hideDivider && divider}
           {primaryPane}
         </>
       )}

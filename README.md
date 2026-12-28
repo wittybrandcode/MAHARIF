@@ -1,26 +1,28 @@
 <p align="center">
-  <img src="public/maharif-logo.svg" alt="محارف — MAHARIF" width="220" />
+  <img src="public/icon.svg" alt="MAHARIF Icon" width="64" />
+  <br />
+  <img src="public/maharif-logo.svg" alt="محارف — MAHARIF" width="210" />
 </p>
 
 <h3 align="center">MAHARIF · The 100% Arabic OpenType & Variable Font Studio</h3>
 
 <p align="center">
-  A local-first, offline-ready browser studio engineered from the ground up for Arabic calligraphy, 100% Arabic OpenType shaping, Variable Fonts, and commercial binary compilation — zero servers, zero subscriptions, zero compromise.
+  A local-first Windows Desktop studio (Tauri v2) engineered from the ground up for Arabic calligraphy, 100% Arabic OpenType shaping, Variable Fonts, and commercial binary compilation — zero servers, zero subscriptions, direct in-app updates.
 </p>
 
 <p align="center">
-  <strong>v1.0.0</strong> &nbsp;·&nbsp; <strong>100% Arabic OpenType (138 Features)</strong> &nbsp;·&nbsp; <strong>Variable Fonts (VF)</strong> &nbsp;·&nbsp; <strong>HarfBuzz WASM</strong> &nbsp;·&nbsp; <strong>OTF · TTF · WOFF · WOFF2</strong> &nbsp;·&nbsp; <strong>PWA</strong>
+  <strong>Windows Desktop (.exe)</strong> &nbsp;·&nbsp; <strong>100% Arabic OpenType (138 Features)</strong> &nbsp;·&nbsp; <strong>Variable Fonts (VF)</strong> &nbsp;·&nbsp; <strong>HarfBuzz WASM</strong> &nbsp;·&nbsp; <strong>OTF · TTF · WOFF · WOFF2</strong>
 </p>
 
 <p align="center">
-  <strong>English</strong> &nbsp;|&nbsp; <a href="README.ar.md">العربية</a>
+  <strong>English</strong> &nbsp;|&nbsp; <a href="README.ar.md">العربية</a> &nbsp;|&nbsp; <a href="ROADMAP.md">Product Roadmap</a>
 </p>
 
 ---
 
 ## Overview
 
-**MAHARIF (محارف)** is not a generic Latin font editor with Arabic bolted on — it is a purpose-built **Arabic type engineering studio** running natively in the browser. It unites parametric calligraphic spines, CAD-grade Bezier drawing, **100% Arabic OpenType GSUB/GPOS coverage**, real-time **HarfBuzz WASM** proofing, **Variable Font** binary compilation, and zero-loss font binary import inside one calm, precision workspace with full offline support.
+**MAHARIF (محارف)** is not a generic Latin font editor with Arabic bolted on — it is a purpose-built **Arabic type engineering desktop studio**. It unites parametric calligraphic spines, CAD-grade Bezier drawing, **100% Arabic OpenType GSUB/GPOS coverage**, real-time **HarfBuzz WASM** proofing, **Variable Font** binary compilation, and zero-loss font binary import inside one calm, precision workspace with built-in automatic updates from GitHub Releases.
 
 ---
 
@@ -52,23 +54,19 @@
 | **Real HarfBuzz WASM Shaping Inside the Editor** | External proofing | JS approximation only | **Live HarfBuzz WASM Engine** |
 | **Variable Font Binary Compilation (`fvar`/`gvar`/`HVAR`/`STAT`)** | Heavy toolchain setup | No | **1-Click Local Browser Compiler** |
 | **Zero-Loss Multi-Alternate Binary Import (`.otf`/`.ttf`/`.woff2`)** | Partial | No | **Auto-Extracts `aalt`, `salt`, `ssXX`, `cvXX` & All Decorative Tags** |
-| **Offline PWA + Zero Cloud Lock-In + Full AR / EN UI** | Desktop install only | Cloud-dependent | **Instant Browser App + Offline PWA** |
+| **Native Windows Desktop (.exe) + Direct Self-Updater + Full AR / EN UI** | Heavy legacy installers | Cloud-dependent | **Lightweight Tauri v2 `.exe` + 1-Click In-App Auto-Update** |
 
 ---
 
-## Interface Preview
+## Product Roadmap
 
-### Welcome Screen
+Development is organized into a master roadmap and four focused engineering tracks executed chapter by chapter:
 
-<p align="center">
-  <img src="docs/screenshots/welcome-splash.png" alt="MAHARIF Welcome Splash Screen" width="100%" />
-</p>
-
-### Quick Launch Shortcuts
-
-<p align="center">
-  <img src="docs/screenshots/welcome-shortcuts-en.png" alt="MAHARIF Quick Launch Shortcuts Screen" width="100%" />
-</p>
+- **[Master Roadmap (`ROADMAP.md`)](ROADMAP.md)**
+  - [Track 01 — UI Simplification & Visual Craft](docs/roadmap/01-ui-simplification-and-visual-craft.md)
+  - [Track 02 — Core Arabic Drawing & Calligraphy UX](docs/roadmap/02-arabic-drawing-and-calligraphy-ux.md)
+  - [Track 03 — Metrics, Kerning & Commercial Proofing](docs/roadmap/03-shaping-metrics-and-specimen.md)
+  - [Track 04 — Bug Bash, Performance & Release QA](docs/roadmap/04-stability-bug-bash-and-release-qa.md)
 
 ---
 
@@ -80,7 +78,7 @@
 - **Smart SVG & Zero-Loss Binary Font Import** — Batch-import SVG glyphs with automatic stroke expansion and overlap cleanup, or open existing `.otf`, `.ttf`, `.woff`, and `.woff2` fonts to audit coverage and recover every alternate (`aalt`, `salt`, `swsh`, `jalt`, `titl`, `ornm`, `rand`, `ss01–ss20`, `cv01–cv99`) with zero loss.
 - **Metrics, Anchors, Kerning & Variable Fonts** — Fine-tune vertical metrics, sidebearings, kerning pairs, and `GPOS` anchors (`mark`, `mkmk`, `curs`, `kern`), then design multi-master **Variable Fonts** with live axis proofing, master compatibility auditing, and static instance extraction.
 - **Direct Commercial Production Export** — Compile standards-compliant static `.otf`, `.ttf`, `.woff`, `.woff2`, **Variable `.ttf`/`.woff2`**, and complete Webfont Kits (including interactive + print-ready A4 commercial specimens) locally in the browser with `OS/2`, `gasp`, `GSUB`, `GPOS`, `GDEF`, `fvar`, `gvar`, `HVAR`, `MVAR`, and `STAT` tables.
-- **Local-First & Installable** — Works completely offline as a Progressive Web App, stores projects in portable `.mft` archives, ships with an interactive Live Spine starter font, and delivers full bilingual Arabic (RTL) and English (LTR) interfaces.
+- **Local-First Windows Desktop App** — Installs cleanly per-user via a lightweight NSIS `.exe` installer with built-in automatic updates from GitHub Releases, stores projects in portable `.mft` archives, ships with an interactive Live Spine starter font, and delivers full bilingual Arabic (RTL) and English (LTR) interfaces.
 
 ---
 
@@ -91,13 +89,13 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000` in your browser.
+Open `http://localhost:3000` in your browser, or download the latest Windows `.exe` installer from [GitHub Releases](https://github.com/wittybrandcode/MAHARIF/releases/latest).
 
 ### Useful Commands
 
 ```bash
-npm run build       # Build production bundle and PWA assets
-npm run start       # Serve production build on port 3000
-npm run lint        # TypeScript strict type check
-npm run test:unit   # Run unit test suite
+npm run build                    # Build production frontend bundle
+npm run lint                     # TypeScript strict type check
+npm run test:unit                # Run unit test suite
+npm run version:sync -- 1.1.0    # Sync SemVer across package.json, Tauri & Cargo
 ```

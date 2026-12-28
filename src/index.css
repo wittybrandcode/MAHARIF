@@ -23,15 +23,15 @@
 
   --color-ink-bright: #F5F7FA;
   --color-ink-primary: #ECEFF4;
-  --color-ink-secondary: #B8BEC9;
-  --color-ink-muted: #8E95A2;
-  --color-ink-subtle: #7C8596;
-  --color-ink-dim: #6E7582;
+  --color-ink-secondary: #C1C7D2;
+  --color-ink-muted: #9BA3B1;
+  --color-ink-subtle: #8C95A4;
+  --color-ink-dim: #828B9B;
 
   --color-text-primary: #ECEFF4;
-  --color-text-secondary: #A8B0BE;
-  --color-text-muted: #7C8596;
-  --color-text-subtle: #6E7582;
+  --color-text-secondary: #C1C7D2;
+  --color-text-muted: #9BA3B1;
+  --color-text-subtle: #8C95A4;
 
   --color-accent-primary: #8CC63F;
   --color-accent-hover: #9AD44C;
@@ -77,9 +77,9 @@
 
   /* D0: Strict 60-30-10 Accent & Typography Tokens */
   --text-primary: #ECEFF4;
-  --text-secondary: #A8B0BE;
-  --text-muted: #7C8596;
-  --text-subtle: #6E7582;
+  --text-secondary: #C1C7D2;
+  --text-muted: #9BA3B1;
+  --text-subtle: #8C95A4;
   --accent-primary: #8CC63F;
   --accent-primary-hover: #9AD44C;
   --accent-ink: #0B1205;
@@ -423,13 +423,32 @@ input[type="range"].studio-range::-moz-range-thumb {
   font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
 }
 
-/* Preserve cursive Arabic glyph joining by preventing CSS letter-spacing in RTL text */
+/* Preserve cursive Arabic glyph joining and harmonize Cairo with JetBrains Mono figures */
 [dir="rtl"] {
   letter-spacing: 0;
+  line-height: 1.55;
 }
 
 [dir="rtl"] .font-mono:not([dir="ltr"]) {
   font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Optically balance JetBrains Mono figures alongside Cairo Arabic UI labels */
+[dir="rtl"] .font-mono[dir="ltr"],
+[dir="rtl"] input[type="number"].font-mono {
+  font-size: 0.94em;
+  font-feature-settings: "tnum" 1, "zero" 0;
+}
+
+table th,
+table td {
+  vertical-align: middle;
+}
+
+table td.font-mono,
+table td .font-mono {
+  font-variant-numeric: tabular-nums;
 }
 
 [dir="rtl"] .tracking-tight:not([dir="ltr"]),

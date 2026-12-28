@@ -253,6 +253,7 @@ interface WorkspaceCanvasProps {
     alignment: 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom',
   ) => void;
   onEditSelectedObjectNodes?: () => void;
+  inspectorDockedOpen?: boolean;
 }
 
 export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
@@ -817,6 +818,7 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
             ? () => onActivateWidthTool(firstSelectedSpineId)
             : undefined
         }
+        inspectorDockedOpen={props.inspectorDockedOpen}
       />
 
       {stopPopover && popoverSpine && popoverStop && (

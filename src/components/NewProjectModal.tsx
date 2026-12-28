@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { X } from '@phosphor-icons/react';
 import { StudioTooltip } from './StudioTooltip';
 import { StudioModal } from './ui/StudioModal';
 import {
@@ -278,27 +277,11 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
       dismissible={!isSubmitting}
       size="lg"
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
-      ariaLabelledBy="new-project-modal-title"
-      overlayClassName="bg-black/72 backdrop-blur-[2px] overflow-y-auto"
-      panelClassName="max-w-2xl bg-surface-panel border-white/[0.11] rounded-none shadow-[0_24px_64px_rgba(0,0,0,0.62)] my-auto max-h-[90vh]"
-      header={
-        <div className="flex items-center justify-between px-6 py-3.5 bg-surface-well border-b border-white/[0.07] shrink-0">
-          <h2 id="new-project-modal-title" className="text-sm font-semibold text-ink-primary">
-            {tr('New MAHARIF Project', 'مشروع محارف جديد')}
-          </h2>
-          <StudioTooltip label={tr('Close', 'إغلاق')} side={locale === 'ar' ? 'right' : 'left'}>
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSubmitting}
-              aria-label={tr('Close new project dialog', 'إغلاق نافذة مشروع جديد')}
-              className="studio-btn p-1.5 cursor-pointer disabled:opacity-40"
-            >
-              <X weight="bold" className="w-3.5 h-3.5" />
-            </button>
-          </StudioTooltip>
-        </div>
-      }
+      titleId="new-project-modal-title"
+      title={tr('New MAHARIF Project', 'مشروع محارف جديد')}
+      closeLabel={tr('Close new project dialog', 'إغلاق نافذة مشروع جديد')}
+      overlayClassName="overflow-y-auto"
+      panelClassName="max-w-2xl my-auto"
     >
 
         <form onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1 bg-surface-base">
@@ -611,14 +594,14 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
             <button
               type="button"
               onClick={onClose}
-              className="studio-btn px-4 py-1.5 text-xs font-medium transition-colors cursor-pointer"
+              className="studio-btn h-8 px-4 text-xs font-medium transition-colors cursor-pointer"
             >
               {tr('Cancel', 'إلغاء')}
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="studio-btn-primary px-4 py-1.5 text-xs transition-colors cursor-pointer disabled:opacity-50"
+              className="studio-btn-primary h-8 px-4 text-xs transition-colors cursor-pointer disabled:opacity-50"
             >
               {isSubmitting ? tr('Creating…', 'جارٍ الإنشاء…') : tr('Create Project', 'إنشاء المشروع')}
             </button>

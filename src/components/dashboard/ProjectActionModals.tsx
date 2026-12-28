@@ -42,13 +42,30 @@ export function ProjectActionModals({
         dir={locale === 'ar' ? 'rtl' : 'ltr'}
         title={tr('Rename Font Project', 'إعادة تسمية مشروع الخط')}
         closeLabel={tr('Close', 'إغلاق')}
-        overlayClassName="bg-black/70 backdrop-blur-[2px]"
-        panelClassName="bg-surface-panel border-white/[0.11] rounded-none shadow-[0_24px_64px_rgba(0,0,0,0.6)]"
-        bodyClassName="p-5"
+        bodyClassName="p-5 bg-surface-base"
+        footerClassName="justify-end"
+        footer={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <button
+              type="button"
+              onClick={onCloseRename}
+              className="h-8 px-3.5 text-xs studio-btn rounded-none cursor-pointer"
+            >
+              {tr('Cancel', 'إلغاء')}
+            </button>
+            <button
+              type="submit"
+              form="rename-project-form"
+              className="h-8 px-4 text-xs studio-btn-primary rounded-none cursor-pointer"
+            >
+              {tr('Save Name', 'حفظ الاسم')}
+            </button>
+          </div>
+        }
       >
-        <form onSubmit={onSubmitRename} className="space-y-3.5">
+        <form id="rename-project-form" onSubmit={onSubmitRename} className="space-y-3.5">
           <div>
-            <label htmlFor="rename-family" className="block text-xs text-ink-secondary mb-1">
+            <label htmlFor="rename-family" className="block text-xs text-ink-secondary mb-1.5">
               {tr('Family Name', 'اسم العائلة')}
             </label>
             <input
@@ -61,7 +78,7 @@ export function ProjectActionModals({
             />
           </div>
           <div>
-            <label htmlFor="rename-style" className="block text-xs text-ink-secondary mb-1">
+            <label htmlFor="rename-style" className="block text-xs text-ink-secondary mb-1.5">
               {tr('Style Name', 'النمط / الوزن')}
             </label>
             <input
@@ -74,21 +91,6 @@ export function ProjectActionModals({
             />
           </div>
           {renameError && <p className="text-xs text-status-danger-soft">{renameError}</p>}
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={onCloseRename}
-              className="px-3.5 py-1.5 text-xs studio-btn rounded-none cursor-pointer"
-            >
-              {tr('Cancel', 'إلغاء')}
-            </button>
-            <button
-              type="submit"
-              className="px-3.5 py-1.5 text-xs studio-btn-primary rounded-none cursor-pointer"
-            >
-              {tr('Save Name', 'حفظ الاسم')}
-            </button>
-          </div>
         </form>
       </StudioModal>
 
@@ -106,23 +108,16 @@ export function ProjectActionModals({
             : ''
         }
         closeLabel={tr('Close', 'إغلاق')}
-        overlayClassName="bg-black/70 backdrop-blur-[2px]"
-        panelClassName="max-w-sm bg-surface-panel border-white/[0.11] rounded-none shadow-[0_24px_64px_rgba(0,0,0,0.6)]"
-        bodyClassName="p-5 space-y-4"
-      >
-        {deleteTarget ? (
-          <>
-            <p className="text-xs text-ink-secondary">
-              {tr(
-                `Removes ${deleteTarget.glyphs.length} slots permanently.`,
-                `سيتم حذف ${deleteTarget.glyphs.length} خانة نهائياً.`,
-              )}
-            </p>
-            <div className="flex justify-end gap-2 pt-1">
+        panelClassName="max-w-sm"
+        bodyClassName="p-5 bg-surface-base"
+        footerClassName="justify-end"
+        footer={
+          deleteTarget ? (
+            <div className="flex items-center justify-end gap-2 w-full">
               <button
                 type="button"
                 onClick={onCloseDelete}
-                className="px-3.5 py-1.5 text-xs studio-btn rounded-none cursor-pointer"
+                className="h-8 px-3.5 text-xs studio-btn rounded-none cursor-pointer"
               >
                 {tr('Cancel', 'إلغاء')}
               </button>
@@ -133,12 +128,21 @@ export function ProjectActionModals({
                   onCloseDelete();
                   await onConfirmDelete(id);
                 }}
-                className="px-3.5 py-1.5 text-xs studio-btn-danger rounded-none cursor-pointer"
+                className="h-8 px-4 text-xs studio-btn-danger rounded-none cursor-pointer"
               >
                 {tr('Delete', 'حذف')}
               </button>
             </div>
-          </>
+          ) : undefined
+        }
+      >
+        {deleteTarget ? (
+          <p className="text-xs text-ink-secondary leading-relaxed">
+            {tr(
+              `Removes ${deleteTarget.glyphs.length} glyph slots permanently. This action cannot be undone.`,
+              `سيتم حذف ${deleteTarget.glyphs.length} خانة حرف نهائياً ولا يمكن التراجع عن هذا الإجراء.`,
+            )}
+          </p>
         ) : null}
       </StudioModal>
     </>

@@ -12,6 +12,11 @@ import {
   Scissors,
   Shapes,
 } from '@phosphor-icons/react';
+import {
+  WORKSPACE_TOOL_DOCK_SPEC,
+  WORKSPACE_TOOL_GROUPS,
+  type WorkspaceToolSpec,
+} from '../../domain/workspaceContextModel';
 import { useUiLocale } from '../../i18n/uiLocale';
 import { StudioTooltip } from '../StudioTooltip';
 import type { ActiveTool } from './workspaceTypes';
@@ -26,6 +31,51 @@ interface WorkspaceToolDockProps {
   onSelectAnchorTool: () => void;
   onUndo: () => void;
   onRedo: () => void;
+}
+
+const TOOL_ARIA_LABELS_EN: Record<ActiveTool, string> = {
+  select: 'Select tool',
+  pen: 'Pen drawing tool',
+  calligraphy: 'Calligraphic nib tool',
+  shapes: 'Shape primitives tool',
+  nodes: 'Node editing tool',
+  width: 'Variable width tool',
+  knife: 'Knife slice tool',
+  anchor: 'Anchor tool',
+  measure: 'Measure caliper tool',
+  pan: 'Pan tool',
+};
+
+function renderToolIcon(tool: ActiveTool, active: boolean) {
+  const weight = active ? 'fill' : 'regular';
+  switch (tool) {
+    case 'select':
+      return <Cursor weight={weight} className="w-4 h-4" />;
+    case 'pen':
+      return <PenNib weight={weight} className="w-4 h-4" />;
+    case 'calligraphy':
+      return <Feather weight={weight} className="w-4 h-4" />;
+    case 'shapes':
+      return <Shapes weight={weight} className="w-4 h-4" />;
+    case 'nodes':
+      return <BezierCurve weight={weight} className="w-4 h-4" />;
+    case 'width':
+      return (
+        <ArrowsOutLineHorizontal
+          weight={active ? 'bold' : 'regular'}
+          className="w-4 h-4"
+        />
+      );
+    case 'knife':
+      return <Scissors weight={weight} className="w-4 h-4" />;
+    case 'anchor':
+      return <Crosshair weight={weight} className="w-4 h-4" />;
+    case 'measure':
+      return <Ruler weight={weight} className="w-4 h-4" />;
+    case 'pan':
+    default:
+      return <Hand weight={weight} className="w-4 h-4" />;
+  }
 }
 
 export function WorkspaceToolDock({
@@ -49,148 +99,78 @@ export function WorkspaceToolDock({
         : 'bg-transparent border border-transparent text-ink-muted hover:bg-white/[0.06] hover:text-ink-bright'
     }`;
 
+  const handleToolClick = (tool: ActiveTool) => {
+    if (tool === 'nodes') {
+      onToggleNodes();
+      return;
+    }
+    if (tool === 'anchor') {
+      onSelectAnchorTool();
+      return;
+    }
+    onSelectTool(tool);
+  };
+
+  const renderToolButton = (spec: WorkspaceToolSpec) => {
+    const isNodesTool = spec.id === 'nodes';
+    const isExactActive = effectiveTool === spec.id;
+    const isPressed = isNodesTool ? isExactActive || showNodes : isExactActive;
+    const label = locale === 'ar' ? spec.labelAr : spec.labelEn;
+    const ariaLabel = locale === 'ar' ? spec.labelAr : TOOL_ARIA_LABELS_EN[spec.id];
+
+    const btnClass = isNodesTool
+      ? `w-[30px] h-[30px] flex items-center justify-center rounded-none cursor-pointer transition-colors ${
+          isExactActive
+            ? 'bg-accent-primary/[0.15] border border-accent-primary/35 text-accent-soft'
+            : showNodes
+              ? 'bg-accent-primary/[0.09] border border-accent-primary/25 text-accent-primary'
+              : 'bg-transparent border border-transparent text-ink-muted hover:bg-white/[0.06] hover:text-ink-bright'
+        }`
+      : toolBtnClass(isExactActive);
+
+    return (
+      <StudioTooltip key={spec.id} label={label} shortcut={spec.shortcut} side={tooltipSide}>
+        <button
+          type="button"
+          data-testid={spec.testId}
+          data-tool-id={spec.id}
+          onClick={() => handleToolClick(spec.id)}
+          aria-label={ariaLabel}
+          aria-pressed={isPressed}
+          className={btnClass}
+        >
+          {renderToolIcon(spec.id, isPressed)}
+        </button>
+      </StudioTooltip>
+    );
+  };
+
   return (
     <aside
       aria-label={tr('CAD drawing tools dock', 'شريط أدوات الرسم الجانبي')}
       data-testid="workspace-tool-dock"
       className="w-[40px] shrink-0 bg-surface-well border-e border-white/[0.07] py-2 flex flex-col items-center justify-between gap-2 select-none"
     >
-      <div className="flex flex-col items-center gap-1">
-        <StudioTooltip label={tr('Select & Transform', 'تحديد وتحويل')} shortcut="V" side={tooltipSide}>
-          <button
-            type="button"
-            onClick={() => onSelectTool('select')}
-            aria-label="Select tool"
-            aria-pressed={effectiveTool === 'select'}
-            className={toolBtnClass(effectiveTool === 'select')}
-          >
-            <Cursor weight={effectiveTool === 'select' ? 'fill' : 'regular'} className="w-4 h-4" />
-          </button>
-        </StudioTooltip>
-
-        <StudioTooltip label={tr('Direct Node & Bezier Editor', 'محرر العقد والمنحنيات')} shortcut="N" side={tooltipSide}>
-          <button
-            type="button"
-            data-testid="workspace-toggle-nodes"
-            onClick={onToggleNodes}
-            aria-label="Node editing tool"
-            aria-pressed={effectiveTool === 'nodes' || showNodes}
-            className={`w-[30px] h-[30px] flex items-center justify-center rounded-none cursor-pointer transition-colors ${
-              effectiveTool === 'nodes'
-                ? 'bg-accent-primary/[0.15] border border-accent-primary/35 text-accent-soft'
-                : showNodes
-                  ? 'bg-accent-primary/[0.09] border border-accent-primary/25 text-accent-primary'
-                  : 'bg-transparent border border-transparent text-ink-muted hover:bg-white/[0.06] hover:text-ink-bright'
-            }`}
-          >
-            <BezierCurve weight={effectiveTool === 'nodes' || showNodes ? 'fill' : 'regular'} className="w-4 h-4" />
-          </button>
-        </StudioTooltip>
-
-        <StudioTooltip label={tr('Pen Bezier Drawing Tool', 'أداة القلم لرسم المنحنيات')} shortcut="P" side={tooltipSide}>
-          <button
-            type="button"
-            data-testid="workspace-tool-pen"
-            onClick={() => onSelectTool('pen')}
-            aria-label="Pen drawing tool"
-            aria-pressed={effectiveTool === 'pen'}
-            className={toolBtnClass(effectiveTool === 'pen')}
-          >
-            <PenNib weight={effectiveTool === 'pen' ? 'fill' : 'regular'} className="w-4 h-4" />
-          </button>
-        </StudioTooltip>
-
-        <StudioTooltip label={tr('Calligraphic Nib (Arabic Qalam)', 'قلم الخط العربي (القصبة)')} shortcut="Q" side={tooltipSide}>
-          <button
-            type="button"
-            data-testid="workspace-tool-calligraphy"
-            onClick={() => onSelectTool('calligraphy')}
-            aria-label={tr('Calligraphic nib tool', 'أداة قلم الخط العربي')}
-            aria-pressed={effectiveTool === 'calligraphy'}
-            className={toolBtnClass(effectiveTool === 'calligraphy')}
-          >
-            <Feather weight={effectiveTool === 'calligraphy' ? 'fill' : 'regular'} className="w-4 h-4" />
-          </button>
-        </StudioTooltip>
-
-        <StudioTooltip label={tr('Variable Width Tool (Live Spine)', 'أداة السماكة المتغيرة (السبلاين الحي)')} shortcut="W" side={tooltipSide}>
-          <button
-            type="button"
-            data-testid="workspace-tool-width"
-            onClick={() => onSelectTool('width')}
-            aria-label={tr('Variable width tool', 'أداة السماكة المتغيرة')}
-            aria-pressed={effectiveTool === 'width'}
-            className={toolBtnClass(effectiveTool === 'width')}
-          >
-            <ArrowsOutLineHorizontal weight={effectiveTool === 'width' ? 'bold' : 'regular'} className="w-4 h-4" />
-          </button>
-        </StudioTooltip>
-
-        <StudioTooltip label={tr('Shapes & Nuqta Primitives', 'أشكال هندسية ونقطة عربية')} shortcut="R" side={tooltipSide}>
-          <button
-            type="button"
-            data-testid="workspace-tool-shapes"
-            onClick={() => onSelectTool('shapes')}
-            aria-label="Shape primitives tool"
-            aria-pressed={effectiveTool === 'shapes'}
-            className={toolBtnClass(effectiveTool === 'shapes')}
-          >
-            <Shapes weight={effectiveTool === 'shapes' ? 'fill' : 'regular'} className="w-4 h-4" />
-          </button>
-        </StudioTooltip>
-
-        <StudioTooltip label={tr('Knife Slice Contours', 'أداة السكين لقص المسارات')} shortcut="K" side={tooltipSide}>
-          <button
-            type="button"
-            data-testid="workspace-tool-knife"
-            onClick={() => onSelectTool('knife')}
-            aria-label="Knife slice tool"
-            aria-pressed={effectiveTool === 'knife'}
-            className={toolBtnClass(effectiveTool === 'knife')}
-          >
-            <Scissors weight={effectiveTool === 'knife' ? 'fill' : 'regular'} className="w-4 h-4" />
-          </button>
-        </StudioTooltip>
-
-        <div className="w-5 h-px bg-white/[0.08] my-1" aria-hidden="true" />
-
-        <StudioTooltip label={tr('Place & Edit Anchors', 'تحديد وتعديل نقاط الربط Anchors')} shortcut="A" side={tooltipSide}>
-          <button
-            type="button"
-            data-testid="workspace-tool-anchor"
-            onClick={onSelectAnchorTool}
-            aria-label="Anchor tool"
-            aria-pressed={effectiveTool === 'anchor'}
-            className={toolBtnClass(effectiveTool === 'anchor')}
-          >
-            <Crosshair weight={effectiveTool === 'anchor' ? 'fill' : 'regular'} className="w-4 h-4" />
-          </button>
-        </StudioTooltip>
-
-        <StudioTooltip label={tr('Caliper Measure Distance', 'أداة قياس المسافات')} shortcut="M" side={tooltipSide}>
-          <button
-            type="button"
-            data-testid="workspace-tool-measure"
-            onClick={() => onSelectTool('measure')}
-            aria-label="Measure caliper tool"
-            aria-pressed={effectiveTool === 'measure'}
-            className={toolBtnClass(effectiveTool === 'measure')}
-          >
-            <Ruler weight={effectiveTool === 'measure' ? 'fill' : 'regular'} className="w-4 h-4" />
-          </button>
-        </StudioTooltip>
-
-        <StudioTooltip label={tr('Pan Canvas (Space)', 'تحريك لوحة الرسم (Space)')} shortcut="H" side={tooltipSide}>
-          <button
-            type="button"
-            onClick={() => onSelectTool('pan')}
-            aria-label="Pan tool"
-            aria-pressed={effectiveTool === 'pan'}
-            className={toolBtnClass(effectiveTool === 'pan')}
-          >
-            <Hand weight={effectiveTool === 'pan' ? 'fill' : 'regular'} className="w-4 h-4" />
-          </button>
-        </StudioTooltip>
+      {/* 4 Logical CAD Stages: Select → Draw → Edit → Measure & Pan */}
+      <div className="flex flex-col items-center">
+        {WORKSPACE_TOOL_GROUPS.map((group, groupIdx) => {
+          const groupTools = WORKSPACE_TOOL_DOCK_SPEC.filter((item) => item.group === group.key);
+          return (
+            <div key={group.key} className="flex flex-col items-center">
+              {groupIdx > 0 && (
+                <div className="w-5 h-px bg-white/[0.08] my-1.5" aria-hidden="true" />
+              )}
+              <div
+                role="group"
+                data-tool-group={group.key}
+                aria-label={locale === 'ar' ? group.labelAr : group.labelEn}
+                className="flex flex-col items-center gap-1"
+              >
+                {groupTools.map(renderToolButton)}
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       {/* Bottom History Stack */}

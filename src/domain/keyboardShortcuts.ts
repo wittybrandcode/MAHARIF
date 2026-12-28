@@ -189,6 +189,15 @@ export const KEYBOARD_SHORTCUTS: readonly KeyboardShortcutEntry[] = [
     descriptionEn: 'Hold Space and drag with the mouse to pan from any active tool.',
     descriptionAr: 'اضغط باستمرار على Space واسحب لتحريك اللوحة من أي أداة.',
   },
+  {
+    id: 'canvas-focus-mode',
+    category: 'canvas',
+    keys: ['Tab'],
+    labelEn: 'Focus / Zen Mode',
+    labelAr: 'وضع التركيز الكامل',
+    descriptionEn: 'Temporarily hide toolbars and inspector to give ~95% of the workspace to the canvas.',
+    descriptionAr: 'إخفاء الأشرطة والمفتش مؤقتاً لمنح مساحة الرسم أقصى اتساع ممكن مع استمرار الاختصارات.',
+  },
 
   // ─── Editing & Nudge ────────────────────────────────────────────────────
   {

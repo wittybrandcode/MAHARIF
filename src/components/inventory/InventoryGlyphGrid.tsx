@@ -1,6 +1,10 @@
 import { useMemo, type DragEvent, type RefObject } from 'react';
 import { Stack } from '@phosphor-icons/react';
 import { buildGlyphLookupMap, glyphHasResolvedArtwork } from '../../domain/componentResolver';
+import {
+  classifyInventoryCellVisualTier,
+  type InventoryCellVisualTier,
+} from '../../domain/libraryPresentationModel';
 import type { FontProject, GlyphDefinition } from '../../domain/types';
 import {
   VIRTUAL_GRID_COLUMN_CLASS,
@@ -12,6 +16,24 @@ import { GlyphOutlineThumb } from '../GlyphOutlineThumb';
 import { InventoryStatusIndicator } from './InventoryStatusIndicator';
 
 const INVENTORY_GRID_CARD_ROW_HEIGHT = 162; // 154px card + 8px gap-2
+
+const TIER_TOP_EDGE_CLASS: Record<InventoryCellVisualTier, string> = {
+  ready: 'bg-accent-primary',
+  composite: 'bg-sky-400/90',
+  drawn: 'bg-ink-secondary/45',
+  review: 'bg-status-warn',
+  invalid: 'bg-status-danger',
+  empty: 'bg-transparent',
+};
+
+const TIER_CARD_SURFACE_CLASS: Record<InventoryCellVisualTier, string> = {
+  ready: 'bg-surface-panel border-accent-primary/25 hover:border-accent-primary/50',
+  composite: 'bg-surface-panel border-sky-400/25 hover:border-sky-400/50',
+  drawn: 'bg-surface-panel/90 border-white/[0.11] hover:border-white/[0.22]',
+  review: 'bg-surface-panel border-status-warn/30 hover:border-status-warn/55',
+  invalid: 'bg-surface-panel border-status-danger/35 hover:border-status-danger/60',
+  empty: 'bg-surface-well/75 border-white/[0.06] hover:border-white/[0.14] hover:bg-surface-well',
+};
 
 interface InventoryGlyphGridProps {
   project: FontProject;
@@ -84,10 +106,14 @@ export function InventoryGlyphGrid({
           const isDragTarget = dragOverGlyphId === glyph.id;
           const hasResolvedArt = glyphHasResolvedArtwork(glyph, glyphsById);
           const componentCount = glyph.components?.length ?? 0;
+          const visualTier = classifyInventoryCellVisualTier(glyph, hasResolvedArt);
+          const isCompositeCell = visualTier === 'composite';
+
           return (
             <button
               key={glyph.id}
               type="button"
+              data-cell-tier={visualTier}
               onClick={() => onSelectGlyph(glyph.id)}
               onDoubleClick={() => onOpenWorkspace(glyph.id)}
               onContextMenu={(e) => {
@@ -123,21 +149,33 @@ export function InventoryGlyphGrid({
                 isDragTarget
                   ? 'border-accent-primary bg-accent-surface ring-1 ring-accent-primary'
                   : isSelected
-                    ? 'border-accent-primary/75 bg-[#1C222B] ring-1 ring-accent-primary/25'
-                    : 'bg-surface-well border-white/[0.06] hover:border-white/[0.15] hover:bg-[#1B2029]'
+                    ? 'border-accent-primary/80 bg-surface-elevated ring-1 ring-accent-primary/25'
+                    : TIER_CARD_SURFACE_CLASS[visualTier]
               }`}
             >
+              {/* 2px Semantic Top Edge Indicator for <1s visual scanning */}
+              <div
+                aria-hidden="true"
+                className={`h-[2px] w-full shrink-0 ${TIER_TOP_EDGE_CLASS[visualTier]}`}
+              />
+
               <div
                 className={`px-2.5 py-1 border-b flex items-center justify-between gap-1 shrink-0 ${
                   isSelected
                     ? 'bg-accent-primary/[0.10] border-accent-primary/25'
-                    : 'bg-surface-panel/70 border-white/[0.05]'
+                    : visualTier === 'empty'
+                      ? 'bg-surface-well border-white/[0.04]'
+                      : 'bg-surface-panel border-white/[0.06]'
                 }`}
               >
                 <span
                   dir="ltr"
                   className={`text-[11px] font-mono truncate ${
-                    isSelected ? 'text-accent-soft font-semibold' : 'text-ink-primary'
+                    isSelected
+                      ? 'text-accent-soft font-semibold'
+                      : visualTier === 'empty'
+                        ? 'text-ink-secondary'
+                        : 'text-ink-bright font-medium'
                   }`}
                 >
                   {glyph.productionName}
@@ -147,7 +185,11 @@ export function InventoryGlyphGrid({
                 </span>
               </div>
 
-              <div className="h-20 flex items-center justify-center relative bg-surface-canvas overflow-hidden shrink-0">
+              <div
+                className={`h-[78px] flex items-center justify-center relative overflow-hidden shrink-0 ${
+                  hasResolvedArt ? 'bg-surface-canvas' : 'bg-surface-base/90'
+                }`}
+              >
                 {hasResolvedArt ? (
                   <>
                     <GlyphOutlineThumb
@@ -159,7 +201,7 @@ export function InventoryGlyphGrid({
                     <span
                       dir="rtl"
                       aria-hidden="true"
-                      className="absolute top-1 right-1.5 font-arabic-specimen text-xs text-ink-muted/50 select-none pointer-events-none"
+                      className="absolute top-1 end-1.5 font-arabic-specimen text-[11px] text-ink-muted/45 select-none pointer-events-none"
                     >
                       {glyph.referenceDisplay}
                     </span>
@@ -167,17 +209,18 @@ export function InventoryGlyphGrid({
                 ) : (
                   <>
                     <div
-                      className="absolute inset-x-0 bottom-4 border-b border-dashed border-white/[0.08]"
+                      className="absolute inset-x-0 bottom-4 border-b border-dashed border-white/[0.07]"
                       aria-hidden="true"
                     />
                     <span
                       dir="rtl"
-                      className="font-arabic-specimen text-4xl leading-none select-none text-[#7E8696]"
+                      className="font-arabic-specimen text-4xl leading-none select-none text-ink-muted/40 group-hover:text-ink-muted/65 transition-colors"
                     >
                       {glyph.referenceDisplay}
                     </span>
                   </>
                 )}
+
                 {componentCount > 0 && (
                   <span
                     dir="ltr"
@@ -185,12 +228,17 @@ export function InventoryGlyphGrid({
                       `${componentCount} linked component(s)`,
                       `${componentCount} مكونات مرتبطة`,
                     )}
-                    className="absolute bottom-1 left-1.5 inline-flex items-center gap-0.5 text-[10px] font-mono text-accent-soft bg-surface-well/90 border border-white/[0.10] px-1.5 py-0.5 rounded-none pointer-events-none"
+                    className={`absolute bottom-1 start-1.5 inline-flex items-center gap-0.5 text-[9.5px] font-mono border px-1.5 py-0.5 rounded-none pointer-events-none ${
+                      isCompositeCell
+                        ? 'text-sky-300 bg-sky-500/[0.12] border-sky-400/35'
+                        : 'text-accent-soft bg-surface-well/90 border-white/[0.10]'
+                    }`}
                   >
                     <Stack weight="fill" className="w-2.5 h-2.5" />
                     <span>{componentCount}</span>
                   </span>
                 )}
+
                 {isDragTarget && (
                   <div className="absolute inset-0 bg-accent-surface/95 flex items-center justify-center text-[11px] font-medium text-accent-soft">
                     {tr('Drop SVG here', 'أفلت ملف SVG هنا')}
@@ -200,18 +248,26 @@ export function InventoryGlyphGrid({
 
               <div className="px-2.5 py-1.5 border-t border-white/[0.05] space-y-0.5 flex-1 flex flex-col justify-center">
                 <div className="flex items-center justify-between gap-1 text-[11px]">
-                  <span className="text-ink-primary truncate">
+                  <span
+                    className={`truncate ${
+                      visualTier === 'empty' ? 'text-ink-secondary' : 'text-ink-primary'
+                    }`}
+                  >
                     {locale === 'ar' ? glyph.arabicName : glyph.transliteration}
                   </span>
                   <span
                     dir="ltr"
-                    className="font-mono text-[10px] text-ink-muted shrink-0 tabular-nums"
+                    className="font-mono text-[9.5px] text-ink-subtle shrink-0 tabular-nums"
                   >
                     {glyph.unicode ?? `GSUB:${glyph.openTypeFeature ?? 'sub'}`}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-1">
-                  <InventoryStatusIndicator status={glyph.status} locale={locale} />
+                  <InventoryStatusIndicator
+                    status={glyph.status}
+                    locale={locale}
+                    isComposite={isCompositeCell}
+                  />
                   <span dir="ltr" className="text-[10px] font-mono text-ink-muted tabular-nums">
                     {glyph.metrics.advanceWidth}u
                   </span>

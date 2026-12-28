@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, MagnifyingGlass, X } from '@phosphor-icons/react';
+import { Keyboard, MagnifyingGlass } from '@phosphor-icons/react';
 import {
   SHORTCUT_CATEGORIES,
   filterKeyboardShortcuts,
@@ -35,40 +35,42 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
       onClose={onClose}
       initialFocusRef={searchInputRef}
       dir={isRtl ? 'rtl' : 'ltr'}
-      ariaLabelledBy="keyboard-shortcuts-title"
+      titleId="keyboard-shortcuts-title"
+      title={tr('Keyboard Shortcuts Reference', 'دليل اختصارات لوحة المفاتيح')}
+      icon={<Keyboard weight="fill" className="w-4 h-4" />}
+      headerActions={
+        <span
+          dir="ltr"
+          className="px-1.5 py-0.5 text-[10px] font-mono bg-surface-base border border-white/[0.08] text-accent-soft"
+        >
+          ?
+        </span>
+      }
+      closeLabel={tr('Close shortcuts reference', 'إغلاق دليل الاختصارات')}
+      closeButtonTestId="shortcuts-modal-close-btn"
       testId="keyboard-shortcuts-modal"
-      overlayClassName="bg-black/70"
-      panelClassName="max-w-[740px] max-h-[85vh] bg-surface-panel border-line-strong rounded-none shadow-2xl text-ink-primary"
-      header={
-        <div className="px-5 py-3 bg-surface-raised border-b border-line-default flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Keyboard weight="fill" className="w-4 h-4 text-accent-primary shrink-0" />
-            <h2 id="keyboard-shortcuts-title" className="text-sm font-bold text-white truncate">
-              {tr('Keyboard Shortcuts Reference', 'دليل اختصارات لوحة المفاتيح')}
-            </h2>
-            <span
-              dir="ltr"
-              className="px-1.5 py-0.5 text-[10px] font-mono bg-surface-base border border-line-default text-accent-primary"
-            >
-              ?
-            </span>
-          </div>
-
+      panelClassName="max-w-[740px] max-h-[85vh]"
+      footer={
+        <>
+          <span className="text-[11.5px] text-ink-muted">
+            {tr(
+              'Tip: Press ? anytime outside text fields to toggle this guide.',
+              'تلميح: اضغط ? في أي وقت خارج حقول الكتابة لفتح أو إغلاق هذا الدليل.',
+            )}
+          </span>
           <button
             type="button"
-            data-testid="shortcuts-modal-close-btn"
             onClick={onClose}
-            aria-label={tr('Close shortcuts reference', 'إغلاق دليل الاختصارات')}
-            className="w-7 h-7 flex items-center justify-center studio-btn cursor-pointer shrink-0"
+            className="h-8 px-4 text-xs studio-btn-primary cursor-pointer"
           >
-            <X weight="bold" className="w-3.5 h-3.5" />
+            {t('common.close')}
           </button>
-        </div>
+        </>
       }
     >
 
         {/* Search Strip */}
-        <div className="px-5 py-2.5 bg-[#181B21] border-b border-line-subtle flex items-center gap-2.5 shrink-0">
+        <div className="px-5 py-2.5 bg-surface-base border-b border-white/[0.07] flex items-center gap-2.5 shrink-0">
           <div className="relative flex-1">
             <MagnifyingGlass
               weight="bold"
@@ -86,7 +88,7 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
                 'Search shortcuts by tool, action, or key (e.g. Grid, Spine, Ctrl+K)…',
                 'ابحث عن اختصار بالأداة أو الوظيفة أو المفتاح (مثل: الشبكة، سبلاين، Ctrl+K)…',
               )}
-              className={`w-full h-[30px] bg-[#12151A] border border-line-default focus:border-accent-primary focus:outline-none text-xs text-ink-primary placeholder-ink-dim rounded-none ${
+              className={`w-full h-[30px] bg-surface-input border border-white/[0.08] focus:border-accent-primary focus:outline-none text-xs text-ink-primary placeholder:text-ink-dim rounded-none ${
                 isRtl ? 'pr-8 pl-3' : 'pl-8 pr-3'
               }`}
             />
@@ -152,7 +154,7 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
                               ) : (
                                 <kbd
                                   key={`${item.id}_k_${idx}`}
-                                  className="px-1.5 py-0.5 min-w-[22px] text-center bg-[#12151A] border border-line-default text-[10px] font-mono text-accent-primary whitespace-nowrap"
+                                  className="px-1.5 py-0.5 min-w-[22px] text-center bg-surface-input border border-white/[0.1] text-[10px] font-mono text-accent-soft whitespace-nowrap"
                                 >
                                   {token}
                                 </kbd>
@@ -167,23 +169,6 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
               })}
             </div>
           )}
-        </div>
-
-        {/* Footer */}
-        <div className="px-5 py-2.5 bg-surface-base border-t border-line-default flex items-center justify-between gap-2 text-[11px] text-ink-muted shrink-0">
-          <span>
-            {tr(
-              'Tip: Press ? anytime outside text fields to toggle this guide.',
-              'تلميح: اضغط ? في أي وقت خارج حقول الكتابة لفتح أو إغلاق هذا الدليل.',
-            )}
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-[26px] px-3 text-xs studio-btn cursor-pointer"
-          >
-            {t('common.close')}
-          </button>
         </div>
     </StudioModal>
   );

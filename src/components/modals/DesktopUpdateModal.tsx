@@ -4,7 +4,6 @@ import {
   DownloadSimple,
   ShieldCheck,
   WarningCircle,
-  X,
 } from '@phosphor-icons/react';
 import { useUiLocale } from '../../i18n/uiLocale';
 import type { DesktopUpdateState } from '../../services/desktopUpdaterService';
@@ -48,44 +47,66 @@ export function DesktopUpdateModal({
     <StudioModal
       open={open && Boolean(update)}
       onClose={isDownloading ? () => undefined : onClose}
+      dismissible={!isDownloading}
+      showCloseButton={!isDownloading}
       dir={isRtl ? 'rtl' : 'ltr'}
-      ariaLabelledBy="desktop-update-modal-title"
+      titleId="desktop-update-modal-title"
+      title={tr('MAHARIF Desktop Update Available', 'يتوفر تحديث جديد لتطبيق محارف')}
+      closeLabel={tr('Close', 'إغلاق')}
+      icon={
+        <img
+          src="/icon.svg"
+          alt=""
+          aria-hidden="true"
+          width={16}
+          height={16}
+          className="w-4 h-4 shrink-0 select-none"
+        />
+      }
       testId="desktop-update-modal"
-      panelClassName="!max-w-[460px] rounded-none bg-surface-panel border border-line-default text-ink-primary"
-      header={
-        <div className="px-5 py-3.5 border-b border-line-subtle bg-surface-raised flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <img
-              src="/icon.svg"
-              alt=""
-              aria-hidden="true"
-              width={20}
-              height={20}
-              className="w-5 h-5 shrink-0 select-none"
-            />
-            <h2
-              id="desktop-update-modal-title"
-              className="text-xs font-semibold text-ink-bright truncate"
-            >
-              {tr('MAHARIF Desktop Update Available', 'يتوفر تحديث جديد لتطبيق محارف')}
-            </h2>
-          </div>
-          {!isDownloading && (
+      panelClassName="!max-w-[480px]"
+      footer={
+        update ? (
+          <>
             <button
               type="button"
-              onClick={onClose}
-              aria-label={tr('Close', 'إغلاق')}
-              className="w-7 h-7 inline-flex items-center justify-center rounded-none text-ink-muted hover:text-ink-bright hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
+              disabled={isDownloading}
+              onClick={onSkipVersion}
+              className="h-8 px-2.5 text-[11.5px] text-ink-muted hover:text-ink-bright disabled:opacity-40 transition-colors cursor-pointer"
             >
-              <X weight="bold" className="w-3.5 h-3.5" />
+              {tr('Skip this version', 'تخطي هذا الإصدار')}
             </button>
-          )}
-        </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={isDownloading}
+                onClick={onClose}
+                className="h-8 px-3 text-xs studio-btn disabled:opacity-40 cursor-pointer"
+              >
+                {tr('Later', 'لاحقاً')}
+              </button>
+              <button
+                type="button"
+                data-testid="desktop-update-install-btn"
+                disabled={isDownloading || isReady}
+                onClick={onInstallNow}
+                className="h-8 px-3.5 inline-flex items-center gap-1.5 text-xs studio-btn-primary disabled:opacity-50 cursor-pointer"
+              >
+                <DownloadSimple weight="bold" className="w-3.5 h-3.5" />
+                <span>
+                  {isDownloading
+                    ? tr('Updating…', 'جارٍ التحديث…')
+                    : tr('Update & Restart', 'تحديث وإعادة التشغيل')}
+                </span>
+              </button>
+            </div>
+          </>
+        ) : undefined
       }
     >
       {update && (
-        <>
-          <div className="p-5 space-y-4">
+        <div className="p-5 space-y-4 bg-surface-base overflow-y-auto">
             <div className="flex items-center justify-between gap-3 px-3 py-2.5 bg-surface-base border border-line-subtle">
               <div>
                 <div className="text-[10.5px] text-ink-muted">
@@ -193,43 +214,6 @@ export function DesktopUpdateModal({
               </div>
             )}
           </div>
-
-          <div className="px-5 py-3 border-t border-line-subtle bg-surface-raised flex items-center justify-between gap-2">
-            <button
-              type="button"
-              disabled={isDownloading}
-              onClick={onSkipVersion}
-              className="h-8 px-2.5 text-[11px] text-ink-muted hover:text-ink-bright disabled:opacity-40 transition-colors cursor-pointer"
-            >
-              {tr('Skip this version', 'تخطي هذا الإصدار')}
-            </button>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={isDownloading}
-                onClick={onClose}
-                className="h-8 px-3 text-xs studio-btn disabled:opacity-40 cursor-pointer"
-              >
-                {tr('Later', 'لاحقاً')}
-              </button>
-              <button
-                type="button"
-                data-testid="desktop-update-install-btn"
-                disabled={isDownloading || isReady}
-                onClick={onInstallNow}
-                className="h-8 px-3.5 inline-flex items-center gap-1.5 text-xs studio-btn-primary disabled:opacity-50 cursor-pointer"
-              >
-                <DownloadSimple weight="bold" className="w-3.5 h-3.5" />
-                <span>
-                  {isDownloading
-                    ? tr('Updating…', 'جارٍ التحديث…')
-                    : tr('Update & Restart', 'تحديث وإعادة التشغيل')}
-                </span>
-              </button>
-            </div>
-          </div>
-        </>
       )}
     </StudioModal>
   );

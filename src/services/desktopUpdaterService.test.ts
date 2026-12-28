@@ -54,7 +54,7 @@ test('DesktopUpdaterController discovers update, honors skip-version, runs pre-i
     events.push(cmd);
     if (cmd === 'maharif_check_update') {
       return {
-        version: '1.1.0',
+        version: '99.0.0',
         currentVersion: '1.0.0',
         pubDate: '2026-12-30T00:00:00Z',
         notes: 'Windows file watcher for Illustrator Bridge',
@@ -70,11 +70,11 @@ test('DesktopUpdaterController discovers update, honors skip-version, runs pre-i
 
   const found = await controller.checkForUpdates({ silent: true, channel: 'stable' });
   assert.equal(found.phase, 'available');
-  assert.equal(found.update?.version, '1.1.0');
+  assert.equal(found.update?.version, '99.0.0');
   assert.equal(found.dismissedBanner, false);
 
   controller.skipCurrentUpdateVersion();
-  assert.equal(storage.getItem(SKIPPED_DESKTOP_UPDATE_STORAGE_KEY), '1.1.0');
+  assert.equal(storage.getItem(SKIPPED_DESKTOP_UPDATE_STORAGE_KEY), '99.0.0');
   assert.equal(controller.getState().dismissedBanner, true);
 
   // Silent re-check keeps banner dismissed for skipped version

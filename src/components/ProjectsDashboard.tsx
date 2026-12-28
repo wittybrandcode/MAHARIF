@@ -412,10 +412,16 @@ export function ProjectsDashboard({
             filteredProjects={filteredProjects}
             activeProjectId={activeProjectId}
             selectedProjectId={selectedProject?.id ?? null}
+            hasActiveFilters={search.trim().length > 0 || archiveFilter !== 'active'}
+            onResetFilters={() => {
+              setSearch('');
+              setArchiveFilter('active');
+            }}
             onSelectProject={setSelectedProjectId}
             formatCoverageSummary={formatCoverageSummary}
             onOpenProject={onOpenProject}
             onCreateNew={onCreateNew}
+            onOpenSampleProject={onOpenSampleProject}
             onOpenFontImport={onOpenFontImport}
             onOpenSnapshots={onOpenSnapshots}
             onOpenRenameDialog={openRenameDialog}

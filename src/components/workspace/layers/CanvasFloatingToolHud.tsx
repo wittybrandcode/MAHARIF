@@ -110,6 +110,7 @@ interface CanvasFloatingToolHudProps {
   ) => void;
   onEditSelectedObjectNodes?: () => void;
   onActivateWidthToolFromSelection?: () => void;
+  inspectorDockedOpen?: boolean;
 }
 
 export function CanvasFloatingToolHud(props: CanvasFloatingToolHudProps) {
@@ -148,15 +149,20 @@ export function CanvasFloatingToolHud(props: CanvasFloatingToolHudProps) {
     firstOpenContourId = null,
     selectedObjectIdsCount = 0,
     selectionHasLiveSpine = false,
+    inspectorDockedOpen = false,
   } = props;
 
   const { locale } = useUiLocale();
+  const showFloatingCalligraphyBar =
+    effectiveTool === 'calligraphy' &&
+    !inspectorDockedOpen &&
+    (!expandStrokeActive || penDraftPoints.length > 0);
   const hasContextToolbar =
     (effectiveTool === 'select' && selectedObjectIdsCount > 0) ||
     effectiveTool === 'shapes' ||
     effectiveTool === 'pen' ||
     effectiveTool === 'width' ||
-    (effectiveTool === 'calligraphy' && (!expandStrokeActive || penDraftPoints.length > 0)) ||
+    showFloatingCalligraphyBar ||
     effectiveTool === 'knife' ||
     (effectiveTool === 'nodes' &&
       Boolean(glyph.asset) &&
@@ -214,7 +220,7 @@ export function CanvasFloatingToolHud(props: CanvasFloatingToolHudProps) {
             />
           )}
 
-          {effectiveTool === 'calligraphy' && (
+          {showFloatingCalligraphyBar && (
             <CalligraphyHudBar
               calligraphySettings={props.calligraphySettings}
               onSetCalligraphySettings={props.onSetCalligraphySettings}

@@ -3,6 +3,8 @@ import {
   ArrowsLeftRight,
   ArrowsOutSimple,
   Columns,
+  CornersIn,
+  CornersOut,
   Eye,
   EyeSlash,
   GridFour,
@@ -63,6 +65,7 @@ interface WorkspaceToolRailProps {
   shapePrimitiveKind?: ShapePrimitiveKind;
   activeSpine?: LiveSpineStroke | null;
   zoomPercent: number;
+  focusMode?: boolean;
   inspectorCollapsed?: boolean;
   inspectorDrawerOpen?: boolean;
   onToggleGrid: () => void;
@@ -110,6 +113,7 @@ interface WorkspaceToolRailProps {
   onFitWidth: () => void;
   onZoomHundredPercent: () => void;
   onOpenImportModal: (glyphId: string) => void;
+  onToggleFocusMode?: () => void;
   onToggleInspectorCollapsed?: () => void;
   onToggleInspectorDrawer?: () => void;
   onGoToInventory: () => void;
@@ -143,6 +147,7 @@ export function WorkspaceToolRail({
   shapePrimitiveKind = 'rect',
   activeSpine = null,
   zoomPercent,
+  focusMode = false,
   inspectorCollapsed = false,
   inspectorDrawerOpen = false,
   onToggleGrid,
@@ -184,6 +189,7 @@ export function WorkspaceToolRail({
   onFitWidth,
   onZoomHundredPercent,
   onOpenImportModal,
+  onToggleFocusMode,
   onToggleInspectorCollapsed,
   onToggleInspectorDrawer,
   onGoToInventory,
@@ -621,6 +627,29 @@ export function WorkspaceToolRail({
         </StudioTooltip>
 
         <div className="studio-segmented h-[22px] shrink-0">
+          {onToggleFocusMode && (
+            <StudioTooltip
+              label={tr('Focus / Zen Mode (hide sidebars)', 'وضع التركيز الكامل (إخفاء الألواح)')}
+              shortcut="Tab"
+              side="bottom"
+            >
+              <button
+                type="button"
+                data-testid="workspace-focus-mode-toggle"
+                aria-pressed={focusMode}
+                aria-label={tr('Toggle Focus Mode', 'تبديل وضع التركيز')}
+                onClick={onToggleFocusMode}
+                className={segIconBtn(focusMode)}
+              >
+                {focusMode ? (
+                  <CornersIn weight="bold" className="w-[13px] h-[13px]" />
+                ) : (
+                  <CornersOut weight="regular" className="w-[13px] h-[13px]" />
+                )}
+              </button>
+            </StudioTooltip>
+          )}
+
           {onToggleInspectorCollapsed && (
             <StudioTooltip label={tr('Toggle Inspector Panel', 'إظهار/إخفاء لوحة المفتش')} shortcut="Ctrl+\" side="bottom">
               <button
