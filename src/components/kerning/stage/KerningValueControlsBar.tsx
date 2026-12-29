@@ -80,7 +80,14 @@ export function KerningValueControlsBar({
         ))}
       </div>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-2">
+        <span
+          dir="ltr"
+          data-testid="kern-alt-arrow-hint"
+          className="hidden sm:inline text-[10.5px] font-mono tabular-nums text-ink-subtle whitespace-nowrap"
+        >
+          Alt+←/→ (±1u) · Shift (±10u)
+        </span>
         <button
           type="button"
           data-testid="kern-reset-zero"

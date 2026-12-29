@@ -421,28 +421,44 @@ export function getFeatureDisplayName(
   locale: 'en' | 'ar',
 ): string {
   switch (tag) {
+    case 'calt':
+      return locale === 'ar' ? 'بدائل سياقية' : 'Contextual Alternates';
+    case 'liga':
+      return locale === 'ar' ? 'تراكيب قياسية' : 'Standard Ligatures';
+    case 'dlig':
+      return locale === 'ar' ? 'تراكيب زخرفية' : 'Discretionary Ligatures';
+    case 'rlig':
+      return locale === 'ar' ? 'تراكيب إلزامية' : 'Required Ligatures';
+    case 'kern':
+      return locale === 'ar' ? 'تقارب الحروف' : 'Kerning';
+    case 'mark':
+      return locale === 'ar' ? 'تموضع التشكيل' : 'Diacritic Marks';
+    case 'mkmk':
+      return locale === 'ar' ? 'تراكب الحركات' : 'Mark Stacking';
+    case 'curs':
+      return locale === 'ar' ? 'وصل خطّي متصل' : 'Cursive Attachment';
     case 'salt':
-      return locale === 'ar' ? 'بديل أسلوبي عام' : 'Stylistic Alternate';
+      return locale === 'ar' ? 'بدائل أسلوبية' : 'Stylistic Alternates';
     case 'swsh':
-      return locale === 'ar' ? 'مدّة زخرفية (Swash)' : 'Swash';
+      return locale === 'ar' ? 'مدّة زخرفية' : 'Swash';
     case 'cswh':
-      return locale === 'ar' ? 'مدّة سياقية (Contextual Swash)' : 'Contextual Swash';
+      return locale === 'ar' ? 'مدّة سياقية' : 'Contextual Swash';
     case 'jalt':
-      return locale === 'ar' ? 'بديل ضبط الفقرة (Justification)' : 'Justification Alternate';
+      return locale === 'ar' ? 'بديل ضبط الفقرة' : 'Justification Alternate';
     case 'titl':
-      return locale === 'ar' ? 'شكل العناوين (Titling)' : 'Titling Form';
+      return locale === 'ar' ? 'شكل العناوين' : 'Titling Form';
     case 'ornm':
-      return locale === 'ar' ? 'زخرفة / فاصل (Ornament)' : 'Ornament';
+      return locale === 'ar' ? 'زخرفة وفواصل' : 'Ornament';
     case 'rand':
-      return locale === 'ar' ? 'تبديل عشوائي لخط اليد (Randomize)' : 'Randomize';
+      return locale === 'ar' ? 'تبديل عشوائي' : 'Randomize';
     case 'clig':
-      return locale === 'ar' ? 'تركيب سياقي (Contextual Ligature)' : 'Contextual Ligature';
+      return locale === 'ar' ? 'تركيب سياقي' : 'Contextual Ligature';
     case 'locl':
-      return locale === 'ar' ? 'توطين اللغة (Localized Form)' : 'Localized Form';
+      return locale === 'ar' ? 'توطين اللغة' : 'Localized Form';
     case 'ccmp':
-      return locale === 'ar' ? 'تركيب/تفكيك مسبق (Composition)' : 'Glyph Composition';
+      return locale === 'ar' ? 'تركيب مسبق' : 'Glyph Composition';
     case 'aalt':
-      return locale === 'ar' ? 'جميع البدائل (Access All)' : 'Access All Alternates';
+      return locale === 'ar' ? 'جميع البدائل' : 'Access All Alternates';
     default:
       if (isStylisticSetTag(tag)) {
         const idx = tag.slice(2);

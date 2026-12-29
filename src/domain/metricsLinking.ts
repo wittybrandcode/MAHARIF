@@ -226,6 +226,168 @@ export function buildFamilyMetricLinkPatches(
   return patches;
 }
 
+export interface ArabicMetricFamilyMemberStatus {
+  glyph: GlyphDefinition;
+  isMaster: boolean;
+  isActive: boolean;
+  lsbLinkedToMaster: boolean;
+  rsbLinkedToMaster: boolean;
+  isFullyLinked: boolean;
+}
+
+export interface ArabicMetricFamilyContext {
+  family: ArabicMetricFamilySpec;
+  suffix: string;
+  masterGlyph: GlyphDefinition;
+  siblings: GlyphDefinition[];
+  isActiveMaster: boolean;
+  members: ArabicMetricFamilyMemberStatus[];
+  linkedCount: number;
+  unlinkedCount: number;
+}
+
+/**
+ * Resolves the Arabic rasm metric family context for ANY member glyph — whether
+ * the user is currently inspecting the master (`beh`, `beh.medi`) or one of its
+ * dotted siblings (`teh`, `theh.medi`).
+ */
+export function resolveArabicMetricFamilyContext(
+  glyph: GlyphDefinition,
+  glyphs: readonly GlyphDefinition[],
+): ArabicMetricFamilyContext | null {
+  const dotIdx = glyph.productionName.indexOf('.');
+  const baseName = dotIdx === -1 ? glyph.productionName : glyph.productionName.slice(0, dotIdx);
+  const suffix = dotIdx === -1 ? '' : glyph.productionName.slice(dotIdx);
+
+  const family = ARABIC_METRIC_LINK_FAMILIES.find(
+    (f) => f.masterBaseName === baseName || f.siblingBaseNames.includes(baseName),
+  );
+  if (!family) return null;
+
+  const byName = new Map(glyphs.map((g) => [g.productionName, g]));
+  const masterGlyph = byName.get(`${family.masterBaseName}${suffix}`);
+  if (!masterGlyph) return null;
+
+  const siblings: GlyphDefinition[] = [];
+  for (const sibBase of family.siblingBaseNames) {
+    const candidate = byName.get(`${sibBase}${suffix}`);
+    if (candidate && candidate.id !== masterGlyph.id) {
+      siblings.push(candidate);
+    }
+  }
+  if (siblings.length === 0) return null;
+
+  const members: ArabicMetricFamilyMemberStatus[] = [
+    {
+      glyph: masterGlyph,
+      isMaster: true,
+      isActive: masterGlyph.id === glyph.id,
+      lsbLinkedToMaster: false,
+      rsbLinkedToMaster: false,
+      isFullyLinked: true,
+    },
+    ...siblings.map((sib) => {
+      const lsbLinked = sib.metrics.lsbLink?.sourceGlyphId === masterGlyph.id;
+      const rsbLinked = sib.metrics.rsbLink?.sourceGlyphId === masterGlyph.id;
+      return {
+        glyph: sib,
+        isMaster: false,
+        isActive: sib.id === glyph.id,
+        lsbLinkedToMaster: lsbLinked,
+        rsbLinkedToMaster: rsbLinked,
+        isFullyLinked: lsbLinked && rsbLinked,
+      };
+    }),
+  ];
+
+  const linkedCount = members.filter((m) => !m.isMaster && m.isFullyLinked).length;
+  const unlinkedCount = siblings.length - linkedCount;
+
+  return {
+    family,
+    suffix,
+    masterGlyph,
+    siblings,
+    isActiveMaster: masterGlyph.id === glyph.id,
+    members,
+    linkedCount,
+    unlinkedCount,
+  };
+}
+
+/**
+ * Builds metric patches unlinking all siblings in `masterGlyph`'s Arabic family
+ * whose LSB/RSB links currently point to `masterGlyph`.
+ */
+export function buildFamilyMetricUnlinkPatches(
+  masterGlyph: GlyphDefinition,
+  glyphs: readonly GlyphDefinition[],
+): Array<{ glyphId: string; metrics: GlyphMetrics }> {
+  const match = findArabicMetricFamilyMatch(masterGlyph, glyphs);
+  if (!match) return [];
+  const patches: Array<{ glyphId: string; metrics: GlyphMetrics }> = [];
+
+  for (const sibling of match.siblings) {
+    const clearsLsb = sibling.metrics.lsbLink?.sourceGlyphId === masterGlyph.id;
+    const clearsRsb = sibling.metrics.rsbLink?.sourceGlyphId === masterGlyph.id;
+    if (!clearsLsb && !clearsRsb) continue;
+    patches.push({
+      glyphId: sibling.id,
+      metrics: {
+        ...sibling.metrics,
+        ...(clearsLsb ? { lsbLink: null } : {}),
+        ...(clearsRsb ? { rsbLink: null } : {}),
+      },
+    });
+  }
+
+  return patches;
+}
+
+/**
+ * Builds one-click batch patches linking every unlinked sibling across all
+ * 9 standard Arabic rasm families (and all positional suffixes) to its family master.
+ */
+export function buildAllArabicFamiliesLinkPatches(
+  glyphs: readonly GlyphDefinition[],
+): Array<{ glyphId: string; metrics: GlyphMetrics }> {
+  const glyphsById = buildGlyphLookupMap(glyphs);
+  const byName = new Map(glyphs.map((g) => [g.productionName, g]));
+  const suffixes = ['', '.init', '.medi', '.fina'] as const;
+  const patches: Array<{ glyphId: string; metrics: GlyphMetrics }> = [];
+
+  for (const family of ARABIC_METRIC_LINK_FAMILIES) {
+    for (const suffix of suffixes) {
+      const masterGlyph = byName.get(`${family.masterBaseName}${suffix}`);
+      if (!masterGlyph) continue;
+
+      for (const sibBase of family.siblingBaseNames) {
+        const sibling = byName.get(`${sibBase}${suffix}`);
+        if (!sibling || sibling.id === masterGlyph.id) continue;
+
+        const needsLsb =
+          sibling.metrics.lsbLink?.sourceGlyphId !== masterGlyph.id &&
+          canLinkGlyphMetric(glyphsById, sibling.id, 'lsb', masterGlyph.id);
+        const needsRsb =
+          sibling.metrics.rsbLink?.sourceGlyphId !== masterGlyph.id &&
+          canLinkGlyphMetric(glyphsById, sibling.id, 'rsb', masterGlyph.id);
+
+        if (!needsLsb && !needsRsb) continue;
+        patches.push({
+          glyphId: sibling.id,
+          metrics: {
+            ...sibling.metrics,
+            ...(needsLsb ? { lsbLink: { sourceGlyphId: masterGlyph.id, offset: 0 } } : {}),
+            ...(needsRsb ? { rsbLink: { sourceGlyphId: masterGlyph.id, offset: 0 } } : {}),
+          },
+        });
+      }
+    }
+  }
+
+  return patches;
+}
+
 /**
  * Propagates linked `LSB` and `RSB` values from source glyphs to dependent glyphs across
  * the entire project (supporting transitive chains up to `maxPasses` hops with cycle protection).

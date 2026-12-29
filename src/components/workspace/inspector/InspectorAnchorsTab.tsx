@@ -1,13 +1,18 @@
-import { Sparkle, Trash, Warning } from '@phosphor-icons/react';
+import { Sparkle, Stack, Trash, Warning } from '@phosphor-icons/react';
 import {
   ALL_ANCHOR_CLASSES,
   ANCHOR_CLASS_META,
-  buildMissingRecommendedAnchors,
   createRecommendedAnchor,
   ensureUniqueAnchorName,
   type MarkAttachmentPreview,
 } from '../../../domain/anchorEngine';
+import { suggestMissingAnchorsForGlyph } from '../../../domain/anchorSuggestionEngine';
 import type { MarkCloudResult } from '../../../domain/arabicSmartTools';
+import {
+  STACKED_DIACRITIC_PRESETS,
+  type StackedDiacriticPresetId,
+  type StackedDiacriticPreviewResult,
+} from '../../../domain/stackedDiacriticPreview';
 import type { AnchorClass, FontProject, GlyphDefinition } from '../../../domain/types';
 import { localizeAnchorClassLabel, useUiLocale } from '../../../i18n/uiLocale';
 import { StudioTooltip } from '../../StudioTooltip';
@@ -27,6 +32,12 @@ interface InspectorAnchorsTabProps {
   showMarkCloud?: boolean;
   markCloudOverlay?: MarkCloudResult | null;
   onToggleMarkCloud?: () => void;
+  stackedDiacritic?: {
+    presetId: StackedDiacriticPresetId;
+    onSelectPreset: (id: StackedDiacriticPresetId) => void;
+    preview: StackedDiacriticPreviewResult | null;
+    isAutoDrag: boolean;
+  };
   isMarkGlyph: boolean;
   onUpdateGlyph: (glyphId: string, patch: Partial<GlyphDefinition>) => void;
   onRecordHistoryPoint: () => void;
@@ -47,6 +58,7 @@ export function InspectorAnchorsTab({
   showMarkCloud = false,
   markCloudOverlay = null,
   onToggleMarkCloud,
+  stackedDiacritic,
   isMarkGlyph,
   onUpdateGlyph,
   onRecordHistoryPoint,
@@ -55,6 +67,10 @@ export function InspectorAnchorsTab({
   onSetPreviewPartnerGlyphId,
 }: InspectorAnchorsTabProps) {
   const { locale, tr } = useUiLocale();
+  const autoSuggestion = suggestMissingAnchorsForGlyph(glyph, project.metrics, undefined, false);
+  const cursiveSuggestion = suggestMissingAnchorsForGlyph(glyph, project.metrics, undefined, true);
+  const missingBasicCount = autoSuggestion.newAnchors.length;
+  const missingWithCursiveCount = cursiveSuggestion.newAnchors.length;
 
   return (
     <>
@@ -66,17 +82,23 @@ export function InspectorAnchorsTab({
           <button
             type="button"
             data-testid="workspace-auto-place-anchors"
+            disabled={missingWithCursiveCount === 0}
             onClick={() => {
-              const nextAnchors = buildMissingRecommendedAnchors(glyph, project.metrics);
-              if (nextAnchors.length === glyph.anchors.length) return;
+              const target =
+                missingBasicCount > 0 ? autoSuggestion.mergedAnchors : cursiveSuggestion.mergedAnchors;
+              if (target.length === glyph.anchors.length) return;
               onRecordHistoryPoint();
-              onUpdateGlyph(glyph.id, { anchors: nextAnchors });
-              onSelectAnchorId(nextAnchors[nextAnchors.length - 1]?.id ?? null);
+              onUpdateGlyph(glyph.id, { anchors: target });
+              onSelectAnchorId(target[target.length - 1]?.id ?? null);
             }}
-            className="studio-btn-primary inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded-none cursor-pointer"
+            className="studio-btn-primary inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded-none cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Sparkle weight="fill" className="w-3 h-3" />
-            {tr('Auto-Place', 'وضع تلقائي')}
+            {missingBasicCount > 0
+              ? tr(`Suggest (+${missingBasicCount})`, `اقتراح (+${missingBasicCount})`)
+              : missingWithCursiveCount > 0
+                ? tr(`+ Cursive (${missingWithCursiveCount})`, `+ وصل (${missingWithCursiveCount})`)
+                : tr('All Placed', 'مكتملة')}
           </button>
         </div>
 
@@ -282,6 +304,120 @@ export function InspectorAnchorsTab({
           </div>
         )}
       </div>
+
+      {!isMarkGlyph && stackedDiacritic && (
+        <div
+          data-testid="inspector-stacked-diacritics-panel"
+          className="space-y-2 pt-3 border-t border-line-default"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-ink-secondary inline-flex items-center gap-1.5">
+              <Stack weight="bold" className="w-3.5 h-3.5 text-accent-primary" />
+              <span>{tr('Stacked Diacritics', 'معاينة الحركات المركّبة')}</span>
+            </h3>
+            {stackedDiacritic.presetId !== 'off' && (
+              <button
+                type="button"
+                data-testid="stacked-diacritic-clear"
+                onClick={() => stackedDiacritic.onSelectPreset('off')}
+                className="studio-btn px-1.5 py-0.5 text-[10px] rounded-none cursor-pointer"
+              >
+                {tr('Off', 'إيقاف')}
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-1">
+            {STACKED_DIACRITIC_PRESETS.map((preset) => {
+              const active = stackedDiacritic.presetId === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  data-testid={`stacked-diacritic-preset-${preset.id}`}
+                  aria-pressed={active}
+                  onClick={() =>
+                    stackedDiacritic.onSelectPreset(active ? 'off' : preset.id)
+                  }
+                  className={`px-2 py-1 border rounded-none text-start flex items-center justify-between gap-1.5 cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-accent-surface border-accent-primary text-ink-bright font-semibold'
+                      : 'bg-surface-well border-line-default text-ink-secondary hover:bg-surface-hover hover:text-ink-primary'
+                  }`}
+                >
+                  <span className="text-[10.5px] truncate">
+                    {locale === 'ar' ? preset.labelAr : preset.labelEn}
+                  </span>
+                  <span
+                    dir="rtl"
+                    className="font-arabic-specimen text-sm leading-none text-accent-primary shrink-0"
+                  >
+                    {preset.sampleMarks}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {stackedDiacritic.preview && stackedDiacritic.preview.applicable ? (
+            <div
+              data-testid="stacked-diacritic-telemetry"
+              className="p-2 bg-surface-well border border-line-default rounded-none space-y-1 text-[10.5px]"
+            >
+              {stackedDiacritic.preview.layers.map((layer) => (
+                <div
+                  key={layer.key}
+                  dir="ltr"
+                  className="flex items-center justify-between gap-2 font-mono tabular-nums"
+                >
+                  <span className="text-ink-primary truncate">
+                    <span
+                      className={
+                        layer.gposLookup === 'mkmk'
+                          ? 'text-accent-primary'
+                          : 'text-status-info'
+                      }
+                    >
+                      {layer.gposLookup}
+                    </span>{' '}
+                    {layer.productionName}
+                  </span>
+                  <span className="text-ink-muted shrink-0">
+                    {layer.baseAnchorName}↔{layer.markAnchorName} ({layer.deltaX},{layer.deltaY})
+                  </span>
+                </div>
+              ))}
+              {stackedDiacritic.preview.markToMarkCollision && (
+                <div
+                  className={`pt-1 border-t border-white/[0.06] flex items-center justify-between gap-2 font-mono text-[10px] ${
+                    stackedDiacritic.preview.markToMarkCollision.collides
+                      ? 'text-status-danger-soft'
+                      : 'text-accent-primary'
+                  }`}
+                >
+                  <span>
+                    {stackedDiacritic.preview.markToMarkCollision.collides
+                      ? tr('Mark overlap detected', 'تداخل بين الحركات المركّبة')
+                      : tr('mkmk clearance OK', 'تباعد الحركات المركّبة سليم')}
+                  </span>
+                  <span dir="ltr" className="tabular-nums">
+                    {stackedDiacritic.preview.markToMarkCollision.collides
+                      ? `-${stackedDiacritic.preview.markToMarkCollision.overlapY}u`
+                      : `+${stackedDiacritic.preview.markToMarkCollision.verticalGap}u`}
+                  </span>
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="text-[10.5px] text-ink-muted leading-relaxed">
+              {tr(
+                'Pick a compound mark preset or drag any top/bottom anchor to preview live HarfBuzz mark + mkmk stacking.',
+                'اختر تركيبة تشكيل أو اسحب أي مرتكز أعلى/أسفل لمعاينة تراكب الحركات المركّبة مباشرة فوق الحرف.',
+              )}
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="space-y-2 pt-3 border-t border-line-default">
         <div className="flex items-center justify-between gap-2">

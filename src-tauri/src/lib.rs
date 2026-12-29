@@ -333,6 +333,10 @@ fn extension_filter_for(filename: &str) -> (&'static str, Vec<&'static str>) {
         ("ZIP Archive", vec!["zip"])
     } else if lower.ends_with(".svg") {
         ("SVG Vector", vec!["svg"])
+    } else if lower.ends_with(".png") {
+        ("PNG Image", vec!["png"])
+    } else if lower.ends_with(".pdf") {
+        ("PDF Specimen Document", vec!["pdf"])
     } else if lower.ends_with(".json") {
         ("JSON File", vec!["json"])
     } else if lower.ends_with(".md") {

@@ -1,14 +1,24 @@
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { shapeArabicTextForPreview } from '../domain/arabicShapingEngine';
 import { fontYToSvgY } from '../domain/fontUnits';
 import type { LocalFontCompileOptions } from '../domain/localFontCompiler';
 import {
+  ALL_PREVIEW_INTERACTIVE_FEATURES,
+  ARABIC_PREVIEW_TEMPLATES,
+  buildPreviewFeatureSettings,
+  clampComparisonFontSize,
+  detectActiveProjectOpenTypeFeatures,
+  type ArabicPreviewTemplate,
+  type ComparisonStudioMode,
+  type PreviewInteractiveFeatureTag,
+} from '../domain/previewStudioEngine';
+import {
   CHARACTER_VARIANT_TAGS,
   DECORATIVE_ALTERNATE_FEATURES,
-  getActiveDynamicPreviewFeatures,
   getActiveLocalizationLanguages,
   STYLISTIC_SET_TAGS,
 } from '../domain/stylisticAlternates';
+import { formatVariationSettingsCss } from '../domain/variable/variableTransitionMath';
 import type {
   ArabicLanguageSystemTag,
   FontProject,
@@ -37,14 +47,12 @@ import {
   PreviewRtlSequenceStrip,
   type PreviewProofFormat,
 } from './preview/PreviewFontProofSection';
+import { PreviewComparisonStudio } from './preview/PreviewComparisonStudio';
 import { PreviewModeHeader, type TextPreviewMode } from './preview/PreviewModeHeader';
-import {
-  PreviewOpenTypeFeatureBar,
-  type InteractiveFeatureTag,
-} from './preview/PreviewOpenTypeFeatureBar';
+import { PreviewOpenTypeFeatureBar } from './preview/PreviewOpenTypeFeatureBar';
 import { lazyWithRetry } from '../services/lazyWithRetry';
 import { PreviewSpecimenPanel } from './preview/PreviewSpecimenPanel';
-import { PreviewToolbar, type PreviewTestSuite } from './preview/PreviewToolbar';
+import { PreviewToolbar } from './preview/PreviewToolbar';
 import { PreviewVectorCanvas } from './preview/PreviewVectorCanvas';
 
 const SmallSizeProofPanel = lazyWithRetry(() =>
@@ -75,34 +83,6 @@ interface TextPreviewViewProps {
   onOpenKerning?: () => void;
 }
 
-const TEST_SUITES: PreviewTestSuite[] = [
-  { id: 'joining', label: 'Joining', labelAr: 'الربط', text: 'بسم الله الرحمن الرحيم' },
-  {
-    id: 'joining_matrix',
-    label: 'Joining Matrix',
-    labelAr: 'مصفوفة الوصلات',
-    text: 'ببب ححح سسس صصص ععع ففف ككك للمم ههه داد رار واو',
-  },
-  { id: 'lam_alef', label: 'Lam-Alef', labelAr: 'لام ألف', text: 'لا إله إلا الله ، سلام كلام' },
-  { id: 'diacritics', label: 'Diacritics', labelAr: 'التشكيل', text: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ' },
-  { id: 'numerals', label: 'Numerals', labelAr: 'الأرقام', text: '١٢٣٤٥ ، ؛ ؟ «نور»' },
-  { id: 'mixed_bidi', label: 'Mixed BiDi', labelAr: 'عربي ولاتيني', text: 'خط MAHARIF 2026 — عام ٢٠٢٦م · 14px' },
-];
-
-const CORE_ALWAYS_VISIBLE_FEATURES = new Set<string>(['calt', 'liga', 'dlig', 'salt']);
-
-const INTERACTIVE_FEATURES: readonly InteractiveFeatureTag[] = [
-  'calt',
-  'clig',
-  'liga',
-  'dlig',
-  'cswh',
-  ...DECORATIVE_ALTERNATE_FEATURES,
-  ...STYLISTIC_SET_TAGS,
-  ...CHARACTER_VARIANT_TAGS,
-  'salt',
-];
-
 const HARFBUZZ_LANG_BY_OT_TAG: Record<ArabicLanguageSystemTag, string> = {
   dflt: 'ar',
   'ARA ': 'ar',
@@ -115,12 +95,15 @@ const HARFBUZZ_LANG_BY_OT_TAG: Record<ArabicLanguageSystemTag, string> = {
 function createInitialFeatureToggles(
   enableContextualAlternates: boolean,
   defaultFeatures: readonly string[],
-): Record<InteractiveFeatureTag, boolean> {
+): Record<PreviewInteractiveFeatureTag, boolean> {
   const defaultsSet = new Set(defaultFeatures);
   const toggles = {
+    kern: true,
+    mark: true,
+    mkmk: true,
     calt: enableContextualAlternates && defaultsSet.has('calt'),
     clig: defaultsSet.has('clig'),
-    liga: defaultsSet.has('liga'),
+    liga: true,
     dlig: defaultsSet.has('dlig'),
     cswh: false,
     swsh: false,
@@ -129,7 +112,7 @@ function createInitialFeatureToggles(
     ornm: false,
     rand: false,
     salt: defaultsSet.has('salt'),
-  } as Record<InteractiveFeatureTag, boolean>;
+  } as Record<PreviewInteractiveFeatureTag, boolean>;
   for (const ssTag of STYLISTIC_SET_TAGS) {
     toggles[ssTag] = false;
   }
@@ -162,7 +145,7 @@ export function TextPreviewView({
   const isDesktopXl = useMediaQuery('(min-width: 1280px)');
   const [previewMode, setPreviewMode] = useState<TextPreviewMode>('proof');
   const [sampleText, setSampleText] = useState(
-    () => preferences.preview.defaultSampleText.trim() || TEST_SUITES[0].text,
+    () => preferences.preview.defaultSampleText.trim() || ARABIC_PREVIEW_TEMPLATES[0].text,
   );
   const [zoomHeightPx, setZoomHeightPx] = useState(() =>
     Math.min(420, Math.max(140, Math.round(preferences.preview.defaultFontSize / 0.24))),
@@ -170,7 +153,11 @@ export function TextPreviewView({
   const [showMetricGuides, setShowMetricGuides] = useState(true);
   const [showAdvanceBoxes, setShowAdvanceBoxes] = useState(true);
   const [showSystemReference, setShowSystemReference] = useState(false);
+  const [showCompareStudio, setShowCompareStudio] = useState(false);
+  const [compareMode, setCompareMode] = useState<ComparisonStudioMode>('light_dark');
+  const [compareSizePx, setCompareSizePx] = useState<number>(36);
   const [showShapingPanel, setShowShapingPanel] = useState(initialShapingOpen);
+  const autoBuiltProjectRef = useRef<string | null>(null);
 
   const defaultAxisCoords = useMemo<Record<string, number>>(() => {
     const out: Record<string, number> = {};
@@ -212,10 +199,14 @@ export function TextPreviewView({
   const [showVariableWaterfall, setShowVariableWaterfall] = useState(false);
   const [isTransitionPlaying, setIsTransitionPlaying] = useState(false);
   const [harfBuzzResult, setHarfBuzzResult] = useState<LocalHarfBuzzShapeResult | null>(null);
+  const [harfBuzzBeforeResult, setHarfBuzzBeforeResult] =
+    useState<LocalHarfBuzzShapeResult | null>(null);
   const [harfBuzzLoading, setHarfBuzzLoading] = useState(false);
   const [kashidaCount, setKashidaCount] = useState<1 | 2 | 3>(1);
 
-  const [featureToggles, setFeatureToggles] = useState<Record<InteractiveFeatureTag, boolean>>(() =>
+  const [featureToggles, setFeatureToggles] = useState<
+    Record<PreviewInteractiveFeatureTag, boolean>
+  >(() =>
     createInitialFeatureToggles(
       project.shapingConfig.enableContextualAlternates ?? true,
       preferences.preview.defaultOpenTypeFeatures,
@@ -228,11 +219,38 @@ export function TextPreviewView({
     setTokenAlternateOverrides({});
   }, [sampleText, project.id]);
 
+  // Auto-compile live local font proof once per project when entering Preview Studio
+  useEffect(() => {
+    if (
+      activeProof?.loaded ||
+      buildingLocalFont ||
+      autoBuiltProjectRef.current === project.id
+    ) {
+      return;
+    }
+    autoBuiltProjectRef.current = project.id;
+    void onBuildLocalFontProof({
+      removeOverlapsOnExport: project.exportConfig?.removeOverlapsOnExport ?? true,
+    });
+  }, [
+    activeProof?.loaded,
+    buildingLocalFont,
+    onBuildLocalFontProof,
+    project.exportConfig?.removeOverlapsOnExport,
+    project.id,
+  ]);
+
   const activeOverrideCount = Object.keys(tokenAlternateOverrides).length;
 
-  const activeDynamicFeatures = useMemo(
-    () => new Set<string>(getActiveDynamicPreviewFeatures(project)),
+  const projectOpenTypeSummary = useMemo(
+    () => detectActiveProjectOpenTypeFeatures(project),
     [project],
+  );
+  const activeOpenTypeFeatures = projectOpenTypeSummary.activeFeatures;
+  const hiddenFeatureCount = projectOpenTypeSummary.hiddenCount;
+  const hasSaltFeature = useMemo(
+    () => activeOpenTypeFeatures.some((f) => f.tag === 'salt'),
+    [activeOpenTypeFeatures],
   );
 
   const activeLocalizationLanguages = useMemo(
@@ -264,55 +282,35 @@ export function TextPreviewView({
   );
 
   const visibleInteractiveFeatures = useMemo(
-    () =>
-      INTERACTIVE_FEATURES.filter((tag) => {
-        if (CORE_ALWAYS_VISIBLE_FEATURES.has(tag)) return true;
-        if (tag === 'clig') return activeDynamicFeatures.has('clig');
-        return activeDynamicFeatures.has(tag) || featureToggles[tag];
-      }),
-    [activeDynamicFeatures, featureToggles],
+    () => activeOpenTypeFeatures.map((f) => f.tag),
+    [activeOpenTypeFeatures],
   );
 
-  const activeFeatureTags = useMemo(
-    () =>
-      INTERACTIVE_FEATURES.filter((tag) => {
-        if (!featureToggles[tag]) return false;
-        if (tag === 'clig' && !activeDynamicFeatures.has('clig')) return false;
-        return true;
-      }),
-    [activeDynamicFeatures, featureToggles],
+  const previewFeatureSettings = useMemo(
+    () => buildPreviewFeatureSettings(visibleInteractiveFeatures, featureToggles),
+    [visibleInteractiveFeatures, featureToggles],
   );
 
-  const disabledFeatureTags = useMemo(
-    () =>
-      (['calt', 'liga', 'clig'] as const).filter(
-        (tag) =>
-          !featureToggles[tag] &&
-          (tag !== 'clig' || activeDynamicFeatures.has('clig')),
-      ),
-    [activeDynamicFeatures, featureToggles],
-  );
+  const activeFeatureTags = previewFeatureSettings.hbEnabledAfter;
+  const disabledFeatureTags = previewFeatureSettings.hbDisabledAfter;
+  const cssFontFeatureSettings = previewFeatureSettings.cssAfter;
 
-  const cssFontFeatureSettings = useMemo(() => {
-    const base = ['"locl" 1', '"ccmp" 1', '"rlig" 1', '"kern" 1', '"mark" 1', '"mkmk" 1'];
-    const dynamic = visibleInteractiveFeatures.map(
-      (tag) => `"${tag}" ${featureToggles[tag] ? 1 : 0}`,
-    );
-    return [...base, ...dynamic].join(', ');
-  }, [featureToggles, visibleInteractiveFeatures]);
-
-  const toggleFeatureTag = (tag: InteractiveFeatureTag) => {
+  const toggleFeatureTag = (tag: PreviewInteractiveFeatureTag) => {
     setFeatureToggles((prev) => ({ ...prev, [tag]: !prev[tag] }));
   };
 
   const enablePreviewFeature = (tag: OpenTypeFeatureTag) => {
-    if ((INTERACTIVE_FEATURES as readonly string[]).includes(tag)) {
+    if ((ALL_PREVIEW_INTERACTIVE_FEATURES as readonly string[]).includes(tag)) {
       setFeatureToggles((prev) => ({
         ...prev,
-        [tag as InteractiveFeatureTag]: true,
+        [tag as PreviewInteractiveFeatureTag]: true,
       }));
     }
   };
+
+  const handleSelectTemplate = useCallback((tpl: ArabicPreviewTemplate) => {
+    setSampleText(tpl.text);
+  }, []);
 
   const isProofStale =
     activeProof !== null && activeProof.builtForUpdatedAt !== project.updatedAt;
@@ -411,6 +409,55 @@ export function TextPreviewView({
     sampleText,
   ]);
 
+  // Run lightweight raw HarfBuzz shaping for Before/After comparison metrics
+  useEffect(() => {
+    if (!showCompareStudio || compareMode !== 'before_after') {
+      setHarfBuzzBeforeResult(null);
+      return;
+    }
+    const activeBytes = isVfMode
+      ? activeVariableProof?.loaded
+        ? activeVariableProof.result.bytes
+        : null
+      : activeProof?.loaded
+        ? activeProof.result.bytes
+        : null;
+
+    if (!activeBytes || !sampleText) {
+      setHarfBuzzBeforeResult(null);
+      return;
+    }
+
+    let cancelled = false;
+    shapeTextWithLocalHarfBuzz(activeBytes, sampleText, {
+      features: [],
+      disabledFeatures: previewFeatureSettings.hbDisabledBeforeRaw,
+      preferAlternates: false,
+      variations: isVfMode ? liveCoords : undefined,
+      language: HARFBUZZ_LANG_BY_OT_TAG[previewLanguageTag],
+    })
+      .then((res) => {
+        if (!cancelled) setHarfBuzzBeforeResult(res);
+      })
+      .catch(() => {
+        if (!cancelled) setHarfBuzzBeforeResult(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeProof,
+    activeVariableProof,
+    compareMode,
+    isVfMode,
+    liveCoords,
+    previewFeatureSettings.hbDisabledBeforeRaw,
+    previewLanguageTag,
+    sampleText,
+    showCompareStudio,
+  ]);
+
   const shaped = useMemo(
     () =>
       shapeArabicTextForPreview(sampleText, project, {
@@ -493,21 +540,24 @@ export function TextPreviewView({
     <div className="flex-1 w-full min-w-0 min-h-0 overflow-y-auto overflow-x-hidden px-5 py-4 bg-surface-base">
       <div className="w-full min-w-0 space-y-3.5">
         <PreviewToolbar
-          testSuites={TEST_SUITES}
+          templates={ARABIC_PREVIEW_TEMPLATES}
           sampleText={sampleText}
           zoomHeightPx={zoomHeightPx}
           showMetricGuides={showMetricGuides}
           showAdvanceBoxes={showAdvanceBoxes}
           preferAlternates={featureToggles.salt}
+          hasSaltFeature={hasSaltFeature}
           enableStylisticAlternates={project.shapingConfig.enableStylisticAlternates}
           showSystemReference={showSystemReference}
+          showCompareStudio={showCompareStudio}
           showShapingPanel={showShapingPanel}
           hasKerningAction={Boolean(onOpenKerning)}
-          onSelectSuiteText={setSampleText}
+          onSelectTemplate={handleSelectTemplate}
           onToggleMetricGuides={() => setShowMetricGuides((v) => !v)}
           onToggleAdvanceBoxes={() => setShowAdvanceBoxes((v) => !v)}
           onTogglePreferAlternates={() => toggleFeatureTag('salt')}
           onToggleSystemReference={() => setShowSystemReference((v) => !v)}
+          onToggleCompareStudio={() => setShowCompareStudio((v) => !v)}
           onSetZoomHeightPx={setZoomHeightPx}
           onOpenKerning={onOpenKerning}
           onToggleShapingPanel={() => setShowShapingPanel((v) => !v)}
@@ -515,19 +565,31 @@ export function TextPreviewView({
 
         {!isDesktopXl && shapingPanelSection}
 
-        <input
-          type="text"
-          dir="rtl"
-          value={sampleText}
-          onChange={(e) => setSampleText(e.target.value)}
-          aria-label={tr('Arabic test string input', 'إدخال نص الاختبار العربي')}
-          className={`w-full px-4 py-2.5 text-right text-xl font-arabic-specimen rounded-none ${STUDIO_TEXT_INPUT_BASE}`}
-        />
+        {sampleText.length > 115 || sampleText.includes('\n') ? (
+          <textarea
+            rows={2}
+            dir="rtl"
+            value={sampleText}
+            onChange={(e) => setSampleText(e.target.value)}
+            aria-label={tr('Arabic test string input', 'إدخال نص الاختبار العربي')}
+            className={`w-full px-4 py-2.5 text-right text-lg leading-relaxed font-arabic-specimen rounded-none resize-none ${STUDIO_TEXT_INPUT_BASE}`}
+          />
+        ) : (
+          <input
+            type="text"
+            dir="rtl"
+            value={sampleText}
+            onChange={(e) => setSampleText(e.target.value)}
+            aria-label={tr('Arabic test string input', 'إدخال نص الاختبار العربي')}
+            className={`w-full px-4 py-2.5 text-right text-xl font-arabic-specimen rounded-none ${STUDIO_TEXT_INPUT_BASE}`}
+          />
+        )}
 
         <PreviewOpenTypeFeatureBar
           project={project}
           sampleText={sampleText}
-          visibleInteractiveFeatures={visibleInteractiveFeatures}
+          activeOpenTypeFeatures={activeOpenTypeFeatures}
+          hiddenFeatureCount={hiddenFeatureCount}
           featureToggles={featureToggles}
           activeLocalizationLanguages={activeLocalizationLanguages}
           previewLanguageTag={previewLanguageTag}
@@ -539,6 +601,36 @@ export function TextPreviewView({
           onChangeKashidaCount={setKashidaCount}
           onChangeSampleText={setSampleText}
         />
+
+        {showCompareStudio && (
+          <PreviewComparisonStudio
+            sampleText={sampleText}
+            compareMode={compareMode}
+            compareSizePx={compareSizePx}
+            isVfMode={isVfMode}
+            activeProof={activeProof}
+            activeVariableProof={activeVariableProof}
+            buildingLocalFont={buildingLocalFont}
+            cssAfter={previewFeatureSettings.cssAfter}
+            cssBeforeRaw={previewFeatureSettings.cssBeforeRaw}
+            liveVariationSettingsCss={
+              isVfMode
+                ? formatVariationSettingsCss(project.variableFont?.axes ?? [], liveCoords)
+                : undefined
+            }
+            clampedWeight={liveCoords.wght}
+            harfBuzzAfter={harfBuzzResult}
+            harfBuzzBefore={harfBuzzBeforeResult}
+            onChangeMode={setCompareMode}
+            onChangeSizePx={(sz) => setCompareSizePx(clampComparisonFontSize(sz))}
+            onBuildLiveFont={() =>
+              void onBuildLocalFontProof({
+                removeOverlapsOnExport:
+                  project.exportConfig?.removeOverlapsOnExport ?? true,
+              })
+            }
+          />
+        )}
 
         <PreviewVectorCanvas
           project={project}

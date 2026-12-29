@@ -384,6 +384,27 @@ export function CanvasGridAndMetricsLayer({
         pointerEvents="none"
       />
       <line
+        data-testid="workspace-rsb-guide-handle"
+        x1={rsbScreenX}
+        y1={0}
+        x2={rsbScreenX}
+        y2={canvasSize.height}
+        stroke="transparent"
+        strokeWidth={7}
+        className={effectiveTool === 'select' ? 'cursor-ew-resize' : undefined}
+        onMouseDown={(e) => {
+          if (effectiveTool !== 'select' || e.button !== 0 || !currentSnapshot) return;
+          e.stopPropagation();
+          onSetDragState({
+            kind: 'move_rsb',
+            initialMetrics: { ...glyph.metrics },
+            initialSnapshot: cloneWorkspaceSnapshot(currentSnapshot),
+            hasMoved: false,
+          });
+        }}
+        onContextMenu={(e) => onOpenContextMenu(e, { kind: 'advance_width' })}
+      />
+      <line
         x1={rsbScreenX}
         y1={0}
         x2={rsbScreenX}
@@ -640,25 +661,29 @@ export function CanvasGridAndMetricsLayer({
             }}
           >
             <rect
-              x={lsbScreenX - 18}
+              x={lsbScreenX - 27}
               y={descenderY - 19}
-              width={36}
-              height={15}
+              width={54}
+              height={16}
               rx={0}
               fill={dragState?.kind === 'move_lsb' ? '#0C2433' : '#161B22'}
-              stroke={dragState?.kind === 'move_lsb' ? '#38BDF8' : 'rgba(56, 189, 248, 0.5)'}
+              stroke={
+                dragState?.kind === 'move_lsb' || glyph.metrics.lsbLink
+                  ? '#38BDF8'
+                  : 'rgba(140, 198, 63, 0.55)'
+              }
               strokeWidth={1}
             />
             <text
               x={lsbScreenX}
-              y={descenderY - 8.5}
+              y={descenderY - 8}
               textAnchor="middle"
-              fill="#7DD3FC"
+              fill={glyph.metrics.lsbLink ? '#7DD3FC' : '#A3D95B'}
               fontSize={8.5}
               fontWeight={600}
               fontFamily="IBM Plex Mono, monospace"
             >
-              L {glyph.metrics.leftSideBearing}
+              {glyph.metrics.lsbLink ? '=' : ''}LSB {glyph.metrics.leftSideBearing}
             </text>
           </g>
           <g
@@ -676,25 +701,25 @@ export function CanvasGridAndMetricsLayer({
             }}
           >
             <rect
-              x={awScreenX - 18}
+              x={awScreenX - 27}
               y={descenderY - 19}
-              width={36}
-              height={15}
+              width={54}
+              height={16}
               rx={0}
               fill={dragState?.kind === 'move_rsb' || dragState?.kind === 'move_advance_width' ? '#0C2433' : '#161B22'}
-              stroke={dragState?.kind === 'move_rsb' || dragState?.kind === 'move_advance_width' ? '#38BDF8' : 'rgba(56, 189, 248, 0.5)'}
+              stroke={dragState?.kind === 'move_rsb' || dragState?.kind === 'move_advance_width' ? '#38BDF8' : 'rgba(56, 189, 248, 0.55)'}
               strokeWidth={1}
             />
             <text
               x={awScreenX}
-              y={descenderY - 8.5}
+              y={descenderY - 8}
               textAnchor="middle"
               fill="#7DD3FC"
               fontSize={8.5}
               fontWeight={600}
               fontFamily="IBM Plex Mono, monospace"
             >
-              R {glyph.metrics.rightSideBearing}
+              {glyph.metrics.rsbLink ? '=' : ''}RSB {glyph.metrics.rightSideBearing}
             </text>
           </g>
         </g>
@@ -706,10 +731,10 @@ export function CanvasGridAndMetricsLayer({
         dragState?.kind === 'move_advance_width') && (
         <g pointerEvents="none" data-testid="canvas-sidebearing-live-readout">
           <rect
-            x={(dragState.kind === 'move_lsb' ? lsbScreenX : awScreenX) - 54}
-            y={ascenderY - 24}
-            width={108}
-            height={18}
+            x={(dragState.kind === 'move_lsb' ? lsbScreenX : awScreenX) - 89}
+            y={ascenderY - 25}
+            width={178}
+            height={19}
             rx={0}
             fill="#0B1622"
             stroke="#38BDF8"
@@ -717,16 +742,14 @@ export function CanvasGridAndMetricsLayer({
           />
           <text
             x={dragState.kind === 'move_lsb' ? lsbScreenX : awScreenX}
-            y={ascenderY - 12}
+            y={ascenderY - 12.5}
             textAnchor="middle"
             fill="#E0F2FE"
             fontSize={9.5}
             fontWeight={600}
             fontFamily="IBM Plex Mono, monospace"
           >
-            {dragState.kind === 'move_lsb'
-              ? `LSB ${glyph.metrics.leftSideBearing}u · RSB ${glyph.metrics.rightSideBearing}u`
-              : `RSB ${glyph.metrics.rightSideBearing}u · AW ${glyph.metrics.advanceWidth}u`}
+            {`LSB ${glyph.metrics.leftSideBearing}u · RSB ${glyph.metrics.rightSideBearing}u · AW ${glyph.metrics.advanceWidth}u`}
           </text>
         </g>
       )}

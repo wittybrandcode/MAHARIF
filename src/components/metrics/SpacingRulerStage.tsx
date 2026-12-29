@@ -14,6 +14,7 @@ import {
 import {
   findMetricLinkDependents,
   formatMetricLinkExpression,
+  resolveArabicMetricFamilyContext,
 } from '../../domain/metricsLinking';
 import { computeAdaptiveRulerTicks } from '../../domain/metricsRulerEngine';
 import {
@@ -33,6 +34,7 @@ import type {
   GlyphDefinition,
   GlyphMetrics,
 } from '../../domain/types';
+import { SpacingLinkedFamilyBar } from './SpacingLinkedFamilyBar';
 import { SpacingRulerCanvas } from './SpacingRulerCanvas';
 import { SpacingRulerInspector } from './SpacingRulerInspector';
 import {
@@ -52,6 +54,9 @@ interface SpacingRulerStageProps {
   totalFilteredCount: number;
   onSelectPrevGlyph: () => void;
   onSelectNextGlyph: () => void;
+  onSelectGlyph?: (glyphId: string) => void;
+  onLinkArabicFamily?: (masterGlyph: GlyphDefinition) => void;
+  onUnlinkArabicFamily?: (masterGlyph: GlyphDefinition) => void;
   onUpdateGlyph: (glyphId: string, patch: Partial<GlyphDefinition>) => void;
   onOpenWorkspace: (glyphId: string) => void;
 }
@@ -65,6 +70,9 @@ export function SpacingRulerStage({
   totalFilteredCount,
   onSelectPrevGlyph,
   onSelectNextGlyph,
+  onSelectGlyph,
+  onLinkArabicFamily,
+  onUnlinkArabicFamily,
   onUpdateGlyph,
   onOpenWorkspace,
 }: SpacingRulerStageProps) {
@@ -163,6 +171,11 @@ export function SpacingRulerStage({
 
   const dependents = useMemo(
     () => (activeGlyph ? findMetricLinkDependents(allGlyphs, activeGlyph.id) : []),
+    [activeGlyph, allGlyphs],
+  );
+
+  const familyContext = useMemo(
+    () => (activeGlyph ? resolveArabicMetricFamilyContext(activeGlyph, allGlyphs) : null),
     [activeGlyph, allGlyphs],
   );
 
@@ -534,6 +547,13 @@ export function SpacingRulerStage({
             onCommitAnchorDrag={commitAnchorDrag}
             onAnchorHoverChange={setHoveredAnchorId}
             onAnchorKeyDown={handleAnchorKeyDown}
+          />
+
+          <SpacingLinkedFamilyBar
+            familyContext={familyContext}
+            onSelectGlyph={onSelectGlyph}
+            onLinkArabicFamily={onLinkArabicFamily}
+            onUnlinkArabicFamily={onUnlinkArabicFamily}
           />
 
           <SpacingRulerInspector

@@ -257,8 +257,9 @@ export function computeKerningStageCaliper(params: {
 
 /**
  * Resolves a keyboard event on the Kerning Stage into a precision kerning action:
- * - `ArrowRight`: tighten by `-1u` (`Shift`: `-10u`)
- * - `ArrowLeft`: widen by `+1u` (`Shift`: `+10u`)
+ * - `ArrowRight` or `Alt + ArrowRight`: tighten by `-1u` (`Shift`: `-10u`)
+ * - `ArrowLeft` or `Alt + ArrowLeft`: widen by `+1u` (`Shift`: `+10u`)
+ * - `Alt + ArrowDown` / `Alt + ArrowUp`: step to next / previous pair
  * - `0` (Digit0 / Numpad0): reset kerning to `0u`
  * - `Tab`: next pair (`Shift + Tab`: previous pair)
  */
@@ -270,13 +271,22 @@ export function resolveKerningStageShortcut(e: {
   metaKey?: boolean;
   altKey?: boolean;
 }): KerningShortcutAction | null {
-  if (e.ctrlKey || e.metaKey || e.altKey) return null;
+  if (e.ctrlKey || e.metaKey) return null;
 
   if (e.key === 'ArrowRight') {
     return { type: 'adjust', delta: e.shiftKey ? -10 : -1 };
   }
   if (e.key === 'ArrowLeft') {
     return { type: 'adjust', delta: e.shiftKey ? 10 : 1 };
+  }
+  if (e.altKey) {
+    if (e.key === 'ArrowDown') {
+      return { type: 'step_pair', direction: 1 };
+    }
+    if (e.key === 'ArrowUp') {
+      return { type: 'step_pair', direction: -1 };
+    }
+    return null;
   }
   if (e.key === '0' || e.code === 'Digit0' || e.code === 'Numpad0') {
     if (e.shiftKey) return null;

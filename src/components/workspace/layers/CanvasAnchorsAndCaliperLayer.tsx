@@ -5,6 +5,7 @@ import {
   resolvePreviewDisplayPaths,
   resolvePreviewDisplayPathsForGlyph,
 } from '../../../domain/previewPathResolver';
+import type { StackedDiacriticPreviewResult } from '../../../domain/stackedDiacriticPreview';
 import type { GlyphDefinition, PinnedRuler } from '../../../domain/types';
 import {
   cloneWorkspaceSnapshot,
@@ -33,6 +34,7 @@ interface CanvasAnchorsAndCaliperLayerProps {
   markAttachmentPreview: MarkAttachmentPreview | null;
   showMarkCloud?: boolean;
   markCloudOverlay?: MarkCloudResult | null;
+  stackedDiacriticPreview?: StackedDiacriticPreviewResult | null;
   activeCaliper: CaliperMeasurement | null;
   pinnedRulers?: PinnedRuler[];
   showCrosshair: boolean;
@@ -62,6 +64,7 @@ export function CanvasAnchorsAndCaliperLayer({
   markAttachmentPreview,
   showMarkCloud = false,
   markCloudOverlay = null,
+  stackedDiacriticPreview = null,
   activeCaliper,
   pinnedRulers = [],
   showCrosshair,
@@ -235,6 +238,160 @@ export function CanvasAnchorsAndCaliperLayer({
             })()}
         </g>
       )}
+
+      {/* 8c. Live Stacked Compound Diacritics Overlay (mark + mkmk GPOS parity) */}
+      {stackedDiacriticPreview &&
+        stackedDiacriticPreview.applicable &&
+        stackedDiacriticPreview.layers.length > 0 && (
+          <g
+            data-testid="workspace-stacked-diacritics-overlay"
+            data-preset={stackedDiacriticPreview.preset.id}
+            data-layer-count={stackedDiacriticPreview.layers.length}
+            pointerEvents="none"
+          >
+            <g
+              transform={`translate(${viewport.originScreenX}, ${viewport.originScreenY}) scale(${viewport.pixelsPerUnit}, ${-viewport.pixelsPerUnit})`}
+            >
+              {stackedDiacriticPreview.layers.map((layer, idx) => {
+                const resolved = resolvePreviewDisplayPaths(layer.pathData, 'nonzero');
+                if (!resolved.d) return null;
+                const mkmkCollides =
+                  idx > 0 && Boolean(stackedDiacriticPreview.markToMarkCollision?.collides);
+                const isCollision = layer.collidesWithBase || mkmkCollides;
+                const fill = isCollision
+                  ? '#F87171'
+                  : layer.gposLookup === 'mkmk'
+                    ? '#8CC63F'
+                    : '#38BDF8';
+                const stroke = isCollision
+                  ? '#EF4444'
+                  : layer.gposLookup === 'mkmk'
+                    ? '#A3E635'
+                    : '#7DD3FC';
+                return (
+                  <path
+                    key={layer.key}
+                    data-testid={`stacked-diacritic-layer-${layer.productionName}`}
+                    data-gpos-lookup={layer.gposLookup}
+                    d={resolved.d}
+                    fill={fill}
+                    fillOpacity={isCollision ? 0.44 : layer.gposLookup === 'mkmk' ? 0.42 : 0.36}
+                    stroke={stroke}
+                    strokeOpacity={0.95}
+                    strokeWidth={1.3 / Math.max(0.08, viewport.pixelsPerUnit)}
+                    fillRule={resolved.fillRule}
+                  />
+                );
+              })}
+            </g>
+
+            {/* Connector & sharp 0px clearance telemetry badge */}
+            {(() => {
+              const first = stackedDiacriticPreview.layers[0];
+              const second = stackedDiacriticPreview.layers[1];
+              const p1 = fontToScreen(viewport, first.anchorPoint.x, first.anchorPoint.y);
+              const p2 = second
+                ? fontToScreen(viewport, second.anchorPoint.x, second.anchorPoint.y)
+                : null;
+              const topLayer = second ?? first;
+              const badgeAnchor = topLayer.bounds
+                ? fontToScreen(
+                    viewport,
+                    (topLayer.bounds.minX + topLayer.bounds.maxX) / 2,
+                    topLayer.bounds.maxY,
+                  )
+                : p2 ?? p1;
+              const mkmk = stackedDiacriticPreview.markToMarkCollision;
+              const hasDanger =
+                stackedDiacriticPreview.anyBaseCollision || Boolean(mkmk?.collides);
+              const gapText = mkmk
+                ? mkmk.collides
+                  ? `mkmk -${mkmk.overlapY}u`
+                  : `mkmk +${mkmk.verticalGap}u`
+                : stackedDiacriticPreview.minBaseClearance !== null
+                  ? `mark ${stackedDiacriticPreview.minBaseClearance >= 0 ? '+' : ''}${stackedDiacriticPreview.minBaseClearance}u`
+                  : 'mark';
+              const badgeText = `${stackedDiacriticPreview.preset.labelEn} · ${gapText}`;
+              const badgeW = Math.max(132, badgeText.length * 6.1 + 14);
+              const rawAboveY = badgeAnchor.y - 24;
+              const rightSidePt = topLayer.bounds
+                ? fontToScreen(
+                    viewport,
+                    topLayer.bounds.maxX,
+                    (topLayer.bounds.minY + topLayer.bounds.maxY) / 2,
+                  )
+                : p2 ?? p1;
+              const placeBeside = rawAboveY < 8;
+              const badgeX = Math.max(
+                8,
+                Math.min(
+                  canvasSize.width - badgeW - 8,
+                  placeBeside ? rightSidePt.x + 12 : badgeAnchor.x - badgeW / 2,
+                ),
+              );
+              const badgeY = Math.max(
+                8,
+                Math.min(
+                  canvasSize.height - 25,
+                  placeBeside ? rightSidePt.y - 8.5 : rawAboveY,
+                ),
+              );
+              return (
+                <g>
+                  {p2 && (
+                    <line
+                      x1={p1.x}
+                      y1={p1.y}
+                      x2={p2.x}
+                      y2={p2.y}
+                      stroke={hasDanger ? '#F87171' : '#8CC63F'}
+                      strokeWidth={1.2}
+                      strokeDasharray="3 2"
+                    />
+                  )}
+                  <circle
+                    cx={p1.x}
+                    cy={p1.y}
+                    r={3}
+                    fill="#14171C"
+                    stroke="#38BDF8"
+                    strokeWidth={1.3}
+                  />
+                  {p2 && (
+                    <circle
+                      cx={p2.x}
+                      cy={p2.y}
+                      r={3}
+                      fill="#14171C"
+                      stroke={hasDanger ? '#F87171' : '#8CC63F'}
+                      strokeWidth={1.3}
+                    />
+                  )}
+                  <rect
+                    x={badgeX}
+                    y={badgeY}
+                    width={badgeW}
+                    height={17}
+                    rx={0}
+                    fill={hasDanger ? '#3B1519' : '#16181D'}
+                    stroke={hasDanger ? '#F87171' : '#8CC63F'}
+                    strokeWidth={0.9}
+                  />
+                  <text
+                    x={badgeX + badgeW / 2}
+                    y={badgeY + 11.5}
+                    textAnchor="middle"
+                    fill={hasDanger ? '#FECACA' : '#DCE0E8'}
+                    fontSize={9.5}
+                    fontFamily="IBM Plex Mono, monospace"
+                  >
+                    {badgeText}
+                  </text>
+                </g>
+              );
+            })()}
+          </g>
+        )}
 
       {/* 9. Live Mark Attachment Preview Overlay */}
       {previewPartnerGlyph && markAttachmentPreview && (

@@ -385,7 +385,11 @@ export function computeMarkToMarkAttachmentPreview(
   return null;
 }
 
-const ARABIC_SHADDA_CHAR = '\u0651';
+const ARABIC_CARRIER_MARK_CHARS = new Set([
+  '\u0651', // Shadda
+  '\u0654', // Hamza Above
+  '\u0655', // Hamza Below
+]);
 const ARABIC_VOWEL_MARK_CHARS = new Set([
   '\u064B', // Fathatan
   '\u064C', // Dammatan
@@ -397,7 +401,15 @@ const ARABIC_VOWEL_MARK_CHARS = new Set([
 
 function getArabicMarkStackPriority(mark: GlyphDefinition | null): number {
   if (!mark) return 2;
-  if (mark.baseChar === ARABIC_SHADDA_CHAR || mark.unicode === 'U+0651' || mark.productionName === 'shadda') {
+  if (
+    (mark.baseChar && ARABIC_CARRIER_MARK_CHARS.has(mark.baseChar)) ||
+    mark.unicode === 'U+0651' ||
+    mark.unicode === 'U+0654' ||
+    mark.unicode === 'U+0655' ||
+    mark.productionName === 'shadda' ||
+    mark.productionName === 'hamzaAbove' ||
+    mark.productionName === 'hamzaBelow'
+  ) {
     return 0;
   }
   if (mark.baseChar && ARABIC_VOWEL_MARK_CHARS.has(mark.baseChar)) {

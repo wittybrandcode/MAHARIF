@@ -23,6 +23,7 @@ import type {
 
 export type SpacingStringPresetId =
   | 'auto'
+  | 'noon_frame'
   | 'alef_frame'
   | 'waw_frame'
   | 'noon_join'
@@ -43,9 +44,16 @@ export interface SpacingStringPresetOption {
 
 export const SPACING_STRING_PRESETS: readonly SpacingStringPresetOption[] = [
   {
+    id: 'noon_frame',
+    labelEn: 'Noon Frame (ن ن ◌ ن ن)',
+    labelAr: 'إطار نون (ن ن ◌ ن ن)',
+    sampleAr: 'ن ن ◌ ن ن',
+    suitedFor: 'isolated',
+  },
+  {
     id: 'alef_frame',
-    labelEn: 'Alef Frame',
-    labelAr: 'إطار ألف',
+    labelEn: 'Alef Frame (ا ا ◌ ا ا)',
+    labelAr: 'إطار ألف (ا ا ◌ ا ا)',
     sampleAr: 'ا ا ◌ ا ا',
     suitedFor: 'isolated',
   },
@@ -405,6 +413,17 @@ export function buildSpacingContextTokens(params: {
       beforeItems = resolveShapedCharSequence(wordSlice, false, activeConnectsRight, indexes);
       afterItems = resolveShapedCharSequence(wordSlice, activeConnectsLeft, false, indexes);
     }
+  } else if (effectivePreset === 'noon_frame') {
+    // Explicit Noon Frame: ن ن [حرف] ن ن for round-bowl Arabic rhythm balancing
+    const noon = findNeighborGlyph(indexes, 'noon', 'ن', 'isolated');
+    beforeItems = [
+      { glyph: noon, fallbackChar: 'ن' },
+      { glyph: noon, fallbackChar: 'ن' },
+    ];
+    afterItems = [
+      { glyph: noon, fallbackChar: 'ن' },
+      { glyph: noon, fallbackChar: 'ن' },
+    ];
   } else if (effectivePreset === 'waw_frame') {
     const waw = findNeighborGlyph(indexes, 'waw', 'و', 'isolated');
     beforeItems = [

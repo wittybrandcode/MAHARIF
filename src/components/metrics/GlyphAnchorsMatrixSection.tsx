@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { LinkBreak, LinkSimple, PenNib, Scales, Sparkle, UsersThree } from '@phosphor-icons/react';
 import {
   buildHorizontalMetricGlyphPatch,
@@ -7,7 +7,9 @@ import {
 import { GLYPH_CATEGORY_LABELS } from '../../domain/arabicInventory';
 import { glyphHasResolvedArtwork } from '../../domain/componentResolver';
 import {
+  buildAllArabicFamiliesLinkPatches,
   buildFamilyMetricLinkPatches,
+  buildFamilyMetricUnlinkPatches,
   canLinkGlyphMetric,
   findArabicMetricFamilyMatch,
   formatMetricLinkExpression,
@@ -72,6 +74,8 @@ interface GlyphAnchorsMatrixSectionProps {
     snapshotLabel?: string,
   ) => void;
   onOpenWorkspace: (glyphId: string) => void;
+  anchorSuggestionsButton?: ReactNode;
+  anchorSuggestionsPanel?: ReactNode;
 }
 
 export function GlyphAnchorsMatrixSection({
@@ -92,6 +96,8 @@ export function GlyphAnchorsMatrixSection({
   onUpdateGlyph,
   onBatchUpdateGlyphMetrics,
   onOpenWorkspace,
+  anchorSuggestionsButton,
+  anchorSuggestionsPanel,
 }: GlyphAnchorsMatrixSectionProps) {
   const { locale, tr, t } = useUiLocale();
   const [expandedLinkGlyphId, setExpandedLinkGlyphId] = useState<string | null>(null);
@@ -238,6 +244,46 @@ export function GlyphAnchorsMatrixSection({
     }
   };
 
+  const handleUnlinkArabicFamily = (masterGlyph: GlyphDefinition) => {
+    const patches = buildFamilyMetricUnlinkPatches(masterGlyph, allGlyphs);
+    if (patches.length === 0) return;
+    if (onBatchUpdateGlyphMetrics) {
+      onBatchUpdateGlyphMetrics(
+        patches,
+        tr(
+          `Unlinked ${patches.length} sibling(s) from ${masterGlyph.productionName}.`,
+          `تم فك ربط ${patches.length} حروف شقيقة عن ${masterGlyph.productionName}.`,
+        ),
+      );
+    } else {
+      for (const patch of patches) {
+        onUpdateGlyph(patch.glyphId, { metrics: patch.metrics });
+      }
+    }
+  };
+
+  const pendingAllFamiliesLinkPatches = useMemo(
+    () => buildAllArabicFamiliesLinkPatches(allGlyphs),
+    [allGlyphs],
+  );
+
+  const handleLinkAllArabicFamilies = () => {
+    if (pendingAllFamiliesLinkPatches.length === 0) return;
+    if (onBatchUpdateGlyphMetrics) {
+      onBatchUpdateGlyphMetrics(
+        pendingAllFamiliesLinkPatches,
+        tr(
+          `Linked ${pendingAllFamiliesLinkPatches.length} Arabic family glyphs across all forms.`,
+          `تم ربط مقاييس ${pendingAllFamiliesLinkPatches.length} حرفاً ضمن العائلات العربية المتشابهة.`,
+        ),
+      );
+    } else {
+      for (const patch of pendingAllFamiliesLinkPatches) {
+        onUpdateGlyph(patch.glyphId, { metrics: patch.metrics });
+      }
+    }
+  };
+
   return (
     <section className="space-y-4">
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-px bg-white/[0.06] border border-white/[0.08] rounded-none overflow-hidden">
@@ -295,7 +341,21 @@ export function GlyphAnchorsMatrixSection({
           </StudioSelect>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {pendingAllFamiliesLinkPatches.length > 0 && (
+            <button
+              type="button"
+              data-testid="batch-link-arabic-families"
+              onClick={handleLinkAllArabicFamilies}
+              className="studio-btn inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium rounded-none cursor-pointer whitespace-nowrap"
+            >
+              <LinkSimple weight="bold" className="w-3.5 h-3.5 text-status-info" />
+              <span>
+                {tr('Link Families', 'ربط العائلات')} ({pendingAllFamiliesLinkPatches.length})
+              </span>
+            </button>
+          )}
+
           <button
             type="button"
             data-testid="toggle-family-optical-balance"
@@ -309,6 +369,8 @@ export function GlyphAnchorsMatrixSection({
             <span>{tr('Optical Balance', 'موازنة بصرية')}</span>
           </button>
 
+          {anchorSuggestionsButton}
+
           <button
             type="button"
             data-testid="batch-auto-place-anchors"
@@ -321,6 +383,8 @@ export function GlyphAnchorsMatrixSection({
           </button>
         </div>
       </div>
+
+      {anchorSuggestionsPanel}
 
       {showOpticalBalance && (
         <FamilyOpticalBalancePanel
@@ -355,6 +419,9 @@ export function GlyphAnchorsMatrixSection({
           totalFilteredCount={filteredRows.length}
           onSelectPrevGlyph={handleSelectPrevGlyph}
           onSelectNextGlyph={handleSelectNextGlyph}
+          onSelectGlyph={(glyphId) => setSelectedGlyphId(glyphId)}
+          onLinkArabicFamily={handleLinkArabicFamily}
+          onUnlinkArabicFamily={handleUnlinkArabicFamily}
           onUpdateGlyph={onUpdateGlyph}
           onOpenWorkspace={onOpenWorkspace}
         />

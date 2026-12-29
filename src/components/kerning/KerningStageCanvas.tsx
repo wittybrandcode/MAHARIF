@@ -241,6 +241,7 @@ export function KerningStageCanvas({
           'منصة التقارب العربية التفاعلية. استخدم الأسهم (1u)، و \u2066Shift\u2069 + الأسهم (10u)، و 0 لإعادة الضبط، و \u2066Tab\u2069 للزوج التالي.',
         )}
         onKeyDown={(e) => {
+          if (e.altKey) return;
           const target = e.target as HTMLElement | null;
           if (
             target &&

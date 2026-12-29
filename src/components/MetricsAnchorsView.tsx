@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Sparkle } from '@phosphor-icons/react';
 import {
   buildMissingRecommendedAnchors,
   getRecommendedAnchorClasses,
 } from '../domain/anchorEngine';
+import { buildAnchorSuggestionPlan } from '../domain/anchorSuggestionEngine';
 import { buildGlyphLookupMap, glyphHasResolvedArtwork } from '../domain/componentResolver';
 import { createDefaultFontMetrics } from '../domain/fontUnits';
 import { FontMetricsSchema } from '../domain/schemas';
@@ -16,6 +18,7 @@ import type {
   GlyphMetrics,
 } from '../domain/types';
 import { useUiLocale } from '../i18n/uiLocale';
+import { AutoAnchorSuggestionsPanel } from './metrics/AutoAnchorSuggestionsPanel';
 import { GlobalMetricsEditorCard } from './metrics/GlobalMetricsEditorCard';
 import {
   GlyphAnchorsMatrixSection,
@@ -54,6 +57,7 @@ export function MetricsAnchorsView({
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<GlyphCategory | 'all'>('all');
   const [readinessFilter, setReadinessFilter] = useState<AnchorReadinessFilter>('all');
+  const [showAnchorSuggestions, setShowAnchorSuggestions] = useState(false);
 
   useEffect(() => {
     setDraftMetrics(project.metrics);
@@ -111,6 +115,15 @@ export function MetricsAnchorsView({
     }
     return updates;
   }, [glyphsById, importedGlyphs, project.glyphs, project.metrics]);
+
+  const anchorSuggestionCount = useMemo(
+    () =>
+      buildAnchorSuggestionPlan(project, {
+        outlinedOnly: false,
+        includeCursive: false,
+      }).totalGlyphsMissing,
+    [project],
+  );
 
   const stats = useMemo(() => {
     const withAnchors = project.glyphs.filter((g) => g.anchors.length > 0).length;
@@ -205,6 +218,34 @@ export function MetricsAnchorsView({
           onUpdateGlyph={onUpdateGlyph}
           onBatchUpdateGlyphMetrics={onBatchUpdateGlyphMetrics}
           onOpenWorkspace={onOpenWorkspace}
+          anchorSuggestionsButton={
+            <button
+              type="button"
+              data-testid="toggle-auto-anchor-suggestions"
+              aria-expanded={showAnchorSuggestions}
+              onClick={() => setShowAnchorSuggestions((v) => !v)}
+              className={`inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium rounded-none cursor-pointer whitespace-nowrap ${
+                showAnchorSuggestions ? 'studio-btn-active' : 'studio-btn'
+              }`}
+            >
+              <Sparkle weight="bold" className="w-3.5 h-3.5 text-accent-primary" />
+              <span>
+                {tr('Suggest Anchors', 'اقتراح المرتكزات')}
+                {anchorSuggestionCount > 0 ? ` (${anchorSuggestionCount})` : ''}
+              </span>
+            </button>
+          }
+          anchorSuggestionsPanel={
+            showAnchorSuggestions ? (
+              <AutoAnchorSuggestionsPanel
+                project={project}
+                onApplySingle={(glyphId, anchors) => onUpdateGlyph(glyphId, { anchors })}
+                onApplyBatch={onBatchUpdateGlyphAnchors}
+                onOpenWorkspace={onOpenWorkspace}
+                onClose={() => setShowAnchorSuggestions(false)}
+              />
+            ) : null
+          }
         />
       </div>
     </div>

@@ -12,7 +12,53 @@ import type { FontProject, GlyphDefinition, OpenTypeFeatureTag } from './types';
 
 export const WATERFALL_SIZES = [12, 16, 20, 28, 36, 48, 64, 96] as const;
 
-export type SpecimenTheme = 'dark' | 'light';
+export type SpecimenTheme = 'dark' | 'light' | 'paper';
+
+export const SPECIMEN_THEMES: readonly SpecimenTheme[] = ['dark', 'light', 'paper'] as const;
+
+export interface SpecimenThemePalette {
+  bg: string;
+  panel: string;
+  border: string;
+  ink: string;
+  accent: string;
+  muted: string;
+  subtle: string;
+}
+
+export function getSpecimenThemePalette(theme: SpecimenTheme): SpecimenThemePalette {
+  if (theme === 'dark') {
+    return {
+      bg: '#14171C',
+      panel: '#1C2027',
+      border: '#343944',
+      ink: '#F2F5FA',
+      accent: '#8CC63F',
+      muted: '#8E95A2',
+      subtle: '#5A6170',
+    };
+  }
+  if (theme === 'paper') {
+    return {
+      bg: '#F2E8D5',
+      panel: '#E7DAC2',
+      border: '#CEBE9F',
+      ink: '#241E17',
+      accent: '#7A4F22',
+      muted: '#5E4F3F',
+      subtle: '#84725D',
+    };
+  }
+  return {
+    bg: '#FAF9F6',
+    panel: '#F2F0EB',
+    border: '#D8D4CB',
+    ink: '#15181E',
+    accent: '#4E8219',
+    muted: '#4B5260',
+    subtle: '#727987',
+  };
+}
 
 export interface SpecimenPreset {
   id: string;
@@ -280,27 +326,7 @@ export function buildSpecimenSvgDocument(
   const padX = 64;
   const contentWidth = width - padX * 2;
   const rightEdgeX = width - padX;
-  const isDark = options.theme === 'dark';
-
-  const palette = isDark
-    ? {
-        bg: '#14171C',
-        panel: '#1C2027',
-        border: '#343944',
-        ink: '#F2F5FA',
-        accent: '#8CC63F',
-        muted: '#8E95A2',
-        subtle: '#5A6170',
-      }
-    : {
-        bg: '#FAF9F6',
-        panel: '#F2F0EB',
-        border: '#D8D4CB',
-        ink: '#15181E',
-        accent: '#4E8219',
-        muted: '#4B5260',
-        subtle: '#727987',
-      };
+  const palette = getSpecimenThemePalette(options.theme);
 
   const glyphsById = buildGlyphLookupMap(project.glyphs);
   const outlinedGlyphs = project.glyphs.filter((g) => glyphHasResolvedArtwork(g, glyphsById));
@@ -629,11 +655,16 @@ export function buildSpecimenPrintHtml(svgMarkup: string, title: string): string
 </html>`;
 }
 
-export function buildSpecimenFilename(project: FontProject, ext: 'svg' | 'pdf'): string {
+export function buildSpecimenFilename(
+  project: FontProject,
+  ext: 'svg' | 'pdf' | 'png',
+  suffix = 'specimen',
+): string {
   const slug = `${project.metadata.familyName}-${project.metadata.styleName}`
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return `${slug || 'arabic-font'}-specimen.${ext}`;
+  const cleanSuffix = suffix.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-') || 'specimen';
+  return `${slug || 'arabic-font'}-${cleanSuffix}.${ext}`;
 }

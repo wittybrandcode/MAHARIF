@@ -4,42 +4,27 @@ import {
   insertKashidaIntoArabicText,
   stripKashidaFromText,
 } from '../../domain/arabicShapingEngine';
-import {
-  ARABIC_LANGUAGE_SYSTEMS,
-  getFeatureDisplayName,
-  isCharacterVariantTag,
-  isStylisticSetTag,
-} from '../../domain/stylisticAlternates';
 import type {
-  ArabicLanguageSystemTag,
-  CharacterVariantTag,
-  DecorativeAlternateTag,
-  FontProject,
-  StylisticSetTag,
-} from '../../domain/types';
+  ActivePreviewOpenTypeFeature,
+  PreviewInteractiveFeatureTag,
+} from '../../domain/previewStudioEngine';
+import { ARABIC_LANGUAGE_SYSTEMS } from '../../domain/stylisticAlternates';
+import type { ArabicLanguageSystemTag, FontProject } from '../../domain/types';
 import { useUiLocale } from '../../i18n/uiLocale';
 
-export type InteractiveFeatureTag =
-  | 'calt'
-  | 'clig'
-  | 'liga'
-  | 'dlig'
-  | 'cswh'
-  | DecorativeAlternateTag
-  | StylisticSetTag
-  | CharacterVariantTag
-  | 'salt';
+export type InteractiveFeatureTag = PreviewInteractiveFeatureTag;
 
 interface PreviewOpenTypeFeatureBarProps {
   project: FontProject;
   sampleText: string;
-  visibleInteractiveFeatures: readonly InteractiveFeatureTag[];
-  featureToggles: Record<InteractiveFeatureTag, boolean>;
+  activeOpenTypeFeatures: readonly ActivePreviewOpenTypeFeature[];
+  hiddenFeatureCount: number;
+  featureToggles: Record<PreviewInteractiveFeatureTag, boolean>;
   activeLocalizationLanguages: readonly ArabicLanguageSystemTag[];
   previewLanguageTag: ArabicLanguageSystemTag;
   activeOverrideCount: number;
   kashidaCount: 1 | 2 | 3;
-  onToggleFeatureTag: (tag: InteractiveFeatureTag) => void;
+  onToggleFeatureTag: (tag: PreviewInteractiveFeatureTag) => void;
   onChangePreviewLanguageTag: (lang: ArabicLanguageSystemTag) => void;
   onResetAlternateSwaps: () => void;
   onChangeKashidaCount: (count: 1 | 2 | 3) => void;
@@ -49,7 +34,8 @@ interface PreviewOpenTypeFeatureBarProps {
 export function PreviewOpenTypeFeatureBar({
   project,
   sampleText,
-  visibleInteractiveFeatures,
+  activeOpenTypeFeatures,
+  hiddenFeatureCount,
   featureToggles,
   activeLocalizationLanguages,
   previewLanguageTag,
@@ -62,51 +48,84 @@ export function PreviewOpenTypeFeatureBar({
   onChangeSampleText,
 }: PreviewOpenTypeFeatureBarProps) {
   const { locale, tr } = useUiLocale();
-  const stylisticSetLabels = project.shapingConfig.stylisticSetLabels ?? {};
 
   return (
     <div
       data-testid="preview-opentype-feature-bar"
       className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2 bg-surface-panel border border-white/[0.07] rounded-none"
     >
-      <div className="flex flex-wrap items-center gap-1" dir="ltr">
-        <span className="text-[11px] font-medium text-ink-subtle me-1.5">
-          {tr('OpenType', 'ميزات OpenType')}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[11px] font-medium text-ink-subtle me-1">
+          {tr('Active OpenType', 'ميزات OpenType الفعّالة')}
         </span>
-        {visibleInteractiveFeatures.map((tag) => {
-          const active = featureToggles[tag];
-          const customLabel = isStylisticSetTag(tag)
-            ? stylisticSetLabels[tag]
-            : isCharacterVariantTag(tag)
-              ? project.shapingConfig.characterVariantLabels?.[tag]
-              : undefined;
-          const tooltipLabel = customLabel || getFeatureDisplayName(tag, locale);
-          return (
-            <button
-              key={tag}
-              type="button"
-              data-testid={`preview-feature-toggle-${tag}`}
-              aria-pressed={active}
-              title={tooltipLabel}
-              onClick={() => onToggleFeatureTag(tag)}
-              className={`px-2 py-0.5 text-[11px] font-mono rounded-none border cursor-pointer transition-colors whitespace-nowrap ${
-                active
-                  ? 'bg-white/[0.11] border-white/[0.16] text-ink-bright font-medium'
-                  : 'bg-transparent border-white/[0.06] text-ink-muted hover:bg-white/[0.05] hover:text-ink-primary'
-              }`}
-            >
-              {tag}
-              {customLabel ? ` · ${customLabel}` : ''}
-            </button>
-          );
-        })}
+
+        {activeOpenTypeFeatures.length === 0 ? (
+          <span
+            data-testid="preview-opentype-empty-note"
+            className="text-[11px] text-ink-muted"
+          >
+            {tr(
+              'Default Arabic joining active — no optional features configured yet',
+              'الربط العربي الأساسي مفعّل — لا توجد ميزات إضافية في هذا المشروع بعد',
+            )}
+          </span>
+        ) : (
+          activeOpenTypeFeatures.map((feat) => {
+            const active = Boolean(featureToggles[feat.tag]);
+            const displayLabel = locale === 'ar' ? feat.labelAr : feat.labelEn;
+            return (
+              <button
+                key={feat.tag}
+                type="button"
+                data-testid={`preview-feature-toggle-${feat.tag}`}
+                aria-pressed={active}
+                title={`${displayLabel} (${feat.tag}) — ${feat.activeItemCount}`}
+                onClick={() => onToggleFeatureTag(feat.tag)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] rounded-none border cursor-pointer transition-colors whitespace-nowrap ${
+                  active
+                    ? 'bg-accent-primary/14 border-accent-primary/45 text-ink-bright font-medium'
+                    : 'bg-surface-input/60 border-white/[0.08] text-ink-muted hover:bg-white/[0.05] hover:text-ink-primary'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`w-1.5 h-1.5 shrink-0 ${
+                    active ? 'bg-accent-primary' : 'bg-white/[0.22]'
+                  }`}
+                />
+                <span>{displayLabel}</span>
+                <span
+                  dir="ltr"
+                  className={`text-[10px] font-mono tabular-nums ${
+                    active ? 'text-accent-soft' : 'text-ink-subtle'
+                  }`}
+                >
+                  {feat.tag}
+                </span>
+              </button>
+            );
+          })
+        )}
+
+        {hiddenFeatureCount > 0 && (
+          <span
+            data-testid="preview-opentype-hidden-count"
+            className="text-[10.5px] text-ink-subtle/80 ms-1 tabular-nums"
+          >
+            {tr(
+              `${hiddenFeatureCount} unused hidden`,
+              `أُخفيت ${hiddenFeatureCount} غير مستخدمة`,
+            )}
+          </span>
+        )}
+
         {activeLocalizationLanguages.length > 0 && (
           <select
             aria-label={tr('OpenType localization language (locl)', 'لغة التوطين (locl)')}
             data-testid="preview-locl-language-select"
             value={previewLanguageTag}
             onChange={(e) => onChangePreviewLanguageTag(e.target.value as ArabicLanguageSystemTag)}
-            className="px-2 py-0.5 text-[11px] font-mono bg-surface-input border border-white/[0.12] text-accent-soft rounded-none cursor-pointer ms-1"
+            className="px-2 py-1 text-[11px] font-mono bg-surface-input border border-white/[0.12] text-accent-soft rounded-none cursor-pointer ms-1"
           >
             <option value="dflt">locl: dflt</option>
             {activeLocalizationLanguages
@@ -121,12 +140,13 @@ export function PreviewOpenTypeFeatureBar({
               })}
           </select>
         )}
+
         {activeOverrideCount > 0 && (
           <button
             type="button"
             data-testid="preview-reset-alternate-swaps-btn"
             onClick={onResetAlternateSwaps}
-            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded-none border border-accent-primary/50 bg-accent-primary/10 text-accent-bright hover:bg-accent-primary/20 cursor-pointer transition-colors whitespace-nowrap ms-1"
+            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded-none border border-accent-primary/50 bg-accent-primary/10 text-accent-bright hover:bg-accent-primary/20 cursor-pointer transition-colors whitespace-nowrap ms-1"
           >
             <ArrowCounterClockwise weight="bold" className="w-3 h-3" />
             <span>

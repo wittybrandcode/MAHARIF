@@ -10,6 +10,7 @@ import type {
   LiveJoiningDiagnostics,
   MarkCloudResult,
 } from '../../domain/arabicSmartTools';
+import type { StackedDiacriticPreviewResult } from '../../domain/stackedDiacriticPreview';
 import type {
   EditableGlyphGraph,
   EditableSegmentHit,
@@ -131,6 +132,7 @@ interface WorkspaceCanvasProps {
   previewPartnerGlyph: GlyphDefinition | null;
   markAttachmentPreview: MarkAttachmentPreview | null;
   markCloudOverlay?: MarkCloudResult | null;
+  stackedDiacriticPreview?: StackedDiacriticPreviewResult | null;
   activeCaliper: CaliperMeasurement | null;
   pinnedRulers?: PinnedRuler[];
   onClearCaliper?: () => void;
@@ -721,6 +723,7 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
           markAttachmentPreview={markAttachmentPreview}
           showMarkCloud={showMarkCloud}
           markCloudOverlay={markCloudOverlay}
+          stackedDiacriticPreview={props.stackedDiacriticPreview}
           activeCaliper={activeCaliper}
           pinnedRulers={props.pinnedRulers}
           showCrosshair={showCrosshair}

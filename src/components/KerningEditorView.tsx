@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Eye } from '@phosphor-icons/react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { shapeArabicTextForPreview } from '../domain/arabicShapingEngine';
 import { buildGlyphLookupMap, glyphHasResolvedArtwork } from '../domain/componentResolver';
+import { isTypingTarget } from '../domain/domUtils';
 import { fontYToSvgY } from '../domain/fontUnits';
 import {
   buildKerningFeaturesSnippet,
@@ -15,6 +15,7 @@ import {
   upsertKerningPair,
 } from '../domain/kerningEngine';
 import {
+  resolveKerningStageShortcut,
   selectAdjacentKerningPair,
   type KerningPairTarget,
 } from '../domain/kerningStageEngine';
@@ -25,12 +26,12 @@ import {
 import type { FontProject, GlyphDefinition, KerningClass, KerningPair } from '../domain/types';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useUiLocale } from '../i18n/uiLocale';
-import { StudioTooltip } from './StudioTooltip';
 import { KerningClassesBuilder } from './kerning/KerningClassesBuilder';
 import { KerningCollisionScanner } from './kerning/KerningCollisionScanner';
 import { KerningContextStrip } from './kerning/KerningContextStrip';
 import { KerningPairsList } from './kerning/KerningPairsList';
 import { KerningPresetsPanel } from './kerning/KerningPresetsPanel';
+import { KerningQuickNavBar } from './kerning/KerningQuickNavBar';
 import { KerningStageCanvas } from './kerning/KerningStageCanvas';
 import { SplitPaneContainer } from './ui/SplitPaneContainer';
 
@@ -60,19 +61,19 @@ export function KerningEditorView({
   const templates = useMemo(() => resolveArabicTemplates(project), [project]);
 
   const defaultRight =
-    templates[1]?.rightGlyph.productionName ??
     templates[0]?.rightGlyph.productionName ??
     project.glyphs[0]?.productionName ??
-    'alef';
+    'reh';
   const defaultLeft =
-    templates[1]?.leftGlyph.productionName ??
     templates[0]?.leftGlyph.productionName ??
     project.glyphs[1]?.productionName ??
-    'beh';
+    'alef';
 
   const [rightName, setRightName] = useState<string>(defaultRight);
   const [leftName, setLeftName] = useState<string>(defaultLeft);
-  const [contextWord, setContextWord] = useState<string>('دار');
+  const [contextWord, setContextWord] = useState<string>(
+    templates[0]?.template.contextWord ?? 'راجي',
+  );
   const [rightPanelTab, setRightPanelTab] = useState<'pairs' | 'presets' | 'scanner' | 'classes'>('pairs');
   const [scannerTargetGap, setScannerTargetGap] = useState<number>(60);
   const [pairsSearch, setPairsSearch] = useState('');
@@ -348,21 +349,46 @@ export function KerningEditorView({
     return combined;
   }, [filteredPairs, pairsSearch, templates]);
 
-  const handleStepPair = (direction: 1 | -1) => {
-    const next = selectAdjacentKerningPair(pairNavSequence, rightName, leftName, direction);
-    if (!next) return;
-    setRightName(next.rightName);
-    setLeftName(next.leftName);
-    if (next.contextWord) {
-      setContextWord(next.contextWord);
-    } else {
-      const rg = resolveSampleGlyph(next.rightName);
-      const lg = resolveSampleGlyph(next.leftName);
-      if (rg && lg) {
-        setContextWord(`${rg.baseChar}${lg.baseChar}`);
+  const handleStepPair = useCallback(
+    (direction: 1 | -1) => {
+      const next = selectAdjacentKerningPair(pairNavSequence, rightName, leftName, direction);
+      if (!next) return;
+      setRightName(next.rightName);
+      setLeftName(next.leftName);
+      if (next.contextWord) {
+        setContextWord(next.contextWord);
+      } else {
+        const directR = byName.get(next.rightName);
+        const directL = byName.get(next.leftName);
+        if (directR && directL) {
+          setContextWord(`${directR.baseChar}${directL.baseChar}`);
+        }
       }
-    }
-  };
+    },
+    [byName, leftName, pairNavSequence, rightName],
+  );
+
+  // Instant window-level Alt + ArrowLeft/Right (±1u / Shift ±10u) and Alt + ArrowUp/Down pair stepping
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey) return;
+      if (isTypingTarget(e.target)) return;
+      const action = resolveKerningStageShortcut(e);
+      if (!action) return;
+      e.preventDefault();
+      if (action.type === 'adjust') {
+        const clean = normalizeKerningValue(effectiveKern + action.delta);
+        onUpdateKerningPairs(
+          upsertKerningPair(pairsRef.current, rightName, leftName, clean),
+          true,
+        );
+      } else if (action.type === 'step_pair') {
+        handleStepPair(action.direction);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [effectiveKern, handleStepPair, leftName, onUpdateKerningPairs, rightName]);
 
   const startVisualKernDrag = (
     e: React.MouseEvent,
@@ -662,67 +688,19 @@ export function KerningEditorView({
 
   return (
     <div dir={locale === 'ar' ? 'rtl' : 'ltr'} className="flex-1 min-h-0 flex flex-col overflow-hidden bg-surface-base">
-      <div className="px-4 py-2 border-b border-white/[0.07] bg-surface-well flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <h1 className="sr-only">
-            {tr('Kerning', 'التقارب')}
-          </h1>
-          <span className="text-[11px] font-medium uppercase tracking-wider text-ink-secondary">
-            {tr('Pair Templates', 'قوالب الأزواج')}
-          </span>
-          <span className="hidden md:inline text-[11px] font-mono tabular-nums text-ink-subtle">
-            · {pairs.length} {tr('pairs', 'زوج')}
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          {templates.map((tpl) => {
-            const isSelected =
-              rightName === tpl.rightGlyph.productionName &&
-              leftName === tpl.leftGlyph.productionName;
-            return (
-              <StudioTooltip key={tpl.template.id} label={tpl.template.note} side="bottom">
-                <button
-                  type="button"
-                  data-testid={`kern-template-${tpl.template.id}`}
-                  onClick={() => {
-                    setRightName(tpl.rightGlyph.productionName);
-                    setLeftName(tpl.leftGlyph.productionName);
-                    setContextWord(tpl.template.contextWord);
-                  }}
-                  className={`px-2.5 py-1 text-xs rounded-none border transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                    isSelected ? 'studio-btn-active' : 'studio-btn'
-                  }`}
-                >
-                  <span dir="rtl" className="font-arabic-specimen text-sm leading-none">
-                    {tpl.template.labelArabic}
-                  </span>
-                  {tpl.currentValue !== null && tpl.currentValue !== 0 && (
-                    <span
-                      dir="ltr"
-                      className={`text-[10px] font-mono tabular-nums ${
-                        isSelected ? 'text-accent-soft font-semibold' : 'text-accent-primary'
-                      }`}
-                    >
-                      {tpl.currentValue > 0 ? `+${tpl.currentValue}` : tpl.currentValue}
-                    </span>
-                  )}
-                </button>
-              </StudioTooltip>
-            );
-          })}
-
-          <button
-            type="button"
-            data-testid="kerning-open-preview"
-            onClick={onOpenPreview}
-            className="studio-btn-primary ms-1 inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-none cursor-pointer whitespace-nowrap"
-          >
-            <Eye weight="fill" className="w-3.5 h-3.5" />
-            <span>{tr('Preview', 'معاينة')}</span>
-          </button>
-        </div>
-      </div>
+      <KerningQuickNavBar
+        templates={templates}
+        rightName={rightName}
+        leftName={leftName}
+        totalPairsCount={pairs.length}
+        onSelectTemplate={(tpl) => {
+          setRightName(tpl.rightGlyph.productionName);
+          setLeftName(tpl.leftGlyph.productionName);
+          setContextWord(tpl.template.contextWord);
+        }}
+        onStepPair={handleStepPair}
+        onOpenPreview={onOpenPreview}
+      />
 
       {isDesktopXl ? (
         <SplitPaneContainer

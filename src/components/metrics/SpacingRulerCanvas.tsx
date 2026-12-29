@@ -565,9 +565,9 @@ export function SpacingRulerCanvas({
               fill="transparent"
             />
             <rect
-              x={awPx - (rsbLinkExpr ? 34 : 26)}
+              x={awPx - (rsbLinkExpr ? 34 : 28)}
               y={TOP_RULER_H + 5}
-              width={rsbLinkExpr ? 68 : 52}
+              width={rsbLinkExpr ? 68 : 56}
               height={18}
               fill={
                 rsbLinkExpr ? '#152431' : draggingHandle === 'rsb' ? '#163042' : '#1E232B'
@@ -584,7 +584,7 @@ export function SpacingRulerCanvas({
               fontWeight={700}
               className="font-mono pointer-events-none"
             >
-              {rsbLinkExpr ? rsbLinkExpr.slice(0, 10) : `AW ${bands.advanceWidth}`}
+              {rsbLinkExpr ? rsbLinkExpr.slice(0, 10) : `RSB ${bands.rsb}`}
             </text>
           </g>
 
@@ -677,35 +677,38 @@ export function SpacingRulerCanvas({
           )}
 
           {/* Floating Live Drag Telemetry Badge */}
-          {(draggingHandle || activeFocusedAnchor) && (
-            <g className="pointer-events-none">
-              <rect
-                x={LEFT_RULER_W + 10}
-                y={STAGE_HEIGHT_PX - 30}
-                width={draggingHandle ? 176 : 164}
-                height={20}
-                fill="#101318"
-                stroke={draggingHandle ? '#8CC63F' : '#F472B6'}
-                strokeWidth={1}
-              />
-              <text
-                x={LEFT_RULER_W + 18}
-                y={STAGE_HEIGHT_PX - 16.5}
-                textAnchor="start"
-                fill="#EEF2F8"
-                fontSize={10}
-                className="font-mono"
-              >
-                {draggingHandle === 'lsb'
-                  ? `LSB ${bands.lsb}u · RSB ${bands.rsb}u`
-                  : draggingHandle === 'rsb'
-                    ? `AW ${bands.advanceWidth}u · RSB ${bands.rsb}u`
+          {(draggingHandle || activeFocusedAnchor) && (() => {
+            const boxW = draggingHandle ? 216 : 168;
+            const rawX = draggingHandle === 'lsb' ? inkMinXPx - boxW / 2 : draggingHandle === 'rsb' ? awPx - boxW / 2 : LEFT_RULER_W + 10;
+            const boxX = Math.max(LEFT_RULER_W + 8, Math.min(stageWidth - boxW - 8, rawX));
+            return (
+              <g className="pointer-events-none" data-testid="spacing-live-drag-readout">
+                <rect
+                  x={boxX}
+                  y={STAGE_HEIGHT_PX - 30}
+                  width={boxW}
+                  height={20}
+                  fill="#101318"
+                  stroke={draggingHandle ? '#8CC63F' : '#F472B6'}
+                  strokeWidth={1}
+                />
+                <text
+                  x={boxX + boxW / 2}
+                  y={STAGE_HEIGHT_PX - 16.5}
+                  textAnchor="middle"
+                  fill="#EEF2F8"
+                  fontSize={10}
+                  className="font-mono"
+                >
+                  {draggingHandle
+                    ? `LSB ${bands.lsb}u · RSB ${bands.rsb}u · AW ${bands.advanceWidth}u`
                     : activeFocusedAnchor
                       ? `${activeFocusedAnchor.name}: (${activeFocusedAnchor.x}, ${activeFocusedAnchor.y})`
                       : ''}
-              </text>
-            </g>
-          )}
+                </text>
+              </g>
+            );
+          })()}
         </g>
 
         {/* Top Horizontal UPM Ruler */}

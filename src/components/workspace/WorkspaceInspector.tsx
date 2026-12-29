@@ -6,6 +6,10 @@ import type {
   ApplySmartDotsResult,
   MarkCloudResult,
 } from '../../domain/arabicSmartTools';
+import type {
+  StackedDiacriticPresetId,
+  StackedDiacriticPreviewResult,
+} from '../../domain/stackedDiacriticPreview';
 import type { EditableGlyphGraph, EditableNode, NodeType } from '../../domain/nodeToolEngine';
 import type { GlyphWindingReport } from '../../domain/pathGeometry';
 import type {
@@ -157,6 +161,12 @@ interface WorkspaceInspectorProps {
   showContextPreview: boolean;
   showMarkCloud?: boolean;
   markCloudOverlay?: MarkCloudResult | null;
+  stackedDiacritic?: {
+    presetId: StackedDiacriticPresetId;
+    onSelectPreset: (id: StackedDiacriticPresetId) => void;
+    preview: StackedDiacriticPreviewResult | null;
+    isAutoDrag: boolean;
+  };
   onSelectContourNodes: (contourId: string, additive: boolean) => void;
   onUpdateContourMeta: (
     contourId: string,
@@ -556,6 +566,7 @@ export function WorkspaceInspector(props: WorkspaceInspectorProps) {
             showMarkCloud={props.showMarkCloud}
             markCloudOverlay={props.markCloudOverlay}
             onToggleMarkCloud={props.onToggleMarkCloud}
+            stackedDiacritic={props.stackedDiacritic}
             isMarkGlyph={isMarkGlyph}
             onUpdateGlyph={props.onUpdateGlyph}
             onRecordHistoryPoint={props.onRecordHistoryPoint}

@@ -5,6 +5,11 @@ import {
 } from '../../../domain/arabicSmartTools';
 import type { EditableGlyphGraph } from '../../../domain/nodeToolEngine';
 import { findLineGraphIntersections, type PenDraftPoint } from '../../../domain/proVectorTools';
+import {
+  computeStackedDiacriticPreview,
+  resolveAutoDragDiacriticPreset,
+  type StackedDiacriticPresetId,
+} from '../../../domain/stackedDiacriticPreview';
 import type { FontProject, GlyphDefinition, Guide } from '../../../domain/types';
 import { computeCaliperMeasurement, type WorkspaceViewport } from '../../../domain/workspaceEngine';
 import type { ActiveTool, DragInteraction } from '../workspaceTypes';
@@ -22,6 +27,7 @@ interface UseWorkspaceDerivedOverlaysParams {
   allGuides: Guide[];
   measurementSegment: { p1: { x: number; y: number }; p2: { x: number; y: number } } | null;
   showMarkCloud: boolean;
+  stackedDiacriticPresetId: StackedDiacriticPresetId;
   showContextPreview: boolean;
   contextualNeighbors: {
     rightNeighbor: GlyphDefinition | null;
@@ -41,6 +47,7 @@ export function useWorkspaceDerivedOverlays({
   allGuides,
   measurementSegment,
   showMarkCloud,
+  stackedDiacriticPresetId,
   showContextPreview,
   contextualNeighbors,
 }: UseWorkspaceDerivedOverlaysParams) {
@@ -83,6 +90,29 @@ export function useWorkspaceDerivedOverlays({
     return computeMarkCloudOverlay(glyph, project);
   }, [glyph, project, showMarkCloud]);
 
+  const draggedAnchor =
+    dragState?.kind === 'move_anchor' && glyph
+      ? glyph.anchors.find((a) => a.id === dragState.anchorId) ?? null
+      : null;
+
+  const isAutoDragStackedPreview = Boolean(
+    draggedAnchor &&
+      stackedDiacriticPresetId === 'off' &&
+      (draggedAnchor.anchorClass === 'top' ||
+        draggedAnchor.anchorClass === 'bottom' ||
+        draggedAnchor.anchorClass === 'mark_top' ||
+        draggedAnchor.anchorClass === 'mark_bottom'),
+  );
+
+  const effectiveStackedPreset: StackedDiacriticPresetId = isAutoDragStackedPreview
+    ? resolveAutoDragDiacriticPreset(draggedAnchor?.anchorClass)
+    : stackedDiacriticPresetId;
+
+  const stackedDiacriticPreview = useMemo(() => {
+    if (!glyph || effectiveStackedPreset === 'off') return null;
+    return computeStackedDiacriticPreview(glyph, project, effectiveStackedPreset);
+  }, [effectiveStackedPreset, glyph, project]);
+
   const joiningDiagnostics = useMemo(() => {
     if (!glyph || !showContextPreview) return null;
     return computeLiveJoiningDiagnostics(glyph, project, contextualNeighbors);
@@ -96,6 +126,8 @@ export function useWorkspaceDerivedOverlays({
     trackedFontX,
     trackedFontY,
     markCloudOverlay,
+    stackedDiacriticPreview,
+    isAutoDragStackedPreview,
     joiningDiagnostics,
   };
 }

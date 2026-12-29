@@ -41,6 +41,16 @@ export interface ReleaseNoteItem {
 
 export const APP_RELEASE_NOTES: readonly ReleaseNoteItem[] = [
   {
+    id: 'maharif-v1-3-0-shaping-metrics-and-commercial-specimen',
+    tag: 'v1.3.0',
+    titleEn: 'Visual Metrics Drag, Fast Arabic Kerning & Anchors, Advanced Preview & Commercial Specimen Studio',
+    titleAr: 'سحب الهوامش البصري، تقارب ومرتكزات أسرع، معاينة عربية متقدمة، ومولّد عينات تجارية PNG وA4 PDF',
+    summaryEn:
+      'Direct visual drag handles for RSB, LSB, and Advance Width with Arabic rhythm spacing strings and one-click Linked Metrics; instant common Arabic kerning pair jumper with Alt+Arrow nudging, live compound diacritic collision previews, and one-click Auto-Suggest Anchors; curated Arabic text templates with active-only OpenType feature toggles and a 12px–120px Side-by-Side Comparison Studio (Light/Dark & Before/After); plus an offline Commercial Specimen Studio exporting crisp 16:9 Social Cards (PNG) and print-ready ISO A4 PDF sheets in Dark, Light, and Paper themes directly through Windows native save dialogs.',
+    summaryAr:
+      'سحب بصري مباشر لخطوط الهوامش وعرض التقدّم مع شريط إيقاع عربي وربط فوري للمقاييس المتشابهة، تنقّل سريع بين أزواج التقارب العربية الشائعة بتعديل Alt+الأسهم ومعاينة حيّة لتراكب الحركات واقتراح تلقائي لمواضع المرتكزات، حزمة قوالب نصوص عربية مع عرض ميزات OpenType الفعّالة فقط ووضع مقارنة جنباً إلى جنب (فاتح/داكن وقبل/بعد بين 12px و120px)، إلى جانب مولّد عينات طباعة تجارية دون إنترنت لتصدير بطاقات عرض اجتماعي PNG وملفات A4 PDF بسمات داكنة وفاتحة وورقية مباشرة عبر حوار الحفظ الأصلي لويندوز.',
+  },
+  {
     id: 'maharif-v1-2-0-arabic-drawing-and-calligraphy-ux',
     tag: 'v1.2.0',
     titleEn: 'Live Arabic Context Strip, Precision Bezier/Qalam Tools, Smart Snap & Streamlined Import/Bridge',

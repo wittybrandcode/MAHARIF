@@ -1,12 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
-  DownloadSimple,
   Moon,
-  Printer,
+  NoteBlank,
   Sun,
 } from '@phosphor-icons/react';
 import { shapeArabicTextForPreview } from '../../domain/arabicShapingEngine';
+import {
+  createDefaultCommercialSpecimenConfig,
+  type CommercialSpecimenConfig,
+} from '../../domain/commercialSpecimenEngine';
 import {
   buildGlyphLookupMap,
   glyphHasResolvedArtwork,
@@ -16,6 +19,7 @@ import {
   buildSpecimenFilename,
   buildSpecimenPrintHtml,
   buildSpecimenSvgDocument,
+  getSpecimenThemePalette,
   JOINING_MATRIX_ROWS,
   REAL_WORLD_SPECIMEN_CARDS,
   SPECIMEN_PRESETS,
@@ -28,6 +32,7 @@ import { downloadTextFile } from '../../services/fileDownloadService';
 import type { LocalFontProofState } from '../../services/localFontProof';
 import { GlyphOutlineThumb } from '../GlyphOutlineThumb';
 import { STUDIO_TEXT_INPUT_BASE } from '../ui/studioFieldClasses';
+import { CommercialSpecimenStudioCard } from './CommercialSpecimenStudioCard';
 
 interface PreviewSpecimenPanelProps {
   project: FontProject;
@@ -90,12 +95,39 @@ export function PreviewSpecimenPanel({
   onOpenGlyph,
 }: PreviewSpecimenPanelProps) {
   const { locale, tr, t } = useUiLocale();
-  const [theme, setTheme] = useState<SpecimenTheme>('dark');
-  const [renderEngine, setRenderEngine] = useState<'vector' | 'fontface'>('vector');
+  const [commercialConfig, setCommercialConfig] = useState<CommercialSpecimenConfig>(() =>
+    createDefaultCommercialSpecimenConfig(project, sampleText),
+  );
+  const theme = commercialConfig.theme;
+  const setTheme = (next: SpecimenTheme | ((prev: SpecimenTheme) => SpecimenTheme)) => {
+    setCommercialConfig((prev) => ({
+      ...prev,
+      theme: typeof next === 'function' ? next(prev.theme) : next,
+    }));
+  };
+
+  const hasLoadedFontFace = Boolean(activeProof?.loaded && activeProof.fontFamily);
+  const [renderEngine, setRenderEngine] = useState<'vector' | 'fontface'>(() =>
+    hasLoadedFontFace ? 'fontface' : 'vector',
+  );
+  const [userChoseVector, setUserChoseVector] = useState(false);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (hasLoadedFontFace && !userChoseVector) {
+      setRenderEngine('fontface');
+    }
+  }, [hasLoadedFontFace, userChoseVector]);
+
+  useEffect(() => {
+    setCommercialConfig((prev) => ({
+      ...prev,
+      waterfallText: sampleText.trim() || prev.waterfallText,
+    }));
+  }, [sampleText]);
+
   const isDark = theme === 'dark';
-  const hasLoadedFontFace = Boolean(activeProof?.loaded && activeProof.fontFamily);
+  const palette = getSpecimenThemePalette(theme);
   const useFontFace = renderEngine === 'fontface' && hasLoadedFontFace;
 
   const glyphsById = useMemo(
@@ -141,7 +173,7 @@ export function PreviewSpecimenPanel({
   const handleExportPdf = () => {
     const svg = buildSpecimenSvgDocument(project, {
       sampleText: effectiveText,
-      theme: 'light',
+      theme: theme === 'dark' ? 'light' : theme,
       activeFeatures,
       preferAlternates,
     });
@@ -170,9 +202,9 @@ export function PreviewSpecimenPanel({
         glyphsById={glyphsById}
         fontMetrics={m}
         fontSizePx={sizePx}
-        inkColor={isDark ? '#F2F5FA' : '#15181E'}
-        markColor={isDark ? '#8CC63F' : '#4E8219'}
-        mutedColor={isDark ? '#9BA2B0' : '#4B5260'}
+        inkColor={palette.ink}
+        markColor={palette.accent}
+        mutedColor={palette.muted}
         ariaLabel={ariaLabel}
         minPixelWidth={120}
         minPixelHeight={22}
@@ -194,7 +226,24 @@ export function PreviewSpecimenPanel({
       className="flex-1 min-h-0 overflow-y-auto px-5 py-4 bg-surface-base"
     >
       <div className="w-full min-w-0 space-y-4">
-        {/* Specimen Controls Toolbar */}
+        <CommercialSpecimenStudioCard
+          project={project}
+          config={commercialConfig}
+          activeProof={activeProof}
+          fontFeatureSettings={fontFeatureSettings}
+          activeFeatures={activeFeatures}
+          preferAlternates={preferAlternates}
+          onChangeConfig={(patch) =>
+            setCommercialConfig((prev) => ({
+              ...prev,
+              ...patch,
+            }))
+          }
+          onExportSvg={handleExportSvg}
+          onPrintSheet={handleExportPdf}
+        />
+
+        {/* Interactive Waterfall & Joining Matrix Controls */}
         <div className="bg-surface-panel border border-white/[0.08] rounded-none p-3.5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -223,7 +272,10 @@ export function PreviewSpecimenPanel({
                 <div className="inline-flex p-0.5 bg-surface-input border border-white/[0.08] rounded-none gap-0.5">
                   <button
                     type="button"
-                    onClick={() => setRenderEngine('vector')}
+                    onClick={() => {
+                      setUserChoseVector(true);
+                      setRenderEngine('vector');
+                    }}
                     className={`px-2 py-0.5 text-[11px] rounded-none cursor-pointer transition-colors ${
                       !useFontFace ? 'bg-surface-elevated text-ink-bright font-medium' : 'text-ink-muted hover:text-ink-primary'
                     }`}
@@ -232,7 +284,10 @@ export function PreviewSpecimenPanel({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setRenderEngine('fontface')}
+                    onClick={() => {
+                      setUserChoseVector(false);
+                      setRenderEngine('fontface');
+                    }}
                     className={`px-2 py-0.5 text-[11px] font-mono rounded-none cursor-pointer transition-colors ${
                       useFontFace ? 'bg-surface-elevated text-ink-bright font-medium' : 'text-ink-muted hover:text-ink-primary'
                     }`}
@@ -245,40 +300,29 @@ export function PreviewSpecimenPanel({
               <button
                 type="button"
                 data-testid="specimen-theme-toggle"
-                onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+                onClick={() =>
+                  setTheme((prev) =>
+                    prev === 'dark' ? 'light' : prev === 'light' ? 'paper' : 'dark',
+                  )
+                }
                 className="studio-btn inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-none cursor-pointer"
               >
-                {isDark ? (
+                {theme === 'dark' ? (
                   <>
                     <Sun weight="regular" className="w-3.5 h-3.5 text-status-warn-soft" />
-                    <span>{tr('Light Sheet', 'خلفية فاتحة')}</span>
+                    <span>{tr('Light Sheet', 'سمة فاتحة')}</span>
+                  </>
+                ) : theme === 'light' ? (
+                  <>
+                    <NoteBlank weight="regular" className="w-3.5 h-3.5 text-amber-500" />
+                    <span>{tr('Paper Sheet', 'سمة ورقية')}</span>
                   </>
                 ) : (
                   <>
-                    <Moon weight="regular" className="w-3.5 h-3.5 text-[#93C5FD]" />
-                    <span>{tr('Dark Sheet', 'خلفية داكنة')}</span>
+                    <Moon weight="regular" className="w-3.5 h-3.5 text-sky-400" />
+                    <span>{tr('Dark Sheet', 'سمة داكنة')}</span>
                   </>
                 )}
-              </button>
-
-              <button
-                type="button"
-                data-testid="specimen-export-svg-btn"
-                onClick={handleExportSvg}
-                className="studio-btn-primary inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-none cursor-pointer"
-              >
-                <DownloadSimple weight="bold" className="w-3.5 h-3.5" />
-                <span>{tr('Export SVG', 'تصدير SVG')}</span>
-              </button>
-
-              <button
-                type="button"
-                data-testid="specimen-export-pdf-btn"
-                onClick={handleExportPdf}
-                className="studio-btn inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-none cursor-pointer"
-              >
-                <Printer weight="regular" className="w-3.5 h-3.5 text-ink-muted" />
-                <span>{tr('Print / PDF', 'طباعة / PDF')}</span>
               </button>
             </div>
           </div>
@@ -309,11 +353,12 @@ export function PreviewSpecimenPanel({
         <article
           data-testid="specimen-sheet"
           data-specimen-theme={theme}
-          className={`border rounded-none transition-colors p-7 sm:p-9 space-y-7 ${
-            isDark
-              ? 'bg-surface-canvas border-white/[0.08] text-ink-bright'
-              : 'bg-[#FAF9F6] border-[#DFDCD4] text-surface-base'
-          }`}
+          style={{
+            backgroundColor: palette.bg,
+            borderColor: palette.border,
+            color: palette.ink,
+          }}
+          className="border rounded-none transition-colors p-7 sm:p-9 space-y-7"
         >
           {/* Editorial Specimen Header */}
           <header
@@ -665,8 +710,8 @@ export function PreviewSpecimenPanel({
                         glyph={glyph}
                         fontMetrics={m}
                         glyphsById={glyphsById}
-                        fillColor={isDark ? '#F2F5FA' : '#15181E'}
-                        baselineColor={isDark ? 'rgba(255,255,255,0.12)' : '#D8D4CB'}
+                        fillColor={palette.ink}
+                        baselineColor={palette.border}
                       />
                     </div>
                     <span

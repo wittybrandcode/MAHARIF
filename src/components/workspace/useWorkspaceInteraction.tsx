@@ -200,6 +200,7 @@ export function useWorkspaceInteraction(props: GlyphWorkspaceViewProps, liveWord
     allGuides: guidesAndAnchors.allGuides,
     measurementSegment: guidesAndAnchors.measurementSegment,
     showMarkCloud: ui.showMarkCloud,
+    stackedDiacriticPresetId: guidesAndAnchors.stackedDiacriticPresetId,
     showContextPreview: ui.showContextPreview,
     contextualNeighbors: viewportApi.contextualNeighbors,
   });

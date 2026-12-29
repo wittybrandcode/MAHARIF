@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { computeMarkAttachmentPreview } from '../../../domain/anchorEngine';
+import type { StackedDiacriticPresetId } from '../../../domain/stackedDiacriticPreview';
 import {
   buildGridSubdivisionPreset,
   scaleIntegerGridSpacing,
@@ -161,6 +162,8 @@ export function useGuidesAndAnchors({
   const [selectedAnchorId, setSelectedAnchorId] = useState<string | null>(null);
   const [placementAnchorClass, setPlacementAnchorClass] = useState<AnchorClass>('top');
   const [previewPartnerGlyphId, setPreviewPartnerGlyphId] = useState<string>('');
+  const [stackedDiacriticPresetId, setStackedDiacriticPresetId] =
+    useState<StackedDiacriticPresetId>('off');
 
   const [newGuideDraft, setNewGuideDraft] = useState<GuideDraft>({
     orientation: 'vertical',
@@ -411,6 +414,8 @@ export function useGuidesAndAnchors({
     setPlacementAnchorClass,
     previewPartnerGlyphId,
     setPreviewPartnerGlyphId,
+    stackedDiacriticPresetId,
+    setStackedDiacriticPresetId,
     newGuideDraft,
     setNewGuideDraft,
     allGuides,

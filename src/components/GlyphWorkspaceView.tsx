@@ -423,6 +423,7 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
             previewPartnerGlyph={ws.previewPartnerGlyph}
             markAttachmentPreview={ws.markAttachmentPreview}
             markCloudOverlay={ws.markCloudOverlay}
+            stackedDiacriticPreview={ws.stackedDiacriticPreview}
             activeCaliper={ws.activeCaliper}
             pinnedRulers={ws.pinnedRulers}
             onClearCaliper={ws.clearCaliper}
@@ -684,6 +685,7 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
       showContextPreview={ws.showContextPreview}
       showMarkCloud={ws.showMarkCloud}
       markCloudOverlay={ws.markCloudOverlay}
+      stackedDiacritic={{ presetId: ws.stackedDiacriticPresetId, onSelectPreset: ws.setStackedDiacriticPresetId, preview: ws.stackedDiacriticPreview, isAutoDrag: ws.isAutoDragStackedPreview }}
       onSelectContourNodes={ws.handleSelectContourNodes}
       onUpdateContourMeta={ws.handleUpdateContourMeta}
       onSoloContour={ws.handleSoloContour}
