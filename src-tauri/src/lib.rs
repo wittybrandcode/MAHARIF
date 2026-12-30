@@ -226,7 +226,10 @@ fn extract_sha256_digest(raw: Option<&str>) -> Option<String> {
     }
 }
 
-fn select_checksum_asset(assets: &[GithubAsset], installer_name: &str) -> Option<&GithubAsset> {
+fn select_checksum_asset<'a>(
+    assets: &'a [GithubAsset],
+    installer_name: &str,
+) -> Option<&'a GithubAsset> {
     let target_sha = format!("{}.sha256", installer_name.to_ascii_lowercase());
     assets.iter().find(|asset| {
         let lower = asset.name.to_ascii_lowercase();
@@ -277,8 +280,10 @@ fn is_valid_pe_installer_header(header_bytes: &[u8]) -> bool {
             header_bytes[62],
             header_bytes[63],
         ]) as usize;
-        if pe_offset + 4 <= header_bytes.len() {
-            return &header_bytes[pe_offset..pe_offset + 4] == b"PE\0\0";
+        if let Some(end) = pe_offset.checked_add(4) {
+            if let Some(sig) = header_bytes.get(pe_offset..end) {
+                return sig == b"PE\0\0";
+            }
         }
     }
     true
