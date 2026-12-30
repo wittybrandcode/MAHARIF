@@ -1,4 +1,4 @@
-import type { MouseEvent as ReactMouseEvent, RefObject } from 'react';
+import { memo, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
 import type { FontMetrics, Guide } from '../../domain/types';
 import {
   cloneWorkspaceSnapshot,
@@ -45,7 +45,7 @@ interface WorkspaceTopRulerRowProps {
   onOpenContextMenu: (e: ReactMouseEvent<Element>, target: WorkspaceContextTarget) => void;
 }
 
-export function WorkspaceTopRulerRow({
+export const WorkspaceTopRulerRow = memo(function WorkspaceTopRulerRow({
   fontMetrics,
   viewport,
   canvasHostRef,
@@ -279,7 +279,7 @@ export function WorkspaceTopRulerRow({
       </div>
     </div>
   );
-}
+});
 
 interface WorkspaceVerticalRulerProps {
   viewport: WorkspaceViewport;
@@ -301,7 +301,7 @@ interface WorkspaceVerticalRulerProps {
   onOpenContextMenu: (e: ReactMouseEvent<Element>, target: WorkspaceContextTarget) => void;
 }
 
-export function WorkspaceVerticalRuler({
+export const WorkspaceVerticalRuler = memo(function WorkspaceVerticalRuler({
   viewport,
   canvasHostRef,
   ascenderY,
@@ -504,6 +504,6 @@ export function WorkspaceVerticalRuler({
       </svg>
     </div>
   );
-}
+});
 
 export type { RulerTick };

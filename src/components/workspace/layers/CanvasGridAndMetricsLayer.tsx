@@ -1,4 +1,4 @@
-import { useMemo, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { memo, useMemo, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import type {
   JoinSeamReport,
   LiveJoiningDiagnostics,
@@ -60,7 +60,7 @@ interface CanvasGridAndMetricsLayerProps {
   onOpenContextMenu: (e: ReactMouseEvent<Element>, target: WorkspaceContextTarget) => void;
 }
 
-export function CanvasGridAndMetricsLayer({
+export const CanvasGridAndMetricsLayer = memo(function CanvasGridAndMetricsLayer({
   project,
   glyph,
   canvasSize,
@@ -755,4 +755,4 @@ export function CanvasGridAndMetricsLayer({
       )}
     </>
   );
-}
+});

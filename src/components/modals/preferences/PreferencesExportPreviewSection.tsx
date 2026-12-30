@@ -267,6 +267,7 @@ export function PreferencesPreviewSection({
         </div>
         <input
           type="range"
+          dir="ltr"
           min={36}
           max={160}
           step={4}

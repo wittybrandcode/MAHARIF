@@ -39,6 +39,7 @@ interface UseSnapshotActionsParams {
   commitProjectMutationAsync: CommitProjectMutationAsyncFn;
   flushPendingAutosave: (excludeProjectId?: string) => Promise<void>;
   persistProjectImmediate: (project: FontProject) => Promise<void>;
+  clearProjectWorkspaceHistory: (projectId: string) => void;
   notify: (tone: StudioToast['tone'], message: string) => void;
 }
 
@@ -54,6 +55,7 @@ export function useSnapshotActions({
   commitProjectMutationAsync,
   flushPendingAutosave,
   persistProjectImmediate,
+  clearProjectWorkspaceHistory,
   notify,
 }: UseSnapshotActionsParams) {
   const [snapshotsByProject, setSnapshotsByProject] = useState<Record<string, ProjectSnapshot[]>>(
@@ -107,6 +109,7 @@ export function useSnapshotActions({
       projectIdOverride?: string,
       reason: ProjectSnapshotReason = 'manual',
     ): Promise<ProjectSnapshot | null> => {
+      await flushPendingAutosave();
       const targetId = projectIdOverride ?? activeProjectIdRef.current;
       const target = projectsRef.current.find((p) => p.id === targetId);
       if (!target) return null;
@@ -137,7 +140,7 @@ export function useSnapshotActions({
         return null;
       }
     },
-    [activeProjectIdRef, notify, projectsRef, repoRef],
+    [activeProjectIdRef, flushPendingAutosave, notify, projectsRef, repoRef],
   );
 
   const restoreSnapshot = useCallback(
@@ -191,6 +194,8 @@ export function useSnapshotActions({
         );
       }
 
+      clearProjectWorkspaceHistory(restored.id);
+
       if (activeProjectIdRef.current === restored.id) {
         const validIds = new Set(restored.glyphs.map((g) => g.id));
         const { openTabs, activeGlyphId } = resolveActiveGlyphForSession(
@@ -220,6 +225,7 @@ export function useSnapshotActions({
     },
     [
       activeProjectIdRef,
+      clearProjectWorkspaceHistory,
       commitProjectMutationAsync,
       commitProjects,
       flushPendingAutosave,

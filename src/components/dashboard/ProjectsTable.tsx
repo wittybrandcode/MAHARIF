@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Archive,
   ArrowCounterClockwise,
@@ -19,6 +20,7 @@ import {
   buildGlyphLookupMap,
   glyphHasResolvedArtwork,
 } from '../../domain/componentResolver';
+import { computeClampedPopoverPosition } from '../../domain/floatingViewportClamp';
 import { formatProjectUpdatedLabel } from '../../domain/libraryPresentationModel';
 import { computeProjectProgress, getProjectPreviewGlyphs } from '../../domain/projectFactory';
 import type { FontProject, GlyphDefinition } from '../../domain/types';
@@ -99,11 +101,50 @@ export function ProjectsTable({
   const { locale, tr } = useUiLocale();
   const [openMenuProjectId, setOpenMenuProjectId] = useState<string | null>(null);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuPopoverRef = useRef<HTMLDivElement | null>(null);
+  const [menuPos, setMenuPos] = useState<{ left: number; top: number; ready: boolean }>({
+    left: -9999,
+    top: -9999,
+    ready: false,
+  });
+
+  useLayoutEffect(() => {
+    if (!openMenuProjectId || !menuTriggerRef.current || !menuPopoverRef.current) return;
+    const triggerRect = menuTriggerRef.current.getBoundingClientRect();
+    const popRect = menuPopoverRef.current.getBoundingClientRect();
+    const clamped = computeClampedPopoverPosition({
+      triggerRect: {
+        left: triggerRect.left,
+        right: triggerRect.right,
+        top: triggerRect.top,
+        bottom: triggerRect.bottom,
+      },
+      menuSize: {
+        width: popRect.width || 196,
+        height: popRect.height || 200,
+      },
+      viewport: {
+        width: window.innerWidth,
+        height: window.innerHeight,
+      },
+      align: 'end',
+      isRtl: locale === 'ar',
+      gap: 4,
+      padding: 8,
+    });
+    setMenuPos({ left: clamped.left, top: clamped.top, ready: true });
+  }, [openMenuProjectId, locale]);
 
   useEffect(() => {
     if (!openMenuProjectId) return;
     const handlePointerDown = (e: MouseEvent) => {
-      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(target) &&
+        (!menuPopoverRef.current || !menuPopoverRef.current.contains(target))
+      ) {
         setOpenMenuProjectId(null);
       }
     };
@@ -112,11 +153,16 @@ export function ProjectsTable({
         setOpenMenuProjectId(null);
       }
     };
+    const handleDismiss = () => setOpenMenuProjectId(null);
     window.addEventListener('mousedown', handlePointerDown);
     window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', handleDismiss);
+    window.addEventListener('scroll', handleDismiss, true);
     return () => {
       window.removeEventListener('mousedown', handlePointerDown);
       window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', handleDismiss);
+      window.removeEventListener('scroll', handleDismiss, true);
     };
   }, [openMenuProjectId]);
 
@@ -308,9 +354,11 @@ export function ProjectsTable({
                     )}
                     aria-haspopup="menu"
                     aria-expanded={isMenuOpen}
-                    onClick={() =>
-                      setOpenMenuProjectId((prev) => (prev === project.id ? null : project.id))
-                    }
+                    onClick={(e) => {
+                      menuTriggerRef.current = e.currentTarget;
+                      setMenuPos({ left: -9999, top: -9999, ready: false });
+                      setOpenMenuProjectId((prev) => (prev === project.id ? null : project.id));
+                    }}
                     className={`w-[26px] h-[26px] inline-flex items-center justify-center rounded-none border transition-colors cursor-pointer ${
                       isMenuOpen
                         ? 'bg-surface-elevated border-white/[0.16] text-ink-bright'
@@ -321,12 +369,21 @@ export function ProjectsTable({
                   </button>
                 </StudioTooltip>
 
-                {isMenuOpen && (
-                  <div
-                    role="menu"
-                    data-testid={`project-actions-menu-${project.id}`}
-                    className="absolute top-[30px] end-0 z-30 min-w-[184px] bg-surface-panel border border-white/[0.12] rounded-none py-1 shadow-[0_12px_32px_rgba(0,0,0,0.5)] text-[11.5px]"
-                  >
+                {isMenuOpen &&
+                  typeof document !== 'undefined' &&
+                  createPortal(
+                    <div
+                      ref={menuPopoverRef}
+                      role="menu"
+                      dir={locale === 'ar' ? 'rtl' : 'ltr'}
+                      data-testid={`project-actions-menu-${project.id}`}
+                      style={{
+                        left: `${menuPos.left}px`,
+                        top: `${menuPos.top}px`,
+                        visibility: menuPos.ready ? 'visible' : 'hidden',
+                      }}
+                      className="fixed z-[135] min-w-[184px] bg-surface-panel border border-white/[0.12] rounded-none py-1 shadow-[0_12px_32px_rgba(0,0,0,0.5)] text-[11.5px]"
+                    >
                     <button
                       type="button"
                       role="menuitem"
@@ -419,8 +476,9 @@ export function ProjectsTable({
                       <Trash weight="regular" className="w-3.5 h-3.5 shrink-0" />
                       <span>{tr('Delete Project', 'حذف المشروع')}</span>
                     </button>
-                  </div>
-                )}
+                  </div>,
+                    document.body,
+                  )}
               </div>
             </div>
 

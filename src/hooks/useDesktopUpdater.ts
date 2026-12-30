@@ -76,6 +76,10 @@ export function useDesktopUpdater({
     setModalOpen(false);
   }, []);
 
+  const cancelDownload = useCallback(() => {
+    return desktopUpdater.cancelDownload();
+  }, []);
+
   const showStatusBarBadge =
     state.update !== null &&
     !state.dismissedBanner &&
@@ -90,6 +94,7 @@ export function useDesktopUpdater({
     showStatusBarBadge,
     checkNow,
     installNow,
+    cancelDownload,
     dismissBanner,
     skipVersion,
   };

@@ -84,7 +84,11 @@ function isWoff1Magic(bytes: Uint8Array): boolean {
   );
 }
 
+const glyphNameMapCache = new WeakMap<Uint8Array, Map<number, string>>();
+
 function extractGlyphNameMap(sfntBytes: Uint8Array): Map<number, string> {
+  const cached = glyphNameMapCache.get(sfntBytes);
+  if (cached) return cached;
   const nameMap = new Map<number, string>();
   try {
     const ab = sfntBytes.buffer.slice(
@@ -102,6 +106,7 @@ function extractGlyphNameMap(sfntBytes: Uint8Array): Map<number, string> {
   } catch {
     // Fallback cleanly to HarfBuzz glyphName(gid) if opentype.js cannot inspect a binary
   }
+  glyphNameMapCache.set(sfntBytes, nameMap);
   return nameMap;
 }
 
@@ -182,82 +187,87 @@ export async function shapeTextWithLocalHarfBuzz(
   const face = new hb.Face(blob, 0);
   const upem = face.upem > 0 ? face.upem : 1000;
   const hbFont = new hb.Font(face);
-  hbFont.setScale(upem, upem);
 
-  if (options.variations) {
-    const variationList = Object.entries(options.variations)
-      .filter(([tag, val]) => tag.length === 4 && typeof val === 'number' && Number.isFinite(val))
-      .map(([tag, val]) => new hb.Variation(tag, val));
-    if (variationList.length > 0) {
-      hbFont.setVariations(variationList);
-    }
-  }
+  try {
+    hbFont.setScale(upem, upem);
 
-  const { featureList, tags } = buildHarfBuzzFeatures(hb, options);
-  const bidiRuns = splitIntoBidiRuns(text, 'rtl');
-  const visualRuns =
-    bidiRuns.length === 0
-      ? [{ start: 0, end: 0, text: '', direction: 'rtl' as const, script: 'Arab' as const }]
-      : orderBidiRunsVisually(bidiRuns, 'rtl');
-
-  let totalAdvanceWidth = 0;
-  const glyphs: LocalHarfBuzzGlyphRun[] = [];
-
-  for (const run of visualRuns) {
-    if (!run.text) continue;
-    const buffer = new hb.Buffer();
-    buffer.addText(run.text);
-    buffer.setDirection(run.direction === 'ltr' ? hb.Direction.LTR : hb.Direction.RTL);
-    const runScript =
-      run.direction === 'ltr' && run.script === 'Latn'
-        ? 'Latn'
-        : (options.script ?? 'Arab');
-    const runLang =
-      run.direction === 'ltr' && run.script === 'Latn'
-        ? 'en'
-        : (options.language ?? 'ar');
-    buffer.setScript(runScript);
-    buffer.setLanguage(runLang);
-
-    hb.shape(hbFont, buffer, featureList);
-    const shapedRuns = buffer.getGlyphInfosAndPositions();
-
-    for (const item of shapedRuns) {
-      const glyphId = item.codepoint;
-      const xAdvance = item.xAdvance ?? 0;
-      const yAdvance = item.yAdvance ?? 0;
-      const xOffset = item.xOffset ?? 0;
-      const yOffset = item.yOffset ?? 0;
-      totalAdvanceWidth += xAdvance;
-
-      const extents = options.includeGlyphExtents ? hbFont.glyphExtents(glyphId) : undefined;
-      glyphs.push({
-        glyphId,
-        glyphName: glyphNames.get(glyphId) ?? hbFont.glyphName(glyphId) ?? `gid${glyphId}`,
-        cluster: run.start + item.cluster,
-        xAdvance,
-        yAdvance,
-        xOffset,
-        yOffset,
-        ...(extents ? { extents } : {}),
-      });
+    if (options.variations) {
+      const variationList = Object.entries(options.variations)
+        .filter(([tag, val]) => tag.length === 4 && typeof val === 'number' && Number.isFinite(val))
+        .map(([tag, val]) => new hb.Variation(tag, val));
+      if (variationList.length > 0) {
+        hbFont.setVariations(variationList);
+      }
     }
 
-    (buffer as unknown as { destroy?: () => void }).destroy?.();
+    const { featureList, tags } = buildHarfBuzzFeatures(hb, options);
+    const bidiRuns = splitIntoBidiRuns(text, 'rtl');
+    const visualRuns =
+      bidiRuns.length === 0
+        ? [{ start: 0, end: 0, text: '', direction: 'rtl' as const, script: 'Arab' as const }]
+        : orderBidiRunsVisually(bidiRuns, 'rtl');
+
+    let totalAdvanceWidth = 0;
+    const glyphs: LocalHarfBuzzGlyphRun[] = [];
+
+    for (const run of visualRuns) {
+      if (!run.text) continue;
+      const buffer = new hb.Buffer();
+      try {
+        buffer.addText(run.text);
+        buffer.setDirection(run.direction === 'ltr' ? hb.Direction.LTR : hb.Direction.RTL);
+        const runScript =
+          run.direction === 'ltr' && run.script === 'Latn'
+            ? 'Latn'
+            : (options.script ?? 'Arab');
+        const runLang =
+          run.direction === 'ltr' && run.script === 'Latn'
+            ? 'en'
+            : (options.language ?? 'ar');
+        buffer.setScript(runScript);
+        buffer.setLanguage(runLang);
+
+        hb.shape(hbFont, buffer, featureList);
+        const shapedRuns = buffer.getGlyphInfosAndPositions();
+
+        for (const item of shapedRuns) {
+          const glyphId = item.codepoint;
+          const xAdvance = item.xAdvance ?? 0;
+          const yAdvance = item.yAdvance ?? 0;
+          const xOffset = item.xOffset ?? 0;
+          const yOffset = item.yOffset ?? 0;
+          totalAdvanceWidth += xAdvance;
+
+          const extents = options.includeGlyphExtents ? hbFont.glyphExtents(glyphId) : undefined;
+          glyphs.push({
+            glyphId,
+            glyphName: glyphNames.get(glyphId) ?? hbFont.glyphName(glyphId) ?? `gid${glyphId}`,
+            cluster: run.start + item.cluster,
+            xAdvance,
+            yAdvance,
+            xOffset,
+            yOffset,
+            ...(extents ? { extents } : {}),
+          });
+        }
+      } finally {
+        (buffer as unknown as { destroy?: () => void }).destroy?.();
+      }
+    }
+
+    return {
+      verifiedByHarfBuzz: true,
+      shaperVersion: `HarfBuzz WASM ${hb.versionString()}`,
+      unitsPerEm: upem,
+      direction: 'rtl',
+      script: 'arab',
+      appliedFeatures: tags,
+      totalAdvanceWidth,
+      glyphs,
+    };
+  } finally {
+    (hbFont as unknown as { destroy?: () => void }).destroy?.();
+    (face as unknown as { destroy?: () => void }).destroy?.();
+    (blob as unknown as { destroy?: () => void }).destroy?.();
   }
-
-  (hbFont as unknown as { destroy?: () => void }).destroy?.();
-  (face as unknown as { destroy?: () => void }).destroy?.();
-  (blob as unknown as { destroy?: () => void }).destroy?.();
-
-  return {
-    verifiedByHarfBuzz: true,
-    shaperVersion: `HarfBuzz WASM ${hb.versionString()}`,
-    unitsPerEm: upem,
-    direction: 'rtl',
-    script: 'arab',
-    appliedFeatures: tags,
-    totalAdvanceWidth,
-    glyphs,
-  };
 }

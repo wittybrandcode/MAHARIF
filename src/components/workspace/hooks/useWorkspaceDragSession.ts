@@ -153,7 +153,46 @@ export function useWorkspaceDragSession(params: UseWorkspaceDragSessionParams) {
     setSelectedObjectIds,
   } = params;
 
-  const [pointerFontPos, setPointerFontPos] = useState<{ x: number; y: number } | null>(null);
+  const [pointerFontPos, setPointerFontPosRaw] = useState<{ x: number; y: number } | null>(null);
+  const pointerRafIdRef = useRef<number | null>(null);
+  const pendingPointerPosRef = useRef<{ x: number; y: number } | null>(null);
+
+  const commitPointerFontPos = useCallback((next: { x: number; y: number } | null) => {
+    setPointerFontPosRaw((prev) => {
+      if (prev === null && next === null) return prev;
+      if (
+        prev &&
+        next &&
+        Math.round(prev.x) === Math.round(next.x) &&
+        Math.round(prev.y) === Math.round(next.y)
+      ) {
+        return prev;
+      }
+      return next;
+    });
+  }, []);
+
+  const setPointerFontPos = useCallback(
+    (next: { x: number; y: number } | null) => {
+      if (pointerRafIdRef.current !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(pointerRafIdRef.current);
+        pointerRafIdRef.current = null;
+      }
+      pendingPointerPosRef.current = null;
+      commitPointerFontPos(next);
+    },
+    [commitPointerFontPos],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (pointerRafIdRef.current !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(pointerRafIdRef.current);
+        pointerRafIdRef.current = null;
+      }
+    };
+  }, []);
+
   const [activeSnapX, setActiveSnapX] = useState<SnapResult | null>(null);
   const [activeSnapY, setActiveSnapY] = useState<SnapResult | null>(null);
   const [activeAngledSnapGuideId, setActiveAngledSnapGuideId] = useState<string | null>(null);
@@ -620,12 +659,28 @@ export function useWorkspaceDragSession(params: UseWorkspaceDragSessionParams) {
     }
   };
 
-  const handleCanvasMouseMove = (e: ReactMouseEvent<SVGSVGElement>) => {
-    if (dragState) return;
-    const rect = canvasHostRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    setPointerFontPos(screenToFont(viewport, e.clientX - rect.left, e.clientY - rect.top));
-  };
+  const handleCanvasMouseMove = useCallback(
+    (e: ReactMouseEvent<SVGSVGElement>) => {
+      if (dragStateRef.current) return;
+      const rect = canvasHostRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const nextPos = screenToFont(viewportRef.current, e.clientX - rect.left, e.clientY - rect.top);
+      pendingPointerPosRef.current = nextPos;
+      if (typeof requestAnimationFrame !== 'function') {
+        commitPointerFontPos(nextPos);
+        return;
+      }
+      if (pointerRafIdRef.current === null) {
+        pointerRafIdRef.current = requestAnimationFrame(() => {
+          pointerRafIdRef.current = null;
+          if (!dragStateRef.current) {
+            commitPointerFontPos(pendingPointerPosRef.current);
+          }
+        });
+      }
+    },
+    [canvasHostRef, commitPointerFontPos],
+  );
 
   const handleCanvasDragOver = (e: DragEvent<HTMLDivElement>) => {
     if (!e.dataTransfer.types.includes('Files')) return;

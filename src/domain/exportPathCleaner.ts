@@ -19,29 +19,11 @@ function defaultYieldTurn(): Promise<void> {
   });
 }
 
-/**
- * Prepares a non-destructive transient shallow clone of `project` with clean `nonzero`
- * export contours (and flattened composite glyphs) resolved in chunks so Worker cancellation
- * and UI responsiveness remain smooth across 100+ glyph projects. Never mutates caller state.
- */
-export async function prepareTransientProjectForExportAsync(
+function projectNeedsExportCleaning(
   project: FontProject,
   removeOverlapsOnExport: boolean,
-  options: {
-    chunkSize?: number;
-    shouldCancel?: () => boolean;
-    yieldTurn?: () => Promise<void>;
-  } = {},
-): Promise<TransientExportCleanResult> {
-  const chunkSize = Math.max(1, options.chunkSize ?? 12);
-  const shouldCancel = options.shouldCancel ?? (() => false);
-  const yieldTurn = options.yieldTurn ?? defaultYieldTurn;
-
-  if (shouldCancel()) {
-    return { project, cleanedCount: 0, cancelled: true };
-  }
-
-  const needsPass = project.glyphs.some(
+): boolean {
+  return project.glyphs.some(
     (g) =>
       glyphHasComponents(g) ||
       glyphHasNonExportableContours(g) ||
@@ -49,42 +31,39 @@ export async function prepareTransientProjectForExportAsync(
         g.asset.normalizedPathData.length > 0 &&
         (removeOverlapsOnExport || g.asset.fillRule === 'evenodd')),
   );
+}
 
-  if (!needsPass) {
-    return { project, cleanedCount: 0, cancelled: false };
+function cleanSingleGlyphForExport(
+  slot: GlyphDefinition,
+  glyphsById: Map<string, GlyphDefinition>,
+  removeOverlapsOnExport: boolean,
+): { glyph: GlyphDefinition; processed: boolean } {
+  const hasComps = glyphHasComponents(slot);
+  const hasOwn = Boolean(slot.asset && slot.asset.normalizedPathData.length > 0);
+  if (!hasComps && !hasOwn) {
+    return { glyph: slot, processed: false };
   }
 
-  const glyphsById = buildGlyphLookupMap(project.glyphs);
-  const nextGlyphs: GlyphDefinition[] = new Array(project.glyphs.length);
-  let processedOutlined = 0;
+  const resolvedPaths = canonicalizeGlyphExportOutlines(slot, {
+    removeOverlapsOnExport,
+    glyphsById,
+    targetWinding: 'cff',
+    coordinatePrecision: 'float',
+    applyMetricsTransform: false,
+  }).paths;
 
-  for (let i = 0; i < project.glyphs.length; i += 1) {
-    const slot = project.glyphs[i];
-    const hasComps = glyphHasComponents(slot);
-    const hasOwn = Boolean(slot.asset && slot.asset.normalizedPathData.length > 0);
-    if (!hasComps && !hasOwn) {
-      nextGlyphs[i] = slot;
-      continue;
-    }
-
-    const resolvedPaths = canonicalizeGlyphExportOutlines(slot, {
-      removeOverlapsOnExport,
-      glyphsById,
-      targetWinding: 'cff',
-      coordinatePrecision: 'float',
-      applyMetricsTransform: false,
-    }).paths;
-
-    if (hasComps) {
-      const bakedBounds = computePathDataBounds(resolvedPaths) ?? {
-        minX: 0,
-        minY: 0,
-        maxX: 0,
-        maxY: 0,
-        width: 0,
-        height: 0,
-      };
-      nextGlyphs[i] = {
+  if (hasComps) {
+    const bakedBounds = computePathDataBounds(resolvedPaths) ?? {
+      minX: 0,
+      minY: 0,
+      maxX: 0,
+      maxY: 0,
+      width: 0,
+      height: 0,
+    };
+    return {
+      processed: true,
+      glyph: {
         ...slot,
         components: [],
         asset:
@@ -113,9 +92,14 @@ export async function prepareTransientProjectForExportAsync(
           scaleX: 1,
           scaleY: 1,
         },
-      };
-    } else if (slot.asset) {
-      nextGlyphs[i] = {
+      },
+    };
+  }
+
+  if (slot.asset) {
+    return {
+      processed: true,
+      glyph: {
         ...slot,
         asset:
           resolvedPaths.length > 0
@@ -126,9 +110,73 @@ export async function prepareTransientProjectForExportAsync(
                 contourMetadata: undefined,
               }
             : null,
-      };
-    } else {
-      nextGlyphs[i] = slot;
+      },
+    };
+  }
+
+  return { glyph: slot, processed: true };
+}
+
+/**
+ * Synchronous variant of `prepareTransientProjectForExportAsync` used by synchronous
+ * multi-format exports so outlines and composites are normalized once across OTF/TTF/WOFF.
+ */
+export function prepareTransientProjectForExport(
+  project: FontProject,
+  removeOverlapsOnExport: boolean,
+): FontProject {
+  if (!projectNeedsExportCleaning(project, removeOverlapsOnExport)) {
+    return project;
+  }
+  const glyphsById = buildGlyphLookupMap(project.glyphs);
+  const nextGlyphs = project.glyphs.map(
+    (slot) => cleanSingleGlyphForExport(slot, glyphsById, removeOverlapsOnExport).glyph,
+  );
+  return {
+    ...project,
+    glyphs: nextGlyphs,
+  };
+}
+
+/**
+ * Prepares a non-destructive transient shallow clone of `project` with clean `nonzero`
+ * export contours (and flattened composite glyphs) resolved in chunks so Worker cancellation
+ * and UI responsiveness remain smooth across 100+ glyph projects. Never mutates caller state.
+ */
+export async function prepareTransientProjectForExportAsync(
+  project: FontProject,
+  removeOverlapsOnExport: boolean,
+  options: {
+    chunkSize?: number;
+    shouldCancel?: () => boolean;
+    yieldTurn?: () => Promise<void>;
+  } = {},
+): Promise<TransientExportCleanResult> {
+  const chunkSize = Math.max(1, options.chunkSize ?? 12);
+  const shouldCancel = options.shouldCancel ?? (() => false);
+  const yieldTurn = options.yieldTurn ?? defaultYieldTurn;
+
+  if (shouldCancel()) {
+    return { project, cleanedCount: 0, cancelled: true };
+  }
+
+  if (!projectNeedsExportCleaning(project, removeOverlapsOnExport)) {
+    return { project, cleanedCount: 0, cancelled: false };
+  }
+
+  const glyphsById = buildGlyphLookupMap(project.glyphs);
+  const nextGlyphs: GlyphDefinition[] = new Array(project.glyphs.length);
+  let processedOutlined = 0;
+
+  for (let i = 0; i < project.glyphs.length; i += 1) {
+    const cleaned = cleanSingleGlyphForExport(
+      project.glyphs[i],
+      glyphsById,
+      removeOverlapsOnExport,
+    );
+    nextGlyphs[i] = cleaned.glyph;
+    if (!cleaned.processed) {
+      continue;
     }
 
     processedOutlined += 1;

@@ -34,6 +34,7 @@ interface UseWorkspaceStorageActionsParams {
   setSelectedGlyphId: (glyphId: string | null) => void;
   setSnapshotsByProject: Dispatch<SetStateAction<Record<string, ProjectSnapshot[]>>>;
   loadSnapshotsForProject: (projectId: string, force?: boolean) => Promise<ProjectSnapshot[]>;
+  clearAllHistory: () => void;
   notify: (tone: StudioToast['tone'], message: string, action?: StudioToast['action']) => void;
 }
 
@@ -70,6 +71,7 @@ export function useWorkspaceStorageActions({
   setSelectedGlyphId,
   setSnapshotsByProject,
   loadSnapshotsForProject,
+  clearAllHistory,
   notify,
 }: UseWorkspaceStorageActionsParams): WorkspaceStorageActions {
   const { preferences, updatePreferences } = useStudioPreferences();
@@ -182,6 +184,7 @@ export function useWorkspaceStorageActions({
 
       await repoRef.current.applyWorkspaceRestorePlan(plan);
       clearAllCompiledLocalFormatCaches();
+      clearAllHistory();
 
       if (plan.preferencesToApply) {
         updatePreferences({
@@ -238,6 +241,7 @@ export function useWorkspaceStorageActions({
     },
     [
       activeProjectIdRef,
+      clearAllHistory,
       commitActiveProjectId,
       commitProjects,
       flushPendingAutosave,

@@ -154,7 +154,7 @@ export function useGlyphMetricsAnchorActions({
   );
 
   const updateUserGuides = useCallback(
-    (userGuides: Guide[]) => {
+    (userGuides: Guide[], recordProjectHistory = true) => {
       commitProjectMutation(
         (project) => ({
           ...project,
@@ -163,6 +163,7 @@ export function useGlyphMetricsAnchorActions({
         {
           label: trStore('Update guides', 'تعديل خطوط الإرشاد'),
           coalesceKey: 'guides:user',
+          recordHistory: recordProjectHistory,
           immediate: false,
           invalidateCache: 'none',
         },

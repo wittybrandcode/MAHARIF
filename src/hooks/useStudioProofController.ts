@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { LatestCompileCoordinator } from '../domain/compileCoordinator';
 import type { LocalFontCompileOptions } from '../domain/localFontCompiler';
 import type { FontProject, NavigationSection, ProjectSnapshotReason } from '../domain/types';
 import type { VariableFontCompileOptions } from '../domain/variable/variableFontCompiler';
 import type { WebfontKitOptions } from '../domain/webfontKit';
 import { getActiveUiLocale } from '../i18n/uiLocale';
+import { isAbortError } from '../services/fontCompilerWorkerClient';
 import type {
   LocalFontProofState,
   VariableFontProofState,
@@ -24,7 +26,7 @@ interface UseStudioProofControllerParams {
 
 /**
  * Manages live @font-face static proof compilation, Variable Font proof compilation,
- * Webfont Kit ZIP export, and blob URL cleanup on unmount.
+ * Webfont Kit ZIP export, latest-wins cancellation of stale builds, and FontFace cleanup.
  */
 export function useStudioProofController({
   activeProject,
@@ -42,8 +44,71 @@ export function useStudioProofController({
   const latestVariableProofRef = useRef<VariableFontProofState | null>(null);
   latestVariableProofRef.current = variableFontProof;
 
+  const localCoordinatorRef = useRef(new LatestCompileCoordinator());
+  const variableCoordinatorRef = useRef(new LatestCompileCoordinator());
+  const localBuildIsDownloadRef = useRef(false);
+  const variableBuildIsDownloadRef = useRef(false);
+  const prevProjectIdRef = useRef<string | null>(activeProject?.id ?? null);
+  const prevProjectUpdatedAtRef = useRef<string | null>(activeProject?.updatedAt ?? null);
+
+  // Cancel stale in-flight proof builds when switching projects, and release old project's FontFaces
   useEffect(() => {
+    const nextProjectId = activeProject?.id ?? null;
+    if (prevProjectIdRef.current !== nextProjectId) {
+      prevProjectIdRef.current = nextProjectId;
+      prevProjectUpdatedAtRef.current = activeProject?.updatedAt ?? null;
+
+      if (localCoordinatorRef.current.cancel()) {
+        setBuildingLocalFont(false);
+      }
+      if (variableCoordinatorRef.current.cancel()) {
+        setBuildingVariableFont(false);
+      }
+
+      const staleStatic =
+        latestProofRef.current && latestProofRef.current.projectId !== nextProjectId
+          ? latestProofRef.current
+          : null;
+      const staleVf =
+        latestVariableProofRef.current && latestVariableProofRef.current.projectId !== nextProjectId
+          ? latestVariableProofRef.current
+          : null;
+
+      if (staleStatic) setLocalFontProof(null);
+      if (staleVf) setVariableFontProof(null);
+      if (staleStatic || staleVf) {
+        void import('../services/localFontProof').then(
+          ({ unloadLocalFontProof, unloadVariableFontProof }) => {
+            if (staleStatic) unloadLocalFontProof(staleStatic);
+            if (staleVf) unloadVariableFontProof(staleVf);
+          },
+        );
+      }
+      return;
+    }
+
+    // If the user keeps editing while a non-download live proof compile is running,
+    // abort the stale compile smoothly so CPU/memory are freed immediately.
+    const nextUpdatedAt = activeProject?.updatedAt ?? null;
+    if (prevProjectUpdatedAtRef.current !== nextUpdatedAt) {
+      prevProjectUpdatedAtRef.current = nextUpdatedAt;
+      if (localCoordinatorRef.current.isRunning() && !localBuildIsDownloadRef.current) {
+        localCoordinatorRef.current.cancel();
+        setBuildingLocalFont(false);
+      }
+      if (variableCoordinatorRef.current.isRunning() && !variableBuildIsDownloadRef.current) {
+        variableCoordinatorRef.current.cancel();
+        setBuildingVariableFont(false);
+      }
+    }
+  }, [activeProject?.id, activeProject?.updatedAt]);
+
+  useEffect(() => {
+    const localCoord = localCoordinatorRef.current;
+    const vfCoord = variableCoordinatorRef.current;
     return () => {
+      localCoord.cancel();
+      vfCoord.cancel();
       const staticToUnload = latestProofRef.current;
       const vfToUnload = latestVariableProofRef.current;
       if (staticToUnload || vfToUnload) {
@@ -63,17 +128,24 @@ export function useStudioProofController({
       openPreview?: boolean;
       compileOptions?: LocalFontCompileOptions;
     }) => {
-      if (!activeProject || buildingLocalFont) return;
+      if (!activeProject) return;
+      const run = localCoordinatorRef.current.beginRun();
+      localBuildIsDownloadRef.current = Boolean(options?.download);
       setBuildingLocalFont(true);
       try {
-        const { buildAndLoadLocalFontProof, downloadCompiledFont } = await import(
-          '../services/localFontProof'
-        );
+        const { buildAndLoadLocalFontProof, downloadCompiledFont, unloadLocalFontProof } =
+          await import('../services/localFontProof');
+        if (!run.isCurrent()) return;
         const next = await buildAndLoadLocalFontProof(
           activeProject,
           latestProofRef.current,
           options?.compileOptions,
+          run.signal,
         );
+        if (!run.isCurrent()) {
+          unloadLocalFontProof(next);
+          return;
+        }
         setLocalFontProof(next);
         if (options?.download && createSnapshot && getCurrentStudioPreferences().persistence.autoSnapshotBeforeExport) {
           const ar = getActiveUiLocale() === 'ar';
@@ -113,6 +185,7 @@ export function useStudioProofController({
           );
         }
       } catch (err) {
+        if (isAbortError(err) || !run.isCurrent()) return;
         const ar = getActiveUiLocale() === 'ar';
         notify(
           'error',
@@ -123,10 +196,13 @@ export function useStudioProofController({
               : 'Failed to compile local font binary.',
         );
       } finally {
-        setBuildingLocalFont(false);
+        if (localCoordinatorRef.current.finish(run.runId)) {
+          localBuildIsDownloadRef.current = false;
+          setBuildingLocalFont(false);
+        }
       }
     },
-    [activeProject, buildingLocalFont, createSnapshot, notify, setActiveSection],
+    [activeProject, createSnapshot, notify, setActiveSection],
   );
 
   const handleBuildVariableProof = useCallback(
@@ -135,17 +211,24 @@ export function useStudioProofController({
       openPreview?: boolean;
       compileOptions?: VariableFontCompileOptions;
     }) => {
-      if (!activeProject || buildingVariableFont) return;
+      if (!activeProject) return;
+      const run = variableCoordinatorRef.current.beginRun();
+      variableBuildIsDownloadRef.current = Boolean(options?.download);
       setBuildingVariableFont(true);
       try {
-        const { buildAndLoadVariableFontProof, downloadVariableFont } = await import(
-          '../services/localFontProof'
-        );
+        const { buildAndLoadVariableFontProof, downloadVariableFont, unloadVariableFontProof } =
+          await import('../services/localFontProof');
+        if (!run.isCurrent()) return;
         const next = await buildAndLoadVariableFontProof(
           activeProject,
           latestVariableProofRef.current,
           options?.compileOptions,
+          run.signal,
         );
+        if (!run.isCurrent()) {
+          unloadVariableFontProof(next);
+          return;
+        }
         setVariableFontProof(next);
         if (options?.download && createSnapshot && getCurrentStudioPreferences().persistence.autoSnapshotBeforeExport) {
           const ar = getActiveUiLocale() === 'ar';
@@ -187,6 +270,7 @@ export function useStudioProofController({
           );
         }
       } catch (err) {
+        if (isAbortError(err) || !run.isCurrent()) return;
         const ar = getActiveUiLocale() === 'ar';
         notify(
           'error',
@@ -197,22 +281,29 @@ export function useStudioProofController({
               : 'Failed to compile Variable Font binary.',
         );
       } finally {
-        setBuildingVariableFont(false);
+        if (variableCoordinatorRef.current.finish(run.runId)) {
+          variableBuildIsDownloadRef.current = false;
+          setBuildingVariableFont(false);
+        }
       }
     },
-    [activeProject, buildingVariableFont, createSnapshot, notify, setActiveSection],
+    [activeProject, createSnapshot, notify, setActiveSection],
   );
 
   const handleExportWebfontKit = useCallback(
     async (options?: WebfontKitOptions) => {
-      if (!activeProject || buildingLocalFont) return;
+      if (!activeProject) return;
+      const run = localCoordinatorRef.current.beginRun();
+      localBuildIsDownloadRef.current = true;
       setBuildingLocalFont(true);
       try {
         const [{ buildWebfontKitInWorker }, { downloadWebfontKit }] = await Promise.all([
           import('../services/fontCompilerWorkerClient'),
           import('../services/localFontProof'),
         ]);
-        const kit = await buildWebfontKitInWorker(activeProject, options);
+        if (!run.isCurrent()) return;
+        const kit = await buildWebfontKitInWorker(activeProject, options, run.signal);
+        if (!run.isCurrent()) return;
         if (createSnapshot && getCurrentStudioPreferences().persistence.autoSnapshotBeforeExport) {
           const ar = getActiveUiLocale() === 'ar';
           void createSnapshot(
@@ -230,6 +321,7 @@ export function useStudioProofController({
             : `Exported Webfont Kit ${kit.filename} (.woff2, .woff, .ttf, .otf, stylesheet.css, specimen.html).`,
         );
       } catch (err) {
+        if (isAbortError(err) || !run.isCurrent()) return;
         const ar = getActiveUiLocale() === 'ar';
         notify(
           'error',
@@ -240,10 +332,13 @@ export function useStudioProofController({
               : 'Failed to build Webfont Kit archive.',
         );
       } finally {
-        setBuildingLocalFont(false);
+        if (localCoordinatorRef.current.finish(run.runId)) {
+          localBuildIsDownloadRef.current = false;
+          setBuildingLocalFont(false);
+        }
       }
     },
-    [activeProject, buildingLocalFont, createSnapshot, notify],
+    [activeProject, createSnapshot, notify],
   );
 
   return {

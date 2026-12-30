@@ -60,6 +60,8 @@ export interface VariableFontCompileOptions {
   quadTolerance?: number;
   /** Non-destructively stamp a Studio Foundry Profile's metadata onto the exported Variable Font. */
   foundryProfile?: FoundryProfile | null;
+  /** Optional cancellation signal honored by `compileLocalVariableFontAsync`. */
+  signal?: AbortSignal;
 }
 
 export interface VariableFontCompileResult {
@@ -775,6 +777,12 @@ export function compileLocalVariableFont(
   };
 }
 
+function createVariableCompileAbortError(): Error {
+  const err = new Error('Variable font compilation cancelled');
+  err.name = 'AbortError';
+  return err;
+}
+
 /**
  * Asynchronous Variable Font compiler supporting both `vf-ttf` and Brotli-compressed `vf-woff2`.
  */
@@ -782,16 +790,25 @@ export async function compileLocalVariableFontAsync(
   project: FontProject,
   options: VariableFontCompileOptions = {},
 ): Promise<VariableFontCompileResult> {
+  if (options.signal?.aborted) {
+    throw createVariableCompileAbortError();
+  }
   const format: VariableFontFormat = options.format ?? 'vf-ttf';
   const baseTtf = compileLocalVariableFont(project, {
     ...options,
     format: 'vf-ttf',
   });
+  if (options.signal?.aborted) {
+    throw createVariableCompileAbortError();
+  }
   if (format === 'vf-ttf') {
     return baseTtf;
   }
 
   const woff2Bytes = await encodeWoff2FromSfnt(baseTtf.bytes);
+  if (options.signal?.aborted) {
+    throw createVariableCompileAbortError();
+  }
   const arrayBuffer = woff2Bytes.buffer.slice(
     woff2Bytes.byteOffset,
     woff2Bytes.byteOffset + woff2Bytes.byteLength,

@@ -73,6 +73,7 @@ export function ProofVariableAxisControls({
                   </span>
                   <input
                     type="range"
+                    dir="ltr"
                     data-testid={
                       isWeight
                         ? 'preview-variable-weight-slider'

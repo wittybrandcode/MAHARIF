@@ -1,4 +1,4 @@
-import { useMemo, useState, type KeyboardEvent } from 'react';
+import { memo, useMemo, useState, type KeyboardEvent } from 'react';
 import {
   ArrowUpRight,
   CaretDown,
@@ -42,7 +42,7 @@ interface WorkspaceLiveWordStripProps {
   onCustomTextChange?: (text: string) => void;
 }
 
-export function WorkspaceLiveWordStrip({
+export const WorkspaceLiveWordStrip = memo(function WorkspaceLiveWordStrip({
   project,
   glyph,
   onSelectGlyph,
@@ -742,4 +742,4 @@ export function WorkspaceLiveWordStrip({
       )}
     </section>
   );
-}
+});

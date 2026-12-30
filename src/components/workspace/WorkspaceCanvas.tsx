@@ -1,8 +1,10 @@
-import type {
-  DragEvent,
-  MouseEvent as ReactMouseEvent,
-  RefObject,
-  WheelEvent as ReactWheelEvent,
+import {
+  useCallback,
+  useMemo,
+  type DragEvent,
+  type MouseEvent as ReactMouseEvent,
+  type RefObject,
+  type WheelEvent as ReactWheelEvent,
 } from 'react';
 import { StudioContextMenu, type ContextMenuEntry } from '../StudioContextMenu';
 import type { MarkAttachmentPreview } from '../../domain/anchorEngine';
@@ -418,25 +420,58 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
     selectedObjectIds.find((id) => id.startsWith('spine:'))?.slice('spine:'.length) ?? null;
 
   const isNodeMode = effectiveTool === 'nodes';
-  const activeSpineForHud =
-    fontLiveSpines.find((s) => s.id === selectedSpineId) ?? fontLiveSpines[0] ?? null;
-  const firstOpenContourId =
-    editableGraph?.contours.find(
-      (c) => !c.closed && !c.layerMeta?.sourceSpineId && c.nodes.length >= 2,
-    )?.id ?? null;
-  const manualContoursGraph = editableGraph
-    ? {
-        ...editableGraph,
-        contours: editableGraph.contours.filter((c) => !c.layerMeta?.sourceSpineId),
-      }
-    : null;
-  const popoverSpine = stopPopover
-    ? fontLiveSpines.find((s) => s.id === stopPopover.spineId) ?? null
-    : null;
-  const popoverStop =
-    popoverSpine && stopPopover
-      ? popoverSpine.widthStops.find((st) => st.id === stopPopover.stopId) ?? null
-      : null;
+  const activeSpineForHud = useMemo(
+    () => fontLiveSpines.find((s) => s.id === selectedSpineId) ?? fontLiveSpines[0] ?? null,
+    [fontLiveSpines, selectedSpineId],
+  );
+  const firstOpenContourId = useMemo(
+    () =>
+      editableGraph?.contours.find(
+        (c) => !c.closed && !c.layerMeta?.sourceSpineId && c.nodes.length >= 2,
+      )?.id ?? null,
+    [editableGraph],
+  );
+  const manualContoursGraph = useMemo(
+    () =>
+      editableGraph
+        ? {
+            ...editableGraph,
+            contours: editableGraph.contours.filter((c) => !c.layerMeta?.sourceSpineId),
+          }
+        : null,
+    [editableGraph],
+  );
+  const popoverSpine = useMemo(
+    () => (stopPopover ? fontLiveSpines.find((s) => s.id === stopPopover.spineId) ?? null : null),
+    [fontLiveSpines, stopPopover],
+  );
+  const popoverStop = useMemo(
+    () =>
+      popoverSpine && stopPopover
+        ? popoverSpine.widthStops.find((st) => st.id === stopPopover.stopId) ?? null
+        : null,
+    [popoverSpine, stopPopover],
+  );
+  const handleOpenStopPopover = useCallback(
+    (spineId: string, stopId: string, screenX: number, screenY: number) =>
+      onSetStopPopover({ spineId, stopId, screenX, screenY }),
+    [onSetStopPopover],
+  );
+  const handleCloseStopPopover = useCallback(() => onSetStopPopover(null), [onSetStopPopover]);
+  const handleContinueSelectedSpine = useMemo(
+    () =>
+      activeSpineForHud && !activeSpineForHud.closed && onContinueLiveSpine
+        ? () => onContinueLiveSpine(activeSpineForHud.id)
+        : undefined,
+    [activeSpineForHud, onContinueLiveSpine],
+  );
+  const handleActivateWidthToolFromSelection = useMemo(
+    () =>
+      firstSelectedSpineId && onActivateWidthTool
+        ? () => onActivateWidthTool(firstSelectedSpineId)
+        : undefined,
+    [firstSelectedSpineId, onActivateWidthTool],
+  );
 
   const cursorClass = resolveCanvasCursor(effectiveTool, dragState?.kind);
 
@@ -705,9 +740,7 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
           onToggleSpineNodeType={onToggleSpineNodeType}
           onInsertSpineNode={onInsertSpineNode}
           onActivateWidthTool={onActivateWidthTool}
-          onOpenStopPopover={(spineId, stopId, screenX, screenY) =>
-            onSetStopPopover({ spineId, stopId, screenX, screenY })
-          }
+          onOpenStopPopover={handleOpenStopPopover}
           onSetDragState={onSetDragState}
         />
 
@@ -798,11 +831,7 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
         selectedSpineMode={activeSpineForHud?.mode ?? null}
         selectedSpineClosed={Boolean(activeSpineForHud?.closed)}
         onStartDrawLiveSpine={onStartDrawLiveSpine}
-        onContinueSelectedSpine={
-          activeSpineForHud && !activeSpineForHud.closed && onContinueLiveSpine
-            ? () => onContinueLiveSpine(activeSpineForHud.id)
-            : undefined
-        }
+        onContinueSelectedSpine={handleContinueSelectedSpine}
         firstOpenContourId={firstOpenContourId}
         onConvertOpenContourToLiveSpine={onConvertOpenContourToLiveSpine}
         selectedObjectIdsCount={selectedObjectIds.length}
@@ -812,11 +841,7 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
         onFlipSelectedObjects={onFlipSelectedObjects}
         onAlignSelectedObjects={onAlignSelectedObjects}
         onEditSelectedObjectNodes={onEditSelectedObjectNodes}
-        onActivateWidthToolFromSelection={
-          firstSelectedSpineId && onActivateWidthTool
-            ? () => onActivateWidthTool(firstSelectedSpineId)
-            : undefined
-        }
+        onActivateWidthToolFromSelection={handleActivateWidthToolFromSelection}
         inspectorDockedOpen={props.inspectorDockedOpen}
         windingReport={props.windingReport}
         onFixPathHygiene={props.onFixPathHygiene}
@@ -831,7 +856,7 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
           canvasSize={canvasSize}
           onUpdateStop={onUpdateLiveSpineStop}
           onDeleteStop={onDeleteLiveSpineStop}
-          onClose={() => onSetStopPopover(null)}
+          onClose={handleCloseStopPopover}
         />
       )}
 

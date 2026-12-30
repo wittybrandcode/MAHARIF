@@ -37,8 +37,28 @@ export interface VariableFontProofState {
   error: string | null;
 }
 
+const MAX_ACTIVE_PROOF_FACES = 4;
 let proofSequence = 0;
 const activeFacesByFamily = new Map<string, FontFace>();
+
+function createProofAbortError(): Error {
+  const err = new Error('Font proof load was aborted.');
+  err.name = 'AbortError';
+  return err;
+}
+
+function pruneExcessProofFontFaces(): void {
+  if (typeof document === 'undefined' || !('fonts' in document)) return;
+  while (activeFacesByFamily.size > MAX_ACTIVE_PROOF_FACES) {
+    const oldestKey = activeFacesByFamily.keys().next().value;
+    if (!oldestKey) break;
+    const oldestFace = activeFacesByFamily.get(oldestKey);
+    if (oldestFace) {
+      document.fonts.delete(oldestFace);
+    }
+    activeFacesByFamily.delete(oldestKey);
+  }
+}
 
 export function unloadLocalFontProof(
   proof: { fontFamily: string } | null | undefined,
@@ -51,6 +71,21 @@ export function unloadLocalFontProof(
   }
 }
 
+export function unloadAllLocalFontProofs(): number {
+  const count = activeFacesByFamily.size;
+  if (typeof document !== 'undefined' && 'fonts' in document) {
+    for (const face of activeFacesByFamily.values()) {
+      document.fonts.delete(face);
+    }
+  }
+  activeFacesByFamily.clear();
+  return count;
+}
+
+export function getActiveProofFontFaceCount(): number {
+  return activeFacesByFamily.size;
+}
+
 export const unloadVariableFontProof = unloadLocalFontProof;
 
 export async function buildAndLoadLocalFontProof(
@@ -59,13 +94,18 @@ export async function buildAndLoadLocalFontProof(
   options: LocalFontCompileOptions = {},
   signal?: AbortSignal,
 ): Promise<LocalFontProofState> {
+  if (signal?.aborted) {
+    throw createProofAbortError();
+  }
   const result = await compileLocalFontInWorker(project, options, signal);
+  if (signal?.aborted) {
+    throw createProofAbortError();
+  }
   proofSequence += 1;
   const fontFamily = `maharif-proof-${proofSequence}`;
 
-  unloadLocalFontProof(prevProof);
-
   if (typeof FontFace === 'undefined' || typeof document === 'undefined' || !('fonts' in document)) {
+    unloadLocalFontProof(prevProof);
     return {
       projectId: project.id,
       builtForUpdatedAt: project.updatedAt,
@@ -83,8 +123,13 @@ export async function buildAndLoadLocalFontProof(
       weight: '400',
     });
     const loadedFace = await face.load();
+    if (signal?.aborted) {
+      throw createProofAbortError();
+    }
+    unloadLocalFontProof(prevProof);
     document.fonts.add(loadedFace);
     activeFacesByFamily.set(fontFamily, loadedFace);
+    pruneExcessProofFontFaces();
 
     return {
       projectId: project.id,
@@ -96,6 +141,10 @@ export async function buildAndLoadLocalFontProof(
       error: null,
     };
   } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw err;
+    }
+    unloadLocalFontProof(prevProof);
     return {
       projectId: project.id,
       builtForUpdatedAt: project.updatedAt,
@@ -117,8 +166,14 @@ export async function buildAndLoadVariableFontProof(
   options: VariableFontCompileOptions = {},
   signal?: AbortSignal,
 ): Promise<VariableFontProofState> {
+  if (signal?.aborted) {
+    throw createProofAbortError();
+  }
   const format: VariableFontFormat = options.format ?? 'vf-ttf';
   const result = await compileVariableFontInWorker(project, { ...options, format }, signal);
+  if (signal?.aborted) {
+    throw createProofAbortError();
+  }
   proofSequence += 1;
   const fontFamily = `maharif-vf-proof-${proofSequence}`;
 
@@ -127,9 +182,8 @@ export async function buildAndLoadVariableFontProof(
   const weightMin = Math.round(wghtAxis?.minValue ?? 300);
   const weightMax = Math.round(wghtAxis?.maxValue ?? 900);
 
-  unloadVariableFontProof(prevProof);
-
   if (typeof FontFace === 'undefined' || typeof document === 'undefined' || !('fonts' in document)) {
+    unloadVariableFontProof(prevProof);
     return {
       projectId: project.id,
       builtForUpdatedAt: project.updatedAt,
@@ -149,8 +203,13 @@ export async function buildAndLoadVariableFontProof(
       weight: `${weightMin} ${weightMax}`,
     });
     const loadedFace = await face.load();
+    if (signal?.aborted) {
+      throw createProofAbortError();
+    }
+    unloadVariableFontProof(prevProof);
     document.fonts.add(loadedFace);
     activeFacesByFamily.set(fontFamily, loadedFace);
+    pruneExcessProofFontFaces();
 
     return {
       projectId: project.id,
@@ -164,6 +223,10 @@ export async function buildAndLoadVariableFontProof(
       error: null,
     };
   } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw err;
+    }
+    unloadVariableFontProof(prevProof);
     return {
       projectId: project.id,
       builtForUpdatedAt: project.updatedAt,

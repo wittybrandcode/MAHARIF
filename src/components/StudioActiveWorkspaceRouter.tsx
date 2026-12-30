@@ -115,11 +115,13 @@ export function StudioActiveWorkspaceRouter({
             hasOpenTabs={store.openGlyphIds.length > 0}
             onSelectGlyph={(glyphId) => store.openGlyphTab(glyphId, true)}
             onReopenGlyph={(glyphId) => store.openGlyphTab(glyphId, true)}
-            onUpdateGlyph={store.updateGlyphSlot}
+            onUpdateGlyph={(glyphId, patch, immediate) =>
+              store.updateGlyphSlot(glyphId, patch, immediate, false)
+            }
             onApplySmartDotComponents={store.applySmartDotComponents}
             onScaleProjectLiveSpinesWeight={store.scaleProjectLiveSpinesWeight}
             onSyncProjectQalamStyle={store.syncProjectQalamStyle}
-            onUpdateUserGuides={store.updateUserGuides}
+            onUpdateUserGuides={(guides) => store.updateUserGuides(guides, false)}
             onUpdateSnapPreferences={store.updateSnapPreferences}
             onApplyWorkspaceSnapshot={store.applyWorkspaceSnapshot}
             getGlyphHistory={store.getGlyphWorkspaceHistory}

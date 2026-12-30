@@ -5,7 +5,8 @@ use sha2::{Digest, Sha256};
 use std::cmp::Ordering;
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
@@ -15,6 +16,7 @@ const GITHUB_RELEASES_LATEST_URL: &str =
 const GITHUB_RELEASES_LIST_URL: &str =
     "https://api.github.com/repos/wittybrandcode/MAHARIF/releases?per_page=15";
 const UPDATE_PROGRESS_EVENT: &str = "maharif://update-progress";
+const UPDATE_CANCELLED_CODE: &str = "UPDATE_CANCELLED";
 const MIN_INSTALLER_BYTES: u64 = 100 * 1024;
 const ALLOWED_GITHUB_HOSTS: &[&str] = &[
     "api.github.com",
@@ -26,6 +28,9 @@ const ALLOWED_GITHUB_HOSTS: &[&str] = &[
 
 #[derive(Default)]
 pub struct StagedUpdateState(Mutex<Option<PathBuf>>);
+
+#[derive(Default)]
+pub struct UpdateCancelState(Arc<AtomicBool>);
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -74,9 +79,11 @@ struct ResolvedReleaseUpdate {
     version: String,
     pub_date: Option<String>,
     notes: String,
+    asset_name: String,
     download_url: Url,
     expected_size: Option<u64>,
     expected_sha256: Option<String>,
+    checksum_asset_url: Option<Url>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -177,6 +184,7 @@ fn build_github_client(app_version: &str) -> Result<Client, String> {
     Client::builder()
         .user_agent(format!("MAHARIF-Desktop/{app_version}"))
         .connect_timeout(Duration::from_secs(15))
+        .read_timeout(Duration::from_secs(30))
         .redirect(policy)
         .build()
         .map_err(|e| format!("Failed to initialize HTTPS update client: {e}"))
@@ -209,12 +217,71 @@ fn extract_sha256_digest(raw: Option<&str>) -> Option<String> {
     let trimmed = raw?.trim();
     let hex_part = trimmed
         .strip_prefix("sha256:")
-        .or_else(|| trimmed.strip_prefix("SHA256:"))?;
+        .or_else(|| trimmed.strip_prefix("SHA256:"))
+        .unwrap_or(trimmed);
     if hex_part.len() == 64 && hex_part.bytes().all(|b| b.is_ascii_hexdigit()) {
         Some(hex_part.to_ascii_lowercase())
     } else {
         None
     }
+}
+
+fn select_checksum_asset(assets: &[GithubAsset], installer_name: &str) -> Option<&GithubAsset> {
+    let target_sha = format!("{}.sha256", installer_name.to_ascii_lowercase());
+    assets.iter().find(|asset| {
+        let lower = asset.name.to_ascii_lowercase();
+        lower == target_sha || lower == "sha256sums.txt" || lower == "checksums.txt"
+    })
+}
+
+fn extract_sha256_from_checksum_text(text: &str, installer_name: &str) -> Option<String> {
+    let target_lower = installer_name.to_ascii_lowercase();
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        let mut parts = trimmed.split_whitespace();
+        let Some(first) = parts.next() else {
+            continue;
+        };
+        let Some(valid_hex) = extract_sha256_digest(Some(first)) else {
+            continue;
+        };
+        match parts.next() {
+            None => return Some(valid_hex),
+            Some(file_token) => {
+                let normalized = file_token
+                    .trim_start_matches('*')
+                    .rsplit(['/', '\\'])
+                    .next()
+                    .unwrap_or(file_token)
+                    .to_ascii_lowercase();
+                if normalized == target_lower {
+                    return Some(valid_hex);
+                }
+            }
+        }
+    }
+    None
+}
+
+fn is_valid_pe_installer_header(header_bytes: &[u8]) -> bool {
+    if header_bytes.len() < 2 || &header_bytes[0..2] != b"MZ" {
+        return false;
+    }
+    if header_bytes.len() >= 64 {
+        let pe_offset = u32::from_le_bytes([
+            header_bytes[60],
+            header_bytes[61],
+            header_bytes[62],
+            header_bytes[63],
+        ]) as usize;
+        if pe_offset + 4 <= header_bytes.len() {
+            return &header_bytes[pe_offset..pe_offset + 4] == b"PE\0\0";
+        }
+    }
+    true
 }
 
 fn resolve_release_update(release: &GithubRelease) -> Result<Option<ResolvedReleaseUpdate>, String> {
@@ -233,13 +300,18 @@ fn resolve_release_update(release: &GithubRelease) -> Result<Option<ResolvedRele
     if !is_allowed_github_url(&parsed_url) {
         return Err("Refused update asset outside trusted GitHub release hosts.".to_string());
     }
+    let checksum_asset_url = select_checksum_asset(&release.assets, &asset.name)
+        .and_then(|cs| Url::parse(&cs.browser_download_url).ok())
+        .filter(|url| is_allowed_github_url(url));
     Ok(Some(ResolvedReleaseUpdate {
         version,
         pub_date: release.published_at.clone(),
         notes: release.body.clone().unwrap_or_default(),
+        asset_name: asset.name.clone(),
         download_url: parsed_url,
         expected_size: asset.size.filter(|&sz| sz > 0),
         expected_sha256: extract_sha256_digest(asset.digest.as_deref()),
+        checksum_asset_url,
     }))
 }
 
@@ -420,11 +492,27 @@ async fn maharif_check_update(
 }
 
 #[tauri::command]
+fn maharif_cancel_update_download(
+    cancel_state: State<'_, UpdateCancelState>,
+    staged: State<'_, StagedUpdateState>,
+) -> Result<(), String> {
+    cancel_state.0.store(true, AtomicOrdering::SeqCst);
+    if let Ok(mut guard) = staged.0.lock() {
+        if let Some(path) = guard.take() {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
 async fn maharif_install_update(
     app: AppHandle,
     channel: String,
     staged: State<'_, StagedUpdateState>,
+    cancel_state: State<'_, UpdateCancelState>,
 ) -> Result<(), String> {
+    cancel_state.0.store(false, AtomicOrdering::SeqCst);
     let current_version = app.package_info().version.to_string();
     let client = build_github_client(&current_version)?;
 
@@ -432,8 +520,35 @@ async fn maharif_install_update(
         return Err("No published Windows installer release was found on GitHub.".to_string());
     };
 
+    if cancel_state.0.load(AtomicOrdering::SeqCst) {
+        return Err(UPDATE_CANCELLED_CODE.to_string());
+    }
+
     if !is_newer_version(&latest.version, &current_version) {
         return Err("MAHARIF is already on the latest available version.".to_string());
+    }
+
+    let mut expected_sha256 = latest.expected_sha256.clone();
+    if expected_sha256.is_none() {
+        if let Some(ref cs_url) = latest.checksum_asset_url {
+            if let Ok(cs_resp) = client
+                .get(cs_url.clone())
+                .timeout(Duration::from_secs(15))
+                .send()
+                .await
+            {
+                if cs_resp.status().is_success() {
+                    if let Ok(text) = cs_resp.text().await {
+                        expected_sha256 =
+                            extract_sha256_from_checksum_text(&text, &latest.asset_name);
+                    }
+                }
+            }
+        }
+    }
+
+    if cancel_state.0.load(AtomicOrdering::SeqCst) {
+        return Err(UPDATE_CANCELLED_CODE.to_string());
     }
 
     let mut response = client
@@ -464,7 +579,7 @@ async fn maharif_install_update(
 
     let mut hasher = Sha256::new();
     let mut downloaded_bytes: u64 = 0;
-    let mut header_bytes: Vec<u8> = Vec::with_capacity(2);
+    let mut header_bytes: Vec<u8> = Vec::with_capacity(4096);
     let mut last_emitted_pct: Option<u8> = None;
     let mut last_emitted_bytes: u64 = 0;
 
@@ -474,8 +589,11 @@ async fn maharif_install_update(
             .await
             .map_err(|e| format!("Interrupted while downloading update: {e}"))?
         {
-            if header_bytes.len() < 2 {
-                let take = (2 - header_bytes.len()).min(chunk.len());
+            if cancel_state.0.load(AtomicOrdering::SeqCst) {
+                return Err(UPDATE_CANCELLED_CODE.to_string());
+            }
+            if header_bytes.len() < 4096 {
+                let take = (4096 - header_bytes.len()).min(chunk.len());
                 header_bytes.extend_from_slice(&chunk[..take]);
             }
             file.write_all(&chunk)
@@ -518,7 +636,12 @@ async fn maharif_install_update(
         return Err(err);
     }
 
-    if downloaded_bytes < MIN_INSTALLER_BYTES || header_bytes.as_slice() != b"MZ" {
+    if cancel_state.0.load(AtomicOrdering::SeqCst) {
+        let _ = std::fs::remove_file(&setup_path);
+        return Err(UPDATE_CANCELLED_CODE.to_string());
+    }
+
+    if downloaded_bytes < MIN_INSTALLER_BYTES || !is_valid_pe_installer_header(&header_bytes) {
         let _ = std::fs::remove_file(&setup_path);
         return Err(
             "Downloaded file is not a valid Windows executable installer. Please try again."
@@ -533,7 +656,7 @@ async fn maharif_install_update(
         }
     }
 
-    if let Some(expected_hash) = latest.expected_sha256 {
+    if let Some(expected_hash) = expected_sha256 {
         let digest_bytes = hasher.finalize();
         let computed_hex: String = digest_bytes.iter().map(|b| format!("{b:02x}")).collect();
         if !computed_hex.eq_ignore_ascii_case(&expected_hash) {
@@ -646,6 +769,7 @@ if (Test-Path -LiteralPath $setup) {
 pub fn run() {
     let mut builder = tauri::Builder::default()
         .manage(StagedUpdateState::default())
+        .manage(UpdateCancelState::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_process::init())
@@ -666,6 +790,7 @@ pub fn run() {
             maharif_save_file,
             maharif_reveal_in_explorer,
             maharif_check_update,
+            maharif_cancel_update_download,
             maharif_install_update,
             maharif_apply_staged_update_and_relaunch
         ])
@@ -704,5 +829,39 @@ mod tests {
     fn filename_version_sanitizer_strips_path_traversal_chars() {
         assert_eq!(sanitize_version_for_filename("../1.0.1\\bad"), "1.0.1bad");
         assert_eq!(sanitize_version_for_filename("1.0.1-beta.2"), "1.0.1-beta.2");
+    }
+
+    #[test]
+    fn sha256_parsers_handle_github_digests_and_checksum_files() {
+        let hex = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        assert_eq!(extract_sha256_digest(Some(&format!("sha256:{hex}"))).as_deref(), Some(hex));
+        assert_eq!(extract_sha256_digest(Some(hex)).as_deref(), Some(hex));
+        assert_eq!(extract_sha256_digest(Some("sha256:short")), None);
+
+        let sums = format!(
+            "# checksums\n{hex}  MAHARIF_1.4.0_x64-setup.exe\n"
+        );
+        assert_eq!(
+            extract_sha256_from_checksum_text(&sums, "MAHARIF_1.4.0_x64-setup.exe").as_deref(),
+            Some(hex)
+        );
+        assert_eq!(
+            extract_sha256_from_checksum_text(&sums, "other.exe"),
+            None
+        );
+    }
+
+    #[test]
+    fn pe_installer_header_validator_checks_mz_and_pe_magic() {
+        assert!(!is_valid_pe_installer_header(b"<html>not an exe</html>"));
+        let mut fake_pe = vec![0u8; 128];
+        fake_pe[0] = b'M';
+        fake_pe[1] = b'Z';
+        fake_pe[60..64].copy_from_slice(&80u32.to_le_bytes());
+        fake_pe[80..84].copy_from_slice(b"PE\0\0");
+        assert!(is_valid_pe_installer_header(&fake_pe));
+
+        fake_pe[80..84].copy_from_slice(b"NOPE");
+        assert!(!is_valid_pe_installer_header(&fake_pe));
     }
 }

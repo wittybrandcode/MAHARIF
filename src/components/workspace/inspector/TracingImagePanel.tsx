@@ -176,6 +176,7 @@ export function TracingImagePanel({
             <span className="w-12 shrink-0">{tr('Opacity', 'الشفافية')}</span>
             <input
               type="range"
+              dir="ltr"
               data-testid="tracing-image-opacity"
               aria-label={tr('Tracing image opacity', 'شفافية صورة الشفّ')}
               min={5}
@@ -197,6 +198,7 @@ export function TracingImagePanel({
             <span className="w-12 shrink-0">{tr('Scale', 'التحجيم')}</span>
             <input
               type="range"
+              dir="ltr"
               data-testid="tracing-image-scale"
               aria-label={tr('Tracing image scale', 'حجم صورة الشفّ')}
               min={15}
@@ -272,6 +274,7 @@ export function TracingImagePanel({
               <span className="shrink-0">{tr('Contrast', 'تباين')}</span>
               <input
                 type="range"
+                dir="ltr"
                 data-testid="tracing-image-contrast"
                 aria-label={tr('Tracing image contrast', 'تباين صورة الشفّ')}
                 min={50}

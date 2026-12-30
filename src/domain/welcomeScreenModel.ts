@@ -41,6 +41,16 @@ export interface ReleaseNoteItem {
 
 export const APP_RELEASE_NOTES: readonly ReleaseNoteItem[] = [
   {
+    id: 'maharif-v1-4-0-stability-performance-and-release-qa',
+    tag: 'v1.4.0',
+    titleEn: 'Stability Release: RTL/LTR QA, Bulletproof Undo & Snapshots, Large-Font Speed & Hardened Self-Updater',
+    titleAr: 'إصدار الاستقرار الشامل: تدقيق RTL/LTR، تراجع وحفظ تلقائي محصّن، أداء الخطوط الكبيرة، وتحديث ذاتي معزّز',
+    summaryEn:
+      'Comprehensive bilingual RTL/LTR layout and Arabic terminology unification across all screens and modals; per-project Undo/Redo isolation with safe autosave, snapshot restore checkpoints, and an unsaved-changes close guard; high-responsiveness rendering and memory cleanup for 150+ glyph projects (viewport-culled inventory, off-thread compilation, LRU WebView2 FontFace cache); deeper SFNT checksum & commercial OS/2/name export verification across OTF/TTF/WOFF/WOFF2 and Variable Fonts; plus a hardened Windows desktop self-updater with mid-download cancel, timeout/disconnect recovery, SHA-256 + PE validation, and unified recursive CI test gates.',
+    summaryAr:
+      'تدقيق شامل لتخطيط RTL/LTR وتوحيد المصطلحات العربية عبر جميع الشاشات والنوافذ، عزل صارم لمكدسات التراجع/الإعادة لكل مشروع مع حفظ تلقائي آمن ولقطات استعادة فورية وتنبيه قبل الإغلاق عند وجود تعديلات غير محفوظة، تحسين استجابة اللوحة وتقليص استهلاك ذاكرة WebView2 للخطوط الكبيرة (150+ محرفاً) عبر عرض افتراضي للمخزون وبناء في خيط خلفي، تدقيق تجاري أعمق لمجاميع SFNT وجداول OS/2 و name لصيغ OTF/TTF/WOFF/WOFF2 والخطوط المتغيرة، وتقوية نظام التحديث الذاتي في نسخة ويندوز بدعم إلغاء التحميل واستعادة الانقطاع والتحقق الأمني SHA-256 و PE مع توحيد بوابة اختبارات CI.',
+  },
+  {
     id: 'maharif-v1-3-0-shaping-metrics-and-commercial-specimen',
     tag: 'v1.3.0',
     titleEn: 'Visual Metrics Drag, Fast Arabic Kerning & Anchors, Advanced Preview & Commercial Specimen Studio',

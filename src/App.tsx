@@ -188,6 +188,7 @@ function StudioApp({
         onSelectSection={modals.navigateToSection}
         activeProject={store.activeProject}
         saveState={store.saveState}
+        onRetrySave={() => void store.retryPendingSave()}
         validationErrorCount={validationErrorCount}
         onOpenNewProject={() => modals.setNewProjectOpen(true)}
         onOpenExportModal={() => modals.setExportModalOpen(true)}
@@ -376,6 +377,9 @@ function StudioApp({
             onClose={() => desktopUpdate.setModalOpen(false)}
             onInstallNow={() => {
               void desktopUpdate.installNow();
+            }}
+            onCancelDownload={() => {
+              void desktopUpdate.cancelDownload();
             }}
             onSkipVersion={desktopUpdate.skipVersion}
           />

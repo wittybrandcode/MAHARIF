@@ -8,6 +8,7 @@ import {
   type LocalFontFormat,
 } from '../domain/localFontCompiler';
 import { encodeWoff2FromSfnt } from '../domain/sfnt/woff2Codec';
+import { packageWoff1 } from '../domain/sfntTableWriters';
 import { compileLocalVariableFontAsync } from '../domain/variable/variableFontCompiler';
 import { buildWebfontKitAsync } from '../domain/webfontKit';
 import {
@@ -25,6 +26,7 @@ interface WorkerScopeMinimal {
 
 const workerScope = globalThis as unknown as WorkerScopeMinimal;
 const cancelledRequestIds = new Set<string>();
+const activeAbortControllers = new Map<string, AbortController>();
 
 function postResponse(
   message: FontCompilerWorkerResponse,
@@ -48,9 +50,17 @@ function toErrorMessage(err: unknown): string {
   return typeof err === 'string' ? err : 'Font compiler worker operation failed.';
 }
 
+function isWorkerAbortError(err: unknown): boolean {
+  return (
+    err instanceof Error &&
+    (err.name === 'AbortError' || err.message.toLowerCase().includes('aborted'))
+  );
+}
+
 function consumeCancelled(requestId: string): boolean {
   if (!cancelledRequestIds.has(requestId)) return false;
   cancelledRequestIds.delete(requestId);
+  activeAbortControllers.delete(requestId);
   postResponse({ type: 'cancelled', requestId });
   return true;
 }
@@ -58,6 +68,11 @@ function consumeCancelled(requestId: string): boolean {
 async function handleWorkerRequest(request: FontCompilerWorkerRequest): Promise<void> {
   if (request.type === 'cancel') {
     cancelledRequestIds.add(request.requestId);
+    const active = activeAbortControllers.get(request.requestId);
+    if (active) {
+      active.abort();
+      activeAbortControllers.delete(request.requestId);
+    }
     return;
   }
 
@@ -109,35 +124,28 @@ async function handleWorkerRequest(request: FontCompilerWorkerRequest): Promise<
         );
         if (prepared.cancelled || consumeCancelled(requestId)) return;
 
-        const sfntFormats: Array<'otf' | 'ttf' | 'woff'> = ['otf', 'ttf', 'woff'];
-        const woff2Flavor = request.options.woffFlavor ?? 'ttf';
-        let woff2SourceBytes: Uint8Array | null = null;
-        let woff2TemplateMeta: Omit<LocalFontCompileResult, 'format' | 'bytes' | 'arrayBuffer' | 'filename'> | null =
+        // Compile only OTF and TTF from scratch; derive WOFF 1.0 and WOFF 2.0 directly
+        // from the already-compiled `woffFlavor` SFNT binary to avoid a redundant 3rd pass.
+        const sfntFormats: Array<'otf' | 'ttf'> = ['otf', 'ttf'];
+        const woffFlavor = request.options.woffFlavor ?? 'ttf';
+        let woffSourceBytes: Uint8Array | null = null;
+        let woffTemplateMeta: Omit<LocalFontCompileResult, 'format' | 'bytes' | 'arrayBuffer' | 'filename'> | null =
           null;
 
         for (let i = 0; i < sfntFormats.length; i += 1) {
           if (consumeCancelled(requestId)) return;
           const format = sfntFormats[i];
-          const formatOptions =
-            format === 'woff'
-              ? {
-                  ...request.options,
-                  format: 'woff' as const,
-                  woffFlavor: request.options.woffFlavor ?? 'ttf',
-                  removeOverlapsOnExport: false,
-                }
-              : {
-                  ...request.options,
-                  format,
-                  removeOverlapsOnExport: false,
-                };
-          const result = compileLocalFont(prepared.project, formatOptions);
+          const result = compileLocalFont(prepared.project, {
+            ...request.options,
+            format,
+            removeOverlapsOnExport: false,
+          });
           if (consumeCancelled(requestId)) return;
 
           // Clone source SFNT bytes before postMessage detaches `result.bytes.buffer`
-          if (format === woff2Flavor) {
-            woff2SourceBytes = result.bytes.slice();
-            woff2TemplateMeta = {
+          if (format === woffFlavor) {
+            woffSourceBytes = result.bytes.slice();
+            woffTemplateMeta = {
               postScriptName: result.postScriptName,
               tables: [...result.tables],
               glyphCount: result.glyphCount,
@@ -166,15 +174,46 @@ async function handleWorkerRequest(request: FontCompilerWorkerRequest): Promise<
         }
 
         if (consumeCancelled(requestId)) return;
+        let woffResult: LocalFontCompileResult;
+        if (woffSourceBytes && woffTemplateMeta) {
+          const woffBytes = packageWoff1(woffSourceBytes);
+          const arrayBuffer = woffBytes.buffer.slice(
+            woffBytes.byteOffset,
+            woffBytes.byteOffset + woffBytes.byteLength,
+          ) as ArrayBuffer;
+          woffResult = {
+            ...woffTemplateMeta,
+            format: 'woff',
+            bytes: woffBytes,
+            arrayBuffer,
+            filename: buildLocalFontFilename(prepared.project, 'woff'),
+          };
+        } else {
+          woffResult = compileLocalFont(prepared.project, {
+            ...request.options,
+            format: 'woff',
+            woffFlavor,
+            removeOverlapsOnExport: false,
+          });
+        }
+        if (consumeCancelled(requestId)) return;
+        postResponse(
+          { type: 'matrixProgress', requestId, format: 'woff' satisfies LocalFontFormat, result: woffResult },
+          collectLocalCompileTransferables(woffResult),
+        );
+
+        await yieldWorkerTurn();
+
+        if (consumeCancelled(requestId)) return;
         let woff2Result: LocalFontCompileResult;
-        if (woff2SourceBytes && woff2TemplateMeta) {
-          const woff2Bytes = await encodeWoff2FromSfnt(woff2SourceBytes);
+        if (woffSourceBytes && woffTemplateMeta) {
+          const woff2Bytes = await encodeWoff2FromSfnt(woffSourceBytes);
           const arrayBuffer = woff2Bytes.buffer.slice(
             woff2Bytes.byteOffset,
             woff2Bytes.byteOffset + woff2Bytes.byteLength,
           ) as ArrayBuffer;
           woff2Result = {
-            ...woff2TemplateMeta,
+            ...woffTemplateMeta,
             format: 'woff2',
             bytes: woff2Bytes,
             arrayBuffer,
@@ -184,7 +223,7 @@ async function handleWorkerRequest(request: FontCompilerWorkerRequest): Promise<
           woff2Result = await compileLocalFontAsync(prepared.project, {
             ...request.options,
             format: 'woff2',
-            woffFlavor: woff2Flavor,
+            woffFlavor,
             removeOverlapsOnExport: false,
           });
         }
@@ -200,13 +239,32 @@ async function handleWorkerRequest(request: FontCompilerWorkerRequest): Promise<
       }
 
       case 'compileVariableFont': {
-        const result = await compileLocalVariableFontAsync(request.project, request.options);
-        if (consumeCancelled(requestId)) return;
-        postResponse(
-          { type: 'compileVariableFontResult', requestId, result },
-          collectVariableCompileTransferables(result),
-        );
-        return;
+        const controller = new AbortController();
+        activeAbortControllers.set(requestId, controller);
+        try {
+          if (cancelledRequestIds.has(requestId)) {
+            controller.abort();
+          }
+          const result = await compileLocalVariableFontAsync(request.project, {
+            ...request.options,
+            signal: controller.signal,
+          });
+          activeAbortControllers.delete(requestId);
+          if (consumeCancelled(requestId)) return;
+          postResponse(
+            { type: 'compileVariableFontResult', requestId, result },
+            collectVariableCompileTransferables(result),
+          );
+          return;
+        } catch (err) {
+          activeAbortControllers.delete(requestId);
+          if (isWorkerAbortError(err) || cancelledRequestIds.has(requestId)) {
+            cancelledRequestIds.delete(requestId);
+            postResponse({ type: 'cancelled', requestId });
+            return;
+          }
+          throw err;
+        }
       }
 
       case 'buildWebfontKit': {

@@ -54,6 +54,7 @@ export interface StudioPlatformBridge {
     channel: DesktopUpdateChannel,
     onProgress?: (progress: DesktopUpdateProgress) => void,
   ): Promise<void>;
+  cancelDesktopUpdateDownload?(): Promise<void>;
   relaunchDesktopApp(): Promise<void>;
 }
 
@@ -157,6 +158,9 @@ export function createBrowserPlatformBridge(): StudioPlatformBridge {
     },
     async downloadAndInstallDesktopUpdate() {
       throw new Error('Desktop auto-update is only available in the Windows desktop app.');
+    },
+    async cancelDesktopUpdateDownload() {
+      // No-op in web runtime
     },
     async relaunchDesktopApp() {
       if (typeof window !== 'undefined') {
@@ -267,6 +271,13 @@ export function createTauriPlatformBridge(
         } catch {
           // Ignore unlisten errors on teardown
         }
+      }
+    },
+    async cancelDesktopUpdateDownload(): Promise<void> {
+      try {
+        await invoke('maharif_cancel_update_download');
+      } catch {
+        // Ignore if native command is unavailable or no download is in flight
       }
     },
     async relaunchDesktopApp(): Promise<void> {

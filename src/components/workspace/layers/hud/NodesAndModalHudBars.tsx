@@ -166,6 +166,7 @@ export function SimplifyFloatingBar({
         <span>{tr('Tolerance', 'التسامح')}</span>
         <input
           type="range"
+          dir="ltr"
           data-testid="simplify-tolerance-slider"
           aria-label={tr('Simplify tolerance in font units', 'تسامح التبسيط بوحدات الخط')}
           min={1}

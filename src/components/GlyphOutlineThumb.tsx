@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import type { FontMetrics, GlyphDefinition } from '../domain/types';
 import { GlyphVectorPreview } from './preview/primitives';
 
@@ -23,9 +23,14 @@ export const GlyphOutlineThumb = memo(function GlyphOutlineThumb({
   fillColor = '#ECEEF2',
   baselineColor = '#2E3440',
 }: GlyphOutlineThumbProps) {
+  const source = useMemo(
+    () => ({ kind: 'glyph' as const, glyph, glyphsById }),
+    [glyph, glyphsById],
+  );
+
   return (
     <GlyphVectorPreview
-      source={{ kind: 'glyph', glyph, glyphsById }}
+      source={source}
       framing="metric"
       fontMetrics={fontMetrics}
       className={className}

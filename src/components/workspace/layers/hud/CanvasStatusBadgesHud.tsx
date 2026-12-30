@@ -104,7 +104,7 @@ export function CanvasStatusBadgesHud({
         <div
           dir={locale === 'ar' ? 'rtl' : 'ltr'}
           data-testid="workspace-snap-badge"
-          className={`absolute right-3 px-2.5 py-1 rounded-none bg-accent-surface border border-accent-primary text-[11px] font-mono text-accent-primary pointer-events-none shadow-lg ${
+          className={`absolute end-3 px-2.5 py-1 rounded-none bg-accent-surface border border-accent-primary text-[11px] font-mono text-accent-primary pointer-events-none shadow-lg ${
             hasContextToolbar ? 'top-12' : 'top-3'
           }`}
         >
@@ -118,7 +118,7 @@ export function CanvasStatusBadgesHud({
       {(activeCaliper || altPressed || (shiftPressed && dragState?.kind === 'scale_outline')) && (
         <div
           dir="ltr"
-          className="absolute bottom-3 left-3 px-2.5 py-1 rounded-none bg-surface-raised border border-line-default text-[11px] font-mono tabular-nums text-ink-secondary flex items-center gap-3 pointer-events-none"
+          className="absolute bottom-3 start-3 px-2.5 py-1 rounded-none bg-surface-raised border border-line-default text-[11px] font-mono tabular-nums text-ink-secondary flex items-center gap-3 pointer-events-none"
         >
           {activeCaliper && <span className="text-accent-primary">D {activeCaliper.distance}u</span>}
           {altPressed && (
@@ -136,7 +136,7 @@ export function CanvasStatusBadgesHud({
         (showContextPreview && joiningDiagnostics?.applicable)) && (
         <div
           dir={locale === 'ar' ? 'rtl' : 'ltr'}
-          className="absolute bottom-3 right-3 z-20 flex flex-col items-end gap-1 pointer-events-none"
+          className="absolute bottom-3 end-3 z-20 flex flex-col items-end gap-1 pointer-events-none"
         >
           {showMarkCloud && markCloudOverlay?.applicable && (
             <div

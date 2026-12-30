@@ -290,11 +290,11 @@ export function WorkspaceToolRail({
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
       aria-label={tr('Workspace context options bar', 'شريط خيارات مساحة الرسم السياقي')}
       data-testid="workspace-tool-bar"
-      className="h-[30px] shrink-0 bg-surface-well border-b border-white/[0.07] px-2.5 flex items-center justify-between gap-2 select-none overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="h-[30px] shrink-0 bg-surface-well border-b border-white/[0.07] px-2 2xl:px-2.5 flex items-center justify-between gap-1.5 2xl:gap-2 select-none overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {/* Left/Start Cluster: Compact Active Tool Pill + Grid/Snap + Display Overlays */}
       <div className="flex items-center gap-1.5 shrink-0">
-        <span className="hidden xl:inline-flex items-center px-2 h-[22px] bg-surface-input border border-white/[0.08] rounded-none text-[10.5px] font-medium text-ink-secondary whitespace-nowrap">
+        <span className="hidden 2xl:inline-flex items-center px-2 h-[22px] bg-surface-input border border-white/[0.08] rounded-none text-[10.5px] font-medium text-ink-secondary whitespace-nowrap">
           {toolLabel}
         </span>
 
@@ -619,14 +619,16 @@ export function WorkspaceToolRail({
             type="button"
             onClick={() => onOpenImportModal(glyph.id)}
             aria-label={glyph.asset ? tr('Replace SVG', 'استبدال SVG') : tr('Import SVG', 'استيراد SVG')}
-            className="h-[22px] inline-flex items-center gap-1 px-2 text-[10.5px] font-medium studio-btn cursor-pointer whitespace-nowrap shrink-0"
+            className="h-[22px] inline-flex items-center gap-1 px-1.5 2xl:px-2 text-[10.5px] font-medium studio-btn cursor-pointer whitespace-nowrap shrink-0"
           >
             {glyph.asset ? (
               <ArrowsClockwise weight="regular" className="w-3 h-3 text-ink-muted" />
             ) : (
               <UploadSimple weight="bold" className="w-3 h-3 text-accent-primary" />
             )}
-            <span>{glyph.asset ? tr('Replace', 'استبدال') : tr('Import', 'استيراد')}</span>
+            <span className="hidden 2xl:inline">
+              {glyph.asset ? tr('Replace', 'استبدال') : tr('Import', 'استيراد')}
+            </span>
           </button>
         </StudioTooltip>
 

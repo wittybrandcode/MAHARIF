@@ -14,8 +14,13 @@ import {
   type LocalFontCompileOptions,
   type LocalFontCompileResult,
 } from './localFontCompiler';
+import {
+  prepareTransientProjectForExport,
+  prepareTransientProjectForExportAsync,
+} from './exportPathCleaner';
 import { inferWeightClassFromStyleName } from './sfnt/os2AndHeadPatcher';
 import { encodeWoff2FromSfnt } from './sfnt/woff2Codec';
+import { packageWoff1 } from './sfntTableWriters';
 import { applyFoundryProfileToProject, type FoundryProfile } from './foundryProfiles';
 import type { FontProject } from './types';
 import {
@@ -108,6 +113,23 @@ export {
   type CompiledLocalFormatMatrix,
 };
 
+function deriveWoff1FromCompiledSfnt(
+  project: FontProject,
+  source: LocalFontCompileResult,
+): LocalFontCompileResult {
+  const woffBytes = packageWoff1(source.bytes);
+  return {
+    ...source,
+    format: 'woff',
+    bytes: woffBytes,
+    arrayBuffer: woffBytes.buffer.slice(
+      woffBytes.byteOffset,
+      woffBytes.byteOffset + woffBytes.byteLength,
+    ) as ArrayBuffer,
+    filename: buildLocalFontFilename(project, 'woff'),
+  };
+}
+
 export function compileAllLocalFormats(
   project: FontProject,
   options: Omit<LocalFontCompileOptions, 'format'> = {},
@@ -117,23 +139,27 @@ export function compileAllLocalFormats(
     return { otf: cached.otf, ttf: cached.ttf, woff: cached.woff };
   }
 
+  const removeOverlapsOnExport =
+    options.removeOverlapsOnExport ?? project.exportConfig?.removeOverlapsOnExport ?? true;
+  const preparedProject = prepareTransientProjectForExport(project, removeOverlapsOnExport);
+  const woffFlavor = options.woffFlavor ?? 'ttf';
   const baseOpts: LocalFontCompileOptions = {
     includeGdef: options.includeGdef ?? true,
     includeGpos: options.includeGpos ?? true,
     includeLegacyKern: options.includeLegacyKern ?? true,
     includeEmptySlots: options.includeEmptySlots ?? false,
-    removeOverlapsOnExport:
-      options.removeOverlapsOnExport ?? project.exportConfig?.removeOverlapsOnExport ?? true,
+    removeOverlapsOnExport: false,
     enableScreenHinting:
       options.enableScreenHinting ?? project.exportConfig?.enableScreenHinting ?? true,
-    woffFlavor: options.woffFlavor ?? 'ttf',
+    woffFlavor,
+    foundryProfile: options.foundryProfile,
   };
 
-  return {
-    otf: compileLocalFont(project, { ...baseOpts, format: 'otf' }),
-    ttf: compileLocalFont(project, { ...baseOpts, format: 'ttf' }),
-    woff: compileLocalFont(project, { ...baseOpts, format: 'woff' }),
-  };
+  const otf = compileLocalFont(preparedProject, { ...baseOpts, format: 'otf' });
+  const ttf = compileLocalFont(preparedProject, { ...baseOpts, format: 'ttf' });
+  const woff = deriveWoff1FromCompiledSfnt(preparedProject, woffFlavor === 'otf' ? otf : ttf);
+
+  return { otf, ttf, woff };
 }
 
 export async function compileAllLocalFormatsAsync(
@@ -143,32 +169,38 @@ export async function compileAllLocalFormatsAsync(
   const cached = getCachedCompiledLocalFormats(project, options);
   if (cached) return cached;
 
+  const removeOverlapsOnExport =
+    options.removeOverlapsOnExport ?? project.exportConfig?.removeOverlapsOnExport ?? true;
+  const preparedProject = (
+    await prepareTransientProjectForExportAsync(project, removeOverlapsOnExport)
+  ).project;
+  const woffFlavor = options.woffFlavor ?? 'ttf';
   const baseOpts: LocalFontCompileOptions = {
     includeGdef: options.includeGdef ?? true,
     includeGpos: options.includeGpos ?? true,
     includeLegacyKern: options.includeLegacyKern ?? true,
     includeEmptySlots: options.includeEmptySlots ?? false,
-    removeOverlapsOnExport:
-      options.removeOverlapsOnExport ?? project.exportConfig?.removeOverlapsOnExport ?? true,
+    removeOverlapsOnExport: false,
     enableScreenHinting:
       options.enableScreenHinting ?? project.exportConfig?.enableScreenHinting ?? true,
-    woffFlavor: options.woffFlavor ?? 'ttf',
+    woffFlavor,
+    foundryProfile: options.foundryProfile,
   };
 
-  const otf = compileLocalFont(project, { ...baseOpts, format: 'otf' });
-  const ttf = compileLocalFont(project, { ...baseOpts, format: 'ttf' });
-  const woff = compileLocalFont(project, { ...baseOpts, format: 'woff' });
-  const sourceForWoff2 = baseOpts.woffFlavor === 'otf' ? otf : ttf;
-  const woff2Bytes = await encodeWoff2FromSfnt(sourceForWoff2.bytes);
+  const otf = compileLocalFont(preparedProject, { ...baseOpts, format: 'otf' });
+  const ttf = compileLocalFont(preparedProject, { ...baseOpts, format: 'ttf' });
+  const sourceForWoff = woffFlavor === 'otf' ? otf : ttf;
+  const woff = deriveWoff1FromCompiledSfnt(preparedProject, sourceForWoff);
+  const woff2Bytes = await encodeWoff2FromSfnt(sourceForWoff.bytes);
   const woff2: LocalFontCompileResult = {
-    ...sourceForWoff2,
+    ...sourceForWoff,
     format: 'woff2',
     bytes: woff2Bytes,
     arrayBuffer: woff2Bytes.buffer.slice(
       woff2Bytes.byteOffset,
       woff2Bytes.byteOffset + woff2Bytes.byteLength,
     ) as ArrayBuffer,
-    filename: buildLocalFontFilename(project, 'woff2'),
+    filename: buildLocalFontFilename(preparedProject, 'woff2'),
   };
 
   const matrix: CompiledLocalFormatMatrix = { otf, ttf, woff, woff2 };

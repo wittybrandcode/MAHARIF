@@ -8,6 +8,12 @@ import {
 } from 'react';
 import { invalidateCachedCompiledLocalFormats } from '../domain/compiledMatrixCache';
 import {
+  evaluateBeforeUnloadGuard,
+  hasUnsavedPersistenceWork,
+  resolveAutosaveSchedulingAction,
+  runSafeDesktopCloseSequence,
+} from '../domain/pendingSaveGuard';
+import {
   createProjectSnapshotRecord,
   MAX_SNAPSHOTS_PER_PROJECT,
 } from '../domain/projectSnapshots';
@@ -18,6 +24,7 @@ import type {
   SaveState,
 } from '../domain/types';
 import type { ProjectRepository } from '../persistence/projectRepository';
+import { isTauriDesktopRuntime } from '../services/platformBridge';
 import {
   canPersistOrMutateProject,
   clearProjectHistoryForProject,
@@ -31,6 +38,25 @@ import {
 } from './storeStateDecisions';
 import { getCurrentStudioPreferences } from './StudioPreferencesContext';
 import { trStore, type StudioToast } from './storeUtils';
+
+interface TauriCloseRequestedEventLike {
+  preventDefault: () => void;
+}
+
+interface TauriCurrentWindowLike {
+  onCloseRequested?: (
+    handler: (event: TauriCloseRequestedEventLike) => void | Promise<void>,
+  ) => Promise<() => void>;
+  destroy?: () => Promise<void>;
+}
+
+interface WindowWithTauriWindowApi extends Window {
+  __TAURI__?: {
+    window?: {
+      getCurrentWindow?: () => TauriCurrentWindowLike;
+    };
+  };
+}
 
 export interface ProjectMutationOptions {
   /** Target project ID; defaults to the currently active project. */
@@ -84,7 +110,7 @@ interface UseProjectTransactionGatewayParams {
 const AUTOSAVE_DEBOUNCE_MS = 280;
 
 /**
- * Unified Mutation, Undo/Redo, Autosave & Cache-Invalidation Gateway (Wave 2).
+ * Unified Mutation, Undo/Redo, Autosave & Cache-Invalidation Gateway (Wave 2 + Chapter 4.2).
  *
  * Every mutation to `FontProject` data across the studio routes through
  * `commitProjectMutation` / `commitProjectMutationAsync`, guaranteeing:
@@ -92,7 +118,8 @@ const AUTOSAVE_DEBOUNCE_MS = 280;
  *   2. Named project-level Undo/Redo tracking with `coalesceKey` deduplication.
  *   3. Optional pre-mutation safety snapshot persistence.
  *   4. Automatic compiled-font cache invalidation (`compiledMatrixCache`).
- *   5. Race-free debounced autosave, immediate flush, and deletion tombstoning.
+ *   5. Serialized FIFO persistence queue, multi-project pending flush, deletion
+ *      tombstoning, and Web/Tauri close-window protection for pending writes.
  */
 export function useProjectTransactionGateway({
   repoRef,
@@ -103,6 +130,8 @@ export function useProjectTransactionGateway({
   notify,
 }: UseProjectTransactionGatewayParams) {
   const [saveState, setSaveState] = useState<SaveState>({ status: 'idle', lastSavedAt: null });
+  const saveStateRef = useRef<SaveState>(saveState);
+  saveStateRef.current = saveState;
 
   const [projectHistoryByProject, setProjectHistoryByProject] = useState<
     Record<string, ProjectHistoryStack>
@@ -112,14 +141,25 @@ export function useProjectTransactionGateway({
 
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingAutosaveProjectRef = useRef<FontProject | null>(null);
+  const lastFailedProjectRef = useRef<FontProject | null>(null);
+  const inFlightSaveCountRef = useRef(0);
+  const writeChainRef = useRef<Promise<void>>(Promise.resolve());
   const deletedProjectIdsRef = useRef<Set<string>>(new Set());
   const onSafetySnapshotSavedRef = useRef<
     ((projectId: string, snapshots: ProjectSnapshot[]) => void) | null
   >(null);
+  const onProjectHistoryRestoredRef = useRef<((projectId: string) => void) | null>(null);
 
   const registerSafetySnapshotListener = useCallback(
     (listener: ((projectId: string, snapshots: ProjectSnapshot[]) => void) | null) => {
       onSafetySnapshotSavedRef.current = listener;
+    },
+    [],
+  );
+
+  const registerProjectHistoryRestoredListener = useCallback(
+    (listener: ((projectId: string) => void) | null) => {
+      onProjectHistoryRestoredRef.current = listener;
     },
     [],
   );
@@ -135,20 +175,48 @@ export function useProjectTransactionGateway({
   const persistProjectImmediate = useCallback(
     async (project: FontProject) => {
       if (!canPersistOrMutateProject(project.id, deletedProjectIdsRef.current)) return;
+      inFlightSaveCountRef.current += 1;
       setSaveState((prev) => ({ status: 'saving', lastSavedAt: prev.lastSavedAt }));
+
+      const runWrite = async () => {
+        try {
+          if (!canPersistOrMutateProject(project.id, deletedProjectIdsRef.current)) return;
+          await repoRef.current.saveProject(project);
+          if (!canPersistOrMutateProject(project.id, deletedProjectIdsRef.current)) return;
+          if (lastFailedProjectRef.current?.id === project.id) {
+            lastFailedProjectRef.current = null;
+          }
+        } catch (err) {
+          lastFailedProjectRef.current = project;
+          setSaveState((prev) => ({
+            status: 'error',
+            message:
+              err instanceof Error
+                ? err.message
+                : trStore('Unable to save project locally.', 'تعذر حفظ المشروع محلياً.'),
+            lastSavedAt: prev.lastSavedAt,
+          }));
+          throw err;
+        } finally {
+          inFlightSaveCountRef.current = Math.max(0, inFlightSaveCountRef.current - 1);
+          if (
+            inFlightSaveCountRef.current === 0 &&
+            pendingAutosaveProjectRef.current === null &&
+            lastFailedProjectRef.current === null
+          ) {
+            setSaveState({ status: 'saved', lastSavedAt: new Date().toISOString() });
+          }
+        }
+      };
+
+      const chained = writeChainRef.current.then(runWrite, runWrite);
+      writeChainRef.current = chained.catch(() => {
+        // Keep queue alive for subsequent writes after a transient failure
+      });
       try {
-        await repoRef.current.saveProject(project);
-        if (!canPersistOrMutateProject(project.id, deletedProjectIdsRef.current)) return;
-        setSaveState({ status: 'saved', lastSavedAt: new Date().toISOString() });
-      } catch (err) {
-        setSaveState((prev) => ({
-          status: 'error',
-          message:
-            err instanceof Error
-              ? err.message
-              : trStore('Unable to save project locally.', 'تعذر حفظ المشروع محلياً.'),
-          lastSavedAt: prev.lastSavedAt,
-        }));
+        await chained;
+      } catch {
+        // Error state already surfaced via setSaveState
       }
     },
     [repoRef],
@@ -156,7 +224,14 @@ export function useProjectTransactionGateway({
 
   const scheduleAutosave = useCallback(
     (project: FontProject) => {
+      const existingPending = pendingAutosaveProjectRef.current;
+      const action = resolveAutosaveSchedulingAction(existingPending?.id ?? null, project.id);
+
       cancelAutosave();
+      if (action === 'flush_previous_then_schedule' && existingPending) {
+        void persistProjectImmediate(existingPending);
+      }
+
       pendingAutosaveProjectRef.current = project;
       setSaveState((prev) => ({ status: 'saving', lastSavedAt: prev.lastSavedAt }));
       const debounceMs =
@@ -173,36 +248,106 @@ export function useProjectTransactionGateway({
   const flushPendingAutosave = useCallback(
     async (excludeProjectId?: string): Promise<void> => {
       const pending = pendingAutosaveProjectRef.current;
-      if (!pending) return;
-      cancelAutosave();
-      if (excludeProjectId && pending.id === excludeProjectId) {
-        return;
+      if (pending) {
+        cancelAutosave();
+        if (!excludeProjectId || pending.id !== excludeProjectId) {
+          await persistProjectImmediate(pending);
+        }
       }
-      await persistProjectImmediate(pending);
+      // Also await any repository write already in flight so callers see committed data
+      await writeChainRef.current;
     },
     [cancelAutosave, persistProjectImmediate],
   );
 
+  const retryPendingSave = useCallback(async (): Promise<void> => {
+    const failed = lastFailedProjectRef.current;
+    if (failed && canPersistOrMutateProject(failed.id, deletedProjectIdsRef.current)) {
+      lastFailedProjectRef.current = null;
+      await persistProjectImmediate(failed);
+    }
+    await flushPendingAutosave();
+  }, [flushPendingAutosave, persistProjectImmediate]);
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
+
+    const getCurrentFlushStatus = () => ({
+      hasPendingAutosave: pendingAutosaveProjectRef.current !== null,
+      inFlightSaveCount: inFlightSaveCountRef.current,
+      saveStatus: saveStateRef.current.status,
+    });
+
     const triggerFlush = () => {
       void flushPendingAutosave();
     };
+
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      const decision = evaluateBeforeUnloadGuard(getCurrentFlushStatus());
+      if (decision.shouldFlush) {
+        void retryPendingSave();
+      }
+      if (decision.shouldBlockUnload) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+
     const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
         triggerFlush();
       }
     };
+
     window.addEventListener('pagehide', triggerFlush);
-    window.addEventListener('beforeunload', triggerFlush);
+    window.addEventListener('beforeunload', onBeforeUnload);
     document.addEventListener('visibilitychange', onVisibilityChange);
+
+    // Tauri v2 desktop close-request hook: await pending IndexedDB flush before closing window
+    let unlistenDesktopClose: (() => void) | null = null;
+    let isHandlingDesktopClose = false;
+    if (isTauriDesktopRuntime()) {
+      const tauriWindow = (window as WindowWithTauriWindowApi).__TAURI__?.window?.getCurrentWindow?.();
+      if (tauriWindow?.onCloseRequested && tauriWindow?.destroy) {
+        const destroyFn = tauriWindow.destroy.bind(tauriWindow);
+        void tauriWindow
+          .onCloseRequested(async (event) => {
+            if (isHandlingDesktopClose) {
+              event.preventDefault();
+              return;
+            }
+            const hasUnsaved = hasUnsavedPersistenceWork(getCurrentFlushStatus());
+            if (!hasUnsaved) return;
+            isHandlingDesktopClose = true;
+            await runSafeDesktopCloseSequence({
+              hasUnsavedWork: true,
+              preventClose: () => event.preventDefault(),
+              flushPending: () => retryPendingSave(),
+              destroyWindow: destroyFn,
+              timeoutMs: 4000,
+            });
+          })
+          .then((unlisten) => {
+            unlistenDesktopClose = unlisten;
+          })
+          .catch(() => {
+            // Non-fatal: fallback to beforeunload guard
+          });
+      }
+    }
+
     return () => {
       window.removeEventListener('pagehide', triggerFlush);
-      window.removeEventListener('beforeunload', triggerFlush);
+      window.removeEventListener('beforeunload', onBeforeUnload);
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      try {
+        unlistenDesktopClose?.();
+      } catch {
+        // Ignore teardown unlisten error
+      }
       triggerFlush();
     };
-  }, [flushPendingAutosave]);
+  }, [flushPendingAutosave, retryPendingSave]);
 
   const applyMutationCore = useCallback(
     (
@@ -353,6 +498,7 @@ export function useProjectTransactionGateway({
     const next = [...prev];
     next[idx] = stamped;
     commitProjects(next);
+    onProjectHistoryRestoredRef.current?.(targetId);
 
     cancelAutosave();
     void persistProjectImmediate(stamped);
@@ -400,6 +546,7 @@ export function useProjectTransactionGateway({
     const next = [...prev];
     next[idx] = stamped;
     commitProjects(next);
+    onProjectHistoryRestoredRef.current?.(targetId);
 
     cancelAutosave();
     void persistProjectImmediate(stamped);
@@ -426,6 +573,11 @@ export function useProjectTransactionGateway({
     setProjectHistoryByProject(next);
   }, []);
 
+  const clearAllProjectTransactionHistory = useCallback(() => {
+    projectHistoryRef.current = {};
+    setProjectHistoryByProject({});
+  }, []);
+
   const activeHistory = useMemo(() => {
     if (!activeProjectId) return null;
     return projectHistoryByProject[activeProjectId] ?? null;
@@ -441,21 +593,27 @@ export function useProjectTransactionGateway({
     activeHistory && activeHistory.future.length > 0
       ? activeHistory.future[activeHistory.future.length - 1].label
       : null;
+  const hasUnsavedChanges =
+    saveState.status === 'saving' || saveState.status === 'error';
 
   return {
     saveState,
     setSaveState,
+    hasUnsavedChanges,
     deletedProjectIdsRef,
     registerSafetySnapshotListener,
+    registerProjectHistoryRestoredListener,
     cancelAutosave,
     persistProjectImmediate,
     scheduleAutosave,
     flushPendingAutosave,
+    retryPendingSave,
     commitProjectMutation,
     commitProjectMutationAsync,
     undoProjectMutation,
     redoProjectMutation,
     clearProjectTransactionHistory,
+    clearAllProjectTransactionHistory,
     canUndoProject,
     canRedoProject,
     lastUndoLabel,

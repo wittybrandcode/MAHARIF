@@ -1,4 +1,4 @@
-import { useMemo, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
+import { memo, useMemo, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
 import {
   buildGlyphLookupMap,
   resolveGlyphComposite,
@@ -72,7 +72,7 @@ interface CanvasGlyphOutlineLayerProps {
   ) => EditableSegmentHit | null;
 }
 
-export function CanvasGlyphOutlineLayer({
+export const CanvasGlyphOutlineLayer = memo(function CanvasGlyphOutlineLayer({
   projectGlyphs,
   glyph,
   selectedComponentId,
@@ -829,4 +829,4 @@ export function CanvasGlyphOutlineLayer({
       )}
     </>
   );
-}
+});

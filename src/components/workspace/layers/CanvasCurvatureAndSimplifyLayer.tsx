@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { EditableGlyphGraph } from '../../../domain/nodeToolEngine';
 import type {
   CurvatureCombSegment,
@@ -53,7 +54,7 @@ function buildScreenPathFromGraph(
   return parts.join(' ');
 }
 
-export function CanvasCurvatureAndSimplifyLayer({
+export const CanvasCurvatureAndSimplifyLayer = memo(function CanvasCurvatureAndSimplifyLayer({
   viewport,
   showCurvatureComb,
   curvatureCombSegments,
@@ -208,4 +209,4 @@ export function CanvasCurvatureAndSimplifyLayer({
       )}
     </g>
   );
-}
+});

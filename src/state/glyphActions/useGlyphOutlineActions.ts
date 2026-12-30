@@ -19,7 +19,12 @@ export function useGlyphOutlineActions({
   notify,
 }: GlyphActionsBaseParams) {
   const updateGlyphSlot = useCallback(
-    (glyphId: string, patch: Partial<GlyphDefinition>, immediate = false) => {
+    (
+      glyphId: string,
+      patch: Partial<GlyphDefinition>,
+      immediate = false,
+      recordProjectHistory = true,
+    ) => {
       const affectsGeometry =
         'asset' in patch || 'metrics' in patch || 'components' in patch;
       commitProjectMutation(
@@ -51,6 +56,7 @@ export function useGlyphOutlineActions({
         {
           label: trStore('Edit glyph', 'تعديل المحرف'),
           coalesceKey: `glyph:${glyphId}`,
+          recordHistory: recordProjectHistory,
           immediate,
           invalidateCache: affectsGeometry || 'anchors' in patch ? 'compile' : 'none',
         },

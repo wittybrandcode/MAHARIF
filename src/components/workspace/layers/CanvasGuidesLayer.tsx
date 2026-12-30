@@ -1,4 +1,4 @@
-import type { MouseEvent as ReactMouseEvent, RefObject } from 'react';
+import { memo, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
 import type { Guide } from '../../../domain/types';
 import { shouldShowSmartGuides } from '../../../domain/vector/pathCleanupEngine';
 import {
@@ -38,7 +38,7 @@ interface CanvasGuidesLayerProps {
   onOpenContextMenu: (e: ReactMouseEvent<Element>, target: WorkspaceContextTarget) => void;
 }
 
-export function CanvasGuidesLayer({
+export const CanvasGuidesLayer = memo(function CanvasGuidesLayer({
   canvasHostRef,
   canvasSize,
   viewport,
@@ -363,4 +363,4 @@ export function CanvasGuidesLayer({
       })()}
     </>
   );
-}
+});

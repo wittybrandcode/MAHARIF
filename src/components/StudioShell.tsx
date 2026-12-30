@@ -48,6 +48,7 @@ interface StudioShellProps {
   onSelectSection: (section: NavigationSection) => void;
   activeProject: FontProject | null;
   saveState: SaveState;
+  onRetrySave?: () => void;
   validationErrorCount: number;
   onOpenNewProject: () => void;
   onOpenExportModal: () => void;
@@ -71,6 +72,7 @@ export function StudioShell({
   onSelectSection,
   activeProject,
   saveState,
+  onRetrySave,
   validationErrorCount,
   onOpenNewProject,
   onOpenExportModal,
@@ -682,6 +684,7 @@ export function StudioShell({
         activeProject={activeProject}
         activeSection={normalizedSection}
         saveState={saveState}
+        onRetrySave={onRetrySave}
         desktopUpdateVersion={desktopUpdateVersion}
         desktopUpdateDownloading={desktopUpdateDownloading}
         onOpenDesktopUpdate={onOpenDesktopUpdate}

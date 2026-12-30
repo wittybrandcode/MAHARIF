@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useRef,
   type Dispatch,
   type MutableRefObject,
   type SetStateAction,
@@ -79,6 +80,8 @@ export function useProjectCrudActions({
   setSnapshotsByProject,
   notify,
 }: UseProjectCrudActionsParams) {
+  const openRequestSeqRef = useRef(0);
+
   const syncMetaSafe = useCallback(
     async (lastOpenedProjectId: string | null) => {
       try {
@@ -95,10 +98,16 @@ export function useProjectCrudActions({
 
   const openProject = useCallback(
     async (projectId: string, destination: NavigationSection = 'inventory') => {
+      const initialTarget = projectsRef.current.find((p) => p.id === projectId);
+      if (!initialTarget) return;
+
+      const reqSeq = ++openRequestSeqRef.current;
+      await flushPendingAutosave();
+      if (reqSeq !== openRequestSeqRef.current) return;
+
       const target = projectsRef.current.find((p) => p.id === projectId);
       if (!target) return;
 
-      await flushPendingAutosave();
       const sameProject = activeProjectIdRef.current === target.id;
       commitActiveProjectId(target.id);
 
@@ -223,6 +232,7 @@ export function useProjectCrudActions({
 
   const duplicateProject = useCallback(
     async (projectId: string) => {
+      await flushPendingAutosave();
       const source = projectsRef.current.find((p) => p.id === projectId);
       if (!source) return;
       const copy = duplicateFontProject(source);
@@ -237,7 +247,14 @@ export function useProjectCrudActions({
         ),
       );
     },
-    [commitProjects, deletedProjectIdsRef, notify, persistProjectImmediate, projectsRef],
+    [
+      commitProjects,
+      deletedProjectIdsRef,
+      flushPendingAutosave,
+      notify,
+      persistProjectImmediate,
+      projectsRef,
+    ],
   );
 
   const toggleArchiveProject = useCallback(
@@ -346,8 +363,10 @@ export function useProjectCrudActions({
 
   const exportProjectArchive = useCallback(
     async (projectToExport?: FontProject) => {
-      const currentActive = projectsRef.current.find((p) => p.id === activeProjectIdRef.current) ?? null;
-      const target = projectToExport ?? currentActive;
+      await flushPendingAutosave();
+      const target = projectToExport
+        ? (projectsRef.current.find((p) => p.id === projectToExport.id) ?? projectToExport)
+        : (projectsRef.current.find((p) => p.id === activeProjectIdRef.current) ?? null);
       if (!target) return;
       try {
         const { encodeMftPackage } = await import('../domain/mftPackage');
@@ -370,13 +389,15 @@ export function useProjectCrudActions({
         );
       }
     },
-    [activeProjectIdRef, notify, projectsRef],
+    [activeProjectIdRef, flushPendingAutosave, notify, projectsRef],
   );
 
   const exportProjectUfo = useCallback(
     async (projectToExport?: FontProject) => {
-      const currentActive = projectsRef.current.find((p) => p.id === activeProjectIdRef.current) ?? null;
-      const target = projectToExport ?? currentActive;
+      await flushPendingAutosave();
+      const target = projectToExport
+        ? (projectsRef.current.find((p) => p.id === projectToExport.id) ?? projectToExport)
+        : (projectsRef.current.find((p) => p.id === activeProjectIdRef.current) ?? null);
       if (!target) return;
       try {
         const { exportProjectToUfoZip } = await import('../domain/interop/ufoV3Codec');
@@ -399,7 +420,7 @@ export function useProjectCrudActions({
         );
       }
     },
-    [activeProjectIdRef, notify, projectsRef],
+    [activeProjectIdRef, flushPendingAutosave, notify, projectsRef],
   );
 
   const importProjectArchive = useCallback(

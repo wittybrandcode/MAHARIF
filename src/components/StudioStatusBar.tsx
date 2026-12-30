@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import {
   ArrowUp,
   Compass,
@@ -22,13 +22,27 @@ import { formatStatusSaveTime } from '../i18n/arabicFormatting';
 import { useUiLocale } from '../i18n/uiLocale';
 import { readStorageQuotaStatus, type StorageQuotaStatus } from '../services/storageQuotaService';
 import { useOnlineStatus } from '../services/useOnlineStatus';
-import { useStudioStatus } from '../state/StudioStatusContext';
+import { useStudioCursorPos, useStudioStatusMeta } from '../state/StudioStatusContext';
 import { StudioInlineStatus } from './ui/StudioInlineStatus';
+
+const StudioStatusBarCoords = memo(function StudioStatusBarCoords() {
+  const cursorPos = useStudioCursorPos();
+  return (
+    <span
+      dir="ltr"
+      data-testid="status-bar-coords"
+      className="hidden sm:inline-block min-w-[96px] text-center font-mono tabular-nums text-ink-secondary"
+    >
+      {formatStatusCoordinates(cursorPos)}
+    </span>
+  );
+});
 
 interface StudioStatusBarProps {
   activeProject: FontProject | null;
   activeSection: NavigationSection;
   saveState: SaveState;
+  onRetrySave?: () => void;
   desktopUpdateVersion?: string | null;
   desktopUpdateDownloading?: boolean;
   onOpenDesktopUpdate?: () => void;
@@ -43,6 +57,7 @@ export function StudioStatusBar({
   activeProject,
   activeSection,
   saveState,
+  onRetrySave,
   desktopUpdateVersion,
   desktopUpdateDownloading,
   onOpenDesktopUpdate,
@@ -54,7 +69,7 @@ export function StudioStatusBar({
 }: StudioStatusBarProps) {
   const { locale, tr } = useUiLocale();
   const isOnline = useOnlineStatus();
-  const { workspaceStatus } = useStudioStatus();
+  const workspaceStatus = useStudioStatusMeta();
   const [quotaStatus, setQuotaStatus] = useState<StorageQuotaStatus | null>(null);
 
   useEffect(() => {
@@ -110,11 +125,31 @@ export function StudioStatusBar({
             testId="status-bar-save-state"
           />
         ) : saveState.status === 'error' ? (
-          <StudioInlineStatus
-            state="error"
-            label={tr('Save error', 'تعذر الحفظ')}
-            testId="status-bar-save-state"
-          />
+          onRetrySave ? (
+            <button
+              type="button"
+              data-testid="status-bar-save-retry-btn"
+              onClick={onRetrySave}
+              title={
+                saveState.message
+                  ? `${saveState.message} — ${tr('Click to retry saving', 'اضغط لإعادة محاولة الحفظ')}`
+                  : tr('Save failed — click to retry saving', 'تعذر الحفظ — اضغط لإعادة محاولة الحفظ')
+              }
+              className="inline-flex items-center h-[20px] px-1.5 rounded-none bg-status-danger-surface/60 border border-status-danger/40 hover:brightness-110 transition-all cursor-pointer"
+            >
+              <StudioInlineStatus
+                state="error"
+                label={tr('Save error · Retry', 'تعذر الحفظ · إعادة المحاولة')}
+                testId="status-bar-save-state"
+              />
+            </button>
+          ) : (
+            <StudioInlineStatus
+              state="error"
+              label={tr('Save error', 'تعذر الحفظ')}
+              testId="status-bar-save-state"
+            />
+          )
         ) : saveState.status === 'saved' && savedTimeText ? (
           <StudioInlineStatus
             state="success"
@@ -244,13 +279,7 @@ export function StudioStatusBar({
       <div className="flex items-center gap-1 shrink-0">
         {inWorkspace && (
           <>
-            <span
-              dir="ltr"
-              data-testid="status-bar-coords"
-              className="hidden sm:inline-block min-w-[96px] text-center font-mono tabular-nums text-ink-secondary"
-            >
-              {formatStatusCoordinates(workspaceStatus.cursorPos)}
-            </span>
+            <StudioStatusBarCoords />
 
             {(workspaceStatus.onToggleGrid || workspaceStatus.onToggleSnap) && (
               <div className="inline-flex items-center gap-0.5 h-[20px]">

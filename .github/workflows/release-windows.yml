@@ -122,6 +122,10 @@ jobs:
         shell: pwsh
         run: node scripts/sync-version.mjs "${{ needs.check-release.outputs.tag }}"
 
+      - name: Run Rust desktop updater unit tests
+        shell: pwsh
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
       - name: Build Tauri Windows installer and publish GitHub Release
         uses: tauri-apps/tauri-action@v0
         env:

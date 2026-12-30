@@ -1,5 +1,7 @@
 import * as opentypeNamespace from 'opentype.js';
 import { buildGlyphLookupMap, glyphHasResolvedArtwork } from '../componentResolver';
+import { inspectNameTableBinary } from '../sfnt/namePatcher';
+import { parseSfntContainer, verifySfntChecksums } from '../sfnt/sfntContainer';
 import { decodeWoff2ToSfnt, isWoff2Magic } from '../sfnt/woff2Codec';
 import { unpackWoff1ToSfnt } from '../sfntTableWriters';
 import type { FontProject, ValidationIssue } from '../types';
@@ -222,6 +224,129 @@ export async function auditCompiledSfntTables(
         status: 'pass',
         detailEn: `space=${spaceGlyph.advanceWidth}u · PS="${psName || project.metadata.familyName}"`,
         detailAr: `عرض المسافة \u2066${spaceGlyph.advanceWidth}u\u2069 · اسم \u2066PostScript: ${psName || project.metadata.familyName}\u2069`,
+      });
+    }
+
+    // 4. SFNT Checksums & Table Directory Order
+    const checksums = verifySfntChecksums(sfntBytes);
+    if (!checksums.valid) {
+      checks.push({
+        id: 'sfnt_checksums',
+        category: 'sfnt',
+        titleEn: 'SFNT Table Checksums',
+        titleAr: 'مجاميع التحقق لجداول SFNT',
+        status: 'fail',
+        detailEn: checksums.headAdjustmentMatches
+          ? 'One or more SFNT table checksums or tag sort orders are invalid.'
+          : 'head.checkSumAdjustment does not equal 0xB1B0AFBA.',
+        detailAr: checksums.headAdjustmentMatches
+          ? 'مجموع تحقق أو ترتيب جدول أو أكثر في SFNT غير سليم.'
+          : 'قيمة head.checkSumAdjustment لا تطابق 0xB1B0AFBA.',
+      });
+      issues.push({
+        id: 'binary_sfnt_checksum_invalid',
+        severity: 'error',
+        category: 'binary',
+        code: 'BINARY_SFNT_CHECKSUM_INVALID',
+        message: tr(
+          'Compiled font binary failed SFNT checksum or directory order verification.',
+          'فشل ملف الخط المبني في التحقق من مجاميع التحقق أو ترتيب جداول SFNT.',
+        ),
+        remediation: tr(
+          'Recompile the font to regenerate SFNT table directory checksums.',
+          'أعد بناء الخط لإعادة حساب مجاميع التحقق لجداول SFNT.',
+        ),
+      });
+    } else {
+      checks.push({
+        id: 'sfnt_checksums',
+        category: 'sfnt',
+        titleEn: 'SFNT Table Checksums',
+        titleAr: 'مجاميع التحقق لجداول SFNT',
+        status: 'pass',
+        detailEn: `${checksums.tableCount} tables verified · head adjustment OK`,
+        detailAr: `تم التحقق من ${checksums.tableCount} جدولاً · checksum سليم`,
+      });
+    }
+
+    // 5. Commercial OS/2 v4 & Name Table Record Integrity
+    const container = parseSfntContainer(sfntBytes);
+    const os2Raw = container.tables.get('OS/2');
+    const nameRaw = container.tables.get('name');
+    const commercialWarningsEn: string[] = [];
+    const commercialWarningsAr: string[] = [];
+    let os2Version = 0;
+    let weightClass = 400;
+
+    if (os2Raw && os2Raw.byteLength >= 96) {
+      const ov = new DataView(os2Raw.buffer, os2Raw.byteOffset, os2Raw.byteLength);
+      os2Version = ov.getUint16(0, false);
+      weightClass = ov.getUint16(4, false);
+      const ulUnicodeRange1 = ov.getUint32(42, false);
+      const fsSelection = ov.getUint16(62, false);
+      const usWinAscent = ov.getUint16(74, false);
+      if (os2Version < 4) {
+        commercialWarningsEn.push(`OS/2 v${os2Version} (< v4)`);
+        commercialWarningsAr.push(`إصدار OS/2 قديم (v${os2Version})`);
+      }
+      if (weightClass < 100 || weightClass > 900) {
+        commercialWarningsEn.push(`usWeightClass=${weightClass}`);
+        commercialWarningsAr.push(`قيمة الوزن غير قياسية (${weightClass})`);
+      }
+      if ((fsSelection & 0x0080) === 0) {
+        commercialWarningsEn.push('USE_TYPO_METRICS bit unset');
+        commercialWarningsAr.push('علم USE_TYPO_METRICS غير مفعّل');
+      }
+      if (usWinAscent <= 0) {
+        commercialWarningsEn.push('usWinAscent is 0');
+        commercialWarningsAr.push('قيمة usWinAscent تساوي صفراً');
+      }
+      const hasDrawnArabic = pickJoiningProbeWord(project) !== null;
+      if (hasDrawnArabic && (ulUnicodeRange1 & (1 << 13)) === 0) {
+        commercialWarningsEn.push('Arabic OS/2 UnicodeRange bit unset');
+        commercialWarningsAr.push('بت نطاق اليونيكود العربي في OS/2 غير مفعّل');
+      }
+    } else if (os2Raw) {
+      commercialWarningsEn.push(`OS/2 table length ${os2Raw.byteLength}B (< 96B v4)`);
+      commercialWarningsAr.push(`طول جدول OS/2 أقل من 96 بايت (${os2Raw.byteLength})`);
+    }
+
+    let nameSorted = true;
+    let nameCount = 0;
+    if (nameRaw && nameRaw.byteLength >= 6) {
+      const inspectedName = inspectNameTableBinary(nameRaw);
+      nameSorted = inspectedName.sortedCorrectly;
+      nameCount = inspectedName.count;
+      if (!nameSorted) {
+        commercialWarningsEn.push('name records unsorted');
+        commercialWarningsAr.push('سجلات جدول name غير مرتبة');
+      }
+      const missingNameIds = [1, 2, 6].filter((id) => !inspectedName.entriesById[id]?.en);
+      if (missingNameIds.length > 0) {
+        commercialWarningsEn.push(`missing NameIDs ${missingNameIds.join(',')}`);
+        commercialWarningsAr.push(`معرفات name مفقودة: ${missingNameIds.join('، ')}`);
+      }
+    }
+
+    if (commercialWarningsEn.length > 0) {
+      checks.push({
+        id: 'sfnt_commercial_tables',
+        category: 'sfnt',
+        titleEn: 'Commercial OS/2 & Name Integrity',
+        titleAr: 'سلامة جداول OS/2 و name التجارية',
+        status: 'warning',
+        detailEn: commercialWarningsEn.join(' · '),
+        detailAr: commercialWarningsAr.join(' · '),
+      });
+    } else {
+      checks.push({
+        id: 'sfnt_commercial_tables',
+        category: 'sfnt',
+        titleEn: 'Commercial OS/2 & Name Integrity',
+        titleAr: 'سلامة جداول OS/2 و name التجارية',
+        status: 'pass',
+        detailEn: `OS/2 v${os2Version} (wt ${weightClass}) · ${nameCount} sorted name records`,
+        detailAr: `OS/2 v${os2Version} (وزن ${weightClass}) · ${nameCount} سجل name مرتب`,
       });
     }
   } catch (err) {

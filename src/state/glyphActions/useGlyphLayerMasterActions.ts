@@ -35,7 +35,14 @@ export function useGlyphLayerMasterActions({
   workspaceHistoryRef.current = workspaceHistoryByKey;
 
   const clearProjectWorkspaceHistory = useCallback((projectId: string) => {
-    setWorkspaceHistoryByKey((prev) => clearProjectWorkspaceHistoryMap(prev, projectId));
+    const next = clearProjectWorkspaceHistoryMap(workspaceHistoryRef.current, projectId);
+    workspaceHistoryRef.current = next;
+    setWorkspaceHistoryByKey(next);
+  }, []);
+
+  const clearAllWorkspaceHistory = useCallback(() => {
+    workspaceHistoryRef.current = {};
+    setWorkspaceHistoryByKey({});
   }, []);
 
   const modifiedGlyphIds = useMemo(
@@ -223,9 +230,14 @@ export function useGlyphLayerMasterActions({
     (glyphId: string, snapshot: WorkspaceSnapshot) => {
       const projId = activeProjectIdRef.current;
       if (!projId) return;
-      setWorkspaceHistoryByKey((prev) =>
-        pushWorkspaceHistoryRecord(prev, projId, glyphId, snapshot),
+      const next = pushWorkspaceHistoryRecord(
+        workspaceHistoryRef.current,
+        projId,
+        glyphId,
+        snapshot,
       );
+      workspaceHistoryRef.current = next;
+      setWorkspaceHistoryByKey(next);
     },
     [activeProjectIdRef],
   );
@@ -241,6 +253,7 @@ export function useGlyphLayerMasterActions({
         currentSnapshot,
       );
       if (!restored) return false;
+      workspaceHistoryRef.current = nextHistoryByKey;
       setWorkspaceHistoryByKey(nextHistoryByKey);
       applyWorkspaceSnapshot(restored);
       return true;
@@ -259,6 +272,7 @@ export function useGlyphLayerMasterActions({
         currentSnapshot,
       );
       if (!restored) return false;
+      workspaceHistoryRef.current = nextHistoryByKey;
       setWorkspaceHistoryByKey(nextHistoryByKey);
       applyWorkspaceSnapshot(restored);
       return true;
@@ -278,5 +292,6 @@ export function useGlyphLayerMasterActions({
     undoGlyphWorkspace,
     redoGlyphWorkspace,
     clearProjectWorkspaceHistory,
+    clearAllWorkspaceHistory,
   };
 }

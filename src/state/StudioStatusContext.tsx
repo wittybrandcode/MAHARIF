@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
 export interface WorkspaceLiveStatus {
   glyphName: string | null;
@@ -15,9 +15,10 @@ export interface WorkspaceLiveStatus {
   onFitGlyph?: () => void;
 }
 
-const EMPTY_WORKSPACE_STATUS: WorkspaceLiveStatus = {
+export type WorkspaceStatusMeta = Omit<WorkspaceLiveStatus, 'cursorPos'>;
+
+const EMPTY_WORKSPACE_STATUS_META: WorkspaceStatusMeta = {
   glyphName: null,
-  cursorPos: null,
   zoomPercent: null,
   snapEnabled: null,
   showGrid: null,
@@ -27,39 +28,125 @@ const EMPTY_WORKSPACE_STATUS: WorkspaceLiveStatus = {
   anchorCount: null,
 };
 
-interface StudioStatusContextValue {
-  workspaceStatus: WorkspaceLiveStatus;
+interface StudioStatusActions {
   setWorkspaceStatus: (next: WorkspaceLiveStatus) => void;
+  setWorkspaceStatusMeta: (next: WorkspaceStatusMeta) => void;
+  setCursorPos: (pos: { x: number; y: number } | null) => void;
   clearWorkspaceStatus: () => void;
 }
 
-const StudioStatusContext = createContext<StudioStatusContextValue>({
-  workspaceStatus: EMPTY_WORKSPACE_STATUS,
+const NOOP_ACTIONS: StudioStatusActions = {
   setWorkspaceStatus: () => {},
+  setWorkspaceStatusMeta: () => {},
+  setCursorPos: () => {},
   clearWorkspaceStatus: () => {},
-});
+};
+
+const StudioStatusActionsContext = createContext<StudioStatusActions>(NOOP_ACTIONS);
+const StudioStatusMetaContext = createContext<WorkspaceStatusMeta>(EMPTY_WORKSPACE_STATUS_META);
+const StudioCursorPosContext = createContext<{ x: number; y: number } | null>(null);
 
 export function StudioStatusProvider({ children }: { children: ReactNode }) {
-  const [workspaceStatus, setWorkspaceStatusState] =
-    useState<WorkspaceLiveStatus>(EMPTY_WORKSPACE_STATUS);
+  const [statusMeta, setStatusMeta] = useState<WorkspaceStatusMeta>(EMPTY_WORKSPACE_STATUS_META);
+  const [cursorPos, setCursorPosState] = useState<{ x: number; y: number } | null>(null);
 
-  const setWorkspaceStatus = useCallback((next: WorkspaceLiveStatus) => {
-    setWorkspaceStatusState(next);
+  const setWorkspaceStatusMeta = useCallback((next: WorkspaceStatusMeta) => {
+    setStatusMeta((prev) => {
+      if (
+        prev.glyphName === next.glyphName &&
+        prev.zoomPercent === next.zoomPercent &&
+        prev.snapEnabled === next.snapEnabled &&
+        prev.showGrid === next.showGrid &&
+        prev.activeTool === next.activeTool &&
+        prev.contourCount === next.contourCount &&
+        prev.nodeCount === next.nodeCount &&
+        prev.anchorCount === next.anchorCount &&
+        prev.onToggleSnap === next.onToggleSnap &&
+        prev.onToggleGrid === next.onToggleGrid &&
+        prev.onFitGlyph === next.onFitGlyph
+      ) {
+        return prev;
+      }
+      return next;
+    });
   }, []);
+
+  const setCursorPos = useCallback((pos: { x: number; y: number } | null) => {
+    setCursorPosState((prev) => {
+      if (prev === null && pos === null) return prev;
+      if (
+        prev &&
+        pos &&
+        Math.round(prev.x) === Math.round(pos.x) &&
+        Math.round(prev.y) === Math.round(pos.y)
+      ) {
+        return prev;
+      }
+      return pos;
+    });
+  }, []);
+
+  const setWorkspaceStatus = useCallback(
+    (next: WorkspaceLiveStatus) => {
+      const { cursorPos: nextCursor, ...meta } = next;
+      setWorkspaceStatusMeta(meta);
+      setCursorPos(nextCursor);
+    },
+    [setCursorPos, setWorkspaceStatusMeta],
+  );
 
   const clearWorkspaceStatus = useCallback(() => {
-    setWorkspaceStatusState(EMPTY_WORKSPACE_STATUS);
+    setStatusMeta(EMPTY_WORKSPACE_STATUS_META);
+    setCursorPosState(null);
   }, []);
 
+  const actions = useMemo<StudioStatusActions>(
+    () => ({
+      setWorkspaceStatus,
+      setWorkspaceStatusMeta,
+      setCursorPos,
+      clearWorkspaceStatus,
+    }),
+    [clearWorkspaceStatus, setCursorPos, setWorkspaceStatus, setWorkspaceStatusMeta],
+  );
+
   return (
-    <StudioStatusContext.Provider
-      value={{ workspaceStatus, setWorkspaceStatus, clearWorkspaceStatus }}
-    >
-      {children}
-    </StudioStatusContext.Provider>
+    <StudioStatusActionsContext.Provider value={actions}>
+      <StudioStatusMetaContext.Provider value={statusMeta}>
+        <StudioCursorPosContext.Provider value={cursorPos}>
+          {children}
+        </StudioCursorPosContext.Provider>
+      </StudioStatusMetaContext.Provider>
+    </StudioStatusActionsContext.Provider>
   );
 }
 
+/**
+ * Subscribe ONLY to stable status setters — never triggers consumer re-renders when
+ * coordinates or workspace metrics change.
+ */
+export function useStudioStatusActions(): StudioStatusActions {
+  return useContext(StudioStatusActionsContext);
+}
+
+export function useStudioStatusMeta(): WorkspaceStatusMeta {
+  return useContext(StudioStatusMetaContext);
+}
+
+export function useStudioCursorPos(): { x: number; y: number } | null {
+  return useContext(StudioCursorPosContext);
+}
+
 export function useStudioStatus() {
-  return useContext(StudioStatusContext);
+  const statusMeta = useContext(StudioStatusMetaContext);
+  const cursorPos = useContext(StudioCursorPosContext);
+  const actions = useContext(StudioStatusActionsContext);
+  const workspaceStatus = useMemo<WorkspaceLiveStatus>(
+    () => ({ ...statusMeta, cursorPos }),
+    [cursorPos, statusMeta],
+  );
+  return {
+    workspaceStatus,
+    ...actions,
+  };
 }

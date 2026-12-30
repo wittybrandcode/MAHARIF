@@ -1,16 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PenNib, SquaresFour } from '@phosphor-icons/react';
-import {
-  extractSvgFromClipboardText,
-  parseClipboardSvgForGlyph,
-} from '../domain/bridge/clipboardSvgParser';
 import { isTypingTarget } from '../domain/domUtils';
 import { getPrimaryContextWordForGlyph } from '../domain/workspace/liveContextWords';
 import { shouldToggleFocusModeOnTab } from '../domain/workspaceContextModel';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useUiLocale } from '../i18n/uiLocale';
-import { useStudioStatus } from '../state/StudioStatusContext';
+import { useStudioStatusActions } from '../state/StudioStatusContext';
 import { SplitPaneContainer } from './ui/SplitPaneContainer';
+import { useWorkspaceClipboardPaste } from './workspace/hooks/useWorkspaceClipboardPaste';
 import { useWorkspaceInteraction } from './workspace/useWorkspaceInteraction';
 import { WorkspaceCanvas } from './workspace/WorkspaceCanvas';
 import { WorkspaceFocusHud } from './workspace/WorkspaceFocusHud';
@@ -53,14 +50,22 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
       return false;
     }
   });
-  const handleLiveWordCollapsedChange = (next: boolean) => {
+  const handleLiveWordCollapsedChange = useCallback((next: boolean) => {
     setLiveWordCollapsed(next);
     try {
       window.localStorage.setItem('maharif-workspace-liveword-collapsed', next ? '1' : '0');
     } catch {
       // ignore storage errors in restricted environments
     }
-  };
+  }, []);
+  const handleCollapseLiveWord = useCallback(
+    () => handleLiveWordCollapsedChange(true),
+    [handleLiveWordCollapsedChange],
+  );
+  const handleExpandLiveWord = useCallback(
+    () => handleLiveWordCollapsedChange(false),
+    [handleLiveWordCollapsedChange],
+  );
   const [liveWordMode, setLiveWordMode] = useState<'auto' | 'custom'>('auto');
   const [liveWordCustomText, setLiveWordCustomText] = useState('');
   const [showMasterOverlay, setShowMasterOverlay] = useState(true);
@@ -70,7 +75,7 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
     return activeGlyphForWord ? getPrimaryContextWordForGlyph(activeGlyphForWord, project) : '';
   }, [activeGlyphForWord, liveWordCustomText, liveWordMode, project]);
   const ws = useWorkspaceInteraction(props, effectiveLiveWordText);
-  const { setWorkspaceStatus, clearWorkspaceStatus } = useStudioStatus();
+  const { setWorkspaceStatusMeta, setCursorPos, clearWorkspaceStatus } = useStudioStatusActions();
   const { overlay: activeMasterOverlay } = useActiveMasterPreview(
     project,
     ws.glyph,
@@ -116,112 +121,25 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [hasOutlineAsset, ws.effectiveTool]);
 
-  // B5: Instant Clipboard SVG Paste (Ctrl+V / Cmd+V) directly from Adobe Illustrator or Figma
-  const activeGlyphForPaste = ws.glyph;
-  useEffect(() => {
-    if (!activeGlyphForPaste || !hasOpenTabs) return;
-    const onPaste = (e: ClipboardEvent) => {
-      if (isTypingTarget(e.target)) return;
-      const dt = e.clipboardData;
-      if (!dt) return;
-      const rawSvg = dt.getData('image/svg+xml') || dt.getData('text/plain') || '';
-      if (!extractSvgFromClipboardText(rawSvg)) return;
+  useWorkspaceClipboardPaste({
+    activeGlyph: ws.glyph,
+    hasOpenTabs,
+    fontMetrics: project.metrics,
+    recordHistoryPoint: ws.recordHistoryPoint,
+    onUpdateGlyph,
+    onNotify,
+    tr,
+  });
 
-      const parsed = parseClipboardSvgForGlyph(
-        rawSvg,
-        activeGlyphForPaste,
-        project.metrics,
-        'auto',
-      );
-      if (!parsed.ok || parsed.normalizedPathData.length === 0) {
-        onNotify?.(
-          'warning',
-          parsed.error ??
-            tr(
-              'Clipboard SVG could not be parsed as vector outlines.',
-              'تعذر تحليل كود SVG من الحافظة كمسارات فيكتور.',
-            ),
-        );
-        return;
-      }
-
-      e.preventDefault();
-      ws.recordHistoryPoint();
-      const nowIso = new Date().toISOString();
-      const bounds = parsed.boundsInFontUnits ?? {
-        minX: 0,
-        minY: 0,
-        maxX: activeGlyphForPaste.metrics.advanceWidth,
-        maxY: project.metrics.arabicBodyHeight,
-        width: activeGlyphForPaste.metrics.advanceWidth,
-        height: project.metrics.arabicBodyHeight,
-      };
-      const nextAdvance =
-        parsed.usedMode === 'exact_1to1' && parsed.suggestedAdvanceWidth !== null
-          ? parsed.suggestedAdvanceWidth
-          : activeGlyphForPaste.metrics.advanceWidth;
-
-      onUpdateGlyph(
-        activeGlyphForPaste.id,
-        {
-          asset: {
-            id: `clipboard_${Date.now()}`,
-            originalFilename: 'illustrator_clipboard.svg',
-            rawSvg,
-            normalizedPathData: parsed.normalizedPathData,
-            fillRule: parsed.fillRule,
-            viewBox: {
-              x: bounds.minX,
-              y: bounds.minY,
-              width: Math.max(1, bounds.width),
-              height: Math.max(1, bounds.height),
-            },
-            boundsInFontUnits: bounds,
-            warnings: parsed.warnings,
-            importedAt: nowIso,
-          },
-          metrics: {
-            ...activeGlyphForPaste.metrics,
-            advanceWidth: nextAdvance,
-            offsetX: 0,
-            offsetY: 0,
-            scaleX: 1,
-            scaleY: 1,
-          },
-          status:
-            activeGlyphForPaste.status === 'empty' ? 'imported' : activeGlyphForPaste.status,
-          updatedAt: nowIso,
-        },
-        true,
-      );
-
-      const modeLabel =
-        parsed.usedMode === 'exact_1to1'
-          ? tr('1:1 Artboard Coordinates', 'إحداثيات اللوح 1:1')
-          : tr('Smart Baseline Fit', 'مواءمة ذكية لخط الأساس');
-      onNotify?.(
-        'success',
-        tr(
-          `Pasted vector outline from clipboard into ${activeGlyphForPaste.productionName} (${modeLabel}).`,
-          `تم لصق المسار من الحافظة داخل ${activeGlyphForPaste.arabicName} (${modeLabel}).`,
-        ),
-      );
-    };
-
-    window.addEventListener('paste', onPaste);
-    return () => window.removeEventListener('paste', onPaste);
-  }, [activeGlyphForPaste, hasOpenTabs, onNotify, onUpdateGlyph, project.metrics, tr, ws]);
-
-  // Feed live CAD coordinates, zoom, snap & topology counts to StudioStatusBar
+  // Feed live CAD metadata (slow-changing) and cursor coordinates (fast-changing) separately to StudioStatusBar
   const glyph = ws.glyph;
   useEffect(() => {
     if (!glyph || !hasOpenTabs) {
       clearWorkspaceStatus();
       return;
     }
-    setWorkspaceStatus({
+    setWorkspaceStatusMeta({
       glyphName: glyph.productionName,
-      cursorPos: ws.pointerFontPos,
       zoomPercent: ws.zoomPercent,
       snapEnabled: project.snapPreferences.enabled,
       showGrid: project.snapPreferences.showGrid,
@@ -239,20 +157,45 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
     hasOpenTabs,
     project.snapPreferences.enabled,
     project.snapPreferences.showGrid,
-    setWorkspaceStatus,
+    setWorkspaceStatusMeta,
     ws.effectiveTool,
     ws.handleFitGlyph,
     ws.outlineTopologyStats?.contourCount,
     ws.outlineTopologyStats?.nodeCount,
-    ws.pointerFontPos,
     ws.toggleGrid,
     ws.toggleMasterSnap,
     ws.zoomPercent,
   ]);
 
   useEffect(() => {
+    if (!glyph || !hasOpenTabs) return;
+    setCursorPos(ws.pointerFontPos);
+  }, [glyph, hasOpenTabs, setCursorPos, ws.pointerFontPos]);
+
+  useEffect(() => {
     return () => clearWorkspaceStatus();
   }, [clearWorkspaceStatus]);
+
+  const handleToggleCrosshair = useCallback(
+    () => ws.setShowCrosshair((prev) => !prev),
+    [ws.setShowCrosshair],
+  );
+  const handleOpenGuidesInspector = useCallback(
+    () => ws.setInspectorTab('guides_snap'),
+    [ws.setInspectorTab],
+  );
+  const handleCloseContextMenu = useCallback(
+    () => ws.setContextMenu(null),
+    [ws.setContextMenu],
+  );
+  const handleDragLeaveCanvas = useCallback(
+    () => ws.setIsDraggingSvg(false),
+    [ws.setIsDraggingSvg],
+  );
+  const handleMouseLeaveCanvas = useCallback(
+    () => ws.setPointerFontPos(null),
+    [ws.setPointerFontPos],
+  );
 
   if (!glyph) {
     return (
@@ -330,12 +273,12 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
           trackedFontX={ws.trackedFontX}
           showCrosshair={ws.showCrosshair}
           currentSnapshot={ws.currentSnapshot}
-          onToggleCrosshair={() => ws.setShowCrosshair((prev) => !prev)}
+          onToggleCrosshair={handleToggleCrosshair}
           onSetHoveredGuideId={ws.setHoveredGuideId}
           onSelectGuideId={ws.setSelectedGuideId}
-          onOpenGuidesInspector={() => ws.setInspectorTab('guides_snap')}
+          onOpenGuidesInspector={handleOpenGuidesInspector}
           onStartDrag={ws.setDragState}
-          onClearContextMenu={() => ws.setContextMenu(null)}
+          onClearContextMenu={handleCloseContextMenu}
           onOpenContextMenu={ws.openContextMenu}
         />
 
@@ -354,9 +297,9 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
             currentSnapshot={ws.currentSnapshot}
             onSetHoveredGuideId={ws.setHoveredGuideId}
             onSelectGuideId={ws.setSelectedGuideId}
-            onOpenGuidesInspector={() => ws.setInspectorTab('guides_snap')}
+            onOpenGuidesInspector={handleOpenGuidesInspector}
             onStartDrag={ws.setDragState}
-            onClearContextMenu={() => ws.setContextMenu(null)}
+            onClearContextMenu={handleCloseContextMenu}
             onOpenContextMenu={ws.openContextMenu}
           />
 
@@ -433,13 +376,13 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
             contextMenuEntries={ws.contextMenuEntries}
             onWheelZoom={ws.handleWheelZoom}
             onDragOver={ws.handleCanvasDragOver}
-            onDragLeave={() => ws.setIsDraggingSvg(false)}
+            onDragLeave={handleDragLeaveCanvas}
             onDrop={ws.handleCanvasDrop}
             onMouseDown={ws.handleCanvasMouseDown}
             onMouseMove={ws.handleCanvasMouseMove}
-            onMouseLeaveCanvas={() => ws.setPointerFontPos(null)}
+            onMouseLeaveCanvas={handleMouseLeaveCanvas}
             onOpenContextMenu={ws.openContextMenu}
-            onCloseContextMenu={() => ws.setContextMenu(null)}
+            onCloseContextMenu={handleCloseContextMenu}
             onSetDragState={ws.setDragState}
             onSetHoveredGuideId={ws.setHoveredGuideId}
             onSelectGuideId={ws.setSelectedGuideId}
@@ -573,7 +516,7 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
               fastPreviewSpineId={ws.fastPreviewSpineId}
               fastPreviewPath={ws.fastPreviewPath}
               collapsed={false}
-              onToggleCollapsed={() => handleLiveWordCollapsedChange(true)}
+              onToggleCollapsed={handleCollapseLiveWord}
               mode={liveWordMode}
               onModeChange={setLiveWordMode}
               customText={liveWordCustomText}
@@ -589,7 +532,7 @@ export function GlyphWorkspaceView(props: GlyphWorkspaceViewProps) {
             fastPreviewSpineId={ws.fastPreviewSpineId}
             fastPreviewPath={ws.fastPreviewPath}
             collapsed
-            onToggleCollapsed={() => handleLiveWordCollapsedChange(false)}
+            onToggleCollapsed={handleExpandLiveWord}
             mode={liveWordMode}
             onModeChange={setLiveWordMode}
             customText={liveWordCustomText}

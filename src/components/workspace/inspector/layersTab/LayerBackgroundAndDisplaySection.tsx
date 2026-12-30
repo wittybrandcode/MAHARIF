@@ -167,6 +167,7 @@ export function LayerBackgroundAndDisplaySection({
                   <span className="shrink-0">{tr('Opacity', 'الشفافية')}</span>
                   <input
                     type="range"
+                    dir="ltr"
                     data-testid="layer-bg-opacity"
                     min={10}
                     max={85}

@@ -30,15 +30,55 @@ export type DesktopUpdatePhase =
   | 'webRuntime'
   | 'error';
 
+export type DesktopUpdateErrorKind = 'network' | 'integrity' | 'precheck' | 'unknown';
+
 export interface DesktopUpdateState {
   phase: DesktopUpdatePhase;
   runtime: PlatformRuntimeInfo;
   update: DesktopUpdateDescriptor | null;
   progress: DesktopUpdateProgress | null;
   errorMessage: string | null;
+  errorKind: DesktopUpdateErrorKind | null;
   lastCheckedAt: number | null;
   skippedVersion: string | null;
   dismissedBanner: boolean;
+}
+
+export function isDesktopUpdateCancelledError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  return /UPDATE_CANCELLED|cancelled by user/i.test(msg);
+}
+
+export function classifyDesktopUpdateError(message: string): DesktopUpdateErrorKind {
+  const lower = message.toLowerCase();
+  if (
+    lower.includes('sha-256') ||
+    lower.includes('sha256') ||
+    lower.includes('integrity') ||
+    lower.includes('not a valid windows executable') ||
+    lower.includes('incomplete') ||
+    lower.includes('trusted github') ||
+    lower.includes('corrupt')
+  ) {
+    return 'integrity';
+  }
+  if (
+    lower.includes('network') ||
+    lower.includes('connect') ||
+    lower.includes('interrupted') ||
+    lower.includes('timed out') ||
+    lower.includes('timeout') ||
+    lower.includes('http ') ||
+    lower.includes('offline') ||
+    lower.includes('dns') ||
+    lower.includes('socket')
+  ) {
+    return 'network';
+  }
+  if (lower.includes('snapshot') || lower.includes('backup') || lower.includes('pending save')) {
+    return 'precheck';
+  }
+  return 'unknown';
 }
 
 interface SemverParts {
@@ -137,6 +177,7 @@ export class DesktopUpdaterController {
   private readonly storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null | undefined;
   private readonly now: () => number;
   private listeners = new Set<() => void>();
+  private activeInstallId = 0;
   private state: DesktopUpdateState;
 
   constructor(options: DesktopUpdaterControllerOptions = {}) {
@@ -150,6 +191,7 @@ export class DesktopUpdaterController {
       update: null,
       progress: null,
       errorMessage: null,
+      errorKind: null,
       lastCheckedAt: null,
       skippedVersion: readSkippedVersion(this.storage),
       dismissedBanner: false,
@@ -189,6 +231,7 @@ export class DesktopUpdaterController {
         runtime,
         phase: silent ? 'idle' : 'webRuntime',
         errorMessage: null,
+        errorKind: null,
         lastCheckedAt: this.now(),
       });
       return this.state;
@@ -202,6 +245,7 @@ export class DesktopUpdaterController {
       runtime,
       phase: 'checking',
       errorMessage: null,
+      errorKind: null,
     });
 
     try {
@@ -214,18 +258,28 @@ export class DesktopUpdaterController {
           update: null,
           progress: null,
           errorMessage: null,
+          errorKind: null,
           lastCheckedAt: checkedAt,
         });
         return this.state;
       }
 
-      const isSkipped = silent && this.state.skippedVersion === candidate.version;
+      // If a newer release superseded an older skipped version, automatically clear stale skip
+      let nextSkipped = this.state.skippedVersion;
+      if (nextSkipped && isNewerVersion(candidate.version, nextSkipped)) {
+        writeSkippedVersion(null, this.storage);
+        nextSkipped = null;
+      }
+
+      const isSkipped = silent && nextSkipped === candidate.version;
       this.setState({
         phase: 'available',
         update: candidate,
         progress: null,
         errorMessage: null,
+        errorKind: null,
         lastCheckedAt: checkedAt,
+        skippedVersion: nextSkipped,
         dismissedBanner: isSkipped,
       });
       return this.state;
@@ -234,6 +288,7 @@ export class DesktopUpdaterController {
       this.setState({
         phase: silent ? 'idle' : 'error',
         errorMessage: silent ? null : message,
+        errorKind: silent ? null : classifyDesktopUpdateError(message),
         lastCheckedAt: this.now(),
       });
       return this.state;
@@ -246,29 +301,59 @@ export class DesktopUpdaterController {
   }): Promise<boolean> {
     const update = this.state.update;
     const bridge = this.getBridge();
-    if (!update || !bridge.getRuntimeInfo().supportsDesktopAutoUpdate) {
+    if (
+      !update ||
+      !bridge.getRuntimeInfo().supportsDesktopAutoUpdate ||
+      this.state.phase === 'downloading' ||
+      this.state.phase === 'readyToRestart'
+    ) {
       return false;
     }
+
+    const installId = this.activeInstallId + 1;
+    this.activeInstallId = installId;
 
     this.setState({
       phase: 'downloading',
       progress: { downloadedBytes: 0, totalBytes: null, percent: 5 },
       errorMessage: null,
+      errorKind: null,
     });
 
     try {
       if (options?.beforeInstall) {
-        await options.beforeInstall();
+        try {
+          await options.beforeInstall();
+        } catch (preErr) {
+          if (this.activeInstallId !== installId) return false;
+          const preMsg =
+            preErr instanceof Error
+              ? `Pre-update backup failed: ${preErr.message}`
+              : 'Pre-update backup snapshot failed.';
+          this.setState({
+            phase: 'error',
+            progress: null,
+            errorMessage: preMsg,
+            errorKind: 'precheck',
+          });
+          return false;
+        }
       }
 
+      if (this.activeInstallId !== installId) return false;
+
       await bridge.downloadAndInstallDesktopUpdate(update.channel, (progress) => {
+        if (this.activeInstallId !== installId) return;
         this.setState({ progress });
       });
+
+      if (this.activeInstallId !== installId) return false;
 
       this.setState({
         phase: 'readyToRestart',
         progress: { downloadedBytes: 1, totalBytes: 1, percent: 100 },
         errorMessage: null,
+        errorKind: null,
       });
 
       if (options?.autoRelaunch !== false) {
@@ -276,13 +361,44 @@ export class DesktopUpdaterController {
       }
       return true;
     } catch (err) {
+      if (this.activeInstallId !== installId || isDesktopUpdateCancelledError(err)) {
+        if (this.getState().phase === 'downloading') {
+          this.setState({
+            phase: 'available',
+            progress: null,
+            errorMessage: null,
+            errorKind: null,
+          });
+        }
+        return false;
+      }
       const message = err instanceof Error ? err.message : 'Failed to install update';
       this.setState({
         phase: 'error',
+        progress: null,
         errorMessage: message,
+        errorKind: classifyDesktopUpdateError(message),
       });
       return false;
     }
+  }
+
+  async cancelDownload(): Promise<boolean> {
+    if (this.state.phase !== 'downloading') {
+      return false;
+    }
+    this.activeInstallId += 1;
+    this.setState({
+      phase: 'available',
+      progress: null,
+      errorMessage: null,
+      errorKind: null,
+    });
+    const bridge = this.getBridge();
+    if (bridge.cancelDesktopUpdateDownload) {
+      await bridge.cancelDesktopUpdateDownload();
+    }
+    return true;
   }
 
   dismissBannerForSession(): void {

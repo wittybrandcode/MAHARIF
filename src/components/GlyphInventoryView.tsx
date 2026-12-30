@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import {
   ArrowsClockwise,
   CheckCircle,
@@ -108,6 +108,7 @@ export function GlyphInventoryView({
   const [statusFilter, setStatusFilter] = useState<'all' | GlyphStatus>('all');
   const [rootsOnlyFilter, setRootsOnlyFilter] = useState(false);
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [templatePacksOpen, setTemplatePacksOpen] = useState(false);
   const [addAlternateModal, setAddAlternateModal] = useState<{
@@ -177,8 +178,19 @@ export function GlyphInventoryView({
     setRootsOnlyFilter(false);
   };
 
+  const handleClearBatchDrag = useCallback(() => {
+    setBatchDragOver(false);
+  }, []);
+
+  const handleOpenCardContextMenu = useCallback(
+    (clientX: number, clientY: number, glyphId: string) => {
+      setCardContextMenu({ clientX, clientY, glyphId });
+    },
+    [],
+  );
+
   const filteredGlyphs = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return project.glyphs.filter((glyph) => {
       if (rootsOnlyFilter && !isCoreArabicRootGlyph(glyph)) return false;
       if (quickFilter !== 'all' && !matchesInventoryQuickFilter(glyph, quickFilter, glyphsById)) {
@@ -199,7 +211,7 @@ export function GlyphInventoryView({
         glyph.form.toLowerCase().includes(q)
       );
     });
-  }, [project.glyphs, glyphsById, rootsOnlyFilter, quickFilter, categoryFilter, statusFilter, search]);
+  }, [project.glyphs, glyphsById, rootsOnlyFilter, quickFilter, categoryFilter, statusFilter, deferredSearch]);
 
   const selectedGlyph = useMemo(() => {
     return (
@@ -480,33 +492,29 @@ export function GlyphInventoryView({
               project={project}
               glyphs={filteredGlyphs}
               scrollContainerRef={inventoryScrollRef}
-              filterResetKey={`${rootsOnlyFilter}|${quickFilter}|${categoryFilter}|${statusFilter}|${search}|${viewMode}`}
+              filterResetKey={`${rootsOnlyFilter}|${quickFilter}|${categoryFilter}|${statusFilter}|${deferredSearch}|${viewMode}`}
               selectedGlyphId={selectedGlyph?.id ?? null}
               dragOverGlyphId={dragOverGlyphId}
               onSetDragOverGlyphId={setDragOverGlyphId}
-              onClearBatchDrag={() => setBatchDragOver(false)}
+              onClearBatchDrag={handleClearBatchDrag}
               onSelectGlyph={onSelectGlyph}
               onOpenWorkspace={onOpenWorkspace}
               onOpenImportModal={onOpenImportModal}
               onOpenBatchImportModal={onOpenBatchImportModal}
               onOpenFontImport={onOpenFontImport}
-              onOpenCardContextMenu={(clientX, clientY, glyphId) =>
-                setCardContextMenu({ clientX, clientY, glyphId })
-              }
+              onOpenCardContextMenu={handleOpenCardContextMenu}
             />
           ) : (
             <InventoryGlyphTable
               project={project}
               glyphs={filteredGlyphs}
               scrollContainerRef={inventoryScrollRef}
-              filterResetKey={`${rootsOnlyFilter}|${quickFilter}|${categoryFilter}|${statusFilter}|${search}|${viewMode}`}
+              filterResetKey={`${rootsOnlyFilter}|${quickFilter}|${categoryFilter}|${statusFilter}|${deferredSearch}|${viewMode}`}
               selectedGlyphId={selectedGlyph?.id ?? null}
               onSelectGlyph={onSelectGlyph}
               onOpenWorkspace={onOpenWorkspace}
               onOpenImportModal={onOpenImportModal}
-              onOpenCardContextMenu={(clientX, clientY, glyphId) =>
-                setCardContextMenu({ clientX, clientY, glyphId })
-              }
+              onOpenCardContextMenu={handleOpenCardContextMenu}
             />
           )}
         </div>

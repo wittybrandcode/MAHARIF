@@ -16,6 +16,7 @@ interface DesktopUpdateModalProps {
   onToggleAutoCheck?: (enabled: boolean) => void;
   onClose: () => void;
   onInstallNow: () => void;
+  onCancelDownload?: () => void;
   onSkipVersion: () => void;
 }
 
@@ -30,6 +31,7 @@ export function DesktopUpdateModal({
   onToggleAutoCheck,
   onClose,
   onInstallNow,
+  onCancelDownload,
   onSkipVersion,
 }: DesktopUpdateModalProps) {
   const { locale, tr } = useUiLocale();
@@ -42,6 +44,27 @@ export function DesktopUpdateModal({
   const downloadedBytes = state.progress?.downloadedBytes ?? 0;
   const totalBytes = state.progress?.totalBytes ?? null;
   const hasByteTotals = totalBytes !== null && totalBytes > 1024;
+
+  const errorGuidance =
+    state.errorKind === 'network'
+      ? tr(
+          'Check your internet connection or network firewall, then click Retry Update.',
+          'تحقق من اتصالك بالإنترنت أو إعدادات الشبكة ثم اضغط إعادة المحاولة.',
+        )
+      : state.errorKind === 'integrity'
+        ? tr(
+            'The downloaded installer failed security verification and was discarded. Try again or download manually from GitHub Releases.',
+            'لم يجتز ملف التثبيت التحقق الأمني وتم حذفه لحمايتك. أعد المحاولة أو حمّله يدوياً من إصدارات GitHub.',
+          )
+        : state.errorKind === 'precheck'
+          ? tr(
+              'Could not save a safety backup of your active project before updating. Save your project first, then retry.',
+              'تعذّر حفظ نسخة احتياطية لمشروعك الحالي قبل التحديث. احفظ مشروعك أولاً ثم أعد المحاولة.',
+            )
+          : tr(
+              'No changes were installed. You can safely retry the update.',
+              'لم يتم تثبيت أي تغييرات. يمكنك إعادة المحاولة بأمان.',
+            );
 
   return (
     <StudioModal
@@ -78,14 +101,25 @@ export function DesktopUpdateModal({
             </button>
 
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={isDownloading}
-                onClick={onClose}
-                className="h-8 px-3 text-xs studio-btn disabled:opacity-40 cursor-pointer"
-              >
-                {tr('Later', 'لاحقاً')}
-              </button>
+              {isDownloading && onCancelDownload ? (
+                <button
+                  type="button"
+                  data-testid="desktop-update-cancel-btn"
+                  onClick={onCancelDownload}
+                  className="h-8 px-3 text-xs studio-btn cursor-pointer"
+                >
+                  {tr('Cancel Download', 'إلغاء التحميل')}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isDownloading}
+                  onClick={onClose}
+                  className="h-8 px-3 text-xs studio-btn disabled:opacity-40 cursor-pointer"
+                >
+                  {tr('Later', 'لاحقاً')}
+                </button>
+              )}
               <button
                 type="button"
                 data-testid="desktop-update-install-btn"
@@ -97,7 +131,9 @@ export function DesktopUpdateModal({
                 <span>
                   {isDownloading
                     ? tr('Updating…', 'جارٍ التحديث…')
-                    : tr('Update & Restart', 'تحديث وإعادة التشغيل')}
+                    : isError
+                      ? tr('Retry Update', 'إعادة المحاولة')
+                      : tr('Update & Restart', 'تحديث وإعادة التشغيل')}
                 </span>
               </button>
             </div>
@@ -207,10 +243,14 @@ export function DesktopUpdateModal({
             {isError && state.errorMessage && (
               <div
                 role="alert"
+                data-testid="desktop-update-error"
                 className="flex items-start gap-2 px-3 py-2 bg-status-danger-surface border border-status-danger-border text-xs text-status-danger-soft"
               >
                 <WarningCircle weight="fill" className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{state.errorMessage}</span>
+                <div className="space-y-1 min-w-0">
+                  <div>{state.errorMessage}</div>
+                  <div className="text-[11px] opacity-90">{errorGuidance}</div>
+                </div>
               </div>
             )}
           </div>

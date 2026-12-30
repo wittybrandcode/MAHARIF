@@ -284,9 +284,11 @@ export function StudioContextMenu({
         menuHeight: rect.height || 260,
         viewportWidth: window.innerWidth,
         viewportHeight: window.innerHeight,
+        submenuWidth: 230,
+        isRtl: locale === 'ar',
       }),
     );
-  }, [open, clientX, clientY, entries]);
+  }, [open, clientX, clientY, entries, locale]);
 
   useEffect(() => {
     if (!open) return;

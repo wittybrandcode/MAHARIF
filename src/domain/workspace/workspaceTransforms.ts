@@ -472,7 +472,7 @@ export interface ContextMenuPositionResult {
 
 /**
  * Clamps a right-click context menu inside the viewport bounds and flips
- * nested submenus leftward when near the right screen edge.
+ * nested submenus cleanly in both LTR and RTL layouts.
  */
 export function computeContextMenuPosition(params: {
   clientX: number;
@@ -483,6 +483,7 @@ export function computeContextMenuPosition(params: {
   viewportHeight: number;
   submenuWidth?: number;
   padding?: number;
+  isRtl?: boolean;
 }): ContextMenuPositionResult {
   const {
     clientX,
@@ -493,14 +494,25 @@ export function computeContextMenuPosition(params: {
     viewportHeight,
     submenuWidth = 216,
     padding = 8,
+    isRtl = false,
   } = params;
 
   const maxLeft = Math.max(padding, viewportWidth - menuWidth - padding);
   const maxTop = Math.max(padding, viewportHeight - menuHeight - padding);
 
-  const left = Math.max(padding, Math.min(maxLeft, clientX));
+  // In RTL, right-click menus naturally prefer opening leftward from the cursor when room exists
+  const preferredLeft =
+    isRtl && clientX - menuWidth >= padding ? clientX - menuWidth : clientX;
+
+  const left = Math.max(padding, Math.min(maxLeft, preferredLeft));
   const top = Math.max(padding, Math.min(maxTop, clientY));
-  const openSubmenuLeft = left + menuWidth + submenuWidth + padding > viewportWidth;
+
+  const fitsRight = left + menuWidth + submenuWidth + padding <= viewportWidth;
+  const fitsLeft = left - submenuWidth - padding >= padding;
+
+  const openSubmenuLeft = isRtl
+    ? fitsLeft || !fitsRight
+    : !fitsRight && (fitsLeft || left > viewportWidth - (left + menuWidth));
 
   return { left, top, openSubmenuLeft };
 }

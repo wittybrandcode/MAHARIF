@@ -179,20 +179,39 @@ export function useStudioStore(customRepo?: ProjectRepository) {
   const {
     saveState,
     setSaveState,
+    hasUnsavedChanges,
     deletedProjectIdsRef,
     registerSafetySnapshotListener,
+    registerProjectHistoryRestoredListener,
     persistProjectImmediate,
     flushPendingAutosave,
+    retryPendingSave,
     commitProjectMutation,
     commitProjectMutationAsync,
     undoProjectMutation,
     redoProjectMutation,
     clearProjectTransactionHistory,
+    clearAllProjectTransactionHistory,
     canUndoProject,
     canRedoProject,
     lastUndoLabel,
     lastRedoLabel,
   } = tx;
+
+  const slotActions = useGlyphSlotActions({
+    projectsRef,
+    activeProjectIdRef,
+    activeProject,
+    commitProjectMutation,
+    notify,
+  });
+
+  useEffect(() => {
+    registerProjectHistoryRestoredListener((projectId) => {
+      slotActions.clearProjectWorkspaceHistory(projectId);
+    });
+    return () => registerProjectHistoryRestoredListener(null);
+  }, [registerProjectHistoryRestoredListener, slotActions]);
 
   const snapshotActions = useSnapshotActions({
     repoRef,
@@ -206,6 +225,7 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     commitProjectMutationAsync,
     flushPendingAutosave,
     persistProjectImmediate,
+    clearProjectWorkspaceHistory: slotActions.clearProjectWorkspaceHistory,
     notify,
   });
 
@@ -249,14 +269,6 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     snapshotActions,
   ]);
 
-  const slotActions = useGlyphSlotActions({
-    projectsRef,
-    activeProjectIdRef,
-    activeProject,
-    commitProjectMutation,
-    notify,
-  });
-
   const clearAllProjectHistory = useCallback(
     (projectId: string) => {
       slotActions.clearProjectWorkspaceHistory(projectId);
@@ -264,6 +276,11 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     },
     [clearProjectTransactionHistory, slotActions],
   );
+
+  const clearAllStudioHistories = useCallback(() => {
+    slotActions.clearAllWorkspaceHistory();
+    clearAllProjectTransactionHistory();
+  }, [clearAllProjectTransactionHistory, slotActions]);
 
   const crudActions = useProjectCrudActions({
     repoRef,
@@ -305,6 +322,7 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     setSelectedGlyphId,
     setSnapshotsByProject,
     loadSnapshotsForProject,
+    clearAllHistory: clearAllStudioHistories,
     notify,
   });
 
@@ -440,6 +458,9 @@ export function useStudioStore(customRepo?: ProjectRepository) {
     storageBackend,
     recoveredCorruptedCount,
     saveState,
+    hasUnsavedChanges,
+    retryPendingSave,
+    flushPendingAutosave,
     commitProjectMutation,
     undoProjectMutation,
     redoProjectMutation,
