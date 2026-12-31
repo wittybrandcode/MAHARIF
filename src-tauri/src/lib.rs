@@ -39,6 +39,7 @@ pub struct UpdateCheckPayload {
     pub current_version: String,
     pub pub_date: Option<String>,
     pub notes: String,
+    pub download_size_bytes: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -493,6 +494,7 @@ async fn maharif_check_update(
         current_version,
         pub_date: latest.pub_date,
         notes: latest.notes,
+        download_size_bytes: latest.expected_size,
     }))
 }
 
@@ -770,6 +772,17 @@ if (Test-Path -LiteralPath $setup) {
     app.restart();
 }
 
+#[tauri::command]
+fn maharif_close_main_window(app: AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("main") {
+        if window.destroy().is_ok() {
+            return Ok(());
+        }
+    }
+    app.exit(0);
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let mut builder = tauri::Builder::default()
@@ -797,7 +810,8 @@ pub fn run() {
             maharif_check_update,
             maharif_cancel_update_download,
             maharif_install_update,
-            maharif_apply_staged_update_and_relaunch
+            maharif_apply_staged_update_and_relaunch,
+            maharif_close_main_window
         ])
         .run(tauri::generate_context!())
         .expect("error while running MAHARIF desktop application");

@@ -83,6 +83,7 @@ export async function runSafeDesktopCloseSequence(params: {
   preventClose: () => void;
   flushPending: () => Promise<void>;
   destroyWindow: () => Promise<void> | void;
+  fallbackClose?: () => Promise<void> | void;
   timeoutMs?: number;
 }): Promise<{ prevented: boolean; flushed: boolean; timedOut: boolean }> {
   const {
@@ -90,7 +91,8 @@ export async function runSafeDesktopCloseSequence(params: {
     preventClose,
     flushPending,
     destroyWindow,
-    timeoutMs = 4000,
+    fallbackClose,
+    timeoutMs = 2500,
   } = params;
 
   if (!hasUnsavedWork) {
@@ -119,6 +121,10 @@ export async function runSafeDesktopCloseSequence(params: {
     }
   }
 
-  await destroyWindow();
+  try {
+    await destroyWindow();
+  } catch {
+    await fallbackClose?.();
+  }
   return { prevented: true, flushed: !timedOut, timedOut };
 }

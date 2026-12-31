@@ -134,10 +134,8 @@ jobs:
           tagName: ${{ needs.check-release.outputs.tag }}
           releaseName: 'MAHARIF ${{ needs.check-release.outputs.tag }} (Windows)'
           releaseBody: |
-            ## محارف — MAHARIF ${{ needs.check-release.outputs.tag }}
-
-            - **Windows Installer (`currentUser` NSIS):** Download and run `MAHARIF_*_x64-setup.exe` (no administrator privileges required).
-            - **Direct Self-Update:** Installed copies of MAHARIF automatically detect this release, download the installer inside the app, upgrade silently, and restart.
+            - تحسينات في الاستقرار والأداء وتجربة العمل اليومي لتصميم الخطوط العربية.
+            - Stability, performance, and workflow improvements for Arabic type design.
           releaseDraft: false
           prerelease: ${{ contains(needs.check-release.outputs.tag, '-') }}
           includeUpdaterJson: false

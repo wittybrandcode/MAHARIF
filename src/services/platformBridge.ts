@@ -30,6 +30,7 @@ export interface DesktopUpdateDescriptor {
   pubDate: string | null;
   notes: string;
   channel: DesktopUpdateChannel;
+  downloadSizeBytes?: number | null;
 }
 
 export interface DesktopUpdateProgress {
@@ -218,6 +219,7 @@ export function createTauriPlatformBridge(
         currentVersion?: string;
         pubDate?: string | null;
         notes?: string;
+        downloadSizeBytes?: number | null;
       } | null>('maharif_check_update', { channel });
 
       if (!result || !result.version) {
@@ -230,6 +232,10 @@ export function createTauriPlatformBridge(
         pubDate: result.pubDate ?? null,
         notes: result.notes ?? '',
         channel,
+        downloadSizeBytes:
+          typeof result.downloadSizeBytes === 'number' && result.downloadSizeBytes > 0
+            ? result.downloadSizeBytes
+            : null,
       };
     },
     async downloadAndInstallDesktopUpdate(

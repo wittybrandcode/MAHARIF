@@ -177,3 +177,40 @@ test('runSafeDesktopCloseSequence enforces bounded timeout and still destroys wi
   assert.deepEqual(failedResult, { prevented: true, flushed: true, timedOut: false });
   assert.deepEqual(failedEvents, ['prevent', 'flush:throw', 'destroy']);
 });
+
+test('runSafeDesktopCloseSequence invokes fallbackClose if destroyWindow rejects', async () => {
+  const events: string[] = [];
+  const result = await runSafeDesktopCloseSequence({
+    hasUnsavedWork: true,
+    preventClose: () => events.push('prevent'),
+    flushPending: async () => {
+      events.push('flush');
+    },
+    destroyWindow: async () => {
+      events.push('destroy:throw');
+      throw new Error('window.destroy not allowed');
+    },
+    fallbackClose: async () => {
+      events.push('fallback:native-close');
+    },
+    timeoutMs: 500,
+  });
+
+  assert.deepEqual(result, { prevented: true, flushed: true, timedOut: false });
+  assert.deepEqual(events, ['prevent', 'flush', 'destroy:throw', 'fallback:native-close']);
+});
+
+test('Tauri desktop capabilities grant core:window:allow-destroy and core:window:allow-close so X button closes the app', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const capPath = path.resolve(process.cwd(), 'src-tauri/capabilities/default.json');
+  const cap = JSON.parse(fs.readFileSync(capPath, 'utf8')) as { permissions: string[] };
+  assert.ok(
+    cap.permissions.includes('core:window:allow-destroy'),
+    'src-tauri/capabilities/default.json must include core:window:allow-destroy for onCloseRequested',
+  );
+  assert.ok(
+    cap.permissions.includes('core:window:allow-close'),
+    'src-tauri/capabilities/default.json must include core:window:allow-close',
+  );
+});

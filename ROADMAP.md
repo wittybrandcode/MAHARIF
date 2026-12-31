@@ -27,6 +27,7 @@
 | **المسار 02** | **صقل تجربة الرسم المتجهي والخط العربي الحي** | `v1.2.0` | 4 فصول | [02-arabic-drawing-and-calligraphy-ux.md](docs/roadmap/02-arabic-drawing-and-calligraphy-ux.md) | مكتمل |
 | **المسار 03** | **المقاييس والتقارب والمعاينة التجارية** | `v1.3.0` | 4 فصول | [03-shaping-metrics-and-specimen.md](docs/roadmap/03-shaping-metrics-and-specimen.md) | مكتمل |
 | **المسار 04** | **تدقيق الجودة وتصحيح الأخطاء والأداء** | `v1.4.0` | 4 فصول | [04-stability-bug-bash-and-release-qa.md](docs/roadmap/04-stability-bug-bash-and-release-qa.md) | مكتمل |
+| **المسار 05** | **الهوية البصرية الجديدة، حركة الشعار وصقل سطح المكتب** | `v1.5.0` | 4 فصول | [05-brand-identity-motion-and-desktop-polish.md](docs/roadmap/05-brand-identity-motion-and-desktop-polish.md) | قيد التنفيذ |
 
 ---
 
@@ -47,5 +48,6 @@
 - [x] **المسار 02 (`v1.2.0`)** — صقل تجربة الرسم المتجهي والخط العربي الحي (4 / 4 فصول)
 - [x] **المسار 03 (`v1.3.0`)** — المقاييس والتقارب والمعاينة التجارية (4 / 4 فصول)
 - [x] **المسار 04 (`v1.4.0`)** — تدقيق الجودة وتصحيح الأخطاء والأداء (4 / 4 فصول)
+- [ ] **المسار 05 (`v1.5.0`)** — الهوية البصرية الجديدة، حركة الشعار وصقل سطح المكتب (1 / 4 فصول)
 
 </div>

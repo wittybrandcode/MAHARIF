@@ -51,7 +51,13 @@ interface TauriCurrentWindowLike {
 }
 
 interface WindowWithTauriWindowApi extends Window {
+  __TAURI_INTERNALS__?: {
+    invoke?: <T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+  };
   __TAURI__?: {
+    core?: {
+      invoke?: <T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+    };
     window?: {
       getCurrentWindow?: () => TauriCurrentWindowLike;
     };
@@ -282,12 +288,16 @@ export function useProjectTransactionGateway({
       void flushPendingAutosave();
     };
 
+    const isDesktop = isTauriDesktopRuntime();
+
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       const decision = evaluateBeforeUnloadGuard(getCurrentFlushStatus());
       if (decision.shouldFlush) {
         void retryPendingSave();
       }
-      if (decision.shouldBlockUnload) {
+      // On Tauri Windows desktop, closing is managed cleanly by `onCloseRequested`
+      // so WebView2 never stalls the native X button behind a browser unload prompt.
+      if (!isDesktop && decision.shouldBlockUnload) {
         e.preventDefault();
         e.returnValue = '';
       }
@@ -306,8 +316,17 @@ export function useProjectTransactionGateway({
     // Tauri v2 desktop close-request hook: await pending IndexedDB flush before closing window
     let unlistenDesktopClose: (() => void) | null = null;
     let isHandlingDesktopClose = false;
-    if (isTauriDesktopRuntime()) {
-      const tauriWindow = (window as WindowWithTauriWindowApi).__TAURI__?.window?.getCurrentWindow?.();
+    if (isDesktop) {
+      const winApi = window as WindowWithTauriWindowApi;
+      const tauriWindow = winApi.__TAURI__?.window?.getCurrentWindow?.();
+      const invokeNativeClose = async () => {
+        const invokeFn =
+          winApi.__TAURI_INTERNALS__?.invoke ?? winApi.__TAURI__?.core?.invoke;
+        if (invokeFn) {
+          await invokeFn('maharif_close_main_window');
+        }
+      };
+
       if (tauriWindow?.onCloseRequested && tauriWindow?.destroy) {
         const destroyFn = tauriWindow.destroy.bind(tauriWindow);
         void tauriWindow
@@ -319,19 +338,24 @@ export function useProjectTransactionGateway({
             const hasUnsaved = hasUnsavedPersistenceWork(getCurrentFlushStatus());
             if (!hasUnsaved) return;
             isHandlingDesktopClose = true;
-            await runSafeDesktopCloseSequence({
-              hasUnsavedWork: true,
-              preventClose: () => event.preventDefault(),
-              flushPending: () => retryPendingSave(),
-              destroyWindow: destroyFn,
-              timeoutMs: 4000,
-            });
+            try {
+              await runSafeDesktopCloseSequence({
+                hasUnsavedWork: true,
+                preventClose: () => event.preventDefault(),
+                flushPending: () => retryPendingSave(),
+                destroyWindow: destroyFn,
+                fallbackClose: invokeNativeClose,
+                timeoutMs: 2500,
+              });
+            } finally {
+              isHandlingDesktopClose = false;
+            }
           })
           .then((unlisten) => {
             unlistenDesktopClose = unlisten;
           })
           .catch(() => {
-            // Non-fatal: fallback to beforeunload guard
+            // Non-fatal: native window close proceeds directly
           });
       }
     }
