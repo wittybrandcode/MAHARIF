@@ -1,6 +1,6 @@
 [package]
 name = "maharif-studio"
-version = "1.4.0"
+version = "1.5.0"
 description = "MAHARIF — Open-Source Arabic Font Design & Engineering Studio"
 authors = ["MAHARIF Contributors"]
 license = "Apache-2.0"

@@ -3,21 +3,54 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>محارف | MAHARIF — Arabic Font Studio</title>
+    <title>محارف | MAHARIF — Arabic Font &amp; OpenType Studio</title>
     <meta
       name="description"
-      content="Arabic typeface design and OpenType font engineering studio with local .mft projects and offline OTF/TTF/WOFF/WOFF2 export."
-    />
-    <meta property="og:title" content="محارف | MAHARIF" />
-    <meta
-      property="og:description"
-      content="Arabic typeface design and OpenType font engineering studio."
+      content="Design, shape, and export commercial Arabic OpenType &amp; Variable Fonts locally with Live Spine, HarfBuzz WASM, Illustrator 1:1 sync, and OTF/TTF/WOFF2 export."
     />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="MAHARIF — محارف" />
+    <meta property="og:title" content="محارف | MAHARIF — Arabic Font &amp; OpenType Studio" />
+    <meta
+      property="og:description"
+      content="Design, shape, and export commercial Arabic OpenType &amp; Variable Fonts locally with Live Spine, HarfBuzz WASM, Illustrator 1:1 sync, and OTF/TTF/WOFF2 export."
+    />
+    <meta property="og:image" content="/assets/og-card.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="MAHARIF — Arabic Font &amp; OpenType Engineering Studio" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="محارف | MAHARIF — Arabic Font &amp; OpenType Studio" />
+    <meta
+      name="twitter:description"
+      content="Design, shape, and export commercial Arabic OpenType &amp; Variable Fonts locally with Live Spine, HarfBuzz WASM, Illustrator 1:1 sync, and OTF/TTF/WOFF2 export."
+    />
+    <meta name="twitter:image" content="/assets/og-card.png" />
     <meta name="theme-color" content="#111214" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="stylesheet" href="/fonts/studio-fonts.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "MAHARIF — Arabic Font Studio",
+        "alternateName": "محارف",
+        "applicationCategory": "DesignApplication",
+        "operatingSystem": "Windows, Web",
+        "softwareVersion": "%MAHARIF_VERSION%",
+        "inLanguage": ["ar", "en"],
+        "description": "Local-first Arabic typeface design and OpenType engineering studio with Live Spine calligraphy, HarfBuzz WASM proofing, Illustrator 1:1 bridge, Variable Fonts (wght, wdth, slnt, KASH), and commercial OTF/TTF/WOFF/WOFF2 export.",
+        "image": "/assets/og-card.png",
+        "downloadUrl": "https://github.com/wittybrandcode/MAHARIF/releases/latest",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
   </head>
   <body class="bg-[#22252A] text-[#DCE0E8] antialiased selection:bg-[#8CC63F]/30 selection:text-[#ECFCCB]">
     <div id="root">
@@ -75,6 +108,15 @@
         #maharif-boot-fallback.maharif-boot-reload-mode #maharif-boot-reload-cue {
           display: inline-flex !important;
         }
+        @media (prefers-reduced-motion: reduce) {
+          #maharif-boot-sweep-rect,
+          #maharif-boot-fallback.maharif-boot-reload-mode #maharif-boot-logo-trigger {
+            animation: none !important;
+          }
+          #maharif-boot-sweep-rect {
+            opacity: 0 !important;
+          }
+        }
       </style>
       <div id="maharif-boot-fallback" role="status" aria-live="polite">
         <canvas
@@ -111,18 +153,16 @@
                 <feComposite in="white" in2="ring" operator="in" />
               </filter>
               <mask id="maharif-html-outline-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="420" height="176">
-                <text
-                  x="210"
-                  y="122"
-                  direction="rtl"
-                  lang="ar"
-                  text-anchor="middle"
-                  font-family="'Reem Kufi Fun', 'Cairo', sans-serif"
-                  font-size="116"
-                  font-weight="700"
+                <g
+                  transform="translate(45.1 7.25) scale(0.415)"
                   fill="#FFFFFF"
                   filter="url(#maharif-html-outline-filter)"
-                >محارف</text>
+                >
+                  <path d="m794.38,232.66c-4.01-22.11-25.95-62.05-25.95-62.05l-39.96,10.66s-28.8,63.44-70.66,61.1c-23.81-2.15-31.06-23.26-26.5-57.86,0,0,0,0,0,0h0s-137.14-10.72-137.14-10.72c-2.54-.2-4.89,1.37-5.63,3.8-2.85,9.29-5.26,26.22,1.5,38.87l117.24-13.56s0,0,0,0c-47.21,31.91-107.95,49.1-194.39,38.37-59.96-12.79-105.48-43.17-104.1-130.71.08-5.31-6.1-8.27-10.14-4.83h0c-1.32,1.13-2.11,2.76-2.17,4.49-2.36,72.06,1.96,137.71,40.21,170.8,45.43,38.38,109.75,41.01,191.05,11.48,29.01-9.48,53.93-23.84,72.14-41.89,5.26,35.05,13.7,58.96,35.05,60.07,28.12,1.48,50.35-27.38,70.52-53.89,1.07,20.58,11.64,57.08,43.48,55.59,36.18-1.7,47.85-66.5,45.45-79.73Zm-49.43-49.28s28.45,23.67,30.66,47.8c1.47,16.04-44.06,16.28-53.41.2" />
+                  <path d="m263.42,218.69c1.38,87.54-44.14,117.91-104.1,130.71l76.2,39.75c38.25-33.09,42.57-98.74,40.21-170.79-.06-1.73-.85-3.37-2.17-4.49h0c-4.05-3.44-10.23-.49-10.14,4.83Z" />
+                  <path d="m182.89,283.18c27.95-41.23,32.45-92.98,21.2-145.33-5.71-26.6-22.97-53.89-48.88-55.21-23.27-1.19-41.49,12.99-45.79,44.47-6.98,51.06,59.34,71.26,85.84,24.44-5.36,34.82-17.19,65.8-57.42,79.95-31.56,7.75-60.34.88-83.93-33.28-15.8-30.51-11.26-62.47,3.03-95.14,1.04-2.37-.18-5.12-2.63-5.95h0c-1.71-.57-3.6-.06-4.77,1.31C22.56,130.14.99,167.22.02,215.89c-2.05,102.9,132.19,142.05,182.87,67.29Z" />
+                  <rect x="132.18" y="7.76" width="37.48" height="37.48" transform="translate(62.94 -98.95) rotate(45)" />
+                </g>
               </mask>
               <clipPath id="maharif-html-stroke-clip">
                 <rect id="maharif-html-stroke-clip-rect" x="356" y="0" width="28" height="176" />
@@ -168,8 +208,24 @@
     </div>
     <script>
       (function () {
+        var prefersReducedMotion = false;
+        try {
+          prefersReducedMotion = Boolean(
+            (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ||
+            (window.localStorage &&
+              JSON.parse(window.localStorage.getItem('maharif:studio-preferences:v1') || '{}')?.general?.reduceMotion === true)
+          );
+        } catch (_) {
+          prefersReducedMotion = false;
+        }
+        var clipRect = document.getElementById('maharif-html-stroke-clip-rect');
+        if (prefersReducedMotion && clipRect) {
+          clipRect.setAttribute('x', '0');
+          clipRect.setAttribute('width', '420');
+          window.__MAHARIF_BOOT_STROKE__ = 1;
+        }
         var canvas = document.getElementById('maharif-boot-pixels');
-        if (canvas && canvas.getContext) {
+        if (!prefersReducedMotion && canvas && canvas.getContext) {
           var ctx = canvas.getContext('2d');
           var palette = [
             'rgba(34,62,14,0.22)',
@@ -184,7 +240,6 @@
           var pi2 = Math.PI * 2;
           var start = performance.now();
           var lastFrame = 0;
-          var clipRect = document.getElementById('maharif-html-stroke-clip-rect');
 
           function resizeBootCanvas() {
             if (!canvas.isConnected) return;

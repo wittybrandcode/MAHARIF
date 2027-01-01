@@ -1,3 +1,8 @@
+import {
+  MAHARIF_LOGO_BODY_PATHS,
+  MAHARIF_LOGO_NUQTA_RECT,
+} from '../../domain/brandLogoPaths';
+import type { BrandBootMotionMode } from '../../domain/brandMotionConfig';
 import { APP_RELEASE_INFO } from '../../domain/welcomeScreenModel';
 import {
   computeRtlWordmarkRevealClip,
@@ -7,6 +12,9 @@ import {
 interface WelcomeBootStageProps {
   phase: Exclude<WelcomeBootStagePhase, 'ready'>;
   strokeProgress: number;
+  motionMode?: BrandBootMotionMode;
+  customMotionAssetUrl?: string;
+  reducedMotion?: boolean;
   onEnter: () => void;
   hasLoadError?: boolean;
   onReload?: () => void;
@@ -30,6 +38,9 @@ interface WelcomeBootStageProps {
 export function WelcomeBootStage({
   phase,
   strokeProgress,
+  motionMode = 'builtin-outline',
+  customMotionAssetUrl,
+  reducedMotion = false,
   onEnter,
   hasLoadError = false,
   onReload,
@@ -42,25 +53,35 @@ export function WelcomeBootStage({
   const isInteractive = isReloadMode || phase === 'awaiting-click';
   const isExiting = !isReloadMode && phase === 'exiting';
   const clipRect = computeRtlWordmarkRevealClip(isComplete || isReloadMode ? 1 : strokeProgress);
+  const useCustomSvgSlot =
+    motionMode === 'custom-svg' && Boolean(customMotionAssetUrl) && !isReloadMode;
 
   const logoContent = (
     <>
-      <svg
-        viewBox="0 0 420 176"
-        aria-hidden="true"
-        focusable="false"
-        className={`w-[260px] sm:w-[324px] h-auto overflow-visible transition-all duration-500 ${
-          isReloadMode ? 'animate-pulse' : ''
-        }`}
-        style={
-          isReloadMode
-            ? {
-                filter:
-                  'drop-shadow(0 0 12px rgba(251, 146, 60, 0.7)) drop-shadow(0 0 28px rgba(249, 115, 22, 0.42))',
-              }
-            : undefined
-        }
-      >
+      {useCustomSvgSlot ? (
+        <img
+          src={customMotionAssetUrl}
+          alt=""
+          aria-hidden="true"
+          className="w-[260px] sm:w-[324px] h-auto select-none pointer-events-none"
+        />
+      ) : (
+        <svg
+          viewBox="0 0 420 176"
+          aria-hidden="true"
+          focusable="false"
+          className={`w-[260px] sm:w-[324px] h-auto overflow-visible transition-all duration-500 ${
+            isReloadMode && !reducedMotion ? 'animate-pulse' : ''
+          }`}
+          style={
+            isReloadMode
+              ? {
+                  filter:
+                    'drop-shadow(0 0 12px rgba(251, 146, 60, 0.7)) drop-shadow(0 0 28px rgba(249, 115, 22, 0.42))',
+                }
+              : undefined
+          }
+        >
         <defs>
           <filter
             id="maharif-boot-outline-filter"
@@ -93,20 +114,22 @@ export function WelcomeBootStage({
             width="420"
             height="176"
           >
-            <text
-              x="210"
-              y="122"
-              direction="rtl"
-              lang="ar"
-              textAnchor="middle"
-              fontFamily='"Reem Kufi Fun", "Cairo", sans-serif'
-              fontSize="116"
-              fontWeight="700"
+            <g
+              transform="translate(45.1 7.25) scale(0.415)"
               fill="white"
               filter="url(#maharif-boot-outline-filter)"
             >
-              محارف
-            </text>
+              {MAHARIF_LOGO_BODY_PATHS.map((d, index) => (
+                <path key={index} d={d} />
+              ))}
+              <rect
+                x={MAHARIF_LOGO_NUQTA_RECT.x}
+                y={MAHARIF_LOGO_NUQTA_RECT.y}
+                width={MAHARIF_LOGO_NUQTA_RECT.width}
+                height={MAHARIF_LOGO_NUQTA_RECT.height}
+                transform={MAHARIF_LOGO_NUQTA_RECT.transform}
+              />
+            </g>
           </mask>
 
           <mask
@@ -118,19 +141,18 @@ export function WelcomeBootStage({
             height="176"
             style={{ maskType: 'alpha' }}
           >
-            <text
-              x="210"
-              y="122"
-              direction="rtl"
-              lang="ar"
-              textAnchor="middle"
-              fontFamily='"Reem Kufi Fun", "Cairo", sans-serif'
-              fontSize="116"
-              fontWeight="700"
-              fill="white"
-            >
-              محارف
-            </text>
+            <g transform="translate(45.1 7.25) scale(0.415)" fill="white">
+              {MAHARIF_LOGO_BODY_PATHS.map((d, index) => (
+                <path key={index} d={d} />
+              ))}
+              <rect
+                x={MAHARIF_LOGO_NUQTA_RECT.x}
+                y={MAHARIF_LOGO_NUQTA_RECT.y}
+                width={MAHARIF_LOGO_NUQTA_RECT.width}
+                height={MAHARIF_LOGO_NUQTA_RECT.height}
+                transform={MAHARIF_LOGO_NUQTA_RECT.transform}
+              />
+            </g>
           </mask>
 
           <clipPath id="maharif-boot-stroke-progress-clip">
@@ -204,7 +226,7 @@ export function WelcomeBootStage({
           </g>
         )}
 
-        {/* Stage 02: Pure crisp solid white fill revealed once loading completes */}
+        {/* Stage 02: Crisp solid white calligraphic wordmark + signature lime nuqta */}
         <g
           data-testid="welcome-boot-filled-wordmark"
           data-filled={isComplete ? 'true' : 'false'}
@@ -212,11 +234,24 @@ export function WelcomeBootStage({
             isComplete ? 'welcome-boot-fill-visible' : 'welcome-boot-fill-hidden'
           }`}
         >
-          <g mask="url(#maharif-boot-fill-mask)">
-            <rect width="420" height="176" fill="white" />
+          <g transform="translate(45.1 7.25) scale(0.415)">
+            <g fill="white">
+              {MAHARIF_LOGO_BODY_PATHS.map((d, index) => (
+                <path key={index} d={d} />
+              ))}
+            </g>
+            <rect
+              x={MAHARIF_LOGO_NUQTA_RECT.x}
+              y={MAHARIF_LOGO_NUQTA_RECT.y}
+              width={MAHARIF_LOGO_NUQTA_RECT.width}
+              height={MAHARIF_LOGO_NUQTA_RECT.height}
+              transform={MAHARIF_LOGO_NUQTA_RECT.transform}
+              fill="var(--color-accent-primary)"
+            />
           </g>
         </g>
-      </svg>
+        </svg>
+      )}
 
       <div
         dir="ltr"
@@ -294,6 +329,8 @@ export function WelcomeBootStage({
     <div
       data-testid="welcome-boot-stage"
       data-boot-phase={isReloadMode ? 'reload-required' : phase}
+      data-boot-motion-mode={motionMode}
+      data-reduced-motion={reducedMotion ? 'true' : 'false'}
       role={isInteractive ? undefined : 'status'}
       aria-live={isInteractive ? undefined : 'polite'}
       className={`fixed inset-0 z-50 flex flex-col items-center justify-center px-6 select-none ${

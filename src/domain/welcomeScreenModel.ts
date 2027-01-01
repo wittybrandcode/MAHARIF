@@ -41,6 +41,16 @@ export interface ReleaseNoteItem {
 
 export const APP_RELEASE_NOTES: readonly ReleaseNoteItem[] = [
   {
+    id: 'maharif-v1-5-0-official-brand-identity-and-desktop-polish',
+    tag: 'v1.5.0',
+    titleEn: 'Official Calligraphic Brand Identity, Reliable Window Close & Streamlined Updates UI',
+    titleAr: 'الهوية الخطية الرسمية الجديدة، إصلاح إغلاق النافذة على ويندوز، وتبسيط واجهة التحديثات',
+    summaryEn:
+      'Adopted the official new MAHARIF calligraphic vector wordmark (with its signature lime diamond nuqta) alongside the unified square app icon across the top header, Welcome hero & outline watermark, About modal, RTL vector boot animation, Windows NSIS installer art, and 1200×630 OpenGraph share card; fixed Windows desktop × window closing with native Tauri v2 close permissions and a safe autosave-flush fallback; redesigned the in-app Update modal with clean RTL/LTR version transitions, release metadata, and noise-free bilingual highlights; added prefers-reduced-motion boot handling and a pluggable boot motion config; and upgraded SEO/OpenGraph/JSON-LD metadata plus launch documentation.',
+    summaryAr:
+      'اعتماد الشعار الخطي الرسمي الجديد لمحارف بمساراته المتجهية الأصلية ونقطته الماسية الخضراء مع تثبيت الأيقونة المربعة الموحّدة لجميع صيغ الأيقونات عبر الشريط العلوي، شاشة الترحيب والعلامة المائية الخلفية، نافذة «عن محارف»، حركة الإقلاع المتجهية، رسومات مثبّت ويندوز NSIS، وبطاقة المشاركة الاجتماعية 1200×630؛ حل جذري لمشكلة إغلاق نافذة التطبيق من زر × على ويندوز مع حفظ آمن للتعديلات المعلّقة؛ إعادة تصميم نافذة التحديثات لتكون هادئة وواضحة بعرض سليم للاتجاه والملخصات دون رموز Markdown خام؛ دعم كامل لتفضيل تقليل الحركة prefers-reduced-motion عند الإقلاع مع محوّل حركة قابل للتوسّع؛ وترقية وسوم SEO وOpenGraph وJSON-LD وتوثيق الإطلاق.',
+  },
+  {
     id: 'maharif-v1-4-0-stability-performance-and-release-qa',
     tag: 'v1.4.0',
     titleEn: 'Stability Release: RTL/LTR QA, Bulletproof Undo & Snapshots, Large-Font Speed & Hardened Self-Updater',

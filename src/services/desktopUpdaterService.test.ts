@@ -188,8 +188,8 @@ test('DesktopUpdaterController handles mid-download network disconnect and recov
   const mockBridge = createTauriPlatformBridge(async <T>(cmd: string) => {
     if (cmd === 'maharif_check_update') {
       return {
-        version: '1.4.1',
-        currentVersion: '1.4.0',
+        version: '99.0.1',
+        currentVersion: '1.5.0',
         pubDate: '2026-12-30T00:00:00Z',
         notes: 'Hotfix',
       } as T;
@@ -236,8 +236,8 @@ test('DesktopUpdaterController rejects SHA-256 / corrupted PE installer with int
   const mockBridge = createTauriPlatformBridge(async <T>(cmd: string) => {
     if (cmd === 'maharif_check_update') {
       return {
-        version: '1.4.1',
-        currentVersion: '1.4.0',
+        version: '99.0.1',
+        currentVersion: '1.5.0',
         pubDate: null,
         notes: '',
       } as T;
@@ -275,8 +275,8 @@ test('DesktopUpdaterController cancels download cleanly, blocks double-clicks, a
     commands.push(cmd);
     if (cmd === 'maharif_check_update') {
       return {
-        version: '1.5.0',
-        currentVersion: '1.4.0',
+        version: '99.1.0',
+        currentVersion: '1.5.0',
         pubDate: null,
         notes: 'Major update',
       } as T;
@@ -334,8 +334,8 @@ test('DesktopUpdaterController classifies pre-install snapshot failure as preche
     commands.push(cmd);
     if (cmd === 'maharif_check_update') {
       return {
-        version: '1.5.0',
-        currentVersion: '1.4.0',
+        version: '99.1.0',
+        currentVersion: '1.5.0',
         pubDate: null,
         notes: '',
       } as T;
@@ -364,13 +364,13 @@ test('DesktopUpdaterController classifies pre-install snapshot failure as preche
 
 test('DesktopUpdaterController clears stale skippedVersion when a newer release supersedes it', async () => {
   const storage = createMemoryStorage();
-  let remoteVersion = '1.4.1';
+  let remoteVersion = '99.0.1';
 
   const mockBridge = createTauriPlatformBridge(async <T>(cmd: string) => {
     if (cmd === 'maharif_check_update') {
       return {
         version: remoteVersion,
-        currentVersion: '1.4.0',
+        currentVersion: '1.5.0',
         pubDate: null,
         notes: `Release ${remoteVersion}`,
       } as T;
@@ -385,13 +385,13 @@ test('DesktopUpdaterController clears stale skippedVersion when a newer release 
 
   await controller.checkForUpdates({ silent: true });
   controller.skipCurrentUpdateVersion();
-  assert.equal(storage.getItem(SKIPPED_DESKTOP_UPDATE_STORAGE_KEY), '1.4.1');
+  assert.equal(storage.getItem(SKIPPED_DESKTOP_UPDATE_STORAGE_KEY), '99.0.1');
 
-  // Newer 1.5.0 arrives -> stale skipped 1.4.1 is cleared and 1.5.0 surfaces immediately
-  remoteVersion = '1.5.0';
+  // Newer 99.1.0 arrives -> stale skipped 99.0.1 is cleared and 99.1.0 surfaces immediately
+  remoteVersion = '99.1.0';
   const next = await controller.checkForUpdates({ silent: true });
   assert.equal(next.phase, 'available');
-  assert.equal(next.update?.version, '1.5.0');
+  assert.equal(next.update?.version, '99.1.0');
   assert.equal(next.skippedVersion, null);
   assert.equal(next.dismissedBanner, false);
   assert.equal(storage.getItem(SKIPPED_DESKTOP_UPDATE_STORAGE_KEY), null);

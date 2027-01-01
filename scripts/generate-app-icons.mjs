@@ -64,6 +64,10 @@ for (const sz of [16, 24, 32, 48, 64, 128, 256]) {
 }
 execFileSync('convert', [...icoLayers, path.join(tauriIconsDir, 'icon.ico')]);
 
+// 3. Web & touch PNG icons derived from the same canonical square public/icon.svg
+execFileSync('convert', [master512, '-filter', 'Lanczos', '-resize', '512x512', 'PNG32:' + path.join(ROOT, 'public', 'icon-512.png')]);
+execFileSync('convert', [master512, '-filter', 'Lanczos', '-resize', '180x180', 'PNG32:' + path.join(ROOT, 'public', 'apple-touch-icon.png')]);
+
 fs.rmSync(tmpDir, { recursive: true, force: true });
 
-console.log('[OK] Generated all MAHARIF desktop & Windows installer icons from public/icon.svg!');
+console.log('[OK] Generated all MAHARIF desktop, web & Windows installer icons from public/icon.svg!');

@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
+import {
+  ACTIVE_BRAND_BOOT_MOTION,
+  resolveBootMotionBehavior,
+} from '../domain/brandMotionConfig';
 import { STUDIO_PREFERENCES_STORAGE_KEY } from '../domain/studioPreferences';
 import {
   canEnterWelcomeContainers,
@@ -45,6 +49,17 @@ function readStoredReduceMotion(): boolean {
   }
 }
 
+function readSystemReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  try {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Featherweight entry gateway mounted immediately by `src/main.tsx`.
  * Keeps the critical boot graph to ~6 tiny modules (<1s mount) while loading
@@ -58,6 +73,14 @@ export function StudioBootGateway() {
   const studioReduceMotionRef = useRef<boolean>(
     typeof window !== 'undefined' ? readStoredReduceMotion() : false,
   );
+  const systemReduceMotionRef = useRef<boolean>(readSystemReducedMotion());
+  const motionBehavior = resolveBootMotionBehavior({
+    prefersReducedMotion: systemReduceMotionRef.current,
+    studioReduceMotion: studioReduceMotionRef.current,
+    autostart: autostartRef.current,
+    spec: ACTIVE_BRAND_BOOT_MOTION,
+  });
+
   const initialStrokeRef = useRef<number>(
     typeof window !== 'undefined'
       ? Math.max(
@@ -79,16 +102,18 @@ export function StudioBootGateway() {
   const [phase, setPhase] = useState<WelcomeBootStagePhase>(() =>
     autostartRef.current ? 'ready' : 'loading',
   );
-  const [strokeProgress, setStrokeProgress] = useState<number>(initialStrokeRef.current);
+  const [strokeProgress, setStrokeProgress] = useState<number>(
+    motionBehavior.reducedMotionActive ? 1 : initialStrokeRef.current,
+  );
 
   const locale = typeof window !== 'undefined' ? readBootLocale() : 'en';
   const isStudioLoading = LoadedApp === null;
 
   useEffect(() => {
-    if (typeof document !== 'undefined' && studioReduceMotionRef.current) {
+    if (typeof document !== 'undefined' && motionBehavior.reducedMotionActive) {
       document.documentElement.dataset.reduceMotion = 'true';
     }
-  }, []);
+  }, [motionBehavior.reducedMotionActive]);
 
   // Dynamically load the full Studio bundle immediately after lightweight boot mount
   useEffect(() => {
@@ -127,23 +152,17 @@ export function StudioBootGateway() {
     };
   }, []);
 
-  // Instant desktop boot skip when Studio Reduce Motion preference or ?autostart=1 is enabled
+  // Instant desktop boot skip when OS/Studio Reduce Motion or ?autostart=1 is enabled
   useEffect(() => {
-    if (!isStudioLoading && (studioReduceMotionRef.current || autostartRef.current) && phase !== 'ready') {
+    if (!isStudioLoading && motionBehavior.skipIntroAnimation && phase !== 'ready') {
       setPhase('ready');
     }
-  }, [isStudioLoading, phase]);
+  }, [isStudioLoading, motionBehavior.skipIntroAnimation, phase]);
 
   // Stage 01 -> Stage 02: drive smooth RTL stroke formation while App loads,
   // then illuminate pure crisp white fill and await the user's click.
   useEffect(() => {
-    if (phase !== 'loading') return;
-
-    const prefersReducedMotion =
-      studioReduceMotionRef.current ||
-      (typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (phase !== 'loading' || motionBehavior.skipIntroAnimation) return;
 
     let rafId = 0;
 
@@ -155,13 +174,14 @@ export function StudioBootGateway() {
         isLoadingProjects: isStudioLoading,
         loadCompletedAtMs: loadCompletedAtRef.current,
         initialProgress: initialStrokeRef.current,
-        prefersReducedMotion,
+        minFormationMs: motionBehavior.effectiveMinDurationMs,
+        prefersReducedMotion: motionBehavior.reducedMotionActive,
       });
 
       setStrokeProgress(nextProgress);
 
       if (!isStudioLoading && nextProgress >= 1) {
-        setPhase(studioReduceMotionRef.current ? 'ready' : 'awaiting-click');
+        setPhase(motionBehavior.reducedMotionActive ? 'ready' : 'awaiting-click');
         return;
       }
 
@@ -172,26 +192,27 @@ export function StudioBootGateway() {
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [isStudioLoading, phase]);
+  }, [
+    isStudioLoading,
+    motionBehavior.effectiveMinDurationMs,
+    motionBehavior.reducedMotionActive,
+    motionBehavior.skipIntroAnimation,
+    phase,
+  ]);
 
   const handleEnter = useCallback(() => {
     if (!canEnterWelcomeContainers(phase) || !LoadedApp) return;
-    const prefersReducedMotion =
-      studioReduceMotionRef.current ||
-      (typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    setPhase(prefersReducedMotion ? 'ready' : 'exiting');
-  }, [LoadedApp, phase]);
+    setPhase(motionBehavior.reducedMotionActive ? 'ready' : 'exiting');
+  }, [LoadedApp, motionBehavior.reducedMotionActive, phase]);
 
-  // Stage 03: dissolve wordmark stage cleanly over 420ms while Welcome containers stagger in
+  // Stage 03: dissolve wordmark stage cleanly over effectiveExitDurationMs while Welcome containers stagger in
   useEffect(() => {
     if (phase !== 'exiting') return;
     const timer = window.setTimeout(() => {
       setPhase('ready');
-    }, 420);
+    }, motionBehavior.effectiveExitDurationMs);
     return () => window.clearTimeout(timer);
-  }, [phase]);
+  }, [motionBehavior.effectiveExitDurationMs, phase]);
 
   const showApp = shouldRenderWelcomeContainers(phase) && LoadedApp !== null;
 
@@ -213,21 +234,23 @@ export function StudioBootGateway() {
               aria-hidden="true"
               className="fixed inset-0 z-40 bg-surface-canvas overflow-hidden pointer-events-none"
             >
-              <Pixels
-                angle={-90}
-                contrast={1.3}
-                gap={0}
-                glow={0}
-                intensity={0.44}
-                interactive={false}
-                levels={6}
-                scale={1}
-                seed={0}
-                shimmer={0.35}
-                shape="round"
-                size={7}
-                speed={0.55}
-              />
+              {!motionBehavior.disableBackdropPixels && (
+                <Pixels
+                  angle={-90}
+                  contrast={1.3}
+                  gap={0}
+                  glow={0}
+                  intensity={0.44}
+                  interactive={false}
+                  levels={6}
+                  scale={1}
+                  seed={0}
+                  shimmer={0.35}
+                  shape="round"
+                  size={7}
+                  speed={0.55}
+                />
+              )}
               <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_28%,rgba(7,9,12,0.72)_100%)]" />
               <svg className="absolute inset-0 w-full h-full opacity-[0.14]">
                 <line
@@ -255,6 +278,9 @@ export function StudioBootGateway() {
           <WelcomeBootStage
             phase={phase}
             strokeProgress={strokeProgress}
+            motionMode={motionBehavior.mode}
+            customMotionAssetUrl={motionBehavior.assetUrl}
+            reducedMotion={motionBehavior.reducedMotionActive}
             onEnter={handleEnter}
             hasLoadError={loadError}
             onReload={() => window.location.reload()}

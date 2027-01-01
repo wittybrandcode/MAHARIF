@@ -26,6 +26,10 @@ import {
 } from '../domain/welcomeScreenModel';
 import { useUiLocale } from '../i18n/uiLocale';
 import { StudioSpinner } from './ui/StudioSpinner';
+import {
+  MAHARIF_LOGO_BODY_PATHS,
+  MAHARIF_LOGO_NUQTA_RECT,
+} from '../domain/brandLogoPaths';
 import { MaharifWordmark } from './MaharifWordmark';
 import { StudioTooltip } from './StudioTooltip';
 import { StudioCheckbox } from './ui/StudioCheckbox';
@@ -362,20 +366,26 @@ export function WelcomeScreen({
                         width="560"
                         height="280"
                       >
-                        <text
-                          x={isRtl ? 250 : 305}
-                          y="162"
-                          direction="rtl"
-                          lang="ar"
-                          textAnchor={isRtl ? 'start' : 'end'}
-                          fontFamily='"Reem Kufi Fun", "Cairo", sans-serif'
-                          fontSize="216"
-                          fontWeight="700"
+                        <g
+                          transform={
+                            isRtl
+                              ? 'translate(-155 12) scale(0.68)'
+                              : 'translate(180 12) scale(0.68)'
+                          }
                           fill="#FFFFFF"
                           filter="url(#maharif-unified-stroke-filter)"
                         >
-                          محارف
-                        </text>
+                          {MAHARIF_LOGO_BODY_PATHS.map((d, index) => (
+                            <path key={index} d={d} />
+                          ))}
+                          <rect
+                            x={MAHARIF_LOGO_NUQTA_RECT.x}
+                            y={MAHARIF_LOGO_NUQTA_RECT.y}
+                            width={MAHARIF_LOGO_NUQTA_RECT.width}
+                            height={MAHARIF_LOGO_NUQTA_RECT.height}
+                            transform={MAHARIF_LOGO_NUQTA_RECT.transform}
+                          />
+                        </g>
                       </mask>
 
                       <linearGradient
